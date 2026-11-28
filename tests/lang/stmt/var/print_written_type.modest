@@ -1,0 +1,57 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: print written type
+// EXPECT-CODE(modest): var garr: []Int32 = [1, 2, 3]
+// EXPECT-CODE(modest): const gk = 7
+// EXPECT-CODE(modest): const gk2: Int64 = 8
+// EXPECT-CODE(modest): var counter = 10
+// EXPECT-CODE(modest): let c = colorGreen
+// EXPECT-CODE(modest): var f: Word32 = Word32 ~0x0F
+// EXPECT-CODE(modest): var asInt: Int64 = Int64 w
+// EXPECT-CODE(modest): let p: Ptr = &gv
+// EXPECT-CODE(modest): let q: IntPtr = &gv
+// EXPECT-CODE(modest): var a: []Int32 = [1, 2]
+//
+// `-mbackend=modest` writes the type of a `var`/`let`/`const` exactly
+// when the source does, and as the source spells it:
+//   var counter = 10          // not `var counter: Int32 = 10`
+//   let p: Ptr = &gv          // not `let p = &gv`, nor `: *Int32`
+//   var a: []Int32 = [1, 2]   // not `: [2]Int32`
+// It used to decide by its own rule, from the inferred type.
+// Guards BUG#131 (fixed 2026-11-28).
+
+include "libc/ctypes64"
+include "libc/stdio"
+
+
+type Color = @branded Nat8
+const colorRed = Color 0
+const colorGreen = Color 1
+
+type IntPtr = *Int32
+
+var gv: Int32 = 5
+var garr: []Int32 = [1, 2, 3]
+const gk = 7
+const gk2: Int64 = 8
+
+
+func main () -> Int {
+	var counter = 10
+	let c = colorGreen
+	var f: Word32 = Word32 ~0x0F
+	let w: Word32 = 3
+	var asInt: Int64 = Int64 w
+	let p: Ptr = &gv
+	let q: IntPtr = &gv
+	var a: []Int32 = [1, 2]
+
+	let ok = counter == 10 and c == colorGreen and f == 0xF0 and asInt == 3 and Int32 gk + garr[2] + a[1] == 12 and gk2 == 8 and *q == 5 and p == Ptr q
+	if not ok {
+		printf("failed\n")
+		return 1
+	}
+	printf("passed: print written type\n")
+	return 0
+}

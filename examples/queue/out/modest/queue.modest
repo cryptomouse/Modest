@@ -50,7 +50,7 @@ public func isFull (q: *Queue) -> Bool {
 
 // you must check isFull(queue) before call 'getPutPosition'
 public func getPutPosition (q: *Queue) -> Nat32 {
-	let pos: Nat32 = q.p
+	let pos = q.p
 	q.p = next(q.capacity, q.p)
 	if q.size < q.capacity {
 		q.size += 1
@@ -61,7 +61,7 @@ public func getPutPosition (q: *Queue) -> Nat32 {
 
 // you must check isEmpty(queue) before call 'getGetPosition'
 public func getGetPosition (q: *Queue) -> Nat32 {
-	let pos: Nat32 = q.g
+	let pos = q.g
 	q.g = next(q.capacity, q.g)
 	if q.size > 0 {
 		q.size -= 1

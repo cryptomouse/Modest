@@ -56,8 +56,8 @@ var callCount: Nat32 = 0  // mutable global; `let` is for function bodies only
 @inline
 func distance (a: Point, b: Point) -> Float64 {
 	// a.x = 0.0  // error: expected mutable value (parameters are immutable)
-	let dx: Float64 = a.x - b.x
-	let dy: Float64 = a.y - b.y
+	let dx = a.x - b.x
+	let dy = a.y - b.y
 	return sqrt(dx * dx + dy * dy)
 }
 
@@ -89,7 +89,7 @@ func tourValues () -> Unit {
 	printf("i32 = %d, f64 = %f\n", i32, f64)
 
 	// var / let
-	var counter: Int32 = 10  // var: concrete type (Integer -> default Int)
+	var counter = 10  // var: concrete type (Integer -> default Int)
 	counter = 20  // mutable
 	let fixed = 30  // let: immutable
 	// fixed = 31     // error: expected lvalue
@@ -99,7 +99,7 @@ func tourValues () -> Unit {
 	let a = Int32 1
 	let b = Int64 2
 	// let c = a + b  // error: different types 'Int32' & 'Int64' in operation
-	let c: Int64 = Int64 a + b
+	let c = Int64 a + b
 	printf("c = %lld\n", c)
 
 	let height = Meters 1.8
@@ -108,7 +108,7 @@ func tourValues () -> Unit {
 
 	// narrowing is unsafe: needs `pragma unsafe` and unsafe(...)
 	let big: Nat32 = 200
-	let small: Nat8 = unsafe(Nat8 big)
+	let small = unsafe(Nat8 big)
 	printf("small = %u\n", small)
 
 	// strings & characters
@@ -130,7 +130,7 @@ func tourBits () -> Unit {
 	printf("~0x0F = %x, ~0x0000000F = %x\n", narrow, full)
 
 	var w: Word64 = Word64 1 << 63  // construction binds tighter than <<
-	var asInt = Int64 w  // WordX -> IntX, same width, safe
+	var asInt: Int64 = Int64 w  // WordX -> IntX, same width, safe
 	printf("w = %llx -> asInt = %lld\n", w, asInt)
 }
 
@@ -138,7 +138,7 @@ func tourBits () -> Unit {
 func tourData () -> Unit {
 	// arrays are values: assigned, passed and returned by copy (no decay)
 	var arr: [5]Int32 = [1, 2, 3, 4, 5]
-	var copy: [5]Int32 = arr
+	var copy = arr
 	copy[0] = 100
 	printf("arr[0] = %d, copy[0] = %d\n", arr[0], copy[0])  // 1, 100
 
@@ -157,8 +157,8 @@ func tourData () -> Unit {
 	}
 
 	// pointers
-	var p: Point = corner
-	var pp: *Point = &p
+	var p = corner
+	var pp = &p
 	pp.x = 99.0  // auto-deref: no ->
 	*pp = Point {x = 1.0, y = 2.0}  // explicit dereference
 	printf("p = (%f, %f)\n", p.x, p.y)
@@ -176,7 +176,7 @@ func tourData () -> Unit {
 
 func tourControl () -> Unit {
 	// if / else if / else — no switch
-	let c: Color = colorGreen
+	let c = colorGreen
 	if c == colorRed {
 		printf("red\n")
 	} else if c == colorGreen {
@@ -186,7 +186,7 @@ func tourControl () -> Unit {
 	}
 
 	// while is the only loop (no for); again = continue
-	var k: Int32 = 0
+	var k = 0
 	while k < 5 {
 		k += 1
 		if k == 3 {
@@ -195,7 +195,7 @@ func tourControl () -> Unit {
 		printf("k = %d\n", k)
 	}
 
-	var j: Int32 = 0
+	var j = 0
 	while true {
 		if j == 2 {
 			break

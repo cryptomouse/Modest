@@ -29,7 +29,7 @@ var pageCounter: Nat32
 
 func handleRequest (clientSocket: Int32) -> Unit {
 	var buffer: [receiveBufferSize]Word8
-	let bytesReceived: SSizeT = read(clientSocket, &buffer, lengthof(buffer) - 1)
+	let bytesReceived = read(clientSocket, &buffer, lengthof(buffer) - 1)
 	if bytesReceived < 0 {
 		perror("cannot read socket")
 		close(clientSocket)
@@ -50,7 +50,7 @@ func handleRequest (clientSocket: Int32) -> Unit {
 
 
 func main () -> Int32 {
-	let serverSocket: Int = socket(afInet, sockStream, 0)
+	let serverSocket = socket(afInet, sockStream, 0)
 	if serverSocket < 0 {
 		perror("cannot create socket")
 		exit(1)
@@ -65,8 +65,8 @@ func main () -> Int32 {
 	}
 
 	// Bind socket to address
-	let socadr: *SockAddr = unsafe(*SockAddr &serverAddr)
-	var rc: Int = bind(serverSocket, socadr, unsafe(SocklenT sizeof(serverAddr)))
+	let socadr = unsafe(*SockAddr &serverAddr)
+	var rc = bind(serverSocket, socadr, unsafe(SocklenT sizeof(serverAddr)))
 	if rc < 0 {
 		perror("cannot bind socket")
 		close(serverSocket)
@@ -86,9 +86,9 @@ func main () -> Int32 {
 	// Handle input connections
 	while true {
 		var clientAddr: SockAddrIn
-		let socadr: *SockAddr = unsafe(*SockAddr &clientAddr)
-		var clientAdrLen: SocklenT = unsafe(SocklenT sizeof(clientAddr))
-		let clientSocket: Int = accept(serverSocket, socadr, &clientAdrLen)
+		let socadr = unsafe(*SockAddr &clientAddr)
+		var clientAdrLen = unsafe(SocklenT sizeof(clientAddr))
+		let clientSocket = accept(serverSocket, socadr, &clientAdrLen)
 		if clientSocket < 0 {
 			perror("cannot accept connection")
 			again

@@ -446,6 +446,11 @@ class StmtDefVar(StmtDef):
 		super().__init__(id, ti, nl)
 		self.value = var_value
 		self.init_value = init_value
+		# the type as written in the source, None if inferred — what
+		# -mbackend=modest prints, not value.type:
+		#   let p: Ptr = &gv           // value.type may print otherwise
+		#   var a: []Int32 = [1, 2]    // value.type is [2]Int32
+		self.written_type = None
 
 
 
@@ -454,6 +459,11 @@ class StmtDefConst(StmtDef):
 		super().__init__(id, ti, nl)
 		self.value = const_value
 		self.init_value = init_value
+		# the type as written in the source, None if inferred — what
+		# -mbackend=modest prints, not value.type:
+		#   let p: Ptr = &gv           // value.type may print otherwise
+		#   var a: []Int32 = [1, 2]    // value.type is [2]Int32
+		self.written_type = None
 
 
 

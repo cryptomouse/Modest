@@ -41,10 +41,10 @@ func min (a: Double, b: Double) -> Double {
 
 // Pythagorean theorem
 func distance (a: Point, b: Point) -> Double {
-	let dx: Double = max(a.x, b.x) - min(a.x, b.x)
-	let dy: Double = max(a.y, b.y) - min(a.y, b.y)
-	let dx2: Double = pow(dx, 2)
-	let dy2: Double = pow(dy, 2)
+	let dx = max(a.x, b.x) - min(a.x, b.x)
+	let dy = max(a.y, b.y) - min(a.y, b.y)
+	let dx2 = pow(dx, 2)
+	let dy2 = pow(dy, 2)
 	return sqrt(dx2 + dy2)
 }
 
@@ -67,7 +67,7 @@ func ptr_example () -> Unit {
 
 func main () -> Int {
 	// by value
-	let len: Double = lineLength(line)
+	let len = lineLength(line)
 	printf("line length = %f\n", len)
 
 	ptr_example()

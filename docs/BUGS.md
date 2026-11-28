@@ -752,34 +752,6 @@ import "./b/point" as pb     // module "b/point", public func two
   the header by the imported module's own output name.
 
 
-## BUG#131: `-mbackend=modest` writes the type of a `var`/`let` by its own rule, not as written
-
-```modest
-var counter = 10                   // -> var counter: Int32 = 10
-let c = colorGreen                 // -> let c: Color = colorGreen
-var f: Word32 = Word32 ~0x0F       // -> var f = Word32 ~0x0F
-var asInt: Int64 = Int64 w         // -> var asInt = Int64 w
-let p: Ptr = &gv                   // -> let p = &gv
-```
-
-- The source form is lost in both directions: an inferred type gets written
-  out, and a written one is dropped.  Mostly the output is the same
-  program in other words, but not always: `p` above is a `Ptr` in the
-  source and an `*Int32` in the output — the formatter changed its type.
-- The round trip in `tests/run.py` catches it: formatting the output once
-  more writes the type back (`let p: *Int32 = &gv`).  Coverage:
-  `tests/lang/type/pointer/free_pointer_eq.modest`, marked
-  `EXPECTED-FAIL(modest)`.
-- `str_stmt_def` (`src/backend/modest.py`) prints `: Type` whenever the
-  type is not generic, unless the initializer is an explicit construction
-  (`is_cons()` with `method == 'explicit'`).  Whether the source had a type
-  is not in the HLIR at all: `do_stmt_var` / `do_stmt_let` and their global
-  counterparts (`src/semantic.py`) take the declared type or the
-  initializer's, and do not remember which.
-- A fix would mark the definition when its type is written in the source
-  and print `: Type` by that mark alone.
-- Same for a global `var`/`const`.  Found on `examples/in_y_minutes`.
-
 ## BUG#133: C backend emits an array value inside a record or array literal as a pointer
 
 ```modest

@@ -20,7 +20,7 @@ func nat32_list_insert (lst: *list.List, x: Nat32) -> Unit {
 // show list conent from first item to last
 func list_print_forward (lst: *list.List) -> Unit {
 	printf("list_print_forward:\n")
-	var pn: *list.Node = list.first_node_get(lst)
+	var pn = list.first_node_get(lst)
 	while pn != nil {
 		let x = *Nat32 list.node_data_get(pn)
 		printf("v = %u\n", *x)
@@ -32,7 +32,7 @@ func list_print_forward (lst: *list.List) -> Unit {
 // show list conent from last item to first
 func list_print_backward (lst: *list.List) -> Unit {
 	printf("list_print_backward:\n")
-	var pn: *list.Node = list.last_node_get(lst)
+	var pn = list.last_node_get(lst)
 	while pn != nil {
 		let x = *Nat32 list.node_data_get(pn)
 		printf("v = %u\n", *x)
@@ -44,7 +44,7 @@ func list_print_backward (lst: *list.List) -> Unit {
 func main () -> Int {
 	printf("linked list example\n")
 
-	let list0: *list.List = list.create()
+	let list0 = list.create()
 
 	//list0.size  // access to private field of record
 
@@ -67,7 +67,7 @@ func main () -> Int {
 	nat32_list_insert(list0, 100)
 
 	// print list size
-	let list_size: Nat32 = list.size_get(list0)
+	let list_size = list.size_get(list0)
 	printf("linked list size: %u\n", list_size)
 
 	// print list forward
@@ -82,7 +82,7 @@ func main () -> Int {
 	// test list.node_get
 	var i: Int32 = 0
 	while i >= -12 {
-		let node: *list.Node = list.node_get(list0, i)
+		let node = list.node_get(list0, i)
 
 		if node == nil {
 			printf("node %i not exist\n", i)
@@ -99,7 +99,7 @@ func main () -> Int {
 
 	i = 0
 	while i <= 12 {
-		let node: *list.Node = list.node_get(list0, i)
+		let node = list.node_get(list0, i)
 
 		if node == nil {
 			printf("node %i not exist\n", i)

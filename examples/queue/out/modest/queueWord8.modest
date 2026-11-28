@@ -52,7 +52,7 @@ public func put (q: *QueueWord8, b: Word8) -> @unused Bool {
 		return false
 	}
 
-	let p: Nat32 = queue.getPutPosition(&q.queue)
+	let p = queue.getPutPosition(&q.queue)
 	q.data[p] = b
 
 	return true
@@ -64,7 +64,7 @@ public func get (q: *QueueWord8, b: *Word8) -> @unused Bool {
 		return false
 	}
 
-	let g: Nat32 = queue.getGetPosition(&q.queue)
+	let g = queue.getGetPosition(&q.queue)
 	*b = q.data[g]
 
 	return true
@@ -88,7 +88,7 @@ public func read (q: *QueueWord8, data: *[]Word8, len: Nat32) -> Nat32 {
 public func write (q: *QueueWord8, data: *[]Word8, len: Nat32) -> Nat32 {
 	var n: Nat32 = 0
 	while n < len {
-		let x: Word8 = data[n]
+		let x = data[n]
 		if not put(q, x) {
 			break
 		}

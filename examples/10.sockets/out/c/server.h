@@ -7,5 +7,6 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>
+typedef uint8_t AddressFamily;
 #endif
 

@@ -474,7 +474,7 @@ def create_builtin_module():
 # offset - real offset (address inside container struct)
 def do_field(x, ctx, default_access_level=HLIR_ACCESS_LEVEL_PRIVATE):
 	id = do_id(x['id'])
-	field_type, init_value = process_field_common(x, ctx=ctx)
+	field_type, init_value, _ = process_field_common(x, ctx=ctx)
 	if field_type.is_opaque():
 		error_extern_type_value(field_type, x['ti'])
 	elif field_type.is_forbidden_field():
@@ -2953,12 +2953,16 @@ def def_type_extern(x, nt, annos):
 	return definition
 
 
+# Returns (type, init value, the type as written or None if inferred).
+# The written one is kept apart: a holed type is replaced by the
+# initializer's, `var a: []Int32 = [1, 2]` -> [2]Int32
 def process_field_common(x, allow_cons_default=False, *, ctx):
 	global csymtab
 
 	var_type = None
 	if x['type'] != None:
 		var_type = do_type(x['type'], ctx=ctx)
+	written_type = var_type
 
 	init_value = do_rvalue(x['init_value'], ctx=ctx)
 	if var_type != None:
@@ -2971,7 +2975,7 @@ def process_field_common(x, allow_cons_default=False, *, ctx):
 			# ERROR: type & value are undefined!
 			nv = ValueBad(ti=x['ti'])
 			csymtab.value_add(x['id']['str'], nv, is_public=get_access_level(x) == HLIR_ACCESS_LEVEL_PUBLIC)
-			return nv.type, nv
+			return nv.type, nv, None
 
 		if allow_cons_default:
 			init_value = value_cons_default(init_value)
@@ -2985,7 +2989,7 @@ def process_field_common(x, allow_cons_default=False, *, ctx):
 		var_type = var_type.copy()
 		var_type.delAttribute('const')
 
-	return var_type, init_value
+	return var_type, init_value, written_type
 
 
 # Ошибка ставится на упоминание private типа (поле/параметр-виновник),
@@ -3066,7 +3070,7 @@ def def_const_common(x, annos):
 	prev_cdef = cdef
 	cdef = definition
 
-	const_type, init_value = process_field_common(x, ctx=ctx)
+	const_type, init_value, definition.written_type = process_field_common(x, ctx=ctx)
 	if init_value.is_bad():
 		# осознанно пропускаем ошибку, чтобы не плодить кучу ошибок дальше; это ок
 		pass
@@ -3118,7 +3122,7 @@ def def_var_common(x, annos):
 	prev_cdef = cdef
 	cdef = definition
 
-	var_type, init_value = process_field_common(x, allow_cons_default=True, ctx=None)
+	var_type, init_value, definition.written_type = process_field_common(x, allow_cons_default=True, ctx=None)
 
 	if init_value.is_bad():
 		# осознанно пропускаем ошибку, чтобы не плодить кучу ошибок дальше; это ок

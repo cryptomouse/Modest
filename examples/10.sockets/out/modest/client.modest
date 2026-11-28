@@ -31,7 +31,7 @@ func sendFile (fp: *File, sockFd: Int) -> Bool {
 
 
 func main () -> Int {
-	let sockFd: Int = socket(afInet, sockStream, 0)
+	let sockFd = socket(afInet, sockStream, 0)
 	if sockFd < 0 {
 		perror("[-] Error in socket")
 		exit(1)
@@ -48,7 +48,7 @@ func main () -> Int {
 	}
 
 	let sockaddr = *SockAddr Ptr &server_addr
-	var e: Int = connect(sockFd, sockaddr, unsafe(SocklenT sizeof(SockAddrIn)))
+	var e = connect(sockFd, sockaddr, unsafe(SocklenT sizeof(SockAddrIn)))
 	if e < 0 {
 		perror("[-] Error in Connecting")
 		exit(1)
@@ -56,13 +56,13 @@ func main () -> Int {
 
 	printf("[+] Connected to server\n")
 
-	let fp: *File = fopen(filename, "r")
+	let fp = fopen(filename, "r")
 	if fp == nil {
 		perror("[-] Error in reading file")
 		exit(1)
 	}
 
-	let suc: Bool = sendFile(fp, sockFd)
+	let suc = sendFile(fp, sockFd)
 	if suc {
 		printf("[+] File data send successfully\n")
 	} else {

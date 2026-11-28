@@ -52,14 +52,14 @@ public func task (self: *FSM) -> Unit {
 
 	// Есть запрос на смену состояния?
 	if self.next_state != self.state {
-		let state: ComplexState = self.state
-		let next_state: ComplexState = self.next_state
+		let state = self.state
+		let next_state = self.next_state
 		printf("[%s] #%s_%u -> #%s_%u\n", self.id, state.state.id, state.stage, next_state.state.id, next_state.stage)
 		self.state = self.next_state
 	}
 
 	// Usual routine
-	let handler: *StateServiceRoutine = self.state.state.handler
+	let handler = self.state.state.handler
 	self.next_state = handler(self.state, self.payload)
 }
 
@@ -84,7 +84,7 @@ public func cmdSwitchState (self: *FSM, state: *StateDesc) -> ComplexState {
 public func cmdSwitchStage (self: *FSM, stage: Word16) -> ComplexState {
 	self.timer = 0
 	self.timer_expired = false
-	var newState: ComplexState = self.state
+	var newState = self.state
 	newState.stage = StageId stage
 	return newState
 }
@@ -94,9 +94,9 @@ public func cmdNextStage (self: *FSM) -> ComplexState {
 	self.timer = 0
 	self.timer_expired = false
 	let state: ComplexState = self.state
-	let nextStageIndex: Nat16 = Nat16 (state.stage) + 1
+	let nextStageIndex = Nat16 (state.stage) + 1
 	//assert(nextStageIndex < state.state.nstages)
-	var newState: ComplexState = state
+	var newState = state
 	newState.stage = StageId nextStageIndex
 	return newState
 }
@@ -105,9 +105,9 @@ public func cmdNextStage (self: *FSM) -> ComplexState {
 public func cmdNextStageLimited (self: *FSM, t: Nat32) -> ComplexState {
 	self.timer = t
 	let state: ComplexState = self.state
-	let nextStageIndex: Nat16 = Nat16 (state.stage) + 1
+	let nextStageIndex = Nat16 (state.stage) + 1
 	//assert(nextStageIndex < state.state.nstages)
-	var newState: ComplexState = state
+	var newState = state
 	newState.stage = StageId nextStageIndex
 	return newState
 }

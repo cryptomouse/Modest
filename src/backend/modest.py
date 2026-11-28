@@ -853,10 +853,9 @@ def str_stmt_def(x, operator='const'):
 
 	ss.append("%s %s" % (operator, get_id_str(x)))
 
-	if not x.value.type.is_generic():
-		if not (x.init_value.is_cons() and x.init_value.method == 'explicit'):
-			ss.append(": ")
-			ss.append(str_type(x.value.type))
+	if x.written_type != None:
+		ss.append(": ")
+		ss.append(str_type(x.written_type))
 
 	if not (x.init_value.is_undefined() or x.init_value.is_default()):
 		ss.append(" = ")
