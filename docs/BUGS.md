@@ -81,21 +81,17 @@ because that forces it to evaluate `(x)` twice, codegen must never hand it an
 expression with side effects — run-time values go through
 `__fixedX_from_float64` instead.
 
-What is left:
-
-- `Fixed64` multiplication and division need a `__int128` intermediate, which
-  exists only on 64-bit targets; those four C helpers sit under
-  `#ifdef __SIZEOF_INT128__`, so a module that uses `Fixed64 *` or `/` on a
-  32-bit target fails to compile. The LLVM backend does not share the problem:
-  `i128` is a native IR type there.
-- The `modest` backend drops the annotation's argument: `@fraction(12)
-  Fixed32` comes back out as `@fraction Fixed32`. It only has to survive
-  codegen, so the tests pass there — but the emitted source silently loses
-  the binary point. Same class as the backend's other round-trip gaps.
+What is left: `Fixed64` multiplication and division need a `__int128`
+intermediate, which exists only on 64-bit targets. Those C helpers sit under
+`#ifdef __SIZEOF_INT128__` (`rt/c/fixed.h`), so a module that uses
+`Fixed64 *` or `/` on a 32-bit target fails to compile under C11. The LLVM
+backend does not share the problem: `i128` is a native IR type there.
 
 Coverage: `tests/lang/type/fixed/runtime.modest` (run-time) and
-`tests/lang/type/fixed/comptime.modest` (compile-time); both pass under c11 and
-llvm.
+`tests/lang/type/fixed/comptime.modest` (compile-time); both pass under c11,
+llvm and modest. `runtime.modest` also checks that the `modest` backend keeps
+the annotation's argument (`@fraction(12) Fixed32`, which once came back out
+as `@fraction Fixed32`).
 
 ## BUG#50: C backend emits an identifier that is a C keyword as it stands
 
