@@ -469,7 +469,6 @@ def create_builtin_module():
 
 
 # last fiels of record can be zero size array (!)
-# (only with -funsafe key)
 # pos - position no
 # offset - real offset (address inside container struct)
 def do_field(x, ctx, default_access_level=HLIR_ACCESS_LEVEL_PRIVATE):
@@ -2294,8 +2293,8 @@ def do_value_immediate_string(x, ctx):
 
 
 def do_value_unsafe(x, ctx):
-	#if not cmodule.hasAttribute('unsafe'):
-	#	error("for use 'unsafe' operator required -funsafe option", x['ti'])
+	if not cmodule.hasAttribute('unsafe'):
+		error("'unsafe' requires 'pragma unsafe' in this module", x['ti'])
 
 	global unsafe_mode
 	prev_unsafe_mode = unsafe_mode

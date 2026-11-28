@@ -17,6 +17,8 @@
 // and never reaches the code generator.
 // Guards BUG#85 (fixed 2026-11-08).
 
+pragma unsafe
+
 include "libc/ctypes64"
 include "libc/stdio"
 include "libc/stdlib"

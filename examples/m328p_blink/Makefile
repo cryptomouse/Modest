@@ -9,10 +9,10 @@ ALL_LFLAGS = -g -mmcu=$(MCU)
 BIN=bin/
 
 all:
-	modest -o out/llvm/main -funsafe -mbackend=llvm src/main.modest
-	modest -o out/llvm/avr -funsafe -mbackend=llvm src/avr/avr.modest
-	modest -o out/llvm/m328p -funsafe -mbackend=llvm src/avr/m328p.modest
-	modest -o out/llvm/delay -funsafe -mbackend=llvm src/avr/delay.modest
+	modest -o out/llvm/main -mbackend=llvm src/main.modest
+	modest -o out/llvm/avr -mbackend=llvm src/avr/avr.modest
+	modest -o out/llvm/m328p -mbackend=llvm src/avr/m328p.modest
+	modest -o out/llvm/delay -mbackend=llvm src/avr/delay.modest
 
 	llc -march=avr out/llvm/main.ll -o $(BIN)/S/main.s
 	llc -march=avr out/llvm/avr.ll -o $(BIN)/S/avr.s
@@ -24,10 +24,10 @@ all:
 
 
 C:
-	modest -o out/c/main -funsafe -mbackend=c11 src/main.modest
-	modest -o out/c/avr -funsafe -mbackend=c11 src/avr/avr.modest
-	modest -o out/c/delay -funsafe -mbackend=c11 src/avr/delay.modest
-	modest -o out/c/m328p -funsafe -mbackend=c11 src/avr/m328p.modest
+	modest -o out/c/main -mbackend=c11 src/main.modest
+	modest -o out/c/avr -mbackend=c11 src/avr/avr.modest
+	modest -o out/c/delay -mbackend=c11 src/avr/delay.modest
+	modest -o out/c/m328p -mbackend=c11 src/avr/m328p.modest
 	avr-gcc $(ALL_CFLAGS) -o $(BIN)/main.o out/c/main.c
 	avr-gcc $(ALL_CFLAGS) -o $(BIN)/avr.o out/c/avr.c
 	avr-gcc $(ALL_CFLAGS) -o $(BIN)/m328p.o out/c/m328p.c
@@ -37,10 +37,10 @@ C:
 
 
 Modest:
-	modest -o out/modest/main -funsafe -mbackend=modest src/main.modest
-	modest -o out/modest/avr -funsafe -mbackend=modest src/avr/avr.modest
-	modest -o out/modest/m328p -funsafe -mbackend=modest src/avr/m328p.modest
-	modest -o out/modest/delay -funsafe -mbackend=modest src/avr/delay.modest
+	modest -o out/modest/main -mbackend=modest src/main.modest
+	modest -o out/modest/avr -mbackend=modest src/avr/avr.modest
+	modest -o out/modest/m328p -mbackend=modest src/avr/m328p.modest
+	modest -o out/modest/delay -mbackend=modest src/avr/delay.modest
 
 
 PORT = /dev/tty.usbmodem11301

@@ -640,8 +640,7 @@ Unit value            // discard a value (suppress warnings)
 > **Safe** — written as plain construction: `Nat8 x`.
 > **Unsafe** — needs `pragma unsafe` in the module *and* the `unsafe(...)`
 > operator at the use site: `unsafe(Nat8 x)`. Permission lives in the source,
-> not on the command line — the `-funsafe` flag is currently ignored (see
-> [BUG#19](BUGS.md)).
+> not on the command line.
 > Width notation: `Y≤X` means source width is narrower or equal; `Y>X` means wider.
 
 | Target | Safe sources | Unsafe sources | Comment |

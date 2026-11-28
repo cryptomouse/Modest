@@ -13,13 +13,13 @@ test: Modest LLVM C
 
 
 Modest:
-	modest -o $(MODESTPREFIX)/main -mbackend=modest -funsafe -mint=64 $(INDIR)/main.modest
+	modest -o $(MODESTPREFIX)/main -mbackend=modest -mint=64 $(INDIR)/main.modest
 	modest -o $(MODESTPREFIX)/list -mbackend=modest -mint=64 $(INDIR)/list.modest
 
 
 LLVM:
   # 1. CM -> LLVM/IR
-	modest -o $(LLVMPREFIX)/main -mbackend=llvm -funsafe -mint=64 $(INDIR)/main.modest
+	modest -o $(LLVMPREFIX)/main -mbackend=llvm -mint=64 $(INDIR)/main.modest
 	modest -o $(LLVMPREFIX)/list -mbackend=llvm -mint=64 $(INDIR)/list.modest
 
 	# 2. LLVM/IR -> *.o
@@ -32,7 +32,7 @@ LLVM:
 
 
 C:
-	modest -o $(CPREFIX)/main -mbackend=c11 -funsafe -mint=64 $(INDIR)/main.modest
+	modest -o $(CPREFIX)/main -mbackend=c11 -mint=64 $(INDIR)/main.modest
 	modest -o $(CPREFIX)/list -mbackend=c11 -mint=64 $(INDIR)/list.modest
 	clang $(C_OPTIONS) $(CPREFIX)/main.c $(CPREFIX)/list.c
 

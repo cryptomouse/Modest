@@ -34,7 +34,7 @@ def main():
 	parser.add_argument('-i', '--include')
 	parser.add_argument('-o', '--output')
 	parser.add_argument('-L', '--lib')
-	parser.add_argument('-f', '--feature', action='append', help='[unsafe]')
+	parser.add_argument('-f', '--feature', action='append', help='[paranoid, nofp]')
 	parser.add_argument('-m', action='append', help='-m<var>=<value>')
 	parser.add_argument('-d', action='append', help='-d<constant_name>="<value_expression>"')
 	parser.add_argument('--config', help='--config=<./main.cfg>')
@@ -61,7 +61,7 @@ def main():
 	if settings['lib'] == None:
 		error.fatal("required path to library")
 
-	# parse features (ex. -funsafe)
+	# parse features (ex. -fparanoid)
 	if args.feature != None:
 		for feature in args.feature:
 			features.append(feature)

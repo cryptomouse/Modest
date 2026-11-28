@@ -14,31 +14,6 @@ reproduced it: its `EXPECTED-FAIL` marker becomes a `Guards BUG#N (fixed
 "Known-broken tests").  Who fixed it and when is git's to answer:
 `git log -S '## BUG#N:' -- docs/BUGS.md`.
 
-## BUG#19: `-funsafe` is never consulted; only `pragma unsafe` grants permission
-
-```bash
-modest -o out -mbackend=c11 -funsafe main.modest   # module has no pragma unsafe
-```
-
-```
-error: for use 'unsafe' operator required -funsafe option
-```
-
-- The diagnostic names the flag the user just passed. Permission is granted
-  solely by `pragma unsafe` in the module: `do_value_unsafe`
-  (`src/semantic.py:1783`) tests only `cmodule.hasAttribute('unsafe')`.
-- The `features` list that `-f<name>` fills in (`src/main.py:58`) is read in
-  exactly one place — `'paranoid' in features` (`src/error.py:142`, `:152`).
-  Nothing ever asks it about `unsafe`, so the flag is dead for this purpose.
-- The `-funsafe` in the example Makefiles (`examples/crc32`, `examples/sha256`,
-  `examples/xxh64`) is a no-op; those modules compile because of their pragma.
-- Open question, not just a wording fix: is the command line supposed to be a
-  second, independent way to opt in (then wire `features` into the check), or
-  is `pragma unsafe` the only intended door (then drop `-funsafe` and reword
-  the diagnostic to name the pragma)? Unsafe is expected to be reworked, so
-  settle this as part of that.
-- Docs updated to match the current behaviour: `docs/CHEATSHEET.md`
-  (construction rules), `docs/lang/value/cons.md`, `docs/USAGE.md`.
 
 ## BUG#23: Breaking the line-continuation rule gives a diagnostic that does not teach it
 

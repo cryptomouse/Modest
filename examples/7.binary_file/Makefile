@@ -9,7 +9,7 @@ LLVMPREFIX = $(OUTDIR)/llvm
 C_OPTIONS = -std=c11 -Wall -Wextra -pedantic -Wno-unused-variable -Wno-unused-parameter
 
 
-MODEST_OPTIONS = -funsafe -mint=64
+MODEST_OPTIONS = -mint=64
 
 test: Modest LLVM C
 

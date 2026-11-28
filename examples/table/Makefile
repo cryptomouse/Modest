@@ -13,19 +13,19 @@ test: Modest LLVM C
 
 
 Modest:
-	modest -o $(MODESTPREFIX)/main -funsafe -mbackend=modest $(INDIR)/main.modest
-	modest -o $(MODESTPREFIX)/table -funsafe -mbackend=modest $(INDIR)/table.modest
+	modest -o $(MODESTPREFIX)/main -mbackend=modest $(INDIR)/main.modest
+	modest -o $(MODESTPREFIX)/table -mbackend=modest $(INDIR)/table.modest
 
 
 LLVM:
-	modest -o $(LLVMPREFIX)/main -mbackend=llvm -funsafe $(INDIR)/main.modest
-	modest -o $(LLVMPREFIX)/table -mbackend=llvm -funsafe $(INDIR)/table.modest
+	modest -o $(LLVMPREFIX)/main -mbackend=llvm $(INDIR)/main.modest
+	modest -o $(LLVMPREFIX)/table -mbackend=llvm $(INDIR)/table.modest
 	clang $(LLVMPREFIX)/main.ll $(LLVMPREFIX)/table.ll
 
 
 C:
-	modest -o $(CPREFIX)/main -mbackend=c11 -funsafe $(INDIR)/main.modest
-	modest -o $(CPREFIX)/table -mbackend=c11 -funsafe $(INDIR)/table.modest
+	modest -o $(CPREFIX)/main -mbackend=c11 $(INDIR)/main.modest
+	modest -o $(CPREFIX)/table -mbackend=c11 $(INDIR)/table.modest
 	clang $(C_OPTIONS) $(CPREFIX)/main.c $(CPREFIX)/table.c
 
 

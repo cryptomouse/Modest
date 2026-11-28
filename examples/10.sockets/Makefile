@@ -20,15 +20,15 @@ Modest:
 
 
 LLVM:
-	modest -o $(LLVMPREFIX)/client -funsafe -mbackend=llvm $(INDIR)/client.modest
-	modest -o $(LLVMPREFIX)/server -funsafe -mbackend=llvm $(INDIR)/server.modest
+	modest -o $(LLVMPREFIX)/client -mbackend=llvm $(INDIR)/client.modest
+	modest -o $(LLVMPREFIX)/server -mbackend=llvm $(INDIR)/server.modest
 	clang -oclient $(LLVMPREFIX)/client.ll
 	clang -oserver $(LLVMPREFIX)/server.ll
 
 
 C:
-	modest -o $(CPREFIX)/client -funsafe -mbackend=c11 $(INDIR)/client.modest
-	modest -o $(CPREFIX)/server -funsafe -mbackend=c11 $(INDIR)/server.modest
+	modest -o $(CPREFIX)/client -mbackend=c11 $(INDIR)/client.modest
+	modest -o $(CPREFIX)/server -mbackend=c11 $(INDIR)/server.modest
 	clang $(C_OPTIONS) -oclient $(CPREFIX)/client.c
 	clang $(C_OPTIONS) -oserver $(CPREFIX)/server.c
 
