@@ -1904,20 +1904,8 @@ class Value(Entity):
 	def is_logic_and(self):
 		return self.is_bin() and self.op == HLIR_VALUE_OP_LOGIC_AND
 
-	def is_logic_xor(self):
-		return self.is_bin() and self.op == HLIR_VALUE_OP_LOGIC_XOR
-
 	def is_logic_not(self):
 		return isinstance(self, ValueNot) and self.value.type.is_bool()
-
-	def is_or(self):
-		return self.is_bin() and self.op == HLIR_VALUE_OP_OR
-
-	def is_and(self):
-		return self.is_bin() and self.op == HLIR_VALUE_OP_AND
-
-	def is_xor(self):
-		return self.is_bin() and self.op == HLIR_VALUE_OP_XOR
 
 	def is_not(self):
 		return isinstance(self, ValueNot) #and not self.value.type.is_bool()
