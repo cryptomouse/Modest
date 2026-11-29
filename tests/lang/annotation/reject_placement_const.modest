@@ -2,13 +2,15 @@
 // BACKENDS: c11, llvm
 // EXPECT-ERROR: @alignment is not allowed on a constant
 // EXPECT-ERROR: @section is not allowed on a constant
+// EXPECT-ERROR: @section is not allowed on a constant
 // EXPECT-ERROR: @alignment is not allowed on a constant
 // EXPECT-ERROR: @section is not allowed on a constant
-// EXPECT-ERROR-COUNT: 4
+// EXPECT-ERROR-COUNT: 5
 //
 // The address of a constant cannot be taken, so where it is placed would
 // change nothing the program can see; a global `const` and a local `let`
-// alike.
+// alike.  A repeated annotation gives one error, not a second
+// "annotation not defined" for the copy left behind.
 
 include "libc/ctypes64"
 
@@ -19,6 +21,9 @@ const k: Int32 = 4
 @section("__DATA,.m")
 const m: Int32 = 5
 
+@section("__DATA,.p") @section("__DATA,.q")
+const p: Int32 = 7
+
 
 func main () -> Int {
 	@alignment(16)
@@ -27,6 +32,6 @@ func main () -> Int {
 	@section("__DATA,.n")
 	let n: Int32 = 6
 
-	return table[0] + k + m + n
+	return table[0] + k + m + n + p
 }
 

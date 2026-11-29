@@ -767,11 +767,20 @@ def do_type_func(x, anno, func_id="_", *, ctx):
 	return TypeFunc(params, to, x['arghack'], ti=x['ti'])
 
 
-def annos_to_attributes(x, ast_annos, allowed):
+def ast_annos_to_attributes(x, ast_annos, allowed):
 	for anno in allowed:
 		a = pop_anno(ast_annos, anno)
 		if a:
 			x.addAttribute(anno, {})
+
+
+def ast_annos_not_allowed(ast_annos, not_allowed, for_what):
+	for kind in not_allowed:
+		# снимаем все, иначе дубль дойдет до общей проверки:
+		#   @section(".a") @section(".b")  ->  "annotation 'section' not defined"
+		annos = pop_annos(ast_annos, kind)
+		if annos != []:
+			error("@%s is not allowed on a %s" % (kind, for_what), annos[0]['ti'])
 
 
 def do_type(x, ctx):
@@ -845,7 +854,7 @@ def append_common_type_annos(t, ast_annos):
 			'restrict',
 			'volatile'
 		)
-		annos_to_attributes(t, ast_annos, allowed_annotations)
+		ast_annos_to_attributes(t, ast_annos, allowed_annotations)
 
 	if ast_annos != []:
 		for a in ast_annos:
@@ -2396,7 +2405,7 @@ def do_stmt_let(x, ast_annos):
 
 	df.value.storage_class = HLIR_VALUE_STORAGE_CLASS_LOCAL
 
-	annos_to_attributes(df.value, ast_annos, ('cbyvalue',))
+	ast_annos_to_attributes(df.value, ast_annos, ('cbyvalue',))
 
 	return df
 
@@ -2415,9 +2424,7 @@ def do_stmt_var(x, ast_annos):
 	# Секция - свойство символа в объектном файле, у локальной переменной
 	# его нет (clang: "'section' attribute only applies to functions,
 	# global variables...")
-	section_anno = pop_anno(ast_annos, 'section')
-	if section_anno != None:
-		error("@section is not allowed on a local variable", section_anno['ti'])
+	ast_annos_not_allowed(ast_annos, ('section',), 'local variable')
 
 	df = def_var_common(x, ast_annos=ast_annos)
 
@@ -2426,7 +2433,7 @@ def do_stmt_var(x, ast_annos):
 
 	df.value.storage_class = HLIR_VALUE_STORAGE_CLASS_LOCAL
 
-	annos_to_attributes(df, ast_annos, ('static',))
+	ast_annos_to_attributes(df, ast_annos, ('static',))
 
 	return df
 
@@ -2793,7 +2800,7 @@ def def_type1(x):
 
 	# deprecated - свойство имени, а не типа: держим его на определении,
 	# чтобы алиасы (type New = Old) его не наследовали
-	deprecated_annos_to_attribute(definition, x['annos'])
+	deprecated_ast_annos_to_attribute(definition, x['annos'])
 	t.id = definition.id
 	return definition
 
@@ -3025,6 +3032,7 @@ def check_public_interface(t, ti):
 
 	return None
 
+
 # common method for global & local consts
 def def_const_common(x, ast_annos):
 	global cmodule
@@ -3034,10 +3042,7 @@ def def_const_common(x, ast_annos):
 	ctx = None
 
 	# адрес константы не взять, так что ее размещение ничего не меняет
-	for kind in ('alignment', 'section'):
-		anno = pop_anno(ast_annos, kind)
-		if anno != None:
-			error("@%s is not allowed on a constant" % kind, anno['ti'])
+	ast_annos_not_allowed(ast_annos, ('alignment', 'section'), 'constant')
 
 	id = do_id(x['id'])
 	definition = StmtDefConst(id, const_value=None, init_value=None, ti=x['ti'])
@@ -3146,7 +3151,7 @@ def def_var_common(x, ast_annos):
 
 	cdef = prev_cdef
 
-	annos_to_attributes(definition, ast_annos, ('nonstatic',))
+	ast_annos_to_attributes(definition, ast_annos, ('nonstatic',))
 
 	#nonstatic_anno = pop_anno(ast_annos, 'nonstatic')
 	#if nonstatic_anno != None:
@@ -3176,8 +3181,8 @@ def def_const_global(x, ast_annos):
 		if iv.is_runtime():
 			error("expected immediate value", iv.ti)
 
-	annos_to_attributes(df.value, ast_annos, ('cbyvalue',))
-	deprecated_annos_to_attribute(df.value, ast_annos)
+	ast_annos_to_attributes(df.value, ast_annos, ('cbyvalue',))
+	deprecated_ast_annos_to_attribute(df.value, ast_annos)
 
 	return df
 
@@ -3195,7 +3200,7 @@ def def_var_global(x, ast_annos):
 
 	df.value.storage_class = HLIR_VALUE_STORAGE_CLASS_GLOBAL
 	df.value.is_initialized = True
-	deprecated_annos_to_attribute(df.value, ast_annos)
+	deprecated_ast_annos_to_attribute(df.value, ast_annos)
 	return df
 
 
@@ -3243,7 +3248,7 @@ def def_func1(x):
 	csymtab.value_add(x['id']['str'], v, is_public=is_public)
 	v.storage_class = HLIR_VALUE_STORAGE_CLASS_GLOBAL
 
-	deprecated_annos_to_attribute(v, x['annos'])
+	deprecated_ast_annos_to_attribute(v, x['annos'])
 
 	return definition
 
@@ -3291,7 +3296,7 @@ def def_func2(x, ast_annos):
 		# сворачивается на этапе компиляции (см. func_is_pure, ct_call)
 		'noinline', 'inlinehint', 'inline', 'nonstatic', 'runtime'
 	)
-	annos_to_attributes(df, ast_annos, allowed_annos)	
+	ast_annos_to_attributes(df, ast_annos, allowed_annos)	
 
 	def_set_placement(df, ast_annos)
 
@@ -3815,7 +3820,7 @@ def def_phase2(ast):
 				def_add_annotation_alias(df, alias_annos, x)
 
 			allowed_annos = ('c_no_print', 'used', 'unused')
-			annos_to_attributes(df, ast_annos, allowed_annos)
+			ast_annos_to_attributes(df, ast_annos, allowed_annos)
 
 			if ast_annos != []:
 				for a in ast_annos:
@@ -4138,7 +4143,7 @@ def value_lvalue_root(v):
 	return v
 
 
-def deprecated_annos_to_attribute(x, ast_annos):
+def deprecated_ast_annos_to_attribute(x, ast_annos):
 	# Значение атрибута - необязательное сообщение из @deprecated("...")
 	a = pop_anno(ast_annos, 'deprecated')
 	if a == None:
