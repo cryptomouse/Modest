@@ -2357,9 +2357,13 @@ def do_cstmt_const(x):
 	if not dynamic_init:
 		civ = do_cvalue_initializer(type, init_value, ctx=[])
 
+	# `const` — свойство объявления, а не типа значения: в тип его не кладем,
+	# иначе он утекает дальше (`var b = a` -> `const int32_t b`).
+	# Массив, заполняемый после объявления, печатаем без него
 	ct = do_ctype(type)
-	if type.is_array() and (dynamic_init or not init_value.is_immediate()):
-		ct.specifiers.remove('const')
+	if not (type.is_array() and (dynamic_init or not init_value.is_immediate())):
+		if 'const' not in ct.specifiers:
+			ct.specifiers = ['const'] + ct.specifiers
 	dv = CStmtDefVar(get_id_str(x), ct, initializer=civ, storage_class=None)
 
 	# print constant as 'variable'

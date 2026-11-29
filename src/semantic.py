@@ -2967,11 +2967,6 @@ def process_field_common(x, allow_cons_default=False, *, ctx):
 	if not Type.eq(var_type, init_value.type):
 		error("type mismatch %s & %s" % (var_type.to_str(), init_value.type.to_str()), x['ti'])
 
-	# убираем 'const' если есть
-	if var_type.hasAttribute('const'):
-		var_type = var_type.copy()
-		var_type.delAttribute('const')
-
 	return var_type, init_value, written_type
 
 
@@ -3069,10 +3064,6 @@ def def_const_common(x, ast_annos):
 		pi = check_public_interface(const_type, x['type']['ti'] if x['type'] != None else x['ti'])
 		if pi != None:
 			error_private_in_public("constant", id.str, pi)
-
-
-	const_type = const_type.copy()
-	const_type.addAttribute('const', {})
 
 	const_value = ValueConst(const_type, id, init_value=init_value, ti=id.ti)
 	const_value.is_initialized = True  #not init_value.is_undefined()
