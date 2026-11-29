@@ -30,7 +30,7 @@ def ast_value_bad(ti):
 	return {
 		'isa': 'ast_value',
 		'kind': 'bad',
-		'anno': [],
+		'annos': [],
 		'ti': ti
 	}
 
@@ -379,7 +379,7 @@ class Parser:
 
 			if f:
 				f[0].update({
-					'anno': annotations,
+					'annos': annotations,
 					'comments': comments,
 					'line_comment': line_comm,
 					'nl': nl_cnt,
@@ -388,7 +388,7 @@ class Parser:
 				if len(f) > 1:
 					for subf in f[1:]:
 						subf.update({
-							'anno': annotations,
+							'annos': annotations,
 							'line_comment': None,
 							'comments': [],
 							'nl': 1
@@ -586,7 +586,7 @@ class Parser:
 				'isa': 'ast_type',
 				'kind': 'named',
 				'id': {'isa': 'ast_id', 'kind': 'id', 'str': 'Unit', 'ti': ti},
-				'anno': [],
+				'annos': [],
 				'ti': ti,
 			}
 
@@ -683,7 +683,7 @@ class Parser:
 				'ti': TextInfo(start=start_ti, mid=dot_ti, end=right['ti'])
 			}
 
-		t['anno'] = annotations
+		t['annos'] = annotations
 		return t
 
 
@@ -705,7 +705,7 @@ class Parser:
 				'isa': 'ast_type',
 				'kind': 'variant',
 				'variants': variants,
-				'anno': [],
+				'annos': [],
 				'ti': TextInfo(start=variants[0]['ti'], mid=or_ti, end=variants[-1]['ti'])
 			}
 
@@ -719,7 +719,7 @@ class Parser:
 		return {
 			'isa': 'ast_value',
 			'kind': 'undefined',
-			'anno': [],
+			'annos': [],
 			'ti': ti
 		}
 
@@ -743,7 +743,7 @@ class Parser:
 					'kind': HLIR_VALUE_OP_LOGIC_OR,
 					'left': v,
 					'right': r,
-					'anno': [],
+					'annos': [],
 					'ti': ti
 				}
 			else:
@@ -765,7 +765,7 @@ class Parser:
 					'kind': HLIR_VALUE_OP_LOGIC_AND,
 					'left': v,
 					'right': r,
-					'anno': [],
+					'annos': [],
 					'ti': ti
 				}
 			else:
@@ -791,7 +791,7 @@ class Parser:
 					'kind': HLIR_VALUE_OP_EQ,
 					'left': v,
 					'right': r,
-					'anno': [],
+					'annos': [],
 					'ti': TextInfo(start=v['ti'].start, mid=ti_mid, end=r['ti'].end)
 				}
 			elif self.match("!="):
@@ -802,7 +802,7 @@ class Parser:
 					'kind': HLIR_VALUE_OP_NE,
 					'left': v,
 					'right': r,
-					'anno': [],
+					'annos': [],
 					'ti': TextInfo(start=v['ti'].start, mid=ti_mid, end=r['ti'].end)
 				}
 			elif self.match("<"):
@@ -813,7 +813,7 @@ class Parser:
 					'kind': HLIR_VALUE_OP_LT,
 					'left': v,
 					'right': r,
-					'anno': [],
+					'annos': [],
 					'ti': TextInfo(start=v['ti'].start, mid=ti_mid, end=r['ti'].end)
 				}
 			elif self.match(">"):
@@ -824,7 +824,7 @@ class Parser:
 					'kind': HLIR_VALUE_OP_GT,
 					'left': v,
 					'right': r,
-					'anno': [],
+					'annos': [],
 					'ti': TextInfo(start=v['ti'].start, mid=ti_mid, end=r['ti'].end)
 				}
 			elif self.match("<="):
@@ -835,7 +835,7 @@ class Parser:
 					'kind': HLIR_VALUE_OP_LE,
 					'left': v,
 					'right': r,
-					'anno': [],
+					'annos': [],
 					'ti': TextInfo(start=v['ti'].start, mid=ti_mid, end=r['ti'].end)
 				}
 			elif self.match(">="):
@@ -846,7 +846,7 @@ class Parser:
 					'kind': HLIR_VALUE_OP_GE,
 					'left': v,
 					'right': r,
-					'anno': [],
+					'annos': [],
 					'ti': TextInfo(start=v['ti'].start, mid=ti_mid, end=r['ti'].end)
 				}
 			else:
@@ -887,7 +887,7 @@ class Parser:
 					'kind': HLIR_VALUE_OP_ADD,
 					'left': v,
 					'right': r,
-					'anno': [],
+					'annos': [],
 					'ti': TextInfo(start=v['ti'].start, mid=ti_mid, end=r['ti'].end)
 				}
 			elif self.match("-"):
@@ -898,7 +898,7 @@ class Parser:
 					'kind': HLIR_VALUE_OP_SUB,
 					'left': v,
 					'right': r,
-					'anno': [],
+					'annos': [],
 					'ti': TextInfo(start=v['ti'].start, mid=ti_mid, end=r['ti'].end)
 				}
 			elif self.match("&"):
@@ -909,7 +909,7 @@ class Parser:
 					'kind': HLIR_VALUE_OP_BITWISE_AND,
 					'left': v,
 					'right': r,
-					'anno': [],
+					'annos': [],
 					'ti': TextInfo(start=v['ti'].start, mid=ti_mid, end=r['ti'].end)
 				}
 			elif self.match("|"):
@@ -920,7 +920,7 @@ class Parser:
 					'kind': HLIR_VALUE_OP_BITWISE_OR,
 					'left': v,
 					'right': r,
-					'anno': [],
+					'annos': [],
 					'ti': TextInfo(start=v['ti'].start, mid=ti_mid, end=r['ti'].end)
 				}
 			elif self.match("^"):
@@ -931,7 +931,7 @@ class Parser:
 					'kind': HLIR_VALUE_OP_BITWISE_XOR,
 					'left': v,
 					'right': r,
-					'anno': [],
+					'annos': [],
 					'ti': TextInfo(start=v['ti'].start, mid=ti_mid, end=r['ti'].end)
 				}
 			elif self.match("<<"):
@@ -942,7 +942,7 @@ class Parser:
 					'kind': HLIR_VALUE_OP_SHL,
 					'left': v,
 					'right': r,
-					'anno': [],
+					'annos': [],
 					'ti': TextInfo(start=v['ti'].start, mid=ti_mid, end=r['ti'].end)
 				}
 			elif self.match(">>"):
@@ -953,7 +953,7 @@ class Parser:
 					'kind': HLIR_VALUE_OP_SHR,
 					'left': v,
 					'right': r,
-					'anno': [],
+					'annos': [],
 					'ti': TextInfo(start=v['ti'].start, mid=ti_mid, end=r['ti'].end)
 				}
 			else:
@@ -973,7 +973,7 @@ class Parser:
 					'kind': HLIR_VALUE_OP_MUL,
 					'left': v,
 					'right': r,
-					'anno': [],
+					'annos': [],
 					'ti': TextInfo(start=v['ti'].start, mid=ti, end=r['ti'].end)
 				}
 			elif self.match("/"):
@@ -984,7 +984,7 @@ class Parser:
 					'kind': HLIR_VALUE_OP_DIV,
 					'left': v,
 					'right': r,
-					'anno': [],
+					'annos': [],
 					'ti': TextInfo(start=v['ti'].start, mid=ti, end=r['ti'].end)
 				}
 			elif self.match("%"):
@@ -995,7 +995,7 @@ class Parser:
 					'kind': HLIR_VALUE_OP_REM,
 					'left': v,
 					'right': r,
-					'anno': [],
+					'annos': [],
 					'ti': TextInfo(start=v['ti'].start, mid=ti, end=r['ti'].end)
 				}
 			else:
@@ -1046,7 +1046,7 @@ class Parser:
 				'kind': HLIR_VALUE_OP_CONS,
 				'value': v,
 				'type': t,
-				'anno': [],
+				'annos': [],
 				'ti': TextInfo(start=ti, mid=ti, end=v['ti'].end)
 			}
 
@@ -1063,7 +1063,7 @@ class Parser:
 				'isa': 'ast_value',
 				'kind': HLIR_VALUE_OP_DEREF,
 				'value': v,
-				'anno': [],
+				'annos': [],
 				'ti': TextInfo(start=start_ti, mid=start_ti, end=v['ti'].end)
 			}
 
@@ -1073,7 +1073,7 @@ class Parser:
 				'isa': 'ast_value',
 				'kind': HLIR_VALUE_OP_REF,
 				'value': v,
-				'anno': [],
+				'annos': [],
 				'ti': TextInfo(start=start_ti, mid=start_ti, end=v['ti'].end)
 			}
 
@@ -1083,7 +1083,7 @@ class Parser:
 				'isa': 'ast_value',
 				'kind': HLIR_VALUE_OP_LOGIC_NOT,
 				'value': v,
-				'anno': [],
+				'annos': [],
 				'ti': TextInfo(start=start_ti, mid=start_ti, end=v['ti'].end)
 			}
 
@@ -1093,7 +1093,7 @@ class Parser:
 				'isa': 'ast_value',
 				'kind': HLIR_VALUE_OP_BITWISE_NOT,
 				'value': v,
-				'anno': [],
+				'annos': [],
 				'ti': TextInfo(start=start_ti, mid=start_ti, end=v['ti'].end)
 			}
 
@@ -1103,7 +1103,7 @@ class Parser:
 				'isa': 'ast_value',
 				'kind': HLIR_VALUE_OP_POS,
 				'value': v,
-				'anno': [],
+				'annos': [],
 				'ti': TextInfo(start=start_ti, mid=start_ti, end=v['ti'].end)
 			}
 
@@ -1113,7 +1113,7 @@ class Parser:
 				'isa': 'ast_value',
 				'kind': HLIR_VALUE_OP_NEG,
 				'value': v,
-				'anno': [],
+				'annos': [],
 				'ti': TextInfo(start=start_ti, mid=start_ti, end=v['ti'].end)
 			}
 
@@ -1206,7 +1206,7 @@ class Parser:
 					'kind': HLIR_VALUE_OP_CALL,
 					'left': v,
 					'args': args,
-					'anno': [],
+					'annos': [],
 					'nl': 0,
 					'ti': TextInfo(start=v['ti'], mid=mid_ti, end=end_ti)
 				}
@@ -1218,7 +1218,7 @@ class Parser:
 					'kind': HLIR_VALUE_OP_ACCESS,
 					'left': v,
 					'right': field_id,
-					'anno': [],
+					'annos': [],
 					'ti': TextInfo(start=v['ti'], mid=mid_ti, end=field_id['ti'])
 				}
 
@@ -1251,7 +1251,7 @@ class Parser:
 						'left': v,
 						'index_from': i,
 						'index_to': j,
-						'anno': [],
+						'annos': [],
 						'ti': TextInfo(start=v['ti'], mid=mid_ti, end=end_ti)
 					}
 					continue
@@ -1261,7 +1261,7 @@ class Parser:
 					'kind': HLIR_VALUE_OP_INDEX,
 					'left': v,
 					'index': i,
-					'anno': [],
+					'annos': [],
 					'ti': TextInfo(start=v['ti'], mid=mid_ti, end=end_ti)
 				}
 			else:
@@ -1332,7 +1332,7 @@ class Parser:
 			'isa': 'ast_value',
 			'kind': 'array',
 			'items': items,
-			'anno': [],
+			'annos': [],
 			'ti': TextInfo(start=ti_start, mid=ti_start, end=ti_end)
 		}
 
@@ -1389,7 +1389,7 @@ class Parser:
 			'isa': 'ast_value',
 			'kind': 'record',
 			'items': items,
-			'anno': [],
+			'annos': [],
 			'ti': ti
 		}
 
@@ -1500,7 +1500,7 @@ class Parser:
 				'kind': 'string',
 				'len': str_len,  # in Characters (!)
 				'str': string,
-				'anno': [],
+				'annos': [],
 				'ti': ti
 			}
 
@@ -1517,7 +1517,7 @@ class Parser:
 				'isa': 'ast_value',
 				'kind': HLIR_VALUE_OP_SUBEXPR,
 				'value': v,
-				'anno': [],
+				'annos': [],
 				'ti': TextInfo(start=ti_start, mid=v['ti'].mid, end=ti_end)
 			}
 
@@ -1531,7 +1531,7 @@ class Parser:
 				'isa': 'ast_value',
 				'kind': HLIR_VALUE_OP_NEW,
 				'value': v,
-				'anno': [],
+				'annos': [],
 				'ti': TextInfo(start=ti_start, mid=mid_ti, end=end_ti)
 			}
 
@@ -1545,7 +1545,7 @@ class Parser:
 				'isa': 'ast_value',
 				'kind': HLIR_VALUE_OP_UNSAFE,
 				'value': v,
-				'anno': [],
+				'annos': [],
 				'ti': TextInfo(start=ti_start, mid=mid_ti, end=end_ti)
 			}
 
@@ -1559,7 +1559,7 @@ class Parser:
 					'isa': 'ast_value',
 					'kind': HLIR_VALUE_OP_SIZEOF_TYPE,
 					'type': t,
-					'anno': [],
+					'annos': [],
 				}
 			else:
 				v = self.expr_value()
@@ -1567,7 +1567,7 @@ class Parser:
 					'isa': 'ast_value',
 					'kind': HLIR_VALUE_OP_SIZEOF_VALUE,
 					'value': v,
-					'anno': [],
+					'annos': [],
 				}
 			end_ti = self.tokenInfo()
 			self.need(")")
@@ -1584,7 +1584,7 @@ class Parser:
 					'isa': 'ast_value',
 					'kind': HLIR_VALUE_OP_ALIGNOF_TYPE,
 					'type': t,
-					'anno': [],
+					'annos': [],
 				}
 			else:
 				v = self.expr_value()
@@ -1592,7 +1592,7 @@ class Parser:
 					'isa': 'ast_value',
 					'kind': HLIR_VALUE_OP_ALIGNOF_VALUE,
 					'value': v,
-					'anno': [],
+					'annos': [],
 				}
 			end_ti = self.tokenInfo()
 			self.need(")")
@@ -1612,7 +1612,7 @@ class Parser:
 				'kind': HLIR_VALUE_OP_OFFSETOF,
 				'type': t,
 				'field': f,
-				'anno': [],
+				'annos': [],
 				'ti': TextInfo(start=ti_start, mid=mid_ti, end=end_ti)
 			}
 
@@ -1627,7 +1627,7 @@ class Parser:
 					'isa': 'ast_value',
 					'kind': HLIR_VALUE_OP_LENGTHOF_TYPE,
 					'type': t,
-					'anno': [],
+					'annos': [],
 					'ti': TextInfo(start=ti_start, mid=mid_ti, end=end_ti)
 				}
 			else:
@@ -1638,7 +1638,7 @@ class Parser:
 					'isa': 'ast_value',
 					'kind': HLIR_VALUE_OP_LENGTHOF_VALUE,
 					'value': v,
-					'anno': [],
+					'annos': [],
 					'ti': TextInfo(start=ti_start, mid=mid_ti, end=end_ti)
 				}
 
@@ -1654,7 +1654,7 @@ class Parser:
 				'isa': 'ast_value',
 				'kind': HLIR_VALUE_OP_VA_START,
 				'values': [v0, v1],
-				'anno': [],
+				'annos': [],
 				'ti': TextInfo(start=ti_start, mid=mid_ti, end=end_ti)
 			}
 
@@ -1670,7 +1670,7 @@ class Parser:
 				'isa': 'ast_value',
 				'kind': HLIR_VALUE_OP_VA_COPY,
 				'values': [v0, v1],
-				'anno': [],
+				'annos': [],
 				'ti': TextInfo(start=ti_start, mid=mid_ti, end=end_ti)
 			}
 
@@ -1684,7 +1684,7 @@ class Parser:
 				'isa': 'ast_value',
 				'kind': HLIR_VALUE_OP_VA_END,
 				'value': v,
-				'anno': [],
+				'annos': [],
 				'ti': TextInfo(start=ti_start, mid=mid_ti, end=end_ti)
 			}
 
@@ -1701,7 +1701,7 @@ class Parser:
 				'kind': HLIR_VALUE_OP_VA_ARG,
 				'va_list': v,
 				'type': t,
-				'anno': [],
+				'annos': [],
 				'ti': TextInfo(start=ti_start, mid=mid_ti, end=end_ti)
 			}
 
@@ -1715,7 +1715,7 @@ class Parser:
 					'isa': 'ast_value',
 					'kind': HLIR_VALUE_OP_DEFINED_TYPE,
 					'type': t,
-					'anno': [],
+					'annos': [],
 				}
 			else:
 				v = self.expr_value()
@@ -1723,7 +1723,7 @@ class Parser:
 					'isa': 'ast_value',
 					'kind': HLIR_VALUE_OP_DEFINED_VALUE,
 					'value': v,
-					'anno': [],
+					'annos': [],
 				}
 			end_ti = self.tokenInfo()
 			self.need(")")
@@ -1736,7 +1736,7 @@ class Parser:
 				'isa': 'ast_value',
 				'kind': 'id',
 				'str': id['str'],
-				'anno': [],
+				'annos': [],
 				'ti': ti_start
 			}
 
@@ -1746,7 +1746,7 @@ class Parser:
 				'isa': 'ast_value',
 				'kind': 'number',
 				'str': numstr,
-				'anno': [],
+				'annos': [],
 				'ti': ti_start
 			}
 
@@ -1840,7 +1840,7 @@ class Parser:
 			'cond': c,
 			'then': t,
 			'else': e,
-			'anno': [],
+			'annos': [],
 			'ti': TextInfo(start=ti_start, mid=ti_start, end=ti_start),
 			'nl': 0
 		}
@@ -1856,7 +1856,7 @@ class Parser:
 			'kind': 'while',
 			'cond': cond,
 			'stmt': stmt,
-			'anno': [],
+			'annos': [],
 			'ti': TextInfo(start=ti_start, mid=ti_start, end=ti_start),
 			'nl': 0
 		}
@@ -1876,7 +1876,7 @@ class Parser:
 			'isa': 'ast_stmt',
 			'kind': 'return',
 			'value': v,
-			'anno': [],
+			'annos': [],
 			'ti': TextInfo(start=ti_start, mid=ti_start, end=ti_end),
 		}
 
@@ -1887,7 +1887,7 @@ class Parser:
 		return {
 			'isa': 'ast_stmt',
 			'kind': 'again',
-			'anno': [],
+			'annos': [],
 			'ti': TextInfo(start=ti, mid=ti, end=ti),
 		}
 
@@ -1898,7 +1898,7 @@ class Parser:
 		return {
 			'isa': 'ast_stmt',
 			'kind': 'break',
-			'anno': [],
+			'annos': [],
 			'ti': TextInfo(start=ti, mid=ti, end=ti),
 		}
 
@@ -1910,7 +1910,7 @@ class Parser:
 			'isa': 'ast_stmt',
 			'kind': 'asm',
 			'args': v['args'],
-			'anno': [],
+			'annos': [],
 			'ti': TextInfo(start=ti_start, mid=ti_start, end=v['ti'].end),
 		}
 
@@ -1929,7 +1929,7 @@ class Parser:
 				'kind': 'assign',
 				'left': v,
 				'right': r,
-				'anno': [],
+				'annos': [],
 				'ti': assign_ti
 			}
 
@@ -1943,7 +1943,7 @@ class Parser:
 					'op': op,
 					'left': v,
 					'right': r,
-					'anno': [],
+					'annos': [],
 					'ti': assign_ti
 				}
 
@@ -1951,7 +1951,7 @@ class Parser:
 			'isa': 'ast_stmt',
 			'kind': 'value',
 			'value': v,
-			'anno': [],
+			'annos': [],
 			'ti': v['ti'],
 		}
 
@@ -2003,7 +2003,7 @@ class Parser:
 			if comments != [] and spaceline_cnt == 1:
 				comment = comments.pop()
 			for c in comments:
-				c['anno'] = []
+				c['annos'] = []
 				stmts.append(c)
 
 			# nothing past the end of the file can close the block: a statement
@@ -2046,12 +2046,12 @@ class Parser:
 				if isinstance(s, list):
 					s[0]['nl'] = spaceline_cnt
 					s[0]['comment'] = comment
-					s[0]['anno'] = ca[1]
+					s[0]['annos'] = ca[1]
 					stmts.extend(s)
 				else:
 					s['nl'] = spaceline_cnt
 					s['comment'] = comment
-					s['anno'] = ca[1]
+					s['annos'] = ca[1]
 					stmts.append(s)
 
 			spaceline_cnt = 0
@@ -2061,7 +2061,7 @@ class Parser:
 			'kind': 'block',
 			'stmts': stmts,
 			'end_comments': end_comments,
-			'anno': [],
+			'annos': [],
 			'nl': 0,
 			'ti': ti
 		}
@@ -2156,7 +2156,7 @@ class Parser:
 			'is_include': False,
 			'as': _as,
 			'args': [],
-			'anno': [],
+			'annos': [],
 			'ti': TextInfo(start=ti_start, mid=ti_start, end=ti_end)
 		}
 
@@ -2257,7 +2257,7 @@ class Parser:
 				'type': t,
 				'init_value': init_value,
 				'access_modifier': 'undefined',
-				'anno': [],
+				'annos': [],
 				'nl': 1,
 				'ti': TextInfo(start=ti_start, mid=ti_mid, end=ti_end)
 			}
@@ -2537,13 +2537,13 @@ class Parser:
 					x['comment'] = self.comment
 					x['nl'] = spaceline_cnt
 					x['access_modifier'] = access_modifier
-					x['anno'] = annotations
+					x['annos'] = annotations
 					output.append(x)
 				else:
 					for xx in x:
 						xx['nl'] = 1
 						xx['access_modifier'] = access_modifier
-						xx['anno'] = annotations
+						xx['annos'] = annotations
 					x[0]['nl'] = spaceline_cnt
 					x[0]['comment'] = self.comment
 					output.extend(x)

@@ -41,7 +41,7 @@ def is_local_entity(x):
 
 # Аннотация есть в ast объекте
 def getAnno(x, aname):
-	for a in x['anno']:
+	for a in x['annos']:
 		if a['kind'] == aname:
 			return a
 	return None
@@ -489,9 +489,9 @@ def do_field(x, ctx, default_access_level=HLIR_ACCESS_LEVEL_PRIVATE):
 		access_level = default_access_level
 	f = Field(id, field_type, init_value=init_value, access_level = access_level, ti=x['ti'])
 	# @alias у поля - имя поля в выводе, по тем же правилам, что у определений
-	annos = x['anno'].copy()
-	def_set_output_names(f, pop_annos(annos, 'alias'))
-	f.add_atts(annos)
+	ast_annos = x['annos'].copy()
+	def_set_output_names(f, pop_annos(ast_annos, 'alias'))
+	f.add_atts(ast_annos)
 	f.nl = x['nl']
 	return f
 
@@ -767,42 +767,30 @@ def do_type_func(x, anno, func_id="_", *, ctx):
 	return TypeFunc(params, to, x['arghack'], ti=x['ti'])
 
 
-def anno_to_attribute(x, annos, anno):
-	a = pop_anno(annos, anno)
-	if a:
-		# v = None
-		# if len(a['args']) > 0:
-
-		# 	print(a['args'][0])
-		# 	v = None
-		# 	if len(a['args']) == 1:
-		# 		v = do_value(a['args'][0]['value'])
-		# 	else:
-		# 		v = {}
-		# 		for arg in a['args']:
-		# 			v[arg['id']['str']] = do_value(arg['value'])
-		# print(v)
-		# x.addAttribute(anno, v)
-		x.addAttribute(anno, {})
+def annos_to_attribute(x, ast_annos, allowed):
+	for anno in allowed:
+		a = pop_anno(ast_annos, anno)
+		if a:
+			x.addAttribute(anno, {})
 
 
 def do_type(x, ctx):
 	t = None
 
-	annos = copy.copy(x['anno'])
+	ast_annos = copy.copy(x['annos'])
 
 	k = x['kind']
-	if k == 'named': t = do_type_named(x, annos, ctx=ctx)
-	elif k == 'func': t = do_type_func(x, annos, ctx=ctx)
-	elif k == 'pointer': t = do_type_pointer(x, annos, ctx=ctx)
-	elif k == 'array': t = do_type_array(x, annos, ctx=ctx)
-	elif k == 'record': t = do_type_record(x, annos, ctx=ctx)
-	elif k == 'variant': t = do_type_variant(x, annos, ctx=ctx)
+	if k == 'named': t = do_type_named(x, ast_annos, ctx=ctx)
+	elif k == 'func': t = do_type_func(x, ast_annos, ctx=ctx)
+	elif k == 'pointer': t = do_type_pointer(x, ast_annos, ctx=ctx)
+	elif k == 'array': t = do_type_array(x, ast_annos, ctx=ctx)
+	elif k == 'record': t = do_type_record(x, ast_annos, ctx=ctx)
+	elif k == 'variant': t = do_type_variant(x, ast_annos, ctx=ctx)
 	else: t = TypeBad(x['ti'])
 
-	t = append_common_type_annos(t, annos)
+	t = append_common_type_annos(t, ast_annos)
 
-	t.ast_annotations = x['anno']  # FIXME: портим глобальный обьект типа локальными аннотациями
+	t.ast_annotations = x['annos']  # FIXME: портим глобальный обьект типа локальными аннотациями
 
 	if k == 'record' and not t.is_unit():
 		# кароч прикол такой:
@@ -829,36 +817,38 @@ def anon_c_tag(kind):
 	return '%s_anonymous_%s_%d' % (global_prefix, kind, n)
 
 
-def append_common_type_annos(t, annos):
-	if annos != []:
+def append_common_type_annos(t, ast_annos):
+	if ast_annos != []:
 		# аннотированный тип - новый тип, а не имя исходного: копия не
 		# должна отвечать за чужое определение (is_local_entity, getModule)
 		t = t.copy()
 		t.definition = None
 
-		layout_anno = pop_anno(annos, 'layout')
+		layout_anno = pop_anno(ast_annos, 'layout')
 		if layout_anno != None:
 			layout = layout_anno['args'][0]['value']['str']
 			t = change_type_layout(t, layout, ti=layout_anno['ti'])
 
-		branded_anno = pop_anno(annos, 'branded')
+		branded_anno = pop_anno(ast_annos, 'branded')
 		if branded_anno:
 			t.brand = get_brand()
 
-		fraction_anno = pop_anno(annos, 'fraction')
+		fraction_anno = pop_anno(ast_annos, 'fraction')
 		if fraction_anno:
 			t.fraction = int(fraction_anno['args'][0]['value']['str'])
-		
-		anno_to_attribute(t, annos, 'alignment')
 
-		anno_to_attribute(t, annos, 'unused')
-		anno_to_attribute(t, annos, 'public')
-		anno_to_attribute(t, annos, 'register')
-		anno_to_attribute(t, annos, 'restrict')
-		anno_to_attribute(t, annos, 'volatile')
+		allowed_annotations = (
+			'alignment',
+			'unused',
+			'public',
+			'register',
+			'restrict',
+			'volatile'
+		)
+		annos_to_attribute(t, ast_annos, allowed_annotations)
 
-	if annos != []:
-		for a in annos:
+	if ast_annos != []:
+		for a in ast_annos:
 			error("annotation '%s' not defined\n" % a['kind'], a['ti'])
 
 	return t
@@ -2383,7 +2373,7 @@ def do_value(x, ctx):
 
 	assert(v != None)
 	v.ti = x['ti']
-	return v.add_atts(x['anno'])
+	return v.add_atts(x['annos'])
 
 
 #
@@ -2391,12 +2381,12 @@ def do_value(x, ctx):
 #
 
 
-def do_stmt_let(x, annos):
+def do_stmt_let(x, ast_annos):
 	global cfunc
 	if id_already_used(x['id']['str'], shallow=True):
 		error("redefinition of '%s'" % x['id']['str'], x['id']['ti'])
 
-	df = def_const_common(x, annos)
+	df = def_const_common(x, ast_annos)
 
 	if df.is_stmt_bad():
 		return df
@@ -2406,16 +2396,16 @@ def do_stmt_let(x, annos):
 
 	df.value.storage_class = HLIR_VALUE_STORAGE_CLASS_LOCAL
 
-	anno_to_attribute(df.value, annos, 'cbyvalue')
+	annos_to_attribute(df.value, ast_annos, ('cbyvalue',))
 
 	return df
 
 
-def do_stmt_const(x, annos):
-	return do_stmt_let(x, annos=annos)
+def do_stmt_const(x, ast_annos):
+	return do_stmt_let(x, ast_annos=ast_annos)
 
 
-def do_stmt_var(x, annos):
+def do_stmt_var(x, ast_annos):
 	#info("do_stmt_var", x['ti'])
 	global cfunc
 
@@ -2425,24 +2415,18 @@ def do_stmt_var(x, annos):
 	# Секция - свойство символа в объектном файле, у локальной переменной
 	# его нет (clang: "'section' attribute only applies to functions,
 	# global variables...")
-	section_anno = pop_anno(annos, 'section')
+	section_anno = pop_anno(ast_annos, 'section')
 	if section_anno != None:
 		error("@section is not allowed on a local variable", section_anno['ti'])
 
-	df = def_var_common(x, annos=annos)
+	df = def_var_common(x, ast_annos=ast_annos)
 
 	if df.is_stmt_bad():
 		return df
 
 	df.value.storage_class = HLIR_VALUE_STORAGE_CLASS_LOCAL
 
-	anno_to_attribute(df, annos, 'static')
-
-	#for a in x['anno']:
-	#	if a['kind'] == 'static':
-	#		df.addAttribute('static')
-	#	elif a['kind'] == 'extern':
-	#		error("extern is allowed only for global definitions", a['ti'])
+	annos_to_attribute(df, ast_annos, ('static',))
 
 	return df
 
@@ -2529,7 +2513,7 @@ def do_stmt_func(x):
 	global csymtab
 	symtab_before = csymtab
 	csymtab = cmodule.symtab
-	df = def_func2(x, annos=[])
+	df = def_func2(x, ast_annos=[])
 	csymtab = symtab_before
 	cfunc.funcs.append(df)
 	return df
@@ -2722,14 +2706,14 @@ def do_stmt_asm(x):
 def do_stmt(x):
 	s = None
 
-	annos = x['anno'].copy()
+	ast_annos = x['annos'].copy()
 
 	k = x['kind']
 	if k == 'value': s = do_stmt_value(x)
 	elif k == 'assign': s = do_stmt_assign(x)
 	elif k == 'assign_op': s = do_stmt_assign_op(x)
-	elif k == 'let': s = do_stmt_let(x, annos=annos)
-	elif k == 'var': s = do_stmt_var(x, annos=annos)
+	elif k == 'let': s = do_stmt_let(x, ast_annos=ast_annos)
+	elif k == 'var': s = do_stmt_var(x, ast_annos=ast_annos)
 	elif k == 'block': s = do_stmt_block(x)
 	elif k == 'if': s = do_stmt_if(x)
 	elif k == 'while': s = do_stmt_while(x)
@@ -2740,26 +2724,26 @@ def do_stmt(x):
 	elif k == 'break': s = do_stmt_break(x)
 	elif k == 'type': s = do_stmt_type(x)
 	elif k == 'func': s = do_stmt_func(x)
-	elif k == 'const': s = do_stmt_const(x, annos=annos)
+	elif k == 'const': s = do_stmt_const(x, ast_annos=ast_annos)
 	elif k == 'asm': s = do_stmt_asm(x)
 	# a kind the parser makes and nobody handles here would otherwise
 	# vanish from the program without a word
 	else: assert False, "unhandled statement kind '%s'" % k
 
-	if annos != []:
-		for a in annos:
+	if ast_annos != []:
+		for a in ast_annos:
 			error("annotation '%s' not defined\n" % a['kind'], a['ti'])
 
 	assert(s != None)
 	s.nl = x['nl']
 	if isinstance(s, StmtDef):
-		s.annotations = x['anno']
+		s.annotations = x['annos']
 
 	if 'comment' in x and x['comment'] != None:
 		s.comment = do_stmt_comment(x['comment'])
 
 
-	#for a in x['anno']:
+	#for a in x['annos']:
 	#	if x['kind'] == 'static':
 
 	return s
@@ -2809,7 +2793,7 @@ def def_type1(x):
 
 	# deprecated - свойство имени, а не типа: держим его на определении,
 	# чтобы алиасы (type New = Old) его не наследовали
-	deprecated_anno_to_attribute(definition, x['anno'])
+	deprecated_annos_to_attribute(definition, x['annos'])
 	t.id = definition.id
 	return definition
 
@@ -2909,7 +2893,7 @@ def def_type_common(x, nt):
 
 
 
-def def_type_global(x, annos):
+def def_type_global(x, ast_annos):
 	# глобальный тип уже был задекларирован при первом проходе,
 	# теперь доопределяем его
 	nt = csymtab.type_get(x['id']['str'])
@@ -2917,7 +2901,7 @@ def def_type_global(x, annos):
 		error("type redefinition", x['ti'])
 		return StmtBad(x['ti'])
 	if x['is_decl']:
-		return def_type_extern(x, nt, annos)
+		return def_type_extern(x, nt, ast_annos)
 	df = def_type_common(x, nt)
 	return df
 
@@ -2929,13 +2913,13 @@ def error_extern_type_value(t, ti):
 
 # `@extern type T` - тип определен снаружи: известно только имя.
 # Сам @extern (выходное имя) разбирает def_add_annotation_extern
-def def_type_extern(x, nt, annos):
-	if not any(a['kind'] == 'extern' for a in annos):
+def def_type_extern(x, nt, ast_annos):
+	if not any(a['kind'] == 'extern' for a in ast_annos):
 		error("type declaration without @extern, expected '='", x['ti'])
 		return StmtBad(x['ti'])
 
 	# имя уходит в C как есть: только typedef, не `struct tag`
-	for a in annos:
+	for a in ast_annos:
 		if a['kind'] != 'extern' or a['args'] == []:
 			continue
 		v = a['args'][0]['value']
@@ -3047,7 +3031,7 @@ def check_public_interface(t, ti):
 	return None
 
 # common method for global & local consts
-def def_const_common(x, annos):
+def def_const_common(x, ast_annos):
 	global cmodule
 	global cdef
 	global csymtab
@@ -3056,7 +3040,7 @@ def def_const_common(x, annos):
 
 	# адрес константы не взять, так что ее размещение ничего не меняет
 	for kind in ('alignment', 'section'):
-		anno = pop_anno(annos, kind)
+		anno = pop_anno(ast_annos, kind)
 		if anno != None:
 			error("@%s is not allowed on a constant" % kind, anno['ti'])
 
@@ -3108,7 +3092,7 @@ def def_const_common(x, annos):
 	return definition
 
 
-def def_var_common(x, annos):
+def def_var_common(x, ast_annos):
 	global csymtab, cdef
 
 	id = do_id(x['id'])
@@ -3143,7 +3127,7 @@ def def_var_common(x, annos):
 	# аннотации навешиваются уже после def_var_common, поэтому смотрим в AST;
 	# extern бывает только у глобала, у него размер массива приходит извне
 	# mass
-	is_extern = any(a['kind'] == 'extern' for a in x['anno'])
+	is_extern = any(a['kind'] == 'extern' for a in x['annos'])
 	if is_extern:
 		if not init_value.is_undefined():
 			error("initializer in extern variable definition", init_value.ti)
@@ -3168,13 +3152,13 @@ def def_var_common(x, annos):
 	# var prev_cdef == None):
 	#   const align = 16
 	#   @alignment(align) var buf: [64]Word8
-	def_set_placement(definition, annos)
+	def_set_placement(definition, ast_annos)
 
 	cdef = prev_cdef
 
-	anno_to_attribute(definition, annos, 'nonstatic')
+	annos_to_attribute(definition, ast_annos, ('nonstatic',))
 
-	#nonstatic_anno = pop_anno(annos, 'nonstatic')
+	#nonstatic_anno = pop_anno(ast_annos, 'nonstatic')
 	#if nonstatic_anno != None:
 	#	definition.addAttribute('nonstatic')
 
@@ -3185,13 +3169,13 @@ def def_var_common(x, annos):
 # TODO: centity -> instead cmodule/cfunc;
 # rm Value#module -> tree instead
 
-def def_const_global(x, annos):
+def def_const_global(x, ast_annos):
 	global cmodule
 
 	if id_already_used(x['id']['str']):
 		error("redefinition of '%s'" % x['id']['str'], x['id']['ti'])
 
-	df = def_const_common(x, annos)
+	df = def_const_common(x, ast_annos)
 	if df.is_stmt_bad():
 		return df
 
@@ -3202,26 +3186,26 @@ def def_const_global(x, annos):
 		if iv.is_runtime():
 			error("expected immediate value", iv.ti)
 
-	anno_to_attribute(df.value, annos, 'cbyvalue')
-	deprecated_anno_to_attribute(df.value, annos)
+	annos_to_attribute(df.value, ast_annos, ('cbyvalue',))
+	deprecated_annos_to_attribute(df.value, ast_annos)
 
 	return df
 
 
 
-def def_var_global(x, annos):
+def def_var_global(x, ast_annos):
 	global cmodule
 
 	if id_already_used(x['id']['str']):
 		error("redefinition of '%s'" % x['id']['str'], x['id']['ti'])
 
-	df = def_var_common(x, annos)
+	df = def_var_common(x, ast_annos)
 	if df.is_stmt_bad():
 		return df
 
 	df.value.storage_class = HLIR_VALUE_STORAGE_CLASS_GLOBAL
 	df.value.is_initialized = True
-	deprecated_anno_to_attribute(df.value, annos)
+	deprecated_annos_to_attribute(df.value, ast_annos)
 	return df
 
 
@@ -3269,12 +3253,12 @@ def def_func1(x):
 	csymtab.value_add(x['id']['str'], v, is_public=is_public)
 	v.storage_class = HLIR_VALUE_STORAGE_CLASS_GLOBAL
 
-	deprecated_anno_to_attribute(v, x['anno'])
+	deprecated_annos_to_attribute(v, x['annos'])
 
 	return definition
 
 
-def def_func2(x, annos):
+def def_func2(x, ast_annos):
 	global cmodule, cdef, cfunc, csymtab, loop_depth
 
 	if is_local_context():
@@ -3312,16 +3296,14 @@ def def_func2(x, annos):
 		if pi != None:
 			error_private_in_public("func", df.id.str, pi)
 
-	anno_to_attribute(df, annos, 'noinline')
-	anno_to_attribute(df, annos, 'inlinehint')
-	anno_to_attribute(df, annos, 'inline')
-	anno_to_attribute(df, annos, 'nonstatic')
-	# @runtime: функция не считается чистой, и ее вызов никогда не
-	# сворачивается на этапе компиляции (см. func_is_pure, ct_call)
-	anno_to_attribute(df, annos, 'runtime')
-	
-	
-	def_set_placement(df, annos)
+	allowed_annos = (
+		# @runtime: функция не считается чистой, и ее вызов никогда не
+		# сворачивается на этапе компиляции (см. func_is_pure, ct_call)
+		'noinline', 'inlinehint', 'inline', 'nonstatic', 'runtime'
+	)
+	annos_to_attribute(df, ast_annos, allowed_annos)	
+
+	def_set_placement(df, ast_annos)
 
 
 	if fn.type.is_bad():
@@ -3505,7 +3487,7 @@ def do_import(x):
 
 		if m.hasAttribute('c_no_print'):
 			for xx in m.defs:
-				xx['anno'].append('c_no_print')
+				xx['annos'].append('c_no_print')
 
 	# recursive import protection
 	import_stack.remove(kk)
@@ -3530,7 +3512,7 @@ def do_import(x):
 
 	cmodule.imports[_as] = y
 
-	annotations = x['anno']
+	annotations = x['annos']
 	for annotation in annotations:
 		if annotation['kind'] == 'cinclude':
 			a0 = annotation['args'][0] # get KV first arg
@@ -3813,28 +3795,28 @@ def def_phase2(ast):
 		if not x['isa'] in ['ast_comment', 'ast_directive', 'ast_import', 'ast_include']:
 			log("define %s %s" % (x['kind'], x['id']['str']))
 		
-		annos = []
-		if 'anno' in x and x['anno'] != None:
-			annos = x['anno'].copy()
+		ast_annos = []
+		if 'annos' in x and x['annos'] != None:
+			ast_annos = x['annos'].copy()
 
 		if isa == 'ast_definition':
 			df = None
-			if kind == 'type': df = def_type_global(x, annos)
-			elif kind == 'const': df = def_const_global(x, annos)
-			elif kind == 'func': df = def_func2(x, annos)
-			elif kind == 'var': df = def_var_global(x, annos)
+			if kind == 'type': df = def_type_global(x, ast_annos)
+			elif kind == 'const': df = def_const_global(x, ast_annos)
+			elif kind == 'func': df = def_func2(x, ast_annos)
+			elif kind == 'var': df = def_var_global(x, ast_annos)
 
 			#print(kind, x['id']['str'], "->", df.__class__.__name__)
 			assert(df != None)
 			if df.is_stmt_bad():
 				continue
 
-			df.annotations = x.get('anno') or []
+			df.annotations = x.get('annos') or []
 
 			# handle common annotations for all definitions
 
-			extern_annos = pop_annos(annos, 'extern')
-			alias_annos = pop_annos(annos, 'alias')
+			extern_annos = pop_annos(ast_annos, 'extern')
+			alias_annos = pop_annos(ast_annos, 'alias')
 			if extern_annos != [] and alias_annos != []:
 				error("@extern and @alias cannot be used together", alias_annos[0]['ti'])
 			elif extern_annos != []:
@@ -3842,19 +3824,11 @@ def def_phase2(ast):
 			elif alias_annos != []:
 				def_add_annotation_alias(df, alias_annos, x)
 
-			anno_to_attribute(df, annos, 'c_no_print')
-			anno_to_attribute(df, annos, 'used')
-			anno_to_attribute(df, annos, 'unused')
-			# used_anno = pop_anno(annos, 'used')
-			# if used_anno != None:
-			# 	df.addAttribute('used')
+			allowed_annos = ('c_no_print', 'used', 'unused')
+			annos_to_attribute(df, ast_annos, allowed_annos)
 
-			# unused_anno = pop_anno(annos, 'unused')
-			# if unused_anno != None:
-			# 	df.addAttribute('unused')
-
-			if annos != []:
-				for a in annos:
+			if ast_annos != []:
+				for a in ast_annos:
 					error("annotation '%s' not defined\n" % a['kind'], a['ti'])
 
 
@@ -3955,10 +3929,10 @@ OUTPUT_NAME_BACKENDS = ['c11', 'llvm']
 #   @section(".dma", alignment=32)  ==  @section(".dma") @alignment(32)
 # Если указаны оба, побеждает отдельная @alignment (их совпадение
 # пока не проверяется)
-def def_set_placement(df, annos):
+def def_set_placement(df, ast_annos):
 	alignment = None
 
-	section_anno = pop_anno(annos, 'section')
+	section_anno = pop_anno(ast_annos, 'section')
 	if section_anno != None:
 		args = section_anno['args']
 		if args == [] or args[0]['key'] != None or args[0]['value']['kind'] != 'string':
@@ -3973,7 +3947,7 @@ def def_set_placement(df, annos):
 				else:
 					error("unknown argument '%s' in @section" % arg['key']['str'], arg['ti'])
 
-	alignment_anno = pop_anno(annos, 'alignment')
+	alignment_anno = pop_anno(ast_annos, 'alignment')
 	if alignment_anno != None:
 		alignment = do_value(alignment_anno['args'][0]['value'], ctx=None)
 
@@ -4014,9 +3988,9 @@ def parse_output_name(a):
 
 # Общая часть @alias и @extern: каждая аннотация задает имя для своего
 # бэкенда (или общее), повторяться для одного и того же они не могут
-def def_set_output_names(x, annos):
+def def_set_output_names(x, ast_annos):
 	seen = []
-	for a in annos:
+	for a in ast_annos:
 		r = parse_output_name(a)
 		if r == None:
 			continue
@@ -4038,18 +4012,18 @@ def def_set_output_names(x, annos):
 			x.id.llvm_alias = name
 
 
-def def_add_annotation_alias(x, annos, ast):
+def def_add_annotation_alias(x, ast_annos, ast):
 	# @alias("name")                  - имя для всех бэкендов
 	# @alias("name", backend="llvm")  - для одного; таких может быть несколько
 	# @alias переименовывает то, что определено здесь
 	if not def_has_body(x, ast):
-		error("@alias on a declaration, use @extern for a symbol defined elsewhere", annos[0]['ti'])
+		error("@alias on a declaration, use @extern for a symbol defined elsewhere", ast_annos[0]['ti'])
 		return
 
-	def_set_output_names(x, annos)
+	def_set_output_names(x, ast_annos)
 
 
-def def_add_annotation_extern(x, annos, ast):
+def def_add_annotation_extern(x, ast_annos, ast):
 	# @extern                          - символ под своим именем
 	# @extern("name")                  - под другим именем
 	# @extern("name", backend="llvm")  - для одного бэкенда
@@ -4057,16 +4031,16 @@ def def_add_annotation_extern(x, annos, ast):
 	if def_has_body(x, ast):
 		# у var это уже отловил def_var_common ("initializer in extern variable definition")
 		if not x.is_stmt_def_var():
-			error("@extern on a definition, use @alias to rename a symbol defined here", annos[0]['ti'])
+			error("@extern on a definition, use @alias to rename a symbol defined here", ast_annos[0]['ti'])
 		return
 
 	add_att(x, "extern")
 	x.id.common = x.id.str
 
 	# голый @extern имени не задает
-	named = [a for a in annos if a['args'] != []]
-	if len(named) < len(annos) and len(annos) > 1:
-		error("bare @extern together with a named one", annos[0]['ti'])
+	named = [a for a in ast_annos if a['args'] != []]
+	if len(named) < len(ast_annos) and len(ast_annos) > 1:
+		error("bare @extern together with a named one", ast_annos[0]['ti'])
 	def_set_output_names(x, named)
 
 
@@ -4174,9 +4148,9 @@ def value_lvalue_root(v):
 	return v
 
 
-def deprecated_anno_to_attribute(x, annos):
+def deprecated_annos_to_attribute(x, ast_annos):
 	# Значение атрибута - необязательное сообщение из @deprecated("...")
-	a = pop_anno(annos, 'deprecated')
+	a = pop_anno(ast_annos, 'deprecated')
 	if a == None:
 		return
 	msg = None
