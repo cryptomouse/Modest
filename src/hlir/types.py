@@ -4,8 +4,6 @@ from bits import align_to, align_bits_up, nbits_for_num, nbytes_for_bits, pack_i
 from real import pack_float
 
 
-
-
 class TokenInfo:
 	def __init__(self, source, fpos, line, lpos, spaces, tabs, length):
 		self.source = source
@@ -48,7 +46,6 @@ class TextInfo:
 		return self.end.getLeftTokenInfo()
 
 
-
 # returns -1 if not found
 def get_index_of_item_with_id(_list, id):
 	i = 0
@@ -71,8 +68,6 @@ def get_item_by_id(_list, id):
 	if i < 0:
 		return None
 	return _list[i]
-
-
 
 
 HLIR_VALUE_OP_LOGIC_OR = 'logical-or'
@@ -103,37 +98,13 @@ HLIR_VALUE_OP_NEG = 'neg'
 HLIR_VALUE_OP_POS = 'pos'
 
 HLIR_VALUE_OP_CONS = 'cons'
-HLIR_VALUE_OP_CALL = 'call'
-HLIR_VALUE_OP_REF = 'ref'
 HLIR_VALUE_OP_DEREF = 'deref'
 HLIR_VALUE_OP_INDEX = 'index'
-HLIR_VALUE_OP_SLICE = 'slice'
 HLIR_VALUE_OP_ACCESS = 'access'
 
-HLIR_VALUE_OP_SUBEXPR = 'subexpr'
 
-HLIR_VALUE_OP_NEW = 'new'
-HLIR_VALUE_OP_UNSAFE = 'unsafe'
-
-HLIR_VALUE_OP_SIZEOF_TYPE = 'sizeof-type'
-HLIR_VALUE_OP_SIZEOF_VALUE = 'sizeof-value'
-HLIR_VALUE_OP_ALIGNOF_TYPE = 'alignof-type'
-HLIR_VALUE_OP_ALIGNOF_VALUE = 'alignof-value'
-HLIR_VALUE_OP_LENGTHOF_TYPE = 'lengthof-type'
-HLIR_VALUE_OP_LENGTHOF_VALUE = 'lengthof-value'
-HLIR_VALUE_OP_OFFSETOF = 'offsetof'
-HLIR_VALUE_OP_ACCESS_MODULE ='access-module'
-HLIR_VALUE_OP_DEFINED_TYPE = 'defined-type'
-HLIR_VALUE_OP_DEFINED_VALUE = 'defined-value'
-
-
-HLIR_VALUE_OP_VA_START = 43
-HLIR_VALUE_OP_VA_ARG = 44
-HLIR_VALUE_OP_VA_COPY = 45
-HLIR_VALUE_OP_VA_END = 46
 HLIR_VALUE_OP_STRCAT = 50
 HLIR_VALUE_OP_ARRCAT = 51
-
 
 
 HLIR_ACCESS_LEVEL_UNDEFINED = 'undefined'
@@ -186,8 +157,6 @@ class Entity():
 			if hasattr(definition, 'module'):
 				return self.definition.module
 		return None
-
-
 
 
 class Module:
@@ -256,7 +225,6 @@ class Module:
 		return imp
 
 
-
 class Id(Entity):
 	def __init__(self, id_str, ti=None):
 		super().__init__(ti)
@@ -274,7 +242,6 @@ class Id(Entity):
 		self.llvm_alias = None
 
 		self.common = None
-
 
 
 class Field(Entity):
@@ -299,7 +266,6 @@ class Field(Entity):
 		return self
 
 
-
 class Initializer(Entity):
 	def __init__(self, _id, value, named=False, ti=None, nl=0):
 		super().__init__(ti)
@@ -310,7 +276,6 @@ class Initializer(Entity):
 		# этот инициализатор описывает явно именованную сущность? (аргумент)
 		# нужно чтобы принтер знал когда стоит печатать аргумент как "key=value"
 		self.named = named
-
 
 
 class Stmt(Entity):
@@ -376,9 +341,6 @@ class Stmt(Entity):
 		return isinstance(self, StmtAssignOp)
 
 
-
-
-
 class StmtBad(Stmt):
 	def __init__(self, ti=None, nl=1):
 		super().__init__(ti)
@@ -387,11 +349,9 @@ class StmtBad(Stmt):
 		return True
 
 
-
 class StmtComment(Stmt):
 	def __init__(self, ti, nl):
 		super().__init__(ti=ti, nl=nl)
-
 
 
 class StmtCommentLine(StmtComment):
@@ -400,12 +360,10 @@ class StmtCommentLine(StmtComment):
 		self.lines = lines
 
 
-
 class StmtCommentBlock(StmtComment):
 	def __init__(self, text, ti=None, nl=1):
 		super().__init__(ti, nl)
 		self.text = text
-
 
 
 class StmtImport(Stmt):
@@ -416,7 +374,6 @@ class StmtImport(Stmt):
 		self.module = module
 		self.name = name
 		self.usecnt = 0
-
 
 
 class StmtDef(Stmt):
@@ -432,13 +389,11 @@ class StmtDef(Stmt):
 		self.annotations = []
 
 
-
 class StmtDefType(StmtDef):
 	def __init__(self, id, new_type, proto_type, ti=None, nl=1):
 		super().__init__(id, ti, nl)
 		self.type = new_type
 		self.original_type = proto_type
-
 
 
 class StmtDefVar(StmtDef):
@@ -453,7 +408,6 @@ class StmtDefVar(StmtDef):
 		self.written_type = None
 
 
-
 class StmtDefConst(StmtDef):
 	def __init__(self, id, const_value, init_value=None, ti=None, nl=1):
 		super().__init__(id, ti, nl)
@@ -466,13 +420,11 @@ class StmtDefConst(StmtDef):
 		self.written_type = None
 
 
-
 class StmtDefFunc(StmtDef):
 	def __init__(self, id, funcValue, stmt, ti=None, nl=1):
 		super().__init__(id, ti, nl)
 		self.value = funcValue
 		self.stmt = stmt
-
 
 
 class StmtBlock(Stmt):
@@ -484,12 +436,10 @@ class StmtBlock(Stmt):
 		self.end_comments = []
 
 
-
 class StmtValueExpression(Stmt):
 	def __init__(self, value, ti=None, nl=1):
 		super().__init__(ti, nl)
 		self.value = value
-
 
 
 class StmtAssign(Stmt):
@@ -521,7 +471,6 @@ class StmtIf(Stmt):
 		self.els = els
 
 
-
 class StmtWhile(Stmt):
 	def __init__(self, cond, stmt, ti=None, nl=1):
 		super().__init__(ti, nl=1)
@@ -529,11 +478,9 @@ class StmtWhile(Stmt):
 		self.stmt = stmt
 
 
-
 class StmtAgain(Stmt):
 	def __init__(self, ti=None, nl=1):
 		super().__init__(ti, nl)
-
 
 
 class StmtBreak(Stmt):
@@ -541,12 +488,10 @@ class StmtBreak(Stmt):
 		super().__init__(ti, nl)
 
 
-
 class StmtReturn(Stmt):
 	def __init__(self, value=None, ti=None, nl=1):
 		super().__init__(ti, nl)
 		self.value = value
-
 
 
 class StmtAsm(Stmt):
@@ -558,11 +503,9 @@ class StmtAsm(Stmt):
 		self.clobbers = clobbers
 
 
-
 class StmtDirective(Stmt):
 	def __init__(self, ti, nl=1):
 		super().__init__(ti, nl)
-
 
 
 # a pragma that only switches a module setting — `unsafe`, `prefix`, ...
@@ -575,15 +518,11 @@ class StmtDirectivePragma(StmtDirective):
 		self.args = args  # the string literal arguments, as text
 
 
-
 class StmtDirectiveCInclude(StmtDirective):
 	def __init__(self, s, ti=None, nl=1):
 		super().__init__(ti, nl)
 		self.c_name = s
 		self.is_local = s[0:2] == './'
-
-
-
 
 
 ######################################################################
@@ -1072,8 +1011,6 @@ class Type(Entity):
 		return not hasattr(self, "id")
 
 
-
-
 	@staticmethod
 	def eq_simple(a, b, opt):
 		if a.kind == HLIR_TYPE_KIND_STRING and a.kind == b.kind:
@@ -1340,8 +1277,6 @@ class Type(Entity):
 		return Type.select_common_type_simple(a, b, ti)
 
 
-
-
 	def select_common_type_simple(a, b, ti):
 		# вид типа обычно должен совпадать, но есть и исключения!
 
@@ -1452,7 +1387,6 @@ class Type(Entity):
 		return a
 
 
-
 	def create_zero_literal(self, ti=None):
 		return ValueLiteral(self, asset=0, ti=ti)
 
@@ -1471,8 +1405,6 @@ class Type(Entity):
 		from backend.modest import str_type
 		print(str_type(t), end='')
 		return
-
-
 
 
 class TypeBad(Type):
@@ -1523,7 +1455,6 @@ class TypeString(TypeSimple):
 
 	def create_zero_literal(self, ti=None):
 		return ValueLiteral(self, items=[], ti=ti)
-
 
 
 class TypeInteger(TypeSimple):
@@ -1610,7 +1541,6 @@ class TypeFunc(Type):
 		return True
 
 
-
 # Тип несёт ссылку на память вне себя: указатель (в том числе спрятанный
 # в поле записи, элементе массива или варианте), функция, va_list,
 # @extern тип. Через такую величину функция может читать или менять
@@ -1626,9 +1556,6 @@ def type_has_ref(t):
 	if t.is_variant():
 		return any(type_has_ref(v) for v in t.variants)
 	return False
-
-
-
 
 
 class TypeArray(Type):
@@ -1682,7 +1609,6 @@ class TypeArray(Type):
 
 	def create_zero_literal(self, ti=None):
 		return ValueArray(self, items=[], ti=ti)
-
 
 
 # Раскладка полей записи. Три вида (@layout):
@@ -1853,7 +1779,6 @@ class Value(Entity):
 		self.nl = 0
 
 
-
 	def add_atts(self, atts):
 		if atts == []:
 			return self
@@ -1907,7 +1832,6 @@ class Value(Entity):
 		if l.type.is_record():
 			return ValueRecord.eq(l, r, ti)
 		return l.asset == r.asset
-
 
 
 	def isLvalue(self):
@@ -2216,7 +2140,6 @@ class Value(Entity):
 		print()
 
 
-
 class ValueBad(Value):
 	def __init__(self, type=None, ti=None):
 		if type == None:
@@ -2278,7 +2201,6 @@ class ValueArray(Value):
 		return True
 
 
-
 class ValueRecord(Value):
 	def __init__(self, type, initializers, ti=None):
 		assert(isinstance(type, Type))
@@ -2307,7 +2229,6 @@ class ValueRecord(Value):
 				return False
 
 		return True
-
 
 
 def create_default_value(t, ti):
@@ -2391,7 +2312,6 @@ def _vla_literal_type(t, rows):
 	return TypeArray(of, volume=value_integer_create(length, ti=t.ti), ti=t.ti)
 
 
-
 class ValueCons(Value):
 	def __init__(self, type, oftype, value, method, ti=None):
 		assert(isinstance(type, Type))
@@ -2402,7 +2322,6 @@ class ValueCons(Value):
 		self.oftype = oftype
 		self.method = method
 		self.stage = value.stage
-
 
 
 class ValueVar(Value):
@@ -2419,7 +2338,6 @@ class ValueVar(Value):
 		self.is_initialized = False
 
 
-
 class ValueConst(Value):
 	def __init__(self, type, id, init_value, ti=None):
 		assert(isinstance(type, Type))
@@ -2430,7 +2348,6 @@ class ValueConst(Value):
 		self.init_value = init_value
 		self.usecnt = 0
 		self.used_in_global = False
-
 
 
 class ValueFunc(Value):
@@ -2447,15 +2364,12 @@ class ValueFunc(Value):
 		self.funcs = []
 
 
-
 class ValueNot(Value):
 	def __init__(self, type, value, ti=None):
 		assert(isinstance(type, Type))
 		assert(isinstance(value, Value))
 		super().__init__(type=type, ti=ti)
 		self.value = value
-
-
 
 
 class ValueNeg(Value):
@@ -2466,14 +2380,12 @@ class ValueNeg(Value):
 		self.value = value
 
 
-
 class ValuePos(Value):
 	def __init__(self, type, value, ti=None):
 		assert(isinstance(type, Type))
 		assert(isinstance(value, Value))
 		super().__init__(type=type, ti=ti)
 		self.value = value
-
 
 
 class ValueRef(Value):
@@ -2491,7 +2403,6 @@ class ValueRef(Value):
 			self.set_asset(1)
 
 
-
 class ValueDeref(Value):
 	def __init__(self, value, ti=None):
 		assert(isinstance(value, Value))
@@ -2500,13 +2411,11 @@ class ValueDeref(Value):
 		self.is_lvalue = True
 
 
-
 class ValueSubexpr(Value):
 	def __init__(self, value, ti=None):
 		assert(isinstance(value, Value))
 		super().__init__(type=value.type, ti=ti)
 		self.value = value
-
 
 
 class ValueBin(Value):
@@ -2520,7 +2429,6 @@ class ValueBin(Value):
 		self.right = right
 
 
-
 class ValueShl(Value):
 	def __init__(self, type, left, right, ti=None):
 		assert(isinstance(type, Type))
@@ -2529,7 +2437,6 @@ class ValueShl(Value):
 		super().__init__(type=type, ti=ti)
 		self.left = left
 		self.right = right
-
 
 
 class ValueShr(Value):
@@ -2542,7 +2449,6 @@ class ValueShr(Value):
 		self.right = right
 
 
-
 class ValueCall(Value):
 	def __init__(self, type, func, args, ti=None):
 		assert(isinstance(type, Type))
@@ -2551,7 +2457,6 @@ class ValueCall(Value):
 		super().__init__(type=type, ti=ti)
 		self.func = func
 		self.args = args
-
 
 
 class ValueAccessRecord(Value):
@@ -2563,7 +2468,6 @@ class ValueAccessRecord(Value):
 		self.left = left
 		self.field = field
 		self.is_lvalue = True
-
 
 
 class ValueAccessModule(Value):
@@ -2581,7 +2485,6 @@ class ValueAccessModule(Value):
 		self.is_lvalue = True
 
 
-
 class ValueIndex(Value):
 	def __init__(self, type, left, index, ti=None):
 		assert(isinstance(type, Type))
@@ -2590,7 +2493,6 @@ class ValueIndex(Value):
 		self.left = left
 		self.index = index
 		self.is_lvalue = True
-
 
 
 class ValueSlice(Value):
@@ -2606,14 +2508,12 @@ class ValueSlice(Value):
 		self.is_lvalue = True
 
 
-
 class ValueNew(Value):
 	def __init__(self, value, ti=None):
 		assert(isinstance(value, Value))
 		type = TypePointer(value.type, ti=ti)
 		super().__init__(type=type, ti=ti)
 		self.value = value
-
 
 
 # Тип величины размера: пока она известна на этапе компиляции - это generic
@@ -2641,7 +2541,6 @@ class ValueSizeofType(Value):
 			self.stage = HLIR_VALUE_STAGE_RUNTIME
 
 
-
 class ValueSizeofValue(Value):
 	def __init__(self, value, ti=None):
 		is_vla = value.type.is_runtime_sized()
@@ -2653,7 +2552,6 @@ class ValueSizeofValue(Value):
 			self.set_asset(size)
 		else:
 			self.stage = HLIR_VALUE_STAGE_RUNTIME
-
 
 
 # длина массива - такой же Size, как и у sizeof: величина одной природы
@@ -2735,13 +2633,11 @@ class ValueOffsetof(Value):
 		self.field_def = field
 
 
-
 class ValueVaStart(Value):
 	def __init__(self, type, vaList, lastParam, ti=None):
 		super().__init__(type=type, ti=ti)
 		self.va_list = vaList
 		self.last_param = lastParam
-
 
 
 class ValueVaArg(Value):
@@ -2750,12 +2646,10 @@ class ValueVaArg(Value):
 		self.va_list = vaList
 
 
-
 class ValueVaEnd(Value):
 	def __init__(self, type, vaList, ti=None):
 		super().__init__(type=type, ti=ti)
 		self.va_list = vaList
-
 
 
 class ValueVaCopy(Value):
@@ -2763,6 +2657,5 @@ class ValueVaCopy(Value):
 		super().__init__(type=type, ti=ti)
 		self.dst = dst
 		self.src = src
-
 
 

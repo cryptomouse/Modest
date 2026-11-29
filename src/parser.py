@@ -6,6 +6,73 @@ from hlir import *
 from error import error, warning, info, note, get_errcnt
 from unicode import utf32cc_to_utf8_str
 
+
+# `kind` of AST value nodes; semantic maps the operators onto
+# their HLIR codes (hlir_op_of_ast)
+AST_VALUE_ID = 'id'
+AST_VALUE_NUMBER = 'number'
+AST_VALUE_STRING = 'string'
+AST_VALUE_RECORD = 'record'
+AST_VALUE_ARRAY = 'array'
+AST_VALUE_UNDEFINED = 'undefined'
+AST_VALUE_BAD = 'bad'
+
+AST_VALUE_OP_LOGIC_OR = 'logical-or'
+AST_VALUE_OP_LOGIC_AND = 'logical-and'
+AST_VALUE_OP_LOGIC_NOT = 'logical-not'
+
+AST_VALUE_OP_BITWISE_AND = 'bitwise-and'
+AST_VALUE_OP_BITWISE_XOR = 'bitwise-xor'
+AST_VALUE_OP_BITWISE_OR = 'bitwise-or'
+AST_VALUE_OP_BITWISE_NOT = 'bitwise-not'
+
+AST_VALUE_OP_SHL = 'shl'
+AST_VALUE_OP_SHR = 'shr'
+
+AST_VALUE_OP_LT = 'lt'
+AST_VALUE_OP_GT = 'gt'
+AST_VALUE_OP_LE = 'le'
+AST_VALUE_OP_GE = 'ge'
+AST_VALUE_OP_EQ = 'eq'
+AST_VALUE_OP_NE = 'ne'
+
+AST_VALUE_OP_ADD = 'add'
+AST_VALUE_OP_SUB = 'sub'
+AST_VALUE_OP_MUL = 'mul'
+AST_VALUE_OP_DIV = 'div'
+AST_VALUE_OP_REM = 'rem'
+AST_VALUE_OP_NEG = 'neg'
+AST_VALUE_OP_POS = 'pos'
+
+AST_VALUE_OP_CONS = 'cons'
+AST_VALUE_OP_DEREF = 'deref'
+AST_VALUE_OP_INDEX = 'index'
+AST_VALUE_OP_ACCESS = 'access'
+
+AST_VALUE_OP_CALL = 'call'
+AST_VALUE_OP_REF = 'ref'
+AST_VALUE_OP_SLICE = 'slice'
+AST_VALUE_OP_SUBEXPR = 'subexpr'
+AST_VALUE_OP_NEW = 'new'
+AST_VALUE_OP_UNSAFE = 'unsafe'
+
+AST_VALUE_OP_SIZEOF_TYPE = 'sizeof-type'
+AST_VALUE_OP_SIZEOF_VALUE = 'sizeof-value'
+AST_VALUE_OP_ALIGNOF_TYPE = 'alignof-type'
+AST_VALUE_OP_ALIGNOF_VALUE = 'alignof-value'
+AST_VALUE_OP_LENGTHOF_TYPE = 'lengthof-type'
+AST_VALUE_OP_LENGTHOF_VALUE = 'lengthof-value'
+AST_VALUE_OP_OFFSETOF = 'offsetof'
+
+AST_VALUE_OP_DEFINED_TYPE = 'defined-type'
+AST_VALUE_OP_DEFINED_VALUE = 'defined-value'
+
+AST_VALUE_OP_VA_START = 43
+AST_VALUE_OP_VA_ARG = 44
+AST_VALUE_OP_VA_COPY = 45
+AST_VALUE_OP_VA_END = 46
+
+
 top_level_stoppers = ['type', 'let', 'const', 'var', 'func']
 func_stoppers = ['let', 'var', 'if', 'while', 'return', 'type']
 # Tokens no argument can start with: an argument list that reaches one has
@@ -29,7 +96,7 @@ ALLOW_BRACE_ON_NEXT_LINE = True
 def ast_value_bad(ti):
 	return {
 		'isa': 'ast_value',
-		'kind': 'bad',
+		'kind': AST_VALUE_BAD,
 		'annos': [],
 		'ti': ti
 	}
@@ -40,11 +107,11 @@ def ast_value_bad(ti):
 # to be written down.  Operators of the same kind chain freely: `<<` and `>>`
 # count as one kind, the other three as one kind each.
 bitwise_kind_of_op = {
-	HLIR_VALUE_OP_BITWISE_AND: '&',
-	HLIR_VALUE_OP_BITWISE_OR: '|',
-	HLIR_VALUE_OP_BITWISE_XOR: '^',
-	HLIR_VALUE_OP_SHL: 'shift',
-	HLIR_VALUE_OP_SHR: 'shift',
+	AST_VALUE_OP_BITWISE_AND: '&',
+	AST_VALUE_OP_BITWISE_OR: '|',
+	AST_VALUE_OP_BITWISE_XOR: '^',
+	AST_VALUE_OP_SHL: 'shift',
+	AST_VALUE_OP_SHR: 'shift',
 }
 
 bitwise_kind_of_token = {
@@ -60,21 +127,21 @@ bitwise_kind_of_token = {
 # `a == b < c` is `(a == b) < c` and `a < b == f` is `(a < b) == f`.  Neither is
 # what the line was meant to say, so a chain is refused and the parentheses
 # that would settle it have to be written down.
-comparison_ops = EQ_OPS + RELATIONAL_OPS
+comparison_ops = (AST_VALUE_OP_EQ, AST_VALUE_OP_NE, AST_VALUE_OP_LT, AST_VALUE_OP_GT, AST_VALUE_OP_LE, AST_VALUE_OP_GE)
 comparison_tokens = ['==', '!=', '<', '>', '<=', '>=']
 
 # `x op= y` is `x = x op y` with `x` evaluated once
 assign_op_of_token = {
-	'+=': HLIR_VALUE_OP_ADD,
-	'-=': HLIR_VALUE_OP_SUB,
-	'*=': HLIR_VALUE_OP_MUL,
-	'/=': HLIR_VALUE_OP_DIV,
-	'%=': HLIR_VALUE_OP_REM,
-	'&=': HLIR_VALUE_OP_BITWISE_AND,
-	'|=': HLIR_VALUE_OP_BITWISE_OR,
-	'^=': HLIR_VALUE_OP_BITWISE_XOR,
-	'<<=': HLIR_VALUE_OP_SHL,
-	'>>=': HLIR_VALUE_OP_SHR,
+	'+=': AST_VALUE_OP_ADD,
+	'-=': AST_VALUE_OP_SUB,
+	'*=': AST_VALUE_OP_MUL,
+	'/=': AST_VALUE_OP_DIV,
+	'%=': AST_VALUE_OP_REM,
+	'&=': AST_VALUE_OP_BITWISE_AND,
+	'|=': AST_VALUE_OP_BITWISE_OR,
+	'^=': AST_VALUE_OP_BITWISE_XOR,
+	'<<=': AST_VALUE_OP_SHL,
+	'>>=': AST_VALUE_OP_SHR,
 }
 
 def isUpperIdentifierToken(token):
@@ -294,7 +361,7 @@ class Parser:
 		s = self.gettok()
 		if isUpperIdentifierToken(s):
 			error("value identifier must start with a small letter; '%s' names a type" % s, ti)
-		return {'isa': 'ast_id', 'kind': 'id', 'str': s, 'ti': ti}
+		return {'isa': 'ast_id', 'kind': AST_VALUE_ID, 'str': s, 'ti': ti}
 
 
 	# type identifier: the first letter (leading '_' skipped) must be capital
@@ -718,7 +785,7 @@ class Parser:
 	def expr_ValueUndefined(self, ti):
 		return {
 			'isa': 'ast_value',
-			'kind': 'undefined',
+			'kind': AST_VALUE_UNDEFINED,
 			'annos': [],
 			'ti': ti
 		}
@@ -740,7 +807,7 @@ class Parser:
 				ti.end = r['ti']
 				v = {
 					'isa': 'ast_value',
-					'kind': HLIR_VALUE_OP_LOGIC_OR,
+					'kind': AST_VALUE_OP_LOGIC_OR,
 					'left': v,
 					'right': r,
 					'annos': [],
@@ -762,7 +829,7 @@ class Parser:
 				ti.end = r['ti']
 				v = {
 					'isa': 'ast_value',
-					'kind': HLIR_VALUE_OP_LOGIC_AND,
+					'kind': AST_VALUE_OP_LOGIC_AND,
 					'left': v,
 					'right': r,
 					'annos': [],
@@ -788,7 +855,7 @@ class Parser:
 				r = self.expr_value_4()
 				v = {
 					'isa': 'ast_value',
-					'kind': HLIR_VALUE_OP_EQ,
+					'kind': AST_VALUE_OP_EQ,
 					'left': v,
 					'right': r,
 					'annos': [],
@@ -799,7 +866,7 @@ class Parser:
 				r = self.expr_value_4()
 				v = {
 					'isa': 'ast_value',
-					'kind': HLIR_VALUE_OP_NE,
+					'kind': AST_VALUE_OP_NE,
 					'left': v,
 					'right': r,
 					'annos': [],
@@ -810,7 +877,7 @@ class Parser:
 				r = self.expr_value_4()
 				v = {
 					'isa': 'ast_value',
-					'kind': HLIR_VALUE_OP_LT,
+					'kind': AST_VALUE_OP_LT,
 					'left': v,
 					'right': r,
 					'annos': [],
@@ -821,7 +888,7 @@ class Parser:
 				r = self.expr_value_4()
 				v = {
 					'isa': 'ast_value',
-					'kind': HLIR_VALUE_OP_GT,
+					'kind': AST_VALUE_OP_GT,
 					'left': v,
 					'right': r,
 					'annos': [],
@@ -832,7 +899,7 @@ class Parser:
 				r = self.expr_value_4()
 				v = {
 					'isa': 'ast_value',
-					'kind': HLIR_VALUE_OP_LE,
+					'kind': AST_VALUE_OP_LE,
 					'left': v,
 					'right': r,
 					'annos': [],
@@ -843,7 +910,7 @@ class Parser:
 				r = self.expr_value_4()
 				v = {
 					'isa': 'ast_value',
-					'kind': HLIR_VALUE_OP_GE,
+					'kind': AST_VALUE_OP_GE,
 					'left': v,
 					'right': r,
 					'annos': [],
@@ -884,7 +951,7 @@ class Parser:
 				r = self.expr_value_5()
 				v = {
 					'isa': 'ast_value',
-					'kind': HLIR_VALUE_OP_ADD,
+					'kind': AST_VALUE_OP_ADD,
 					'left': v,
 					'right': r,
 					'annos': [],
@@ -895,7 +962,7 @@ class Parser:
 				r = self.expr_value_5()
 				v = {
 					'isa': 'ast_value',
-					'kind': HLIR_VALUE_OP_SUB,
+					'kind': AST_VALUE_OP_SUB,
 					'left': v,
 					'right': r,
 					'annos': [],
@@ -906,7 +973,7 @@ class Parser:
 				r = self.expr_value_5()
 				v = {
 					'isa': 'ast_value',
-					'kind': HLIR_VALUE_OP_BITWISE_AND,
+					'kind': AST_VALUE_OP_BITWISE_AND,
 					'left': v,
 					'right': r,
 					'annos': [],
@@ -917,7 +984,7 @@ class Parser:
 				r = self.expr_value_5()
 				v = {
 					'isa': 'ast_value',
-					'kind': HLIR_VALUE_OP_BITWISE_OR,
+					'kind': AST_VALUE_OP_BITWISE_OR,
 					'left': v,
 					'right': r,
 					'annos': [],
@@ -928,7 +995,7 @@ class Parser:
 				r = self.expr_value_5()
 				v = {
 					'isa': 'ast_value',
-					'kind': HLIR_VALUE_OP_BITWISE_XOR,
+					'kind': AST_VALUE_OP_BITWISE_XOR,
 					'left': v,
 					'right': r,
 					'annos': [],
@@ -939,7 +1006,7 @@ class Parser:
 				r = self.expr_value_5()
 				v = {
 					'isa': 'ast_value',
-					'kind': HLIR_VALUE_OP_SHL,
+					'kind': AST_VALUE_OP_SHL,
 					'left': v,
 					'right': r,
 					'annos': [],
@@ -950,7 +1017,7 @@ class Parser:
 				r = self.expr_value_5()
 				v = {
 					'isa': 'ast_value',
-					'kind': HLIR_VALUE_OP_SHR,
+					'kind': AST_VALUE_OP_SHR,
 					'left': v,
 					'right': r,
 					'annos': [],
@@ -970,7 +1037,7 @@ class Parser:
 				r = self.expr_value_6()
 				v = {
 					'isa': 'ast_value',
-					'kind': HLIR_VALUE_OP_MUL,
+					'kind': AST_VALUE_OP_MUL,
 					'left': v,
 					'right': r,
 					'annos': [],
@@ -981,7 +1048,7 @@ class Parser:
 				r = self.expr_value_6()
 				v = {
 					'isa': 'ast_value',
-					'kind': HLIR_VALUE_OP_DIV,
+					'kind': AST_VALUE_OP_DIV,
 					'left': v,
 					'right': r,
 					'annos': [],
@@ -992,7 +1059,7 @@ class Parser:
 				r = self.expr_value_6()
 				v = {
 					'isa': 'ast_value',
-					'kind': HLIR_VALUE_OP_REM,
+					'kind': AST_VALUE_OP_REM,
 					'left': v,
 					'right': r,
 					'annos': [],
@@ -1043,7 +1110,7 @@ class Parser:
 			v = self.expr_value_6()
 			return {
 				'isa': 'ast_value',
-				'kind': HLIR_VALUE_OP_CONS,
+				'kind': AST_VALUE_OP_CONS,
 				'value': v,
 				'type': t,
 				'annos': [],
@@ -1061,7 +1128,7 @@ class Parser:
 			v = self.expr_value_6()
 			return {
 				'isa': 'ast_value',
-				'kind': HLIR_VALUE_OP_DEREF,
+				'kind': AST_VALUE_OP_DEREF,
 				'value': v,
 				'annos': [],
 				'ti': TextInfo(start=start_ti, mid=start_ti, end=v['ti'].end)
@@ -1071,7 +1138,7 @@ class Parser:
 			v = self.expr_value_6()
 			return {
 				'isa': 'ast_value',
-				'kind': HLIR_VALUE_OP_REF,
+				'kind': AST_VALUE_OP_REF,
 				'value': v,
 				'annos': [],
 				'ti': TextInfo(start=start_ti, mid=start_ti, end=v['ti'].end)
@@ -1081,7 +1148,7 @@ class Parser:
 			v = self.expr_value_6()
 			return {
 				'isa': 'ast_value',
-				'kind': HLIR_VALUE_OP_LOGIC_NOT,
+				'kind': AST_VALUE_OP_LOGIC_NOT,
 				'value': v,
 				'annos': [],
 				'ti': TextInfo(start=start_ti, mid=start_ti, end=v['ti'].end)
@@ -1091,7 +1158,7 @@ class Parser:
 			v = self.expr_value_6()
 			return {
 				'isa': 'ast_value',
-				'kind': HLIR_VALUE_OP_BITWISE_NOT,
+				'kind': AST_VALUE_OP_BITWISE_NOT,
 				'value': v,
 				'annos': [],
 				'ti': TextInfo(start=start_ti, mid=start_ti, end=v['ti'].end)
@@ -1101,7 +1168,7 @@ class Parser:
 			v = self.expr_value_6()
 			return {
 				'isa': 'ast_value',
-				'kind': HLIR_VALUE_OP_POS,
+				'kind': AST_VALUE_OP_POS,
 				'value': v,
 				'annos': [],
 				'ti': TextInfo(start=start_ti, mid=start_ti, end=v['ti'].end)
@@ -1111,7 +1178,7 @@ class Parser:
 			v = self.expr_value_6()
 			return {
 				'isa': 'ast_value',
-				'kind': HLIR_VALUE_OP_NEG,
+				'kind': AST_VALUE_OP_NEG,
 				'value': v,
 				'annos': [],
 				'ti': TextInfo(start=start_ti, mid=start_ti, end=v['ti'].end)
@@ -1163,7 +1230,7 @@ class Parser:
 			if self.look("="):
 				mid_ti = self.textInfo()
 				self.skip("=")
-				if arg_value['kind'] != 'id':
+				if arg_value['kind'] != AST_VALUE_ID:
 					error("expected identifier", arg_value['ti'])
 
 				arg_id = arg_value
@@ -1203,7 +1270,7 @@ class Parser:
 				self.match(")")
 				v = {
 					'isa': 'ast_value',
-					'kind': HLIR_VALUE_OP_CALL,
+					'kind': AST_VALUE_OP_CALL,
 					'left': v,
 					'args': args,
 					'annos': [],
@@ -1215,7 +1282,7 @@ class Parser:
 				field_id = self.parse_identifier()
 				v = {
 					'isa': 'ast_value',
-					'kind': HLIR_VALUE_OP_ACCESS,
+					'kind': AST_VALUE_OP_ACCESS,
 					'left': v,
 					'right': field_id,
 					'annos': [],
@@ -1247,7 +1314,7 @@ class Parser:
 				if is_slicing:
 					v = {
 						'isa': 'ast_value',
-						'kind': HLIR_VALUE_OP_SLICE,
+						'kind': AST_VALUE_OP_SLICE,
 						'left': v,
 						'index_from': i,
 						'index_to': j,
@@ -1258,7 +1325,7 @@ class Parser:
 
 				v = {
 					'isa': 'ast_value',
-					'kind': HLIR_VALUE_OP_INDEX,
+					'kind': AST_VALUE_OP_INDEX,
 					'left': v,
 					'index': i,
 					'annos': [],
@@ -1330,7 +1397,7 @@ class Parser:
 
 		return {
 			'isa': 'ast_value',
-			'kind': 'array',
+			'kind': AST_VALUE_ARRAY,
 			'items': items,
 			'annos': [],
 			'ti': TextInfo(start=ti_start, mid=ti_start, end=ti_end)
@@ -1387,7 +1454,7 @@ class Parser:
 		#info("here", ti)
 		return {
 			'isa': 'ast_value',
-			'kind': 'record',
+			'kind': AST_VALUE_RECORD,
 			'items': items,
 			'annos': [],
 			'ti': ti
@@ -1497,7 +1564,7 @@ class Parser:
 
 			return {
 				'isa': 'ast_value',
-				'kind': 'string',
+				'kind': AST_VALUE_STRING,
 				'len': str_len,  # in Characters (!)
 				'str': string,
 				'annos': [],
@@ -1515,7 +1582,7 @@ class Parser:
 			self.need(")")
 			return {
 				'isa': 'ast_value',
-				'kind': HLIR_VALUE_OP_SUBEXPR,
+				'kind': AST_VALUE_OP_SUBEXPR,
 				'value': v,
 				'annos': [],
 				'ti': TextInfo(start=ti_start, mid=v['ti'].mid, end=ti_end)
@@ -1529,7 +1596,7 @@ class Parser:
 			self.need(")")
 			return {
 				'isa': 'ast_value',
-				'kind': HLIR_VALUE_OP_NEW,
+				'kind': AST_VALUE_OP_NEW,
 				'value': v,
 				'annos': [],
 				'ti': TextInfo(start=ti_start, mid=mid_ti, end=end_ti)
@@ -1543,7 +1610,7 @@ class Parser:
 			self.need(")")
 			return {
 				'isa': 'ast_value',
-				'kind': HLIR_VALUE_OP_UNSAFE,
+				'kind': AST_VALUE_OP_UNSAFE,
 				'value': v,
 				'annos': [],
 				'ti': TextInfo(start=ti_start, mid=mid_ti, end=end_ti)
@@ -1557,7 +1624,7 @@ class Parser:
 				t = self.expr_type()
 				rv = {
 					'isa': 'ast_value',
-					'kind': HLIR_VALUE_OP_SIZEOF_TYPE,
+					'kind': AST_VALUE_OP_SIZEOF_TYPE,
 					'type': t,
 					'annos': [],
 				}
@@ -1565,7 +1632,7 @@ class Parser:
 				v = self.expr_value()
 				rv = {
 					'isa': 'ast_value',
-					'kind': HLIR_VALUE_OP_SIZEOF_VALUE,
+					'kind': AST_VALUE_OP_SIZEOF_VALUE,
 					'value': v,
 					'annos': [],
 				}
@@ -1582,7 +1649,7 @@ class Parser:
 				t = self.expr_type()
 				rv = {
 					'isa': 'ast_value',
-					'kind': HLIR_VALUE_OP_ALIGNOF_TYPE,
+					'kind': AST_VALUE_OP_ALIGNOF_TYPE,
 					'type': t,
 					'annos': [],
 				}
@@ -1590,7 +1657,7 @@ class Parser:
 				v = self.expr_value()
 				rv = {
 					'isa': 'ast_value',
-					'kind': HLIR_VALUE_OP_ALIGNOF_VALUE,
+					'kind': AST_VALUE_OP_ALIGNOF_VALUE,
 					'value': v,
 					'annos': [],
 				}
@@ -1609,7 +1676,7 @@ class Parser:
 			self.need(")")
 			return {
 				'isa': 'ast_value',
-				'kind': HLIR_VALUE_OP_OFFSETOF,
+				'kind': AST_VALUE_OP_OFFSETOF,
 				'type': t,
 				'field': f,
 				'annos': [],
@@ -1625,7 +1692,7 @@ class Parser:
 				self.need(")")
 				return {
 					'isa': 'ast_value',
-					'kind': HLIR_VALUE_OP_LENGTHOF_TYPE,
+					'kind': AST_VALUE_OP_LENGTHOF_TYPE,
 					'type': t,
 					'annos': [],
 					'ti': TextInfo(start=ti_start, mid=mid_ti, end=end_ti)
@@ -1636,7 +1703,7 @@ class Parser:
 				self.need(")")
 				return {
 					'isa': 'ast_value',
-					'kind': HLIR_VALUE_OP_LENGTHOF_VALUE,
+					'kind': AST_VALUE_OP_LENGTHOF_VALUE,
 					'value': v,
 					'annos': [],
 					'ti': TextInfo(start=ti_start, mid=mid_ti, end=end_ti)
@@ -1652,7 +1719,7 @@ class Parser:
 			self.need(")")
 			return {
 				'isa': 'ast_value',
-				'kind': HLIR_VALUE_OP_VA_START,
+				'kind': AST_VALUE_OP_VA_START,
 				'values': [v0, v1],
 				'annos': [],
 				'ti': TextInfo(start=ti_start, mid=mid_ti, end=end_ti)
@@ -1668,7 +1735,7 @@ class Parser:
 			self.need(")")
 			return {
 				'isa': 'ast_value',
-				'kind': HLIR_VALUE_OP_VA_COPY,
+				'kind': AST_VALUE_OP_VA_COPY,
 				'values': [v0, v1],
 				'annos': [],
 				'ti': TextInfo(start=ti_start, mid=mid_ti, end=end_ti)
@@ -1682,7 +1749,7 @@ class Parser:
 			self.need(")")
 			return {
 				'isa': 'ast_value',
-				'kind': HLIR_VALUE_OP_VA_END,
+				'kind': AST_VALUE_OP_VA_END,
 				'value': v,
 				'annos': [],
 				'ti': TextInfo(start=ti_start, mid=mid_ti, end=end_ti)
@@ -1698,7 +1765,7 @@ class Parser:
 			self.need(")")
 			return {
 				'isa': 'ast_value',
-				'kind': HLIR_VALUE_OP_VA_ARG,
+				'kind': AST_VALUE_OP_VA_ARG,
 				'va_list': v,
 				'type': t,
 				'annos': [],
@@ -1713,7 +1780,7 @@ class Parser:
 				t = self.expr_type()
 				rv = {
 					'isa': 'ast_value',
-					'kind': HLIR_VALUE_OP_DEFINED_TYPE,
+					'kind': AST_VALUE_OP_DEFINED_TYPE,
 					'type': t,
 					'annos': [],
 				}
@@ -1721,7 +1788,7 @@ class Parser:
 				v = self.expr_value()
 				rv = {
 					'isa': 'ast_value',
-					'kind': HLIR_VALUE_OP_DEFINED_VALUE,
+					'kind': AST_VALUE_OP_DEFINED_VALUE,
 					'value': v,
 					'annos': [],
 				}
@@ -1734,7 +1801,7 @@ class Parser:
 			id = self.parse_identifier()
 			return {
 				'isa': 'ast_value',
-				'kind': 'id',
+				'kind': AST_VALUE_ID,
 				'str': id['str'],
 				'annos': [],
 				'ti': ti_start
@@ -1744,7 +1811,7 @@ class Parser:
 			numstr = self.gettok()
 			return {
 				'isa': 'ast_value',
-				'kind': 'number',
+				'kind': AST_VALUE_NUMBER,
 				'str': numstr,
 				'annos': [],
 				'ti': ti_start

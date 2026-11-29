@@ -10,7 +10,20 @@ import pathlib
 from hlir import *
 from error import *
 from lexer import CmLexer
-from parser import Parser
+from parser import (
+	Parser,
+	AST_VALUE_ID, AST_VALUE_NUMBER, AST_VALUE_STRING, AST_VALUE_RECORD, AST_VALUE_ARRAY, AST_VALUE_UNDEFINED, AST_VALUE_BAD,
+	AST_VALUE_OP_LOGIC_OR, AST_VALUE_OP_LOGIC_AND, AST_VALUE_OP_LOGIC_NOT,
+	AST_VALUE_OP_BITWISE_AND, AST_VALUE_OP_BITWISE_XOR, AST_VALUE_OP_BITWISE_OR, AST_VALUE_OP_BITWISE_NOT,
+	AST_VALUE_OP_SHL, AST_VALUE_OP_SHR,
+	AST_VALUE_OP_LT, AST_VALUE_OP_GT, AST_VALUE_OP_LE, AST_VALUE_OP_GE, AST_VALUE_OP_EQ, AST_VALUE_OP_NE,
+	AST_VALUE_OP_ADD, AST_VALUE_OP_SUB, AST_VALUE_OP_MUL, AST_VALUE_OP_DIV, AST_VALUE_OP_REM, AST_VALUE_OP_NEG, AST_VALUE_OP_POS,
+	AST_VALUE_OP_CONS, AST_VALUE_OP_DEREF, AST_VALUE_OP_INDEX, AST_VALUE_OP_ACCESS,
+	AST_VALUE_OP_CALL, AST_VALUE_OP_REF, AST_VALUE_OP_SLICE, AST_VALUE_OP_SUBEXPR, AST_VALUE_OP_NEW, AST_VALUE_OP_UNSAFE,
+	AST_VALUE_OP_SIZEOF_TYPE, AST_VALUE_OP_SIZEOF_VALUE, AST_VALUE_OP_ALIGNOF_TYPE, AST_VALUE_OP_ALIGNOF_VALUE, AST_VALUE_OP_LENGTHOF_TYPE, AST_VALUE_OP_LENGTHOF_VALUE, AST_VALUE_OP_OFFSETOF,
+	AST_VALUE_OP_DEFINED_TYPE, AST_VALUE_OP_DEFINED_VALUE,
+	AST_VALUE_OP_VA_START, AST_VALUE_OP_VA_ARG, AST_VALUE_OP_VA_COPY, AST_VALUE_OP_VA_END,
+)
 from common import settings
 
 from value.bool import value_bool_create
@@ -865,7 +878,7 @@ def append_common_type_annos(t, ast_annos):
 
 
 def do_value_shift(x, ctx):
-	op = x['kind']  # HLIR_VALUE_OP_SHL | HLIR_VALUE_OP_SHR
+	op = hlir_op_of_ast[x['kind']]  # HLIR_VALUE_OP_SHL | HLIR_VALUE_OP_SHR
 	left = do_rvalue(x['left'], ctx=ctx)
 	right = do_rvalue(x['right'], ctx=ctx)
 	return do_value_shift_op(op, left, right, x['ti'])
@@ -945,7 +958,7 @@ def is_spelled(t):
 
 
 def do_value_bin(x, ctx):
-	op = x['kind']
+	op = hlir_op_of_ast[x['kind']]
 	l = do_rvalue(x['left'], ctx=ctx)
 	r = do_rvalue(x['right'], ctx=ctx)
 	return do_value_bin_op(op, l, r, x['ti'], ctx=ctx)
@@ -1968,7 +1981,7 @@ def do_value_access(x, ctx):
 
 	#info("do_value_access", x['ti'])
 	left = x['left']
-	if left['kind'] == 'id' and csymtab.value_get(left['str']) == None and is_import_name(cmodule, left['str']):
+	if left['kind'] == AST_VALUE_ID and csymtab.value_get(left['str']) == None and is_import_name(cmodule, left['str']):
 		# left is id of import
 		imp = cmodule.get_import(left['str'], with_private=True)
 		xv = imp.module.value_get(x['right']['str'])
@@ -2254,11 +2267,46 @@ def do_value_offsetof(x, ctx):
 
 
 
+# AST operator -> HLIR operator, for the ones that become `ValueBin.op`,
+# `ValueShl`/`ValueShr` or `StmtAssignOp.op`
+hlir_op_of_ast = {
+	AST_VALUE_OP_LOGIC_OR: HLIR_VALUE_OP_LOGIC_OR,
+	AST_VALUE_OP_LOGIC_AND: HLIR_VALUE_OP_LOGIC_AND,
+	AST_VALUE_OP_BITWISE_AND: HLIR_VALUE_OP_BITWISE_AND,
+	AST_VALUE_OP_BITWISE_XOR: HLIR_VALUE_OP_BITWISE_XOR,
+	AST_VALUE_OP_BITWISE_OR: HLIR_VALUE_OP_BITWISE_OR,
+	AST_VALUE_OP_LT: HLIR_VALUE_OP_LT,
+	AST_VALUE_OP_GT: HLIR_VALUE_OP_GT,
+	AST_VALUE_OP_LE: HLIR_VALUE_OP_LE,
+	AST_VALUE_OP_GE: HLIR_VALUE_OP_GE,
+	AST_VALUE_OP_EQ: HLIR_VALUE_OP_EQ,
+	AST_VALUE_OP_NE: HLIR_VALUE_OP_NE,
+	AST_VALUE_OP_ADD: HLIR_VALUE_OP_ADD,
+	AST_VALUE_OP_SUB: HLIR_VALUE_OP_SUB,
+	AST_VALUE_OP_MUL: HLIR_VALUE_OP_MUL,
+	AST_VALUE_OP_DIV: HLIR_VALUE_OP_DIV,
+	AST_VALUE_OP_REM: HLIR_VALUE_OP_REM,
+	AST_VALUE_OP_SHL: HLIR_VALUE_OP_SHL,
+	AST_VALUE_OP_SHR: HLIR_VALUE_OP_SHR,
+}
+
 bin_ops = [
-	HLIR_VALUE_OP_LOGIC_OR, HLIR_VALUE_OP_LOGIC_AND,
-	HLIR_VALUE_OP_BITWISE_OR, HLIR_VALUE_OP_BITWISE_XOR, HLIR_VALUE_OP_BITWISE_AND,
-	HLIR_VALUE_OP_EQ, HLIR_VALUE_OP_NE, HLIR_VALUE_OP_LT, HLIR_VALUE_OP_GT, HLIR_VALUE_OP_LE, HLIR_VALUE_OP_GE,
-	HLIR_VALUE_OP_ADD, HLIR_VALUE_OP_SUB, HLIR_VALUE_OP_MUL, HLIR_VALUE_OP_DIV, HLIR_VALUE_OP_REM
+	AST_VALUE_OP_LOGIC_OR,
+	AST_VALUE_OP_LOGIC_AND,
+	AST_VALUE_OP_BITWISE_AND,
+	AST_VALUE_OP_BITWISE_XOR,
+	AST_VALUE_OP_BITWISE_OR,
+	AST_VALUE_OP_LT,
+	AST_VALUE_OP_GT,
+	AST_VALUE_OP_LE,
+	AST_VALUE_OP_GE,
+	AST_VALUE_OP_EQ,
+	AST_VALUE_OP_NE,
+	AST_VALUE_OP_ADD,
+	AST_VALUE_OP_SUB,
+	AST_VALUE_OP_MUL,
+	AST_VALUE_OP_DIV,
+	AST_VALUE_OP_REM,
 ]
 
 
@@ -2338,43 +2386,43 @@ def do_value(x, ctx):
 	v = None
 
 	k = x['kind']
-	if k == 'id': v = do_value_named(x, ctx=ctx)
-	elif k == 'number': v = do_value_number(x, ctx=ctx)
-	elif k == 'string': v = do_value_string(x, ctx=ctx)
-	elif k == 'record': v = do_value_record(x, ctx=ctx)
-	elif k == 'array': v = do_value_array(x, ctx=ctx)
-	elif k == HLIR_VALUE_OP_CONS: v = do_value_cons(x, ctx=ctx)
-	elif k == HLIR_VALUE_OP_CALL: v = do_value_call(x, ctx=ctx)
+	if k == AST_VALUE_ID: v = do_value_named(x, ctx=ctx)
+	elif k == AST_VALUE_NUMBER: v = do_value_number(x, ctx=ctx)
+	elif k == AST_VALUE_STRING: v = do_value_string(x, ctx=ctx)
+	elif k == AST_VALUE_RECORD: v = do_value_record(x, ctx=ctx)
+	elif k == AST_VALUE_ARRAY: v = do_value_array(x, ctx=ctx)
+	elif k == AST_VALUE_OP_CONS: v = do_value_cons(x, ctx=ctx)
+	elif k == AST_VALUE_OP_CALL: v = do_value_call(x, ctx=ctx)
 	elif k in bin_ops: v = do_value_bin(x, ctx=ctx)
-	elif k == HLIR_VALUE_OP_REF: v = do_value_ref(x, ctx=ctx)
-	elif k == HLIR_VALUE_OP_LOGIC_NOT: v = do_value_not(x, ctx=ctx)
-	elif k == HLIR_VALUE_OP_BITWISE_NOT: v = do_value_bitwise_not(x, ctx=ctx)
-	elif k == HLIR_VALUE_OP_DEREF: v = do_value_deref(x, ctx=ctx)
-	elif k == HLIR_VALUE_OP_INDEX: v = do_value_index(x, ctx=ctx)
-	elif k == HLIR_VALUE_OP_SLICE: v = do_value_slice(x, ctx=ctx)
-	elif k == HLIR_VALUE_OP_ACCESS: v = do_value_access(x, ctx=ctx)
-	elif k == HLIR_VALUE_OP_NEG: v = do_value_neg(x, ctx=ctx)
-	elif k == HLIR_VALUE_OP_POS: v = do_value_pos(x, ctx=ctx)
-	elif k == HLIR_VALUE_OP_SHL: v = do_value_shift(x, ctx=ctx)
-	elif k == HLIR_VALUE_OP_SHR: v = do_value_shift(x, ctx=ctx)
-	elif k == HLIR_VALUE_OP_NEW: v = do_value_new(x, ctx=ctx)  # just experimental
-	elif k == HLIR_VALUE_OP_UNSAFE: v = do_value_unsafe(x, ctx=ctx)
-	elif k == HLIR_VALUE_OP_SUBEXPR: v = do_value_subexpr(x, ctx=ctx)
-	elif k == HLIR_VALUE_OP_SIZEOF_TYPE: v = do_value_sizeof_type(x, ctx=ctx)
-	elif k == HLIR_VALUE_OP_SIZEOF_VALUE: v = do_value_sizeof_value(x, ctx=ctx)
-	elif k == HLIR_VALUE_OP_ALIGNOF_TYPE: v = do_value_alignof_type(x, ctx=ctx)
-	elif k == HLIR_VALUE_OP_ALIGNOF_VALUE: v = do_value_alignof_value(x, ctx=ctx)
-	elif k == HLIR_VALUE_OP_OFFSETOF: v = do_value_offsetof(x, ctx=ctx)
-	elif k == HLIR_VALUE_OP_LENGTHOF_VALUE: v = do_value_lengthof_value(x, ctx=ctx)
-	elif k == HLIR_VALUE_OP_LENGTHOF_TYPE: v = do_value_lengthof_type(x, ctx=ctx)
-	elif k == HLIR_VALUE_OP_VA_ARG: v = do_value_va_arg(x, ctx=ctx)
-	elif k == HLIR_VALUE_OP_VA_START: v = do_value_va_start(x, ctx=ctx)
-	elif k == HLIR_VALUE_OP_VA_END: v = do_value_va_end(x, ctx=ctx)
-	elif k == HLIR_VALUE_OP_VA_COPY: v = do_value_va_copy(x, ctx=ctx)
-	elif k == HLIR_VALUE_OP_DEFINED_TYPE: v = do_value_defined_type(x, ctx=ctx)
-	elif k == HLIR_VALUE_OP_DEFINED_VALUE: v = do_value_defined_value(x, ctx=ctx)
-	elif k == 'undefined': v = do_value_undefined(x, ctx=ctx)
-	elif k == 'bad': v = do_value_bad(x, ctx=ctx)
+	elif k == AST_VALUE_OP_REF: v = do_value_ref(x, ctx=ctx)
+	elif k == AST_VALUE_OP_LOGIC_NOT: v = do_value_not(x, ctx=ctx)
+	elif k == AST_VALUE_OP_BITWISE_NOT: v = do_value_bitwise_not(x, ctx=ctx)
+	elif k == AST_VALUE_OP_DEREF: v = do_value_deref(x, ctx=ctx)
+	elif k == AST_VALUE_OP_INDEX: v = do_value_index(x, ctx=ctx)
+	elif k == AST_VALUE_OP_SLICE: v = do_value_slice(x, ctx=ctx)
+	elif k == AST_VALUE_OP_ACCESS: v = do_value_access(x, ctx=ctx)
+	elif k == AST_VALUE_OP_NEG: v = do_value_neg(x, ctx=ctx)
+	elif k == AST_VALUE_OP_POS: v = do_value_pos(x, ctx=ctx)
+	elif k == AST_VALUE_OP_SHL: v = do_value_shift(x, ctx=ctx)
+	elif k == AST_VALUE_OP_SHR: v = do_value_shift(x, ctx=ctx)
+	elif k == AST_VALUE_OP_NEW: v = do_value_new(x, ctx=ctx)  # just experimental
+	elif k == AST_VALUE_OP_UNSAFE: v = do_value_unsafe(x, ctx=ctx)
+	elif k == AST_VALUE_OP_SUBEXPR: v = do_value_subexpr(x, ctx=ctx)
+	elif k == AST_VALUE_OP_SIZEOF_TYPE: v = do_value_sizeof_type(x, ctx=ctx)
+	elif k == AST_VALUE_OP_SIZEOF_VALUE: v = do_value_sizeof_value(x, ctx=ctx)
+	elif k == AST_VALUE_OP_ALIGNOF_TYPE: v = do_value_alignof_type(x, ctx=ctx)
+	elif k == AST_VALUE_OP_ALIGNOF_VALUE: v = do_value_alignof_value(x, ctx=ctx)
+	elif k == AST_VALUE_OP_OFFSETOF: v = do_value_offsetof(x, ctx=ctx)
+	elif k == AST_VALUE_OP_LENGTHOF_VALUE: v = do_value_lengthof_value(x, ctx=ctx)
+	elif k == AST_VALUE_OP_LENGTHOF_TYPE: v = do_value_lengthof_type(x, ctx=ctx)
+	elif k == AST_VALUE_OP_VA_ARG: v = do_value_va_arg(x, ctx=ctx)
+	elif k == AST_VALUE_OP_VA_START: v = do_value_va_start(x, ctx=ctx)
+	elif k == AST_VALUE_OP_VA_END: v = do_value_va_end(x, ctx=ctx)
+	elif k == AST_VALUE_OP_VA_COPY: v = do_value_va_copy(x, ctx=ctx)
+	elif k == AST_VALUE_OP_DEFINED_TYPE: v = do_value_defined_type(x, ctx=ctx)
+	elif k == AST_VALUE_OP_DEFINED_VALUE: v = do_value_defined_value(x, ctx=ctx)
+	elif k == AST_VALUE_UNDEFINED: v = do_value_undefined(x, ctx=ctx)
+	elif k == AST_VALUE_BAD: v = do_value_bad(x, ctx=ctx)
 
 	if v == None:
 		error("unknown value kind '%s'" % k, x['ti'])
@@ -2588,7 +2636,7 @@ def do_stmt_assign(x):
 # The `x op y` stays in the statement, and its left operand is the lvalue
 # itself - backends read the place they write through it, once
 def do_stmt_assign_op(x):
-	op = x['op']
+	op = hlir_op_of_ast[x['op']]
 	l = do_value(x['left'], ctx=None)
 	r = do_rvalue(x['right'], ctx=None)
 
@@ -2930,7 +2978,7 @@ def def_type_extern(x, nt, ast_annos):
 		if a['kind'] != 'extern' or a['args'] == []:
 			continue
 		v = a['args'][0]['value']
-		if v['kind'] == 'string' and not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', v['str']):
+		if v['kind'] == AST_VALUE_STRING and not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', v['str']):
 			error("@extern on a type takes a typedef name, like \"FILE\"", v['ti'])
 
 	definition = nt.definition
@@ -3563,7 +3611,7 @@ def do_directive_pragma(x) -> StmtDirective | None:
 		cmodule.addAttribute('unsafe')
 		y = StmtDirectivePragma(id, [], x['ti'])
 	elif id == 'prefix':
-		if args[0]['kind'] != 'string':
+		if args[0]['kind'] != AST_VALUE_STRING:
 			if report:
 				error("expected string literal", args[0]['ti'])
 			return None
@@ -3907,7 +3955,7 @@ def def_has_body(df, x):
 	if df.is_stmt_def_func():
 		return df.stmt != None
 	if df.is_stmt_def_var() or df.is_stmt_def_const():
-		return x['init_value']['kind'] != 'undefined'
+		return x['init_value']['kind'] != AST_VALUE_UNDEFINED
 	if df.is_stmt_def_type():
 		return not x['is_decl']
 	return True
@@ -3930,7 +3978,7 @@ def def_set_placement(df, ast_annos):
 	section_anno = pop_anno(ast_annos, 'section')
 	if section_anno != None:
 		args = section_anno['args']
-		if args == [] or args[0]['key'] != None or args[0]['value']['kind'] != 'string':
+		if args == [] or args[0]['key'] != None or args[0]['value']['kind'] != AST_VALUE_STRING:
 			error("@section expects the section name as its first argument", section_anno['ti'])
 		else:
 			df.addAttribute("section", do_value(args[0]['value'], ctx=None))
@@ -3956,7 +4004,7 @@ def def_set_placement(df, ast_annos):
 def parse_output_name(a):
 	kind = a['kind']
 	args = a['args']
-	if args == [] or args[0]['key'] != None or args[0]['value']['kind'] != 'string':
+	if args == [] or args[0]['key'] != None or args[0]['value']['kind'] != AST_VALUE_STRING:
 		error("@%s expects the symbol name as its first argument" % kind, a['ti'])
 		return None
 
@@ -3970,7 +4018,7 @@ def parse_output_name(a):
 		key = arg['key']['str']
 		if key == 'backend':
 			v = arg['value']
-			if v['kind'] != 'string' or v['str'] not in OUTPUT_NAME_BACKENDS:
+			if v['kind'] != AST_VALUE_STRING or v['str'] not in OUTPUT_NAME_BACKENDS:
 				error("unknown backend in @%s, expected \"c11\" or \"llvm\"" % kind, v['ti'])
 				return None
 			backend = v['str']
@@ -4151,7 +4199,7 @@ def deprecated_ast_annos_to_attribute(x, ast_annos):
 	msg = None
 	if len(a['args']) > 0:
 		arg = a['args'][0]['value']
-		if arg['kind'] == 'string':
+		if arg['kind'] == AST_VALUE_STRING:
 			msg = arg['str']
 		else:
 			error("expected string literal", arg['ti'])

@@ -4,6 +4,7 @@ from common import get_setting
 from error import info, fatal
 #from .common import *
 from real import str_fractional
+from parser import AST_VALUE_ID, AST_VALUE_NUMBER, AST_VALUE_STRING
 
 
 
@@ -336,16 +337,6 @@ def str_value_shr(x, ctx):
 	s += ' >> '
 	s += str_value(x.right, parent_expr=x)
 	return s
-
-
-un_ops = {
-	HLIR_VALUE_OP_REF: '&',
-	HLIR_VALUE_OP_DEREF: '*',
-	HLIR_VALUE_OP_POS: '+',
-	HLIR_VALUE_OP_NEG: '-',
-	HLIR_VALUE_OP_BITWISE_NOT: '~',
-	HLIR_VALUE_OP_LOGIC_NOT: 'not'
-}
 
 
 def str_value_ref(x, ctx):
@@ -791,9 +782,9 @@ def str_value(x, ctx=[], parent_expr=None):
 
 def str_ast_value(x):
 	k = x['kind']
-	if k == 'string':
+	if k == AST_VALUE_STRING:
 		return str_literal_string([ord(c) for c in x['str']])
-	elif k in ['number', 'id']:
+	elif k in [AST_VALUE_NUMBER, AST_VALUE_ID]:
 		return x['str']
 	return '?'
 
