@@ -767,7 +767,7 @@ def do_type_func(x, anno, func_id="_", *, ctx):
 	return TypeFunc(params, to, x['arghack'], ti=x['ti'])
 
 
-def annos_to_attribute(x, ast_annos, allowed):
+def annos_to_attributes(x, ast_annos, allowed):
 	for anno in allowed:
 		a = pop_anno(ast_annos, anno)
 		if a:
@@ -845,7 +845,7 @@ def append_common_type_annos(t, ast_annos):
 			'restrict',
 			'volatile'
 		)
-		annos_to_attribute(t, ast_annos, allowed_annotations)
+		annos_to_attributes(t, ast_annos, allowed_annotations)
 
 	if ast_annos != []:
 		for a in ast_annos:
@@ -2396,7 +2396,7 @@ def do_stmt_let(x, ast_annos):
 
 	df.value.storage_class = HLIR_VALUE_STORAGE_CLASS_LOCAL
 
-	annos_to_attribute(df.value, ast_annos, ('cbyvalue',))
+	annos_to_attributes(df.value, ast_annos, ('cbyvalue',))
 
 	return df
 
@@ -2426,7 +2426,7 @@ def do_stmt_var(x, ast_annos):
 
 	df.value.storage_class = HLIR_VALUE_STORAGE_CLASS_LOCAL
 
-	annos_to_attribute(df, ast_annos, ('static',))
+	annos_to_attributes(df, ast_annos, ('static',))
 
 	return df
 
@@ -3070,7 +3070,6 @@ def def_const_common(x, ast_annos):
 		if pi != None:
 			error_private_in_public("constant", id.str, pi)
 
-	
 
 	const_type = const_type.copy()
 	const_type.addAttribute('const', {})
@@ -3156,7 +3155,7 @@ def def_var_common(x, ast_annos):
 
 	cdef = prev_cdef
 
-	annos_to_attribute(definition, ast_annos, ('nonstatic',))
+	annos_to_attributes(definition, ast_annos, ('nonstatic',))
 
 	#nonstatic_anno = pop_anno(ast_annos, 'nonstatic')
 	#if nonstatic_anno != None:
@@ -3186,7 +3185,7 @@ def def_const_global(x, ast_annos):
 		if iv.is_runtime():
 			error("expected immediate value", iv.ti)
 
-	annos_to_attribute(df.value, ast_annos, ('cbyvalue',))
+	annos_to_attributes(df.value, ast_annos, ('cbyvalue',))
 	deprecated_annos_to_attribute(df.value, ast_annos)
 
 	return df
@@ -3301,7 +3300,7 @@ def def_func2(x, ast_annos):
 		# сворачивается на этапе компиляции (см. func_is_pure, ct_call)
 		'noinline', 'inlinehint', 'inline', 'nonstatic', 'runtime'
 	)
-	annos_to_attribute(df, ast_annos, allowed_annos)	
+	annos_to_attributes(df, ast_annos, allowed_annos)	
 
 	def_set_placement(df, ast_annos)
 
@@ -3825,7 +3824,7 @@ def def_phase2(ast):
 				def_add_annotation_alias(df, alias_annos, x)
 
 			allowed_annos = ('c_no_print', 'used', 'unused')
-			annos_to_attribute(df, ast_annos, allowed_annos)
+			annos_to_attributes(df, ast_annos, allowed_annos)
 
 			if ast_annos != []:
 				for a in ast_annos:
