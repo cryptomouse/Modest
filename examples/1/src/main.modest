@@ -7,6 +7,9 @@ include "libc/stdio"
 
 
 func sum (a: Int32, b: Int32) -> Int32 {
+	if a > 0 {
+		return a
+	}
 	return a + b
 }
 

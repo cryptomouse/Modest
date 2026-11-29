@@ -1,3 +1,5 @@
+// 1/lib.modest
+
 public type Celsius = Fixed32
 
 public const freezingPoint = Celsius 0.0

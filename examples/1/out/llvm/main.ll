@@ -131,10 +131,14 @@ declare void @perror(%ConstCharStr* %str)
 ; -- end print imports 'main' --
 ; -- strings --
 ; -- endstrings --
+define internal %Int32 @sum(%Int32 %a, %Int32 %b) {
+	%1 = add %Int32 %a, %b
+	ret %Int32 %1
+}
+
 define %Int32 @main() {
-	%k = alloca %Word8, align 1
-	%1 = load volatile %Word8, %Word8* inttoptr (%Word32 1611239424 to %Word8*);
-	store volatile %Word8 %1, %Word8* %k
+	%k = alloca %Int32, align 4
+	store %Int32 3, %Int32* %k
 	ret %Int32 0
 }
 

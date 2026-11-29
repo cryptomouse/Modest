@@ -1,39 +1,20 @@
+// examples/0/src/main.modest
+
+pragma unsafe
+
 include "libc/ctypes64"
 include "libc/stdio"
 
-//include "./lib"
-
-const c1 = 1
-const c2 = 2
-
-
-
-@used
-var lastInput: Int32 = 0
-
-
-@used
-func readInput () -> Int32 {
-	return 1
-}
 
 func sum (a: Int32, b: Int32) -> Int32 {
 	return a + b
 }
 
-const c3: Int32 = sum(c1, c2)
 
-func init () -> Int32 {
-	let a: Int32 = sum(c1, c2)
-	printf("sum: %d\n", a)
-	return 0
-}
+const k = sum(1, 2)
 
-
-@nonstatic
 func main () -> Int32 {
-	init()
-	let a: Int32 = sum(c1, c2)
+	var k: Int32 = sum(1, 2)
 	return 0
 }
 

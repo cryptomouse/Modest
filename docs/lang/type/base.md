@@ -48,9 +48,7 @@ Target-width aliases (resolved from target config): `Int`, `Nat`, `Word`,
 > and construction to and from other types — at compile time and at run time
 > alike — all apply the scale, and both backends agree. What is left sits
 > around the type rather than in it: `Fixed64` `*` and `/` need a 128-bit
-> intermediate and so do not compile for a 32-bit target in C, `NatX` does
-> not accept a `FixedX` source, and the `modest` backend drops
-> `@fraction`'s argument. See BUG#25,
+> intermediate and so do not compile for a 32-bit target in C. See BUG#25,
 > `tests/lang/type/fixed/runtime.modest` (the type at run time) and
 > `tests/lang/type/fixed/comptime.modest` (the compile-time fold).
 
