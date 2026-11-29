@@ -1,0 +1,38 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: include reexport
+// EXPECT-CODE(modest): public include "libc/ctypes64"
+// LINK: ./_include_reexport/inner.modest
+// LINK: ./_include_reexport/hidden.modest
+// LINK: ./_include_reexport/outer.modest
+//
+// `public include` passes the included module's names on to whoever
+// includes or imports this one; a plain `include` keeps them inside:
+//
+//	outer: public include "./inner"   include "./hidden"
+//	here:  include "./_include_reexport/outer"  →  innerAnswer, not hiddenAnswer
+//
+// The `public include` of `libc/ctypes64` below is only for the modest
+// backend to print back.
+
+public include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+include "./_include_reexport/outer"
+
+import "./_include_reexport/outer" as ns
+
+
+func main () -> Int {
+	let count: InnerCount = innerAnswer
+	let viaImport: ns.InnerCount = ns.innerAnswer
+	if count != 42 or viaImport != 42 or outerAnswer != 49 or ns.outerAnswer != 49 {
+		printf("count = %d, viaImport = %d, outerAnswer = %d\n", count, viaImport, outerAnswer)
+		printf("failed: include reexport\n")
+		return exitFailure
+	}
+
+	printf("passed: include reexport\n")
+	return exitSuccess
+}

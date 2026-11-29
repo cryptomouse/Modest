@@ -31,7 +31,7 @@ module ::= ['module' value_literal_string NL]
 directive ::= import | include | pragma
 
 import  ::= 'import'  value_literal_string ['as' id]
-include ::= 'include' value_literal_string
+include ::= [access_modifier] 'include' value_literal_string  (* 'public' re-exports *)
 pragma  ::= 'pragma'  id value_expr*
 
 annotation      ::= '@' id ['(' [arguments] ')']

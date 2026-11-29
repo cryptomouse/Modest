@@ -75,6 +75,7 @@ declare void @llvm.stackrestore(i8*)
 %PIDT = type %Int32;
 %UIDT = type %Nat32;
 %GIDT = type %Nat32;
+; from included ctypes
 ; from included stdio
 %FILE = type opaque;
 %FposT = type %Nat8;

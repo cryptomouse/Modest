@@ -1,0 +1,6 @@
+// Included by `outer.modest` without `public`: visible inside `outer`,
+// not to its importers.  Used by `reject_include_not_reexported.modest`.
+
+
+public type HiddenCount = Int32
+public const hiddenAnswer: Int32 = 7

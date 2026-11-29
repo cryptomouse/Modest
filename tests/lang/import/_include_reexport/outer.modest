@@ -1,0 +1,10 @@
+// Re-exports `inner`, keeps `hidden` to itself.  Used by
+// `include_reexport.modest` and `reject_include_not_reexported.modest`.
+
+public include "./inner"
+include "./hidden"
+
+
+// `hidden` is in scope here, only not passed on
+public const outerAnswer: Int32 = innerAnswer + hiddenAnswer
+const outerSecret: Int32 = 1

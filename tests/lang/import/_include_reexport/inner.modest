@@ -1,0 +1,6 @@
+// Re-exported by `outer.modest` through `public include`.
+// Used by `include_reexport.modest`.
+
+
+public type InnerCount = Int32
+public const innerAnswer: Int32 = 42

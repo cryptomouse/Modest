@@ -201,20 +201,27 @@ class Module:
 
 
 	def type_add(self, id_str, t, is_public=False):
-		#print('module_type_add (%s, isPublic=%d)' % (id_str, is_public))
-		self.symtab.type_add(id_str, t)
+		self.symtab.type_add(id_str, t, is_public=is_public)
 
 
 	def value_add(self, id_str, v, is_public=False):
-		#print('module_value_add (%s, isPublic=%d)' % (id_str, is_public))
-		self.symtab.value_add(id_str, v)
+		self.symtab.value_add(id_str, v, is_public=is_public)
 
 
-	def value_get(self, id_str):
-		return self.symtab.value_get(id_str)
+	# what an importer sees: `m.x` and `include "m"` look only here
+	def public_value_get(self, id_str):
+		return self.symtab.public_values.get(id_str)
 
-	def type_get(self, id_str):
-		return self.symtab.type_get(id_str)
+	def public_type_get(self, id_str):
+		return self.symtab.public_types.get(id_str)
+
+	# the module's own scope, without the builtin parent: an importer asks
+	# it only to tell "private" from "unknown" in an error
+	def private_value_get(self, id_str):
+		return self.symtab.value_get(id_str, shallow=True)
+
+	def private_type_get(self, id_str):
+		return self.symtab.type_get(id_str, shallow=True)
 
 	def get_import(self, id_str, with_private=False):
 		imp = self.imports.get(id_str)
@@ -374,6 +381,8 @@ class StmtImport(Stmt):
 		self.module = module
 		self.name = name
 		self.usecnt = 0
+		# `public include` re-exports the included module's names
+		self.is_public = False
 
 
 class StmtDef(Stmt):

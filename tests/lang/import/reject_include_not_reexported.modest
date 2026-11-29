@@ -1,0 +1,28 @@
+// TEST: reject
+// BACKENDS: c11, llvm
+// EXPECT-ERROR: undefined type
+// EXPECT-ERROR: undefined value 'hiddenAnswer'
+// EXPECT-ERROR: type `ns.HiddenCount` is not exported: `ns` includes it without `public`
+// EXPECT-ERROR: value `ns.hiddenAnswer` is not exported: `ns` includes it without `public`
+// EXPECT-ERROR: access to private value `ns.outerSecret`
+// EXPECT-ERROR-COUNT: 5
+//
+// A plain `include` does not leak: `outer` includes `hidden` without
+// `public`, so neither including nor importing `outer` reaches `hidden`.
+// It used to — `include` checked only that a name was public where it was
+// defined, so `hidden`'s names went through any chain of includes.
+
+include "libc/ctypes64"
+include "./_include_reexport/outer"
+
+import "./_include_reexport/outer" as ns
+
+
+func main () -> Int {
+	let a: HiddenCount = 0
+	let b = hiddenAnswer
+	let c: ns.HiddenCount = 0
+	let d = ns.hiddenAnswer
+	let e = ns.outerSecret
+	return 0
+}

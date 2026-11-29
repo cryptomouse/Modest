@@ -290,6 +290,12 @@ eng.start()
 ```
 
 ```modest
+// included names are NOT passed on to importers of this module:
+include "libc/ctypes64"         // Int here only — importers include it themselves
+public include "libc/stdio"     // re-export: importers see printf too
+```
+
+```modest
 module "geo/point"  // optional, first line of the file: the module's name
                     // its last part must be the file name (point.modest)
                     // public symbols become geo_point_<name> in C/LLVM

@@ -1051,6 +1051,8 @@ def print_import(x):
 		if x.name != None and x.name != os.path.basename(x.impline):
 			ss.append(" as %s" % x.name)
 	else:
+		if x.is_public:
+			ss.append("public ")
 		ss.append("include \"%s\"" % x.impline)
 	return ''.join(ss)
 

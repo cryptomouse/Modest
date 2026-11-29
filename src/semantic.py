@@ -338,7 +338,7 @@ def create_const(symtab, id_str, value, type=None, ti=None):
 	# builtin-константы видны из любого модуля как builtin.<id>
 	const_value.definition = StmtDefConst(Id(id_str), const_value, init_value=value, ti=ti)
 	const_value.definition.access_level = HLIR_ACCESS_LEVEL_PUBLIC
-	symtab.value_add(id_str, const_value)
+	symtab.value_add(id_str, const_value, is_public=True)
 	return const_value
 
 
@@ -466,17 +466,17 @@ def create_builtin_module():
 	mw = type_word_create(width=int(settings['word_width']))
 	mw.definition = StmtDefType("Word", mw, None, ti=builtin_ti)
 	mw.definition.access_level = HLIR_ACCESS_LEVEL_PUBLIC
-	builtin_symtab.type_add('Word', mw)
+	builtin_symtab.type_add('Word', mw, is_public=True)
 
 	mi = type_int_create(width=int(settings['integer_width']))
 	mi.definition = StmtDefType("Int", mi, None, ti=builtin_ti)
 	mi.definition.access_level = HLIR_ACCESS_LEVEL_PUBLIC
-	builtin_symtab.type_add('Int', mi)
+	builtin_symtab.type_add('Int', mi, is_public=True)
 
 	mn = type_nat_create(width=int(settings['integer_width']))
 	mn.definition = StmtDefType("Nat", mn, None, ti=builtin_ti)
 	mn.definition.access_level = HLIR_ACCESS_LEVEL_PUBLIC
-	builtin_symtab.type_add('Nat', mn)
+	builtin_symtab.type_add('Nat', mn, is_public=True)
 
 	return builtin_module
 
@@ -557,13 +557,14 @@ def do_type_named(x, anno, ctx):
 			error("unknown namespace", x['ti'])
 			return TypeBad(x['ti'])
 
-		t = module.type_get(id_str)
+		t = module.public_type_get(id_str)
 
 		if t == None:
-			error("undefined type2", x['ti'])
-			return TypeBad(x['ti'])
-		elif t.definition.access_level == HLIR_ACCESS_LEVEL_PRIVATE:
-			error("access to private type", x['ti'])
+			pt = module.private_type_get(id_str)
+			if pt != None:
+				error_not_exported("type", module, left_id_str, id_str, pt, x['ti'])
+			else:
+				error("undefined type2", x['ti'])
 			return TypeBad(x['ti'])
 
 		# импорт уже разобран целиком (рекурсивный запрещен), а плохой
@@ -1984,12 +1985,13 @@ def do_value_access(x, ctx):
 	if left['kind'] == AST_VALUE_ID and csymtab.value_get(left['str']) == None and is_import_name(cmodule, left['str']):
 		# left is id of import
 		imp = cmodule.get_import(left['str'], with_private=True)
-		xv = imp.module.value_get(x['right']['str'])
+		xv = imp.module.public_value_get(x['right']['str'])
 		if xv == None:
-			error("unknown value", x['ti'])
-			return ValueBad(ti=x['right']['ti'])
-		elif xv.definition.access_level == HLIR_ACCESS_LEVEL_PRIVATE:
-			error("access to private value `%s.%s`" % (left['str'], x['right']['str']), x['ti'])
+			pv = imp.module.private_value_get(x['right']['str'])
+			if pv != None:
+				error_not_exported("value", imp.module, left['str'], x['right']['str'], pv, x['ti'])
+			else:
+				error("unknown value", x['ti'])
 			return ValueBad(ti=x['right']['ti'])
 		nv = ValueAccessModule(xv.type, imp, do_id(x['right']), xv, ti=x['ti'])
 		return nv
@@ -3025,6 +3027,16 @@ def process_field_common(x, allow_cons_default=False, *, ctx):
 	return var_type, init_value, written_type
 
 
+# `m.x` names something m has but does not export: either m's own private
+# definition, or one m took in with a plain (not `public`) include
+def error_not_exported(kind, module, ns, name, x, ti):
+	definition = getattr(x, 'definition', None)
+	if definition == None or getattr(definition, 'module', None) in [None, module]:
+		error("access to private %s `%s.%s`" % (kind, ns, name), ti)
+	else:
+		error("%s `%s.%s` is not exported: `%s` includes it without `public`" % (kind, ns, name, ns), ti)
+
+
 # Ошибка ставится на упоминание private типа (поле/параметр-виновник),
 # а текст называет публичное определение, которое его раскрывает.
 def error_private_in_public(kind, name, pi):
@@ -3536,20 +3548,22 @@ def do_import(x):
 	import_stack.remove(kk)
 
 	if is_include_form:
-		# INCLUDE
-		# забираем публичные символы себе
-		# и забираем все определения
+		# INCLUDE: m's exports enter our namespace; only `public include`
+		# passes them on to whoever includes or imports us
+		#   b: public func f    a: include "./b"    c: include "./a"
+		#   c sees f only if a says `public include "./b"`
+		is_public = x['access_modifier'] == HLIR_ACCESS_LEVEL_PUBLIC
 
-		for id_str, t in m.symtab.types.items():
-			if t.definition != None and t.definition.access_level == HLIR_ACCESS_LEVEL_PUBLIC:
-				csymtab.type_add(id_str, t, is_public=False)
+		for id_str, t in m.symtab.public_types.items():
+			csymtab.type_add(id_str, t, is_public=is_public)
 
-		for id_str, v in m.symtab.values.items():
-			if v.definition != None and v.definition.access_level == HLIR_ACCESS_LEVEL_PUBLIC:
-				csymtab.value_add(id_str, v, is_public=False)
+		for id_str, v in m.symtab.public_values.items():
+			csymtab.value_add(id_str, v, is_public=is_public)
 
 		cmodule.included_modules.append(m)
-		return StmtImport(impline, name=None, module=None, ti=x['ti'], include=True)
+		y = StmtImport(impline, name=None, module=None, ti=x['ti'], include=True)
+		y.is_public = is_public
+		return y
 
 	y = StmtImport(impline, _as, module=m, ti=x['ti'], include=False)
 

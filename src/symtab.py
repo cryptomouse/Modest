@@ -7,12 +7,21 @@ class Symtab:
 		self.parent = parent
 		self.types = {}
 		self.values = {}
+		# what the module exports: its own public definitions plus what
+		# came in through `public include`; a plain `include` lands only
+		# in types/values, so importers of the module do not see it
+		self.public_types = {}
+		self.public_values = {}
 
 	def type_add(self, id, t, is_public=False):
 		self.types[id] = t
+		if is_public:
+			self.public_types[id] = t
 
 	def value_add(self, id, v, is_public=False):
 		self.values[id] = v
+		if is_public:
+			self.public_values[id] = v
 
 	# Вообще этот метод всегда возвращает поверхностную копию типа
 	# но в некоторых ситуациях (при определении типа) нам нужен именно оригинал

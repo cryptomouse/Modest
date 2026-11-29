@@ -7,7 +7,7 @@ under a namespace (`import`) or directly (`include`).
 
 ```
 import <#"path"#> [as <#identifier#>]
-include <#"path"#>
+[public] include <#"path"#>
 ```
 
 ## Semantics
@@ -16,6 +16,11 @@ include <#"path"#>
   `as x` renames the namespace to `x`.
 - `include "m"` — public definitions enter the current namespace and
   are used unqualified. Idiomatic for C bindings (`libc/*`).
+- An included module's names stay inside the module that includes it:
+  whoever includes or imports that module does not see them.
+  `public include "m"` passes them on as if they were the module's own
+  public definitions — for modules that gather others (`libc/libc`).
+  `private include` is the same as a plain `include`.
 - Path resolution (`.modest` appended automatically; a legacy `.m` file
   is tried next, so unrenamed modules still resolve):
   1. paths starting with `./` or `../` — relative to the importing file;
@@ -26,6 +31,29 @@ include <#"path"#>
 - In output, public symbols and all types of an imported module get its
   name as a prefix (`utils_f`); `include`d modules keep original names
   (see [access modifiers](./access_modifiers.md)).
+
+### Re-export
+
+```modest
+// inner.modest
+public const answer: Int32 = 42
+
+// outer.modest
+public include "./inner"   // answer is outer's export too
+include "libc/ctypes64"    // Int etc. only inside outer
+
+// main.modest
+include "./outer"          // answer: yes; Int: no — include it yourself
+```
+
+> Notes:
+>
+> - Importing works the same way: with `import "./outer"`, `outer.answer`
+>   is there, `outer.Int` is an error
+>   (`` type `outer.Int` is not exported ``).
+> - A public function of `outer` may still take or return a type from a
+>   privately included module: the type is public where it is defined.
+>   To name the type, the caller includes that module itself.
 
 ## Module name
 
