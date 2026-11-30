@@ -431,51 +431,6 @@ makeVecs(ps);
 - Coverage: `tests/lang/type/record/structural_call_array.modest`, marked
   `EXPECTED-FAIL(c11)`.
 
-## BUG#96: LLVM backend allocates a temporary slot anew on every loop iteration
-
-```modest
-var p: Point = {}
-while i < 4000000 {
-	p = makeVec(1, 1)        // makeVec () -> Vec2
-	i = i + 1
-}
-```
-
-```llvm
-body_1:
-	%6 = call %Vec2 @makeVec(%Int32 1, %Int32 1)
-	%7 = alloca %Vec2          ; one more slot on every pass
-	store %Vec2 %6, %Vec2* %7
-```
-
-- A temporary the backend makes for itself is written where its value is
-  needed. An `alloca` outside the entry block is a dynamic one: it is
-  released only when the function returns, so inside a loop the stack
-  grows by one slot per iteration until the program crashes (exit -11 on
-  4 million iterations).
-- The slots of `var` and `let` no longer have this problem: they are
-  collected before the body is printed and allocated in the entry block
-  (`print_slots`, covered by `stack_local.modest`). That works because
-  they are statements, known in advance; a temporary appears only while
-  an expression is being evaluated.
-- Four places emit such a temporary: a call result put under another
-  record name (`cons_composite_from_composite`), a record or array value
-  compared with `==` (the operands are spilled for `memcmp`), the return
-  buffer of a function that returns an array (`do_eval_call`,
-  `print_stmt_const`), and an array field of a record held in a register
-  that is indexed at run time or sliced (`do_eval_index`,
-  `do_eval_slice`).
-- Recursion is not the issue: a frame's slots go away with the frame.
-- Fix: emit the temporaries into the entry block too, as clang does.
-  `out()` writes straight to the file and registers are numbered in
-  order, so the body has to be buffered (`print_def_func`) and the
-  hoisted `alloca`s given named registers that do not disturb the
-  numbering.
-- The C backend is unaffected: its temporaries are block-scoped C
-  objects.
-- Coverage: `tests/lang/stmt/while/stack_temporary.modest`, marked
-  `EXPECTED-FAIL(llvm)`.
-
 ## BUG#97: Named arguments and record literal fields are evaluated in declaration order
 
 ```modest
@@ -741,3 +696,34 @@ var m: [2][3]Int32 = [x, a[3:6]]        // x: [3]Int32, a: [6]Int32
   array items into it, the way an array *assignment* already goes.
 - Reproducer: `tests/lang/value/slice/in_literal.modest`, marked
   `EXPECTED-FAIL(c11)`.
+
+## BUG#135: LLVM backend takes new stack for a VLA on every loop iteration
+
+```modest
+while i < 1000000 {
+	var buf: [n]Int32       // n = 64: 256 bytes more on every pass
+	i = i + 1
+}
+```
+
+```llvm
+body_1:
+	%9 = alloca %Int32, %Size %7      ; dynamic: released only by `ret`
+	...
+	br label %again_1                 ; no stackrestore on this path
+```
+
+- A VLA's size is known only at run time, so its `alloca` stays where it
+  is declared.  The function saves the stack pointer on entry and
+  restores it before `return` (attribute `stacksave`), which gives
+  nothing: `ret` frees the frame anyway.  Inside a loop the stack grows
+  by the VLA's size on every iteration until the program crashes
+  (exit -11).
+- Fix: what clang does for C — `llvm.stacksave` when a block that
+  declares a VLA is entered, `llvm.stackrestore` when it is left, at its
+  end and on `again` and `break` out of it.  Fixed-size slots are not
+  affected: they are taken before the body (`print_slots`,
+  `print_temps`), below any saved mark.
+- The C backend is unaffected: a C VLA is released when its block ends.
+- Reproducer: `tests/lang/stmt/while/stack_vla.modest`, marked
+  `EXPECTED-FAIL(llvm)`.

@@ -17,8 +17,7 @@
 // like one of the backend's own labels (`body_1`) each need a slot name of
 // their own; the third test checks that each still reads its own value.
 //
-// Temporaries the backend makes itself are BUG#96
-// (`stack_temporary.modest`).
+// Temporaries the backend makes itself are `stack_temporary.modest`.
 
 include "libc/ctypes64"
 include "libc/stdio"

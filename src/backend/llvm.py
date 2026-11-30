@@ -112,6 +112,7 @@ def param_needs_holder(t):
 # print_def_func() заранее обходит тело, выделяет слоты и печатает их сразу
 # после `{`; print_stmt_var() и print_stmt_const() берут готовый слот по
 # своему оператору и делают только store начального значения на месте.
+# Временные слоты выражений заранее не известны - см. print_temps().
 # VLA остаются где были: их размер известен только при выполнении.
 #
 # Слот называется по переменной; одинаковые имена из разных областей
@@ -120,6 +121,7 @@ def param_needs_holder(t):
 
 # имена меток, которые печатают print_stmt_if() и print_stmt_while()
 LABEL_PREFIXES = ('then', 'else', 'endif', 'again', 'break', 'body')
+
 
 def is_label_name(name):
 	prefix, sep, num = name.rpartition('_')
@@ -203,6 +205,27 @@ def print_slots(fn, body):
 	for x, id_str, t, alignment in acc:
 		name = unique_slot_name(id_str, taken)
 		fctx['slots'][id(x)] = llvm_alloca(t, id_str=name, alignment=alignment)
+
+
+# Временный слот (адрес для значения из регистра) понадобится только по
+# ходу печати выражения, когда entry-блок уже выведен. Его alloca уходит в
+# блок .temps в конце функции - порядок блоков в тексте неважен, а
+# выполняется .temps ровно один раз, до тела:
+#
+#	entry:   <слоты var/let>  br label %.temps
+#	.start:  ...  store %Vec2 %6, %Vec2* %.tmp1  ...
+#	.temps:  %.tmp1 = alloca %Vec2  br label %.start
+#
+# -O2 сливает entry и .temps в один блок, и слоты становятся статическими.
+# Имена с точкой не пересекаются ни с идентификаторами Modest, ни со
+# сквозной нумерацией безымянных регистров.
+def print_temps():
+	temps = fctx['temps']
+	fctx['temps'] = None
+	llvm_label(".temps")
+	for name, t, alignment in temps:
+		llvm_alloca(t, id_str=name, alignment=alignment)
+	lo("br label %.start")
 
 
 INDENT_SYMBOL = "\t"
@@ -1180,6 +1203,15 @@ def llvm_label(label):
 def llvm_alloca(typ, id_str=None, size=None, alignment=0):
 	# ;%8 = alloca i32, i64 %6, align 4;
 	assert(isinstance(typ, Type))
+
+	# в теле функции слот фиксированного размера откладывается в .temps
+	temps = fctx.get('temps')
+	if size == None and temps != None:
+		name = id_str or '.tmp%d' % (len(temps) + 1)
+		temps.append((name, typ, alignment))
+		llv = llvm_value_reg(name, typ)
+		llv['is_adr'] = True
+		return llv
 
 	llv = ll_reg_operation('alloca', typ, reg=id_str)
 	llv['is_adr'] = True
@@ -3714,6 +3746,10 @@ def print_def_func(x):
 		stacksave(stackptr)
 		fctx['stackptr'] = stackptr
 
+	lo("br label %.temps")
+	llvm_label(".start")
+	fctx['temps'] = []
+
 	print_stmt_block(x.stmt)
 
 	def return_default_value():
@@ -3725,6 +3761,8 @@ def print_def_func(x):
 			return_default_value()
 	else:
 		return_default_value()
+
+	print_temps()
 
 	indent_down()
 	lo("}\n")

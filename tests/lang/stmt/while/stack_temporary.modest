@@ -5,20 +5,23 @@
 // EXPECT-OUT: passed: compared call result
 // EXPECT-OUT: passed: returned array
 // EXPECT-OUT: passed: stack temporary
-// EXPECTED-FAIL(llvm): BUG#96 a temporary slot inside a loop is allocated anew on every iteration
 //
 // A loop that runs millions of times, each iteration needing a temporary
 // slot on the stack: a call result put under another record name, a call
 // result compared with `==`, and an array returned through a buffer.
 //
-// The slot must be taken once for the whole function.  The LLVM backend
-// emits its `alloca` where the value is needed, in the middle of the loop
-// body, and an `alloca` outside the entry block is not released until the
-// function returns: the stack grows by one slot per iteration and the
-// program runs out of it.
+// The slot must be taken once for the whole function.  An `alloca`
+// outside the entry block is not released until the function returns, so
+// one emitted where the value is needed, in the middle of the loop body,
+// grows the stack by one slot per iteration until the program runs out
+// of it.  The LLVM backend puts such slots into a block of their own at
+// the end of the function, run once before the body.
 //
-// The slots of `var` and `let` are already taken in the entry block; that
-// is `stack_local.modest`.
+// The slots of `var` and `let` are taken in the entry block; that is
+// `stack_local.modest`.  Other expressions that need a temporary are
+// `stack_temporary_paths.modest`.
+//
+// Guards BUG#96 (fixed 2026-11-30).
 
 include "libc/ctypes64"
 include "libc/stdio"

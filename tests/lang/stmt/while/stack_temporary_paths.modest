@@ -1,0 +1,194 @@
+// TEST: run
+// BACKENDS: c11, llvm
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: union field of a call result
+// EXPECT-OUT: passed: union literal through a narrower field
+// EXPECT-OUT: passed: run-time index into a field of a call result
+// EXPECT-OUT: passed: slice of a field of a call result
+// EXPECT-OUT: passed: temporary in a function returning an array
+// EXPECT-OUT: passed: temporary next to a VLA
+// EXPECT-OUT: passed: stack temporary paths
+//
+// The rest of the expressions that need a temporary slot, next to the
+// three of `stack_temporary.modest`, each evaluated millions of times in
+// a loop: a union reached on a value with no address, a union literal
+// written through memory, an array field of a call result indexed at run
+// time or sliced.  Two more put the temporary into a function whose entry
+// block is busy with something else: the return buffer and a copied
+// parameter of a function returning an array, and the saved stack pointer
+// of a function with a VLA.
+//
+// Guards BUG#96 (fixed 2026-11-30).
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type Half = @layout("union") {
+	word: Word16
+	bytes: [2]Word8
+}
+
+type Row = {tag: Int32, items: [4]Int32}
+
+// Enough iterations that one slot of 4 bytes each is far past a usual
+// 8 MiB stack.
+const iterations: Int32 = 4000000
+
+
+func makeHalf () -> Half {
+	return {bytes = [1, 2]}
+}
+
+
+func makeRow (x: Int32) -> Row {
+	return {tag = 0, items = [x, x, x, x]}
+}
+
+@runtime
+func opaque (n: Int32) -> Int32 {
+	return n
+}
+
+
+func testUnionField () -> Bool {
+	var sum: Int32 = 0
+	var i: Int32 = 0
+	while i < iterations {
+		sum = sum + Int32 makeHalf().bytes[1]
+		i = i + 1
+	}
+
+	if sum != 2 * iterations {
+		printf("sum = %d, expected %d\n", sum, 2 * iterations)
+		return false
+	}
+
+	printf("passed: union field of a call result\n")
+	return true
+}
+
+
+func testUnionLiteral () -> Bool {
+	var h: Half = {}
+	var sum: Int32 = 0
+	var i: Int32 = 0
+	while i < iterations {
+		h = {bytes = [3, 4]}
+		sum = sum + Int32 h.bytes[0]
+		i = i + 1
+	}
+
+	if sum != 3 * iterations {
+		printf("sum = %d, expected %d\n", sum, 3 * iterations)
+		return false
+	}
+
+	printf("passed: union literal through a narrower field\n")
+	return true
+}
+
+
+func testIndex () -> Bool {
+	var sum: Int32 = 0
+	var i: Int32 = 0
+	while i < iterations {
+		sum = sum + makeRow(1).items[opaque(2)]
+		i = i + 1
+	}
+
+	if sum != iterations {
+		printf("sum = %d, expected %d\n", sum, iterations)
+		return false
+	}
+
+	printf("passed: run-time index into a field of a call result\n")
+	return true
+}
+
+
+func testSlice () -> Bool {
+	var sum: Int32 = 0
+	var i: Int32 = 0
+	while i < iterations {
+		let s = makeRow(1).items[1:3]
+		sum = sum + s[1]
+		i = i + 1
+	}
+
+	if sum != iterations {
+		printf("sum = %d, expected %d\n", sum, iterations)
+		return false
+	}
+
+	printf("passed: slice of a field of a call result\n")
+	return true
+}
+
+
+// The return buffer comes in as the first register, the parameter is
+// copied into a slot of its own: both before the body.
+func sumRows (r: Row) -> [2]Int32 {
+	var sum: Int32 = 0
+	var i: Int32 = 0
+	while i < iterations {
+		sum = sum + makeRow(r.tag).items[opaque(3)]
+		i = i + 1
+	}
+	return [sum, r.items[0]]
+}
+
+
+func testReturningArray () -> Bool {
+	let a = sumRows({tag = 1, items = [5, 6, 7, 8]})
+	if a[0] != iterations or a[1] != 5 {
+		printf("sumRows = [%d, %d], expected [%d, 5]\n", a[0], a[1], iterations)
+		return false
+	}
+
+	printf("passed: temporary in a function returning an array\n")
+	return true
+}
+
+
+func testNextToVla () -> Bool {
+	let n = opaque(4)
+	var vla: [n]Int32
+	vla[3] = 1
+
+	var sum: Int32 = 0
+	var i: Int32 = 0
+	while i < iterations {
+		sum = sum + makeRow(vla[3]).items[opaque(0)]
+		i = i + 1
+	}
+
+	if sum != iterations {
+		printf("sum = %d, expected %d\n", sum, iterations)
+		return false
+	}
+
+	printf("passed: temporary next to a VLA\n")
+	return true
+}
+
+
+func main () -> Int {
+	var ok = testUnionField()
+	ok = testUnionLiteral() and ok
+	ok = testIndex() and ok
+	ok = testSlice() and ok
+	ok = testReturningArray() and ok
+	ok = testNextToVla() and ok
+
+	if not ok {
+		printf("failed: stack temporary paths\n")
+		return exitFailure
+	}
+
+	printf("passed: stack temporary paths\n")
+	return exitSuccess
+}
+
+
