@@ -31,8 +31,6 @@ func isCell (c: Cell, m: Int32) -> Bool {
 }
 
 
-// (the last item is not `{}`: the modest backend would drop a zero tail
-// and with it the length of `g` - BUG#141)
 func testGenericItemType () -> Bool {
 	let g = [{m = 5}, {}, {m = 2}]
 	let h = [{}, {m = 6}]

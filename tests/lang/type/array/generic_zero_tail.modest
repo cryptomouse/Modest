@@ -2,10 +2,11 @@
 // BACKENDS: c11, llvm, modest
 // EXPECT-EXIT: 0
 // EXPECT-OUT: passed: zero tail of a generic array literal
-// EXPECTED-FAIL(modest): BUG#141 the modest backend drops the zero tail of a generic array literal
 //
 // A generic array literal kept by `let` has the length it is written with:
 // the zeros at its end are items like any other, `g[2]` is in bounds.
+//
+// Guards BUG#141 (fixed 2026-11-30).
 
 include "libc/ctypes64"
 include "libc/stdio"

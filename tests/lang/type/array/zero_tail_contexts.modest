@@ -1,0 +1,72 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: all-zero generic literal
+// EXPECT-OUT: passed: zero tail in nested rows
+// EXPECT-OUT: passed: zero tail under a sized type
+// EXPECT-OUT: passed: zero tail of a call argument
+// EXPECT-OUT: passed: zero tail in other contexts
+//
+// The zeros at the end of an array literal are items like any other, in
+// every place a literal can stand: alone, as a row of another literal,
+// under a sized type, as an argument.  The modest backend used to leave
+// them out when printing the literal back, which broke the first two:
+//
+//   let z = [0, 0, 0]       // printed back as [], lengthof(z) == 0
+//   let m = [[1, 0], [0, 0]] // printed back as [[1]], rows lost
+//
+// Guards BUG#141 (fixed 2026-11-30).
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+func sum3 (a: [3]Int32) -> Int32 {
+	return a[0] + a[1] + a[2]
+}
+
+
+func main () -> Int {
+	var ok = true
+
+	let z = [0, 0, 0]
+	if lengthof(z) != 3 or z[0] != 0 or z[2] != 0 {
+		ok = false
+		printf("failed: all-zero generic literal\n")
+	} else {
+		printf("passed: all-zero generic literal\n")
+	}
+
+	let m = [[1, 0], [0, 0], [0, 0]]
+	if lengthof(m) != 3 or lengthof(m[0]) != 2 or m[0][0] != 1 or m[2][1] != 0 {
+		ok = false
+		printf("failed: zero tail in nested rows\n")
+	} else {
+		printf("passed: zero tail in nested rows\n")
+	}
+
+	var b: [4]Int32 = [5, 0]
+	let c = [3]Int32 [7, 0, 0]
+	if b[0] != 5 or b[1] != 0 or b[3] != 0 or c[0] != 7 or c[2] != 0 {
+		ok = false
+		printf("failed: zero tail under a sized type\n")
+	} else {
+		printf("passed: zero tail under a sized type\n")
+	}
+
+	if sum3([4, 0, 0]) != 4 {
+		ok = false
+		printf("failed: zero tail of a call argument\n")
+	} else {
+		printf("passed: zero tail of a call argument\n")
+	}
+
+	if not ok {
+		printf("failed: zero tail in other contexts\n")
+		return exitFailure
+	}
+
+	printf("passed: zero tail in other contexts\n")
+	return exitSuccess
+}

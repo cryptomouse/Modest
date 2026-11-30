@@ -450,18 +450,6 @@ def str_value_cons(x, ctx):
 
 
 
-def is_zero_tail(values, i, n):
-	# если это значание - zero, проверим все остальные справа
-	# и если они тоже zero - их можно не печатать (zero tail)
-	# ex: {'a', 'b', '\0', '\0', '\0'} -> {'a', 'b', '\0'}
-	while i < n:
-		v = values[i]
-		if not v.is_zero():
-			return False
-		i = i + 1
-	return True
-
-
 # print Array literal
 def str_value_array(v, ctx):
 
@@ -478,10 +466,9 @@ def str_value_array(v, ctx):
 	while i < n:
 		a = values[i]
 
-		if a.is_zero():
-			if is_zero_tail(values, i, n):
-				break
-
+		# items are printed as written, trailing zeros too: a generic
+		# literal's length is part of its type
+		#   let g = [1, 0, 0]   // not [1]: g[2] must stay in bounds
 		nl = a.nl
 		if nl > 0:
 			nl_end_e = 1

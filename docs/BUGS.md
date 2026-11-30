@@ -777,28 +777,6 @@ TypeError: can only concatenate str (not "NoneType") to str
 - Reproducer: `tests/lang/stmt/let/generic_float_array.modest`, marked
   `EXPECTED-FAIL(llvm)`.
 
-## BUG#141: The modest backend drops the zero tail of a generic array literal
-
-```modest
-let g = [1, 0, 0]
-return g[2]
-```
-
-```modest
-let g = [1]          // printed back by -mbackend=modest
-return g[2]          // error: array index out of bounds
-```
-
-- `str_value_array` (`src/backend/modest.py`) leaves out trailing zero
-  items.  That is right under a cons to a longer sized array —
-  `[3]Int32 [1]` fills the tail itself — but a generic literal's length is
-  part of its type, so a literal kept by `let` (or a row of a nested
-  literal) comes back shorter, and the round trip fails or changes types.
-  C and LLVM are unaffected.
-- Reproducer: `tests/lang/type/array/generic_zero_tail.modest`, marked
-  `EXPECTED-FAIL(modest)`.
-
-
 ## BUG#142: A record array built from a run-time generic array is copied as is
 
 ```modest
