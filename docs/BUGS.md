@@ -776,3 +776,33 @@ TypeError: can only concatenate str (not "NoneType") to str
   instead of the type at the place of use.
 - Reproducer: `tests/lang/stmt/let/generic_float_array.modest`, marked
   `EXPECTED-FAIL(llvm)`.
+
+## BUG#139: C backend drops the record type of an item in a run-time array literal
+
+```modest
+type Cell = {
+	n: Int32 = 7
+	m: Int32
+}
+let a: [2]Cell = [{m = k}, {}]      // k known only at run time
+```
+
+```c
+__builtin_memcpy(&a, &(struct cell [2]){{.m = k}, (void){0}}, ...);
+// error: variable has incomplete type 'void'
+```
+
+- An array literal with a run-time item is not a constant initializer, so
+  it is built as a compound literal and copied with `memcpy`.  On that
+  path its record items keep their own generic type instead of `Cell`: a
+  bare `{}` is the empty generic record, which is `Unit`, and
+  `do_cvalue_cons_record` (`src/backend/c11.py`) casts it to `void` — the
+  translation unit does not compile.  `{m = k}` comes out as `{.m = k}`:
+  it compiles, but `n` is `0`, not its default `7`.
+- With every item known at compile time (`[{n = 1}, {}]`), or with each
+  item written as `Cell {...}`, the items are `(struct cell){...}` with
+  their defaults, and all is well.  LLVM is unaffected.
+- Not BUG#54: `Cell` is not an empty record; it is the item that is left
+  with the generic type.
+- Reproducer: `tests/lang/type/record/defaults_runtime_array.modest`,
+  marked `EXPECTED-FAIL(c11)`.

@@ -1,0 +1,33 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: record defaults in a run-time array literal
+// EXPECTED-FAIL(c11): BUG#139 a record item of a run-time array literal loses its type and defaults
+//
+// An array literal with a value known only at run time is not a constant
+// initializer, yet its record items still take the field defaults:
+// `{m = k}` is `{n = 7, m = k}`, and `{}` is `{n = 7, m = 0}`.
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type Cell = {
+	n: Int32 = 7
+	m: Int32
+}
+
+
+func main () -> Int {
+	var k: Int32 = 1
+	let a: [2]Cell = [{m = k}, {}]
+
+	if a[0].n != 7 or a[0].m != 1 or a[1].n != 7 or a[1].m != 0 {
+		printf("a = [{%d, %d}, {%d, %d}], expected [{7, 1}, {7, 0}]\n", a[0].n, a[0].m, a[1].n, a[1].m)
+		return exitFailure
+	}
+
+	printf("passed: record defaults in a run-time array literal\n")
+	return exitSuccess
+}

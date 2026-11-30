@@ -1,0 +1,117 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: big aggregate literal
+// EXPECTED-FAIL(c11): BUG#133 an array value inside a record literal is emitted as a pointer
+//
+// A big array or record literal written into memory: its zero items stay
+// zero, its other items land where they belong — also when they are read
+// from the very place being overwritten (`a = [a[1], a[0]]`), when they
+// are literals themselves, unions, or whole arrays taken from a variable.
+//
+// LLVM writes such a literal as memset of the destination plus a store of
+// each nonzero item, instead of one store of a value of the whole type:
+//   var b: [4096]Int32 = [k]   ->   memset(%b, 0, 16384) ; store %k, %b[0]
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type Cell = {
+	n: Int32 = 7
+	m: Int32
+}
+
+type Color = @layout("union") {
+	rgba: Word32
+	b: [4]Word8
+}
+
+type Big = {
+	h: Int32
+	color: Color
+	cells: [64]Cell
+	arr: [256]Int32
+}
+
+
+func sum (x: *[256]Int32) -> Int32 {
+	var s: Int32 = 0
+	var i: Nat32 = 0
+	while i < 256 {
+		s = s + x[i]
+		i = i + 1
+	}
+	return s
+}
+
+
+func make (k: Int32) -> Big {
+	return {h = k, arr = [k, k]}
+}
+
+
+func main () -> Int {
+	var k: Int32 = 3
+
+	// stack below is dirty, so a forgotten zero shows up
+	var junk: [256]Int32 = []
+	var i: Nat32 = 0
+	while i < 256 {
+		junk[i] = 5
+		i = i + 1
+	}
+
+	var a: [256]Int32 = [k, 2]
+	if a[0] != 3 or a[1] != 2 or sum(&a) != 5 {
+		printf("a = [%d, %d, ...] sum %d, expected [3, 2, ...] sum 5\n", a[0], a[1], sum(&a))
+		return exitFailure
+	}
+
+	a = [a[1], a[0]]
+	if a[0] != 2 or a[1] != 3 or sum(&a) != 5 {
+		printf("swapped a = [%d, %d, ...] sum %d, expected [2, 3, ...] sum 5\n", a[0], a[1], sum(&a))
+		return exitFailure
+	}
+
+	a = [k]
+	if a[0] != 3 or sum(&a) != 3 {
+		printf("reassigned a = [%d, ...] sum %d, expected [3, ...] sum 3\n", a[0], sum(&a))
+		return exitFailure
+	}
+
+	var z: Big = {}
+	if z.h != 0 or z.color.rgba != 0 or z.cells[10].n != 7 or z.cells[10].m != 0 or sum(&z.arr) != 0 {
+		printf("Big {} = {h = %d, rgba = %u, cells[10] = {%d, %d}, sum %d}, expected {0, 0, {7, 0}, 0}\n", z.h, z.color.rgba, z.cells[10].n, z.cells[10].m, sum(&z.arr))
+		return exitFailure
+	}
+
+	var col: Color = {b = [1, 2, 3, 4]}
+	var r: Big = {h = k, color = col, cells = [{m = k}], arr = a}
+	if r.h != 3 or r.color.b[3] != 4 or r.cells[0].n != 7 or r.cells[0].m != 3 or r.cells[63].n != 7 or sum(&r.arr) != 3 {
+		printf("r = {h = %d, b[3] = %u, cells[0] = {%d, %d}, cells[63].n = %d, sum %d}, expected {3, 4, {7, 3}, 7, 3}\n", r.h, r.color.b[3], r.cells[0].n, r.cells[0].m, r.cells[63].n, sum(&r.arr))
+		return exitFailure
+	}
+
+	r = {h = r.h + 1, arr = r.arr}
+	if r.h != 4 or r.cells[0].m != 0 or r.color.rgba != 0 or sum(&r.arr) != 3 {
+		printf("r = {h = %d, cells[0].m = %d, rgba = %u, sum %d}, expected {4, 0, 0, 3}\n", r.h, r.cells[0].m, r.color.rgba, sum(&r.arr))
+		return exitFailure
+	}
+
+	let m = make(k)
+	if m.h != 3 or m.arr[1] != 3 or m.cells[5].n != 7 or sum(&m.arr) != 6 {
+		printf("make = {h = %d, arr[1] = %d, cells[5].n = %d, sum %d}, expected {3, 3, 7, 6}\n", m.h, m.arr[1], m.cells[5].n, sum(&m.arr))
+		return exitFailure
+	}
+
+	let l: [256]Int32 = [0, k]
+	if l[1] != 3 or l[0] != 0 {
+		printf("l = [%d, %d, ...], expected [0, 3, ...]\n", l[0], l[1])
+		return exitFailure
+	}
+
+	printf("passed: big aggregate literal\n")
+	return exitSuccess
+}

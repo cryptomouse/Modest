@@ -2998,6 +2998,10 @@ def is_memory_copy_type(t):
 # may_overlap - приемник мог уже существовать и совпасть с источником
 # (`a = a`, поля union), тогда memmove
 def llvm_store_value(dst, value, t, may_overlap=False):
+	if is_aggregate_literal_store(dst, value, t):
+		llvm_store_literal(dst, value, t, may_overlap)
+		return
+
 	vt = value.type
 	if not (is_memory_copy_type(t) and is_memory_copy_type(vt) and vt.get_size() == t.get_size()):
 		llvm_store(dst, do_reval_as(value, t))
@@ -3014,6 +3018,97 @@ def llvm_store_value(dst, value, t, may_overlap=False):
 		llvm_memmove(dst, src, size, volatile=volatile)
 	else:
 		llvm_memcpy(dst, src, size, volatile=volatile)
+
+
+# Литерал массива или записи собирается в регистре из zeroinitializer
+# (do_eval_array_local, do_eval_record), и на -O0 store такого агрегата
+# разворачивается в запись каждого элемента, нулевого тоже:
+#	var b: [4096]Int32 = [k]   ->   4096 x `str` в машинном коде
+# Литерал, который пишется в память, кладем туда сами, по элементам, а
+# пропущенные нули накрывает один memset
+#	memset(%b, 0, 16384) ; store %k, gep %b, 0, 0
+def is_aggregate_literal_store(dst, value, t):
+	if not is_aggregate_literal(value) or llvm_is_volatile(dst):
+		return False
+	return value.type.get_size() == t.get_size()
+
+
+# Литерал массива или записи (сам по себе или приведенный: у cons
+# приведенные элементы лежат в asset), который do_eval собрал бы
+# поэлементно
+def is_aggregate_literal(x):
+	t = x.type
+	if not is_memory_copy_type(t) or is_union(t) or t.is_generic():
+		return False
+	if not isinstance(x.asset, list):
+		return False
+	return x.is_cons() or x.is_literal() or x.is_array() or x.is_record()
+
+
+# Элементы вычисляются до memset: приемник может быть и источником
+#	a = [a[1], a[0]]
+# Если литерал задает все элементы, обнулять нечего: padding записи
+# остается неопределенным, как и у store значения (побайтово такие
+# записи не сравниваются, см. is_compared_bytewise)
+def llvm_store_literal(dst, x, t, may_overlap):
+	stores = []
+	complete = collect_literal_stores(x, t, [], stores, may_overlap)
+	if not complete:
+		llvm_memzero(dst, llvm_value_num(typeNat32, t.get_size()))
+	for path, item_type, v in stores:
+		p = dst
+		pt = t
+		for index, next_type in path:
+			p = llvm_gep(p, pt, [llvm_value_num_zero, llvm_value_num(typeInt32, index)], next_type, pt)
+			pt = next_type
+		if v['is_adr']:
+			size = llvm_value_num(typeNat32, item_type.get_size())
+			llvm_memcpy(p, v, size, volatile=llvm_is_volatile(v))
+		else:
+			llvm_store(p, v)
+
+
+# path - цепочка (индекс, тип) от приемника до элемента.  Возвращает,
+# задал ли литерал все элементы (иначе приемник надо обнулить):
+#	[4]Int32 [k]  -  хвост не задан;   {x = k, y = 0}  -  y пропущен
+def collect_literal_stores(x, t, path, stores, may_overlap):
+	items = []
+	if t.is_array():
+		complete = len(x.asset) == t.volume.asset
+		i = 0
+		for item in x.asset:
+			items.append((i, t.of, item))
+			i = i + 1
+	else:
+		given = 0
+		for initializer in x.asset:
+			if initializer.value.is_undefined():
+				continue
+			field = TypeRecord.record_field_get(t, initializer.id.str)
+			items.append((field.field_no, field.type, initializer.value))
+			given = given + 1
+		complete = given == len(t.fields)
+
+	for index, item_type, item in items:
+		if item.is_zero():
+			complete = False
+			continue
+		item_path = path + [(index, item_type)]
+		if is_aggregate_literal(item) and Type.eq(item.type, item_type):
+			if not collect_literal_stores(item, item_type, item_path, stores, may_overlap):
+				complete = False
+			continue
+		stores.append((item_path, item_type, eval_literal_item(item, item_type, may_overlap)))
+
+	return complete
+
+
+# Агрегат с адресом копируем memcpy уже после memset, но только если он
+# не может лежать в самом приемнике; иначе читаем его в регистр заранее
+def eval_literal_item(item, t, may_overlap):
+	if not may_overlap and is_memory_copy_type(t) and Type.eq(item.type, t):
+		return do_eval(item)
+	return do_reval_as(item, t)
 
 
 def print_stmt_assign(x):
