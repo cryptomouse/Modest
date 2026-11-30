@@ -728,7 +728,7 @@ body_1:
 - Reproducer: `tests/lang/stmt/while/stack_vla.modest`, marked
   `EXPECTED-FAIL(llvm)`.
 
-## BUG#136: C backend copies an overlapping array assignment with memcpy
+## BUG#136: C backend copies an overlapping array or record assignment with memcpy
 
 ```modest
 u.tail.items = u.head.items     // union fields, one element apart
@@ -743,7 +743,10 @@ __builtin_memcpy(&u.tail.items, &u.head.items, sizeof(int32_t [3]));
   becomes `[1, 2, 2]` instead of `[1, 2, 3]`.
 - Only an assignment can overlap: the destination of `var`/`let` is new.
   `a = a` overlaps whole; it happens to work, but is undefined as well.
-- Fix: `memmove` for an array assignment, as the LLVM backend does
-  (`llvm_store_value`).
-- Reproducer: `tests/lang/type/array/copy_overlap.modest`, marked
+- A record goes the same way: `u.tail.t = u.head.t` is emitted as a C
+  struct assignment, and C leaves a partial overlap there undefined too
+  (C11 6.5.16.1p3).
+- Fix: `memmove` for an array or record assignment, as the LLVM backend
+  does (`llvm_store_value`).
+- Reproducer: `tests/lang/type/aggregate/copy_overlap.modest`, marked
   `EXPECTED-FAIL(c11)`.

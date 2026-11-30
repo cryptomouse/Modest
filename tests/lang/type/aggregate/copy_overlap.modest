@@ -1,11 +1,11 @@
 // TEST: run
 // BACKENDS: c11, llvm, modest
 // EXPECT-EXIT: 0
-// EXPECT-OUT: passed: array copy over itself
-// EXPECTED-FAIL(c11): BUG#136 an overlapping array assignment is emitted as memcpy
+// EXPECT-OUT: passed: aggregate copy over itself
+// EXPECTED-FAIL(c11): BUG#136 an overlapping array or record assignment is emitted as memcpy
 //
-// The source and the destination of an array assignment may be the same
-// memory, whole (`a = a`) or in part (two array fields of a union at
+// The source and the destination of an array or record assignment may be
+// the same memory, whole (`a = a`) or in part (two fields of a union at
 // different offsets).  A value copy reads all of the source first, so the
 // result is what memmove gives, not memcpy.
 
@@ -21,6 +21,16 @@ type Tail = {pad: Int32, items: [3]Int32}
 type Shifted = @layout("union") {
 	head: Head
 	tail: Tail
+}
+
+type Triple = {a: Int32, b: Int32, c: Int32}
+type HeadRec = {t: Triple, pad: Int32}
+type TailRec = {pad: Int32, t: Triple}
+
+// the same shift with a record in place of the array
+type ShiftedRec = @layout("union") {
+	head: HeadRec
+	tail: TailRec
 }
 
 
@@ -47,9 +57,30 @@ func testShifted () -> Bool {
 }
 
 
+func testRecord () -> Bool {
+	var t = Triple {a = 1, b = 2, c = 3}
+	t = t
+	if t.a != 1 or t.b != 2 or t.c != 3 {
+		printf("t = t gives {%d, %d, %d}\n", t.a, t.b, t.c)
+		return false
+	}
+
+	var u = ShiftedRec {head = {t = {a = 1, b = 2, c = 3}, pad = 0}}
+	u.tail.t = u.head.t
+	let x = u.tail.t
+	let y = u.head.t
+	if x.a != 1 or x.b != 2 or x.c != 3 or y.a != 1 or y.b != 1 or y.c != 2 {
+		printf("tail {%d, %d, %d}, head {%d, %d, %d}\n", x.a, x.b, x.c, y.a, y.b, y.c)
+		return false
+	}
+	return true
+}
+
+
 func main () -> Int {
 	if not testWhole() { return exitFailure }
 	if not testShifted() { return exitFailure }
-	printf("passed: array copy over itself\n")
+	if not testRecord() { return exitFailure }
+	printf("passed: aggregate copy over itself\n")
 	return exitSuccess
 }

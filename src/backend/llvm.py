@@ -2983,14 +2983,23 @@ def do_reval_as(value, t):
 	return llvm_load(q)
 
 
-# Массив фиксированного размера, лежащий в памяти (переменная, временный
-# слот), копируем по адресу, а не через регистр: на -O0 агрегат в
-# регистре разворачивается в машинном коде поэлементно
+# Агрегат с размером, известным при компиляции: массив без VLA или
+# запись (кроме пустой - копировать нечего)
+def is_memory_copy_type(t):
+	if t.is_sized_array():
+		return not t.contains_vla()
+	return t.is_record() and t.is_concretic() and not t.is_empty_record()
+
+
+# Массив или запись, лежащие в памяти (переменная, временный слот),
+# копируем по адресу, а не через регистр: на -O0 агрегат в регистре
+# разворачивается в машинном коде поэлементно
 #	%1 = load [4096 x i32], %a ; store %1, %b   ->   memcpy(%b, %a, 16384)
 # may_overlap - приемник мог уже существовать и совпасть с источником
 # (`a = a`, поля union), тогда memmove
 def llvm_store_value(dst, value, t, may_overlap=False):
-	if not (t.is_sized_array() and not t.contains_vla()):
+	vt = value.type
+	if not (is_memory_copy_type(t) and is_memory_copy_type(vt) and vt.get_size() == t.get_size()):
 		llvm_store(dst, do_reval_as(value, t))
 		return
 
