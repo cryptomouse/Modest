@@ -335,6 +335,8 @@ define internal %Float64 @distance(%main_Point %__a, %main_Point %__b) alwaysinl
 	store %main_Point %__a, %main_Point* %a
 	%b = alloca %main_Point
 	store %main_Point %__b, %main_Point* %b
+	br label %.temps
+.start:
 	%1 = getelementptr %main_Point, %main_Point* %a, %Int32 0, %Int32 0
 	%2 = getelementptr %main_Point, %main_Point* %b, %Int32 0, %Int32 0
 	%3 = load %Float64, %Float64* %1
@@ -350,11 +352,15 @@ define internal %Float64 @distance(%main_Point %__a, %main_Point %__b) alwaysinl
 	%13 = fadd %Float64 %11, %12
 	%14 = call %Double @sqrt(%Float64 %13)
 	ret %Double %14
+.temps:
+	br label %.start
 }
 
 define internal %Int32 @sum(%Int32 %n) {
 	%total = alloca %Int32, align 4
 	%i = alloca %Int32, align 4
+	br label %.temps
+.start:
 	store %Int32 0, %Int32* %total
 	store %Int32 0, %Int32* %i
 ; while_1
@@ -375,21 +381,29 @@ body_1:
 break_1:
 	%8 = load %Int32, %Int32* %total
 	ret %Int32 %8
+.temps:
+	br label %.start
 }
 
 define internal void @announce() {
+	br label %.temps
+.start:
 	%1 = load %Nat32, %Nat32* @callCount
 	%2 = add %Nat32 %1, 1
 	store %Nat32 %2, %Nat32* @callCount
 	%3 = load %Nat32, %Nat32* @callCount
 	%4 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([27 x i8]* @.str1 to [0 x i8]*), %Nat32 %3)
 	ret void
+.temps:
+	br label %.start
 }
 
 define internal void @tourValues() {
 	%i32 = alloca %Int32, align 4
 	%f64 = alloca %Float64, align 8
 	%counter = alloca %Int32, align 4
+	br label %.temps
+.start:
 	store %Int32 42, %Int32* %i32
 	store %Float64 3.14159, %Float64* %f64
 	%1 = load %Int32, %Int32* %i32
@@ -407,6 +421,8 @@ define internal void @tourValues() {
 	%11 = zext %Char8 77 to %Int32
 	%12 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([21 x i8]* @.str8 to [0 x i8]*), %Str8* bitcast ([15 x i8]* @.str7 to [0 x i8]*), %Int32 %11)
 	ret void
+.temps:
+	br label %.start
 }
 
 define internal void @tourBits() {
@@ -416,6 +432,8 @@ define internal void @tourBits() {
 	%full = alloca %Word32, align 4
 	%w = alloca %Word64, align 8
 	%asInt = alloca %Int64, align 8
+	br label %.temps
+.start:
 	store %Word32 15, %Word32* %u
 	store %Word32 51, %Word32* %v
 	%1 = load %Word32, %Word32* %u
@@ -435,6 +453,8 @@ define internal void @tourBits() {
 	%11 = load %Int64, %Int64* %asInt
 	%12 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([26 x i8]* @.str11 to [0 x i8]*), %Word64 %10, %Int64 %11)
 	ret void
+.temps:
+	br label %.start
 }
 
 define internal void @tourData() {
@@ -446,6 +466,8 @@ define internal void @tourData() {
 	%p = alloca %main_Point, align 8
 	%pp = alloca %main_Point*, align 8
 	%none = alloca %main_Point*, align 8
+	br label %.temps
+.start:
 	%1 = insertvalue [5 x %Int32] zeroinitializer, %Int32 1, 0
 	%2 = insertvalue [5 x %Int32] %1, %Int32 2, 1
 	%3 = insertvalue [5 x %Int32] %2, %Int32 3, 2
@@ -522,12 +544,16 @@ endif_1:
 	%45 = load %Int32, %Int32* %44
 	%46 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([12 x i8]* @.str18 to [0 x i8]*), %Int32 %45)
 	ret void
+.temps:
+	br label %.start
 }
 
 define internal void @tourControl() {
 	%k = alloca %Int32, align 4
 	%j = alloca %Int32, align 4
 	%cb = alloca %main_Action*, align 8
+	br label %.temps
+.start:
 ; if_0
 	br %Bool 0 , label %then_0, label %else_0
 then_0:
@@ -607,9 +633,13 @@ endif_4:
 	%28 = load %main_Action*, %main_Action** %cb
 	call void %28()
 	ret void
+.temps:
+	br label %.start
 }
 
 define %Int @main() {
+	br label %.temps
+.start:
 	call void @tourValues()
 	call void @tourBits()
 	call void @tourData()
@@ -618,6 +648,8 @@ define %Int @main() {
 	%2 = call %Int32 @sum(%Int32 5)
 	%3 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([16 x i8]* @.str26 to [0 x i8]*), %Int32 %2)
 	ret %Int 0
+.temps:
+	br label %.start
 }
 
 

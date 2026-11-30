@@ -302,6 +302,8 @@ declare %Word16 @htons(%Word16 %x)
 define internal void @handleRequest(%Int32 %clientSocket) {
 	%buffer = alloca [1024 x %Word8], align 1
 	%response = alloca [1024 x %Char8], align 1
+	br label %.temps
+.start:
 	%1 = trunc %Size 1024 to %Nat32
 	%2 = mul %Nat32 %1, 1
 	%3 = bitcast [1024 x %Word8]* %buffer to i8*
@@ -335,6 +337,8 @@ endif_0:
 	%22 = call %SSizeT @write(%Int32 %clientSocket, i8* %19, %SizeT %21)
 	%23 = call %Int @close(%Int32 %clientSocket)
 	ret void
+.temps:
+	br label %.start
 }
 
 define %Int32 @main() {
@@ -342,6 +346,8 @@ define %Int32 @main() {
 	%rc = alloca %Int, align 4
 	%clientAddr = alloca %SockAddrIn, align 4
 	%clientAdrLen = alloca %SocklenT, align 4
+	br label %.temps
+.start:
 	%1 = call %Int @socket(%AddressFamily 2, %Int 1, %Int 0)
 ; if_0
 	%2 = icmp slt %Int %1, 0
@@ -405,6 +411,8 @@ endif_3:
 break_1:
 	%21 = call %Int @close(%Int %1)
 	ret %Int32 0
+.temps:
+	br label %.start
 }
 
 

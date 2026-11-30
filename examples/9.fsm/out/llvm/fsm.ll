@@ -224,6 +224,8 @@ declare void @perror(%ConstCharStr* %str)
 };
 
 define void @fsm_init(%fsm_FSM* %self, %Str8* %id, %fsm_StateDesc* %initState, i8* %payload) {
+	br label %.temps
+.start:
 	%1 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 0
 	store %Str8* %id, %Str8** %1
 	%2 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 1
@@ -239,11 +241,15 @@ define void @fsm_init(%fsm_FSM* %self, %Str8* %id, %fsm_StateDesc* %initState, i
 	%8 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 5
 	store %Bool 0, %Bool* %8
 	ret void
+.temps:
+	br label %.start
 }
 
 define void @fsm_task(%fsm_FSM* %self) {
 	%state = alloca %fsm_ComplexState
 	%next_state = alloca %fsm_ComplexState
+	br label %.temps
+.start:
 ; if_0
 	%1 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 5
 	%2 = load %Bool, %Bool* %1
@@ -312,9 +318,13 @@ endif_1:
 	%51 = call %fsm_ComplexState %45(%fsm_ComplexState %48, i8* %50)
 	store %fsm_ComplexState %51, %fsm_ComplexState* %46
 	ret void
+.temps:
+	br label %.start
 }
 
 define void @fsm_tick(%fsm_FSM* %self) {
+	br label %.temps
+.start:
 ; if_0
 	%1 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 4
 	%2 = load %Nat32, %Nat32* %1
@@ -338,19 +348,27 @@ endif_1:
 	br label %endif_0
 endif_0:
 	ret void
+.temps:
+	br label %.start
 }
 
 define %fsm_ComplexState @fsm_cmdSwitchState(%fsm_FSM* %self, %fsm_StateDesc* %state) {
+	br label %.temps
+.start:
 	%1 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 4
 	store %Nat32 0, %Nat32* %1
 	%2 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 5
 	store %Bool 0, %Bool* %2
 	%3 = insertvalue %fsm_ComplexState zeroinitializer, %fsm_StateDesc* %state, 0
 	ret %fsm_ComplexState %3
+.temps:
+	br label %.start
 }
 
 define %fsm_ComplexState @fsm_cmdSwitchStage(%fsm_FSM* %self, %Word16 %stage) {
 	%newState = alloca %fsm_ComplexState, align 8
+	br label %.temps
+.start:
 	%1 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 4
 	store %Nat32 0, %Nat32* %1
 	%2 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 5
@@ -363,11 +381,15 @@ define %fsm_ComplexState @fsm_cmdSwitchStage(%fsm_FSM* %self, %Word16 %stage) {
 	store %fsm_StageId %6, %fsm_StageId* %5
 	%7 = load %fsm_ComplexState, %fsm_ComplexState* %newState
 	ret %fsm_ComplexState %7
+.temps:
+	br label %.start
 }
 
 define %fsm_ComplexState @fsm_cmdNextStage(%fsm_FSM* %self) {
 	%state = alloca %fsm_ComplexState
 	%newState = alloca %fsm_ComplexState, align 8
+	br label %.temps
+.start:
 	%1 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 4
 	store %Nat32 0, %Nat32* %1
 	%2 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 5
@@ -386,11 +408,15 @@ define %fsm_ComplexState @fsm_cmdNextStage(%fsm_FSM* %self) {
 	store %fsm_StageId %11, %fsm_StageId* %10
 	%12 = load %fsm_ComplexState, %fsm_ComplexState* %newState
 	ret %fsm_ComplexState %12
+.temps:
+	br label %.start
 }
 
 define %fsm_ComplexState @fsm_cmdNextStageLimited(%fsm_FSM* %self, %Nat32 %t) {
 	%state = alloca %fsm_ComplexState
 	%newState = alloca %fsm_ComplexState, align 8
+	br label %.temps
+.start:
 	%1 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 4
 	store %Nat32 %t, %Nat32* %1
 	%2 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 1
@@ -407,33 +433,49 @@ define %fsm_ComplexState @fsm_cmdNextStageLimited(%fsm_FSM* %self, %Nat32 %t) {
 	store %fsm_StageId %10, %fsm_StageId* %9
 	%11 = load %fsm_ComplexState, %fsm_ComplexState* %newState
 	ret %fsm_ComplexState %11
+.temps:
+	br label %.start
 }
 
 define %fsm_ComplexState @fsm_getComplexState(%fsm_FSM %__fsm) {
 	%fsm = alloca %fsm_FSM
 	store %fsm_FSM %__fsm, %fsm_FSM* %fsm
+	br label %.temps
+.start:
 	%1 = getelementptr %fsm_FSM, %fsm_FSM* %fsm, %Int32 0, %Int32 1
 	%2 = load %fsm_ComplexState, %fsm_ComplexState* %1
 	ret %fsm_ComplexState %2
+.temps:
+	br label %.start
 }
 
 define %fsm_StateDesc* @fsm_getState(%fsm_FSM %__fsm) {
 	%fsm = alloca %fsm_FSM
 	store %fsm_FSM %__fsm, %fsm_FSM* %fsm
+	br label %.temps
+.start:
 	%1 = getelementptr %fsm_FSM, %fsm_FSM* %fsm, %Int32 0, %Int32 1, %Int32 0
 	%2 = load %fsm_StateDesc*, %fsm_StateDesc** %1
 	ret %fsm_StateDesc* %2
+.temps:
+	br label %.start
 }
 
 define %fsm_StageId @fsm_getStage(%fsm_FSM %__fsm) {
 	%fsm = alloca %fsm_FSM
 	store %fsm_FSM %__fsm, %fsm_FSM* %fsm
+	br label %.temps
+.start:
 	%1 = getelementptr %fsm_FSM, %fsm_FSM* %fsm, %Int32 0, %Int32 1, %Int32 1
 	%2 = load %fsm_StageId, %fsm_StageId* %1
 	ret %fsm_StageId %2
+.temps:
+	br label %.start
 }
 
 define %Str8* @fsm_getStateName(%fsm_FSM* %fsm) {
+	br label %.temps
+.start:
 ; if_0
 	%1 = getelementptr %fsm_FSM, %fsm_FSM* %fsm, %Int32 0, %Int32 1, %Int32 0
 	%2 = load %fsm_StateDesc*, %fsm_StateDesc** %1
@@ -448,6 +490,8 @@ endif_0:
 	%7 = getelementptr %fsm_StateDesc, %fsm_StateDesc* %6, %Int32 0, %Int32 0
 	%8 = load %Str8*, %Str8** %7
 	ret %Str8* %8
+.temps:
+	br label %.start
 }
 
 

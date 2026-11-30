@@ -135,6 +135,8 @@ declare void @perror(%ConstCharStr* %str)
 ; -- endstrings --
 define internal void @mtab(%Nat32 %n) {
 	%m = alloca %Nat32, align 4
+	br label %.temps
+.start:
 	store %Nat32 1, %Nat32* %m
 ; while_1
 	br label %again_1
@@ -153,12 +155,18 @@ body_1:
 	br label %again_1
 break_1:
 	ret void
+.temps:
+	br label %.start
 }
 
 define %Int @main() {
+	br label %.temps
+.start:
 	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([23 x i8]* @.str2 to [0 x i8]*), %Int32 4)
 	call void @mtab(%Nat32 4)
 	ret %Int 0
+.temps:
+	br label %.start
 }
 
 

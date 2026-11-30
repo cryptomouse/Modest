@@ -2090,26 +2090,29 @@ def eval_cons_array(x):
 
 
 # `[N]T a` из более короткого `a: [M]T`: bitcast+load всего [N x T] из
-# адреса `a` прочитал бы память за его концом.  Собираем результат в
-# регистре: значения по умолчанию, а поверх них - элементы `a`.  Через
-# временный alloca нельзя: его не выносят в начало функции, и в цикле
-# стек рос бы на каждой итерации
+# адреса `a` прочитал бы память за его концом, а extractvalue/insertvalue
+# на каждый элемент - это 2*M инструкций.  Собираем во временном слоте
+# (он в .temps, см. print_temps): значения по умолчанию, поверх них
+# memcpy префикса из `a`
+#	memset(%.tmp1, 0, N*sizeof(T))
+#	memcpy(%.tmp1, %a, M*sizeof(T))
 def eval_array_widening(x):
-	src = llvm_dold(do_eval(x.value))
+	from_type = x.value.type
+	src = do_eval(x.value)
+	if not src['is_adr']:
+		# значение без адреса (результат вызова и т.п.)
+		src = llvm_alloca_store(from_type, init_value=src)
 
+	tmp = llvm_alloca(x.type)
 	default = create_default_value(x.type, x.ti)
 	if default.is_zero():
-		acc = llvm_value_zero(x.type)
+		llvm_memzero(tmp, llvm_value_num(typeNat32, x.type.get_size()))
 	else:
-		acc = llvm_dold(do_eval(default))
+		llvm_store(tmp, do_reval(default))
 
-	i = 0
-	while i < x.value.type.volume.asset:
-		item = extractvalue(src, x.type.of, i)
-		acc = insertvalue(acc, item, i)
-		i += 1
-
-	return acc
+	size = llvm_value_num(typeNat32, from_type.get_size())
+	llvm_memcpy(tmp, src, size, volatile=llvm_is_volatile(src))
+	return llvm_load(tmp)
 
 
 

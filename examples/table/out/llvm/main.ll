@@ -301,6 +301,8 @@ declare void @table_print(%table_Table* %table)
 	%Bool 1
 }
 define %Int32 @main() {
+	br label %.temps
+.start:
 	call void @table_print(%table_Table* @table00)
 	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([2 x i8]* @.str33 to [0 x i8]*))
 	call void @table_print(%table_Table* @table01)
@@ -312,6 +314,8 @@ define %Int32 @main() {
 	call void @table_print(%table_Table* @table10)
 	%5 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([2 x i8]* @.str37 to [0 x i8]*))
 	ret %Int32 0
+.temps:
+	br label %.start
 }
 
 

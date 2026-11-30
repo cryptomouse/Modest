@@ -182,6 +182,8 @@ define void @table_print(%table_Table* %table) {
 	%1 = alloca i8*
 	%2 = call i8* @llvm.stacksave() 
 	store i8* %2, i8** %1
+	br label %.temps
+.start:
 	store %Nat32 0, %Nat32* %i
 	store %Nat32 0, %Nat32* %j
 	%3 = getelementptr %table_Table, %table_Table* %table, %Int32 0, %Int32 2
@@ -445,6 +447,8 @@ break_5:
 	%173 = load i8*, i8** %1
 	call void @llvm.stackrestore(i8* %173)
 	ret void
+.temps:
+	br label %.start
 }
 
 define internal void @printRow([0 x %Str8*]* %raw_row, [0 x %Nat32]* %sz, %Nat32 %nCols) {
@@ -454,6 +458,8 @@ define internal void @printRow([0 x %Str8*]* %raw_row, [0 x %Nat32]* %sz, %Nat32
 	%1 = alloca i8*
 	%2 = call i8* @llvm.stacksave() 
 	store i8* %2, i8** %1
+	br label %.temps
+.start:
 	%3 = zext %Nat32 %nCols to %Size
 	%4 = mul %Size 1, 1
 	%5 = mul %Size %3, 1
@@ -523,11 +529,15 @@ break_1:
 	%44 = load i8*, i8** %1
 	call void @llvm.stackrestore(i8* %44)
 	ret void
+.temps:
+	br label %.start
 }
 
 define internal void @separator([0 x %Nat32]* %sz, %Nat32 %n) {
 	%i = alloca %Nat32, align 4
 	%j = alloca %Nat32, align 4
+	br label %.temps
+.start:
 	store %Nat32 0, %Nat32* %i
 ; while_1
 	br label %again_1
@@ -562,6 +572,8 @@ break_2:
 break_1:
 	%15 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([3 x i8]* @.str7 to [0 x i8]*))
 	ret void
+.temps:
+	br label %.start
 }
 
 

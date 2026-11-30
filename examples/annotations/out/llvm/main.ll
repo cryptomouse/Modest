@@ -153,18 +153,30 @@ declare void @perror(%ConstCharStr* %str)
 @rp = internal global %Word32* null
 @vb = internal global [32 x %Bool] zeroinitializer
 define internal %Int32 @staticInlineFunc(%Int32 %x) alwaysinline {
+	br label %.temps
+.start:
 	%1 = add %Int32 %x, 1
 	ret %Int32 %1
+.temps:
+	br label %.start
 }
 
 define internal %Int32 @staticNoinlineFunc(%Int32 %x) noinline {
+	br label %.temps
+.start:
 	%1 = add %Int32 %x, 1
 	ret %Int32 %1
+.temps:
+	br label %.start
 }
 
 define internal %Int32 @staticInlineHintFunc(%Int32 %x) inlinehint {
+	br label %.temps
+.start:
 	%1 = add %Int32 %x, 1
 	ret %Int32 %1
+.temps:
+	br label %.start
 }
 
 %main_Point2D = type {
@@ -173,12 +185,18 @@ define internal %Int32 @staticInlineHintFunc(%Int32 %x) inlinehint {
 };
 
 define internal void @hello() {
+	br label %.temps
+.start:
 	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([5 x i8]* @.str1 to [0 x i8]*))
 	ret void
+.temps:
+	br label %.start
 }
 
 define %Int32 @main() {
 	%staticCounter = alloca %Nat32, align 4
+	br label %.temps
+.start:
 	store %Nat32 0, %Nat32* %staticCounter
 	call void @hello()
 	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([21 x i8]* @.str2 to [0 x i8]*))
@@ -186,6 +204,8 @@ define %Int32 @main() {
 	%3 = call %Int32 @staticNoinlineFunc(%Int32 0)
 	%4 = call %Int32 @staticInlineHintFunc(%Int32 0)
 	ret %Int32 0
+.temps:
+	br label %.start
 }
 
 

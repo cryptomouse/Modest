@@ -275,6 +275,8 @@ declare %Int @accept(%Int %socket, %SockAddr* %addr, %SocklenT* %addrlen)
 ; -- endstrings --
 define internal %Bool @sendFile(%FILE* %fp, %Int %sockFd) {
 	%data = alloca [1024 x %Char8], align 1
+	br label %.temps
+.start:
 	%1 = trunc %Size 1024 to %Nat32
 	%2 = mul %Nat32 %1, 1
 	%3 = bitcast [1024 x %Char8]* %data to i8*
@@ -303,11 +305,15 @@ endif_0:
 	br label %again_1
 break_1:
 	ret %Bool 1
+.temps:
+	br label %.start
 }
 
 define %Int @main() {
 	%server_addr = alloca %SockAddrIn, align 4
 	%e = alloca %Int, align 4
+	br label %.temps
+.start:
 	%1 = call %Int @socket(%AddressFamily 2, %Int 1, %Int 0)
 ; if_0
 	%2 = icmp slt %Int %1, 0
@@ -360,6 +366,8 @@ endif_3:
 	%19 = call %Int @close(%Int %1)
 	%20 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([34 x i8]* @.str11 to [0 x i8]*))
 	ret %Int 0
+.temps:
+	br label %.start
 }
 
 

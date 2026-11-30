@@ -32,6 +32,11 @@ func widenConst () -> [20]Nat32 {
 }
 
 
+func makeThree (x: Int32) -> [3]Int32 {
+	return [x, x + 1, x + 2]
+}
+
+
 func takeSix (a: [6]Int32) -> Int32 {
 	return a[0] + a[2] + a[5]
 }
@@ -79,7 +84,7 @@ func testRuntimeLiteral () -> Bool {
 func testPositions () -> Bool {
 	var a: [3]Int32 = [1, 2, 3]
 
-	// as an argument, indexed in place, assigned over an existing array
+	// as an argument, indexed in place, from a call, assigned over an existing array
 	if takeSix([6]Int32 a) != 4 {
 		printf("takeSix([6]Int32 a) = %d, expected 4\n", takeSix([6]Int32 a))
 		return false
@@ -87,6 +92,13 @@ func testPositions () -> Bool {
 
 	if ([6]Int32 a)[2] != 3 or ([6]Int32 a)[5] != 0 {
 		printf("([6]Int32 a)[2], [5] = %d, %d\n", ([6]Int32 a)[2], ([6]Int32 a)[5])
+		return false
+	}
+
+	// a source with no address: the result of a call
+	let c = [6]Int32 makeThree(1)
+	if c != [1, 2, 3, 0, 0, 0] {
+		printf("[6]Int32 makeThree(1): c[2] = %d, c[3] = %d\n", c[2], c[3])
 		return false
 	}
 
