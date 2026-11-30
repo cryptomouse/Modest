@@ -2,11 +2,13 @@
 // BACKENDS: c11, llvm, modest
 // EXPECT-EXIT: 0
 // EXPECT-OUT: passed: record defaults in a run-time array literal
-// EXPECTED-FAIL(c11): BUG#139 a record item of a run-time array literal loses its type and defaults
 //
 // An array literal with a value known only at run time is not a constant
 // initializer, yet its record items still take the field defaults:
 // `{m = k}` is `{n = 7, m = k}`, and `{}` is `{n = 7, m = 0}`.
+//
+// Other places such a value goes are in `defaults_runtime.modest`.
+// Guards BUG#139 (fixed 2026-11-30).
 
 include "libc/ctypes64"
 include "libc/stdio"

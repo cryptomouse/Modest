@@ -750,6 +750,13 @@ def do_cvalue_cons_array(x, ctx):
 			citems = do_array_literal_from_citems(x.asset, ctx=ctx).items
 			return do_cvalue_literal_array_from_citems(citems, cast_to_ctype=do_ctype(to_type))
 
+	# литерал с run-time элементом не свернут в immediate, но семантика уже
+	# привела его элементы к типу элемента в x.asset; сам x.value - generic:
+	#   [{m = k}, {}] -> {(struct cell){.n = 7, .m = k}, (struct cell){.n = 7}}
+	#   а не          -> {{.m = k}, (void){0}}
+	if x.asset != None and from_type.is_generic_array():
+		return do_array_literal_from_citems(x.asset, ctx=ctx)
+
 	if from_type.is_generic_array() or from_type.is_string():
 		if from_type.is_string() and value.is_bin() and value.op == HLIR_VALUE_OP_STRCAT:
 			return do_cvalue(x.value)
@@ -828,7 +835,13 @@ def do_cvalue_cons_record(x, ctx):
 		vv = do_cvalue_cast_raw(to_type, x.value, ctx)
 		return vv
 
-	if x.value.is_immediate():
+	# литерал записи с run-time полем тоже берет поля по умолчанию из cons:
+	#   Cell {m = k} -> (struct cell){.m = k, .n = 7}, а не (struct cell){.m = k}
+	# value - сам литерал или generic->generic cons над ним (так элемент
+	# приводится к общему типу литерала массива: [{m = k}]); у обоих в
+	# asset - инициализаторы из литерала
+	is_generic_literal = x.value.type.is_generic_record() and x.value.asset != None
+	if x.value.is_immediate() or (is_generic_literal and x.asset != None):
 		return do_cvalue_cons_record_literal_from_cons_asset(x, ctx)
 
 	cv = do_cvalue(value, ctx=ctx)
@@ -2058,8 +2071,15 @@ def do_cvalue_initializer(_type, value, ctx, is_macro=False):
 	# Вот все можно приводить, все ок, а массив - нет.
 	if to.is_array():
 		if v.is_array():
-			if value.is_immediate():
-				return do_array_literal_from_citems(value.asset[0:len(v.asset)], ctx=ctx)
+			# элементы, приведенные к типу элемента, - в value.asset (см.
+			# do_cvalue_cons_array).  Опускаем лишь нулевой хвост - его C
+			# допишет сам; хвост из записей с полями по умолчанию - нет:
+			#   [2]Cell [] -> {{.n = 7}, {.n = 7}}, а не {0}
+			if value.asset != None:
+				n = len(value.asset)
+				while n > 0 and value.asset[n - 1].is_zero():
+					n -= 1
+				return do_array_literal_from_citems(value.asset[0:n], ctx=ctx)
 			return do_cvalue_literal_with_type(v, to, ctx=ctx)
 
 		elif v.type.is_string():

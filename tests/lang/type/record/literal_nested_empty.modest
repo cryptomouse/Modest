@@ -1,0 +1,40 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: empty record in a nested array literal
+// EXPECTED-FAIL: BUG#140 a nested array literal rejects `{}` after a row of `{m = ...}`
+//
+// An empty record literal `{}` is a valid item of a `[2][2]Cell` literal
+// wherever it stands: it is `Cell {}`, every field at its default.  A row
+// may also be shorter than the array; the rest takes the defaults.
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type Cell = {
+	n: Int32 = 7
+	m: Int32
+}
+
+
+func isCell (c: Cell, m: Int32) -> Bool {
+	return c.n == 7 and c.m == m
+}
+
+
+func main () -> Int {
+	let a: [2][2]Cell = [[{m = 1}, {m = 2}], [{}, {m = 3}]]
+	let b: [2][2]Cell = [[{m = 1}], [{}]]
+
+	let aOk = isCell(a[0][0], 1) and isCell(a[0][1], 2) and isCell(a[1][0], 0) and isCell(a[1][1], 3)
+	let bOk = isCell(b[0][0], 1) and isCell(b[0][1], 0) and isCell(b[1][0], 0) and isCell(b[1][1], 0)
+	if not (aOk and bOk) {
+		printf("failed: empty record in a nested array literal\n")
+		return exitFailure
+	}
+
+	printf("passed: empty record in a nested array literal\n")
+	return exitSuccess
+}

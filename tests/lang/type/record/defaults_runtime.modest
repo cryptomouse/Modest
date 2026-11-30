@@ -1,0 +1,108 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: record literal
+// EXPECT-OUT: passed: assignment
+// EXPECT-OUT: passed: argument
+// EXPECT-OUT: passed: return
+// EXPECT-OUT: passed: default tail
+// EXPECT-OUT: passed: nested array
+//
+// A record literal or an array literal with a value known only at run time
+// still takes the field defaults, wherever the value goes: `{m = k}` is
+// `{n = 7, m = k}`, `{}` is `{n = 7, m = 0}`.
+//
+// The plain `let a: [2]Cell = [...]` case is in `defaults_runtime_array.modest`.
+// Guards BUG#139 (fixed 2026-11-30).
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type Cell = {
+	n: Int32 = 7
+	m: Int32
+}
+
+
+func isCell (c: Cell, m: Int32) -> Bool {
+	return c.n == 7 and c.m == m
+}
+
+
+func testRecordLiteral (k: Int32) -> Bool {
+	let c: Cell = {m = k}
+	return isCell(c, k)
+}
+
+
+func testAssignment (k: Int32) -> Bool {
+	var a: [2]Cell
+	a = [{}, {m = k}]
+	return isCell(a[0], 0) and isCell(a[1], k)
+}
+
+
+func secondOf (a: [2]Cell) -> Cell {
+	return a[1]
+}
+
+func testArgument (k: Int32) -> Bool {
+	return isCell(secondOf([{m = k}, {}]), 0) and isCell(secondOf([{}, {m = k}]), k)
+}
+
+
+func makeCells (k: Int32) -> [2]Cell {
+	return [{m = k}, {}]
+}
+
+func testReturn (k: Int32) -> Bool {
+	let a = makeCells(k)
+	return isCell(a[0], k) and isCell(a[1], 0)
+}
+
+
+func testDefaultTail (k: Int32) -> Bool {
+	let a: [3]Cell = [{m = k}]
+	return isCell(a[0], k) and isCell(a[1], 0) and isCell(a[2], 0)
+}
+
+
+// the inner arrays are initializers inside the outer compound literal,
+// a path of their own in C; `b` also takes the default tail of each
+func testNestedArray (k: Int32) -> Bool {
+	let a: [2][2]Cell = [[{m = k}, {}], [{m = 2}, {m = k}]]
+	let b: [2][2]Cell = [[{m = k}]]
+	let aOk = isCell(a[0][0], k) and isCell(a[0][1], 0) and isCell(a[1][0], 2) and isCell(a[1][1], k)
+	let bOk = isCell(b[0][0], k) and isCell(b[0][1], 0) and isCell(b[1][0], 0) and isCell(b[1][1], 0)
+	return aOk and bOk
+}
+
+
+func check (ok: Bool, name: *Str8) -> Bool {
+	if not ok {
+		printf("failed: %s\n", name)
+		return false
+	}
+	printf("passed: %s\n", name)
+	return true
+}
+
+
+func main () -> Int {
+	var k: Int32 = 1
+	var ok = true
+
+	ok = check(testRecordLiteral(k), "record literal") and ok
+	ok = check(testAssignment(k), "assignment") and ok
+	ok = check(testArgument(k), "argument") and ok
+	ok = check(testReturn(k), "return") and ok
+	ok = check(testDefaultTail(k), "default tail") and ok
+	ok = check(testNestedArray(k), "nested array") and ok
+
+	if not ok {
+		return exitFailure
+	}
+	return exitSuccess
+}
