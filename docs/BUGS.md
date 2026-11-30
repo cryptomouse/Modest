@@ -727,3 +727,23 @@ body_1:
 - The C backend is unaffected: a C VLA is released when its block ends.
 - Reproducer: `tests/lang/stmt/while/stack_vla.modest`, marked
   `EXPECTED-FAIL(llvm)`.
+
+## BUG#136: C backend copies an overlapping array assignment with memcpy
+
+```modest
+u.tail.items = u.head.items     // union fields, one element apart
+```
+
+```c
+__builtin_memcpy(&u.tail.items, &u.head.items, sizeof(int32_t [3]));
+```
+
+- memcpy of overlapping memory is undefined in C; in practice the copy
+  goes forward and reads elements it has already overwritten: `tail`
+  becomes `[1, 2, 2]` instead of `[1, 2, 3]`.
+- Only an assignment can overlap: the destination of `var`/`let` is new.
+  `a = a` overlaps whole; it happens to work, but is undefined as well.
+- Fix: `memmove` for an array assignment, as the LLVM backend does
+  (`llvm_store_value`).
+- Reproducer: `tests/lang/type/array/copy_overlap.modest`, marked
+  `EXPECTED-FAIL(c11)`.

@@ -1,0 +1,55 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: array copy over itself
+// EXPECTED-FAIL(c11): BUG#136 an overlapping array assignment is emitted as memcpy
+//
+// The source and the destination of an array assignment may be the same
+// memory, whole (`a = a`) or in part (two array fields of a union at
+// different offsets).  A value copy reads all of the source first, so the
+// result is what memmove gives, not memcpy.
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type Head = {items: [3]Int32, pad: Int32}
+type Tail = {pad: Int32, items: [3]Int32}
+
+// head.items and tail.items share memory, shifted by one element
+type Shifted = @layout("union") {
+	head: Head
+	tail: Tail
+}
+
+
+func testWhole () -> Bool {
+	var a: [4]Int32 = [1, 2, 3, 4]
+	a = a
+	if a != [1, 2, 3, 4] {
+		printf("a = a gives [%d, %d, %d, %d]\n", a[0], a[1], a[2], a[3])
+		return false
+	}
+	return true
+}
+
+
+func testShifted () -> Bool {
+	var u = Shifted {head = {items = [1, 2, 3], pad = 0}}
+	// writes [1, 2, 3] one element further: memory 1 2 3 0 -> 1 1 2 3
+	u.tail.items = u.head.items
+	if u.tail.items != [1, 2, 3] or u.head.items != [1, 1, 2] {
+		printf("tail [%d, %d, %d], head [%d, %d, %d]\n", u.tail.items[0], u.tail.items[1], u.tail.items[2], u.head.items[0], u.head.items[1], u.head.items[2])
+		return false
+	}
+	return true
+}
+
+
+func main () -> Int {
+	if not testWhole() { return exitFailure }
+	if not testShifted() { return exitFailure }
+	printf("passed: array copy over itself\n")
+	return exitSuccess
+}

@@ -947,6 +947,18 @@ def llvm_memcpy(dst, src, size, volatile=False):
 	out(", i1 %d)" % volatile)
 
 
+# как llvm_memcpy, но области могут перекрываться
+def llvm_memmove(dst, src, size, volatile=False):
+	dst2 = llvm_cast('bitcast', dst, typeFreePointer)
+	src2 = llvm_cast('bitcast', src, typeFreePointer)
+	out(NL_INDENT)
+	out("call void (i8*, i8*, i32, i1) @llvm.memmove.p0.p0.i32(")
+	llvm_print_type_value(dst2)
+	out(", "); llvm_print_type_value(src2)
+	out(", "); llvm_print_type_value(size)
+	out(", i1 %d)" % volatile)
+
+
 #declare void @llvm.memset.p0.i32(ptr <dest>, i8 <val>, i32 <len>, i1 <isvolatile>)
 def llvm_memzero(dst, size, volatile=False):
 	#"@llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)"
@@ -2093,7 +2105,8 @@ def eval_cons_array(x):
 # адреса `a` прочитал бы память за его концом, а extractvalue/insertvalue
 # на каждый элемент - это 2*M инструкций.  Собираем во временном слоте
 # (он в .temps, см. print_temps): значения по умолчанию, поверх них
-# memcpy префикса из `a`
+# memcpy префикса из `a`.  Отдаем адрес слота, как у переменной: кто
+# копирует массив, скопирует его memcpy (llvm_store_value)
 #	memset(%.tmp1, 0, N*sizeof(T))
 #	memcpy(%.tmp1, %a, M*sizeof(T))
 def eval_array_widening(x):
@@ -2112,7 +2125,7 @@ def eval_array_widening(x):
 
 	size = llvm_value_num(typeNat32, from_type.get_size())
 	llvm_memcpy(tmp, src, size, volatile=llvm_is_volatile(src))
-	return llvm_load(tmp)
+	return tmp
 
 
 
@@ -2970,6 +2983,30 @@ def do_reval_as(value, t):
 	return llvm_load(q)
 
 
+# Массив фиксированного размера, лежащий в памяти (переменная, временный
+# слот), копируем по адресу, а не через регистр: на -O0 агрегат в
+# регистре разворачивается в машинном коде поэлементно
+#	%1 = load [4096 x i32], %a ; store %1, %b   ->   memcpy(%b, %a, 16384)
+# may_overlap - приемник мог уже существовать и совпасть с источником
+# (`a = a`, поля union), тогда memmove
+def llvm_store_value(dst, value, t, may_overlap=False):
+	if not (t.is_sized_array() and not t.contains_vla()):
+		llvm_store(dst, do_reval_as(value, t))
+		return
+
+	src = do_eval(value)
+	if not src['is_adr']:
+		llvm_store(dst, src)
+		return
+
+	volatile = llvm_is_volatile(src) or llvm_is_volatile(dst)
+	size = llvm_value_num(typeNat32, t.get_size())
+	if may_overlap:
+		llvm_memmove(dst, src, size, volatile=volatile)
+	else:
+		llvm_memcpy(dst, src, size, volatile=volatile)
+
+
 def print_stmt_assign(x):
 	l = do_eval(x.left)
 	if is_vla_copy(x.left.type, x.right):
@@ -2978,8 +3015,7 @@ def print_stmt_assign(x):
 	if vla_literal_type(x.left.type, x.right) != None:
 		llvm_copy_vla_literal(l, x.left.type, x.right)
 		return
-	r = do_reval_as(x.right, x.left.type)
-	llvm_store(l, r)
+	llvm_store_value(l, x.right, x.left.type, may_overlap=True)
 
 
 # VLA и срез с границами времени исполнения копируются memcpy по адресу
@@ -3145,18 +3181,18 @@ def print_stmt_return(x):
 			stackrestore(fctx['stackptr'])
 
 	if x.value != None and not x.value.type.is_unit():
-		v = do_reval_as(x.value, fctx['func'].type.to)
+		to = fctx['func'].type.to
 		if not need_sret(fctx['func'].type):
+			v = do_reval_as(x.value, to)
 			release()
 			lo("ret ")
 			llvm_print_type_value(v)
 			reg_get()  # for LLVM
 			return None
 
-		# return via sret
-		to = fctx['func'].type.to
+		# return via sret; буфер вызывающего может оказаться источником
 		p2retval = llvm_value_reg("0", TypePointer(to))
-		llvm_store(p2retval, v)
+		llvm_store_value(p2retval, x.value, to, may_overlap=True)
 
 	release()
 	lo("ret void")
@@ -3208,8 +3244,7 @@ def print_stmt_var(x):
 	elif vla_literal_type(var.type, init_value) != None:
 		llvm_copy_vla_literal(left, var.type, init_value)
 	elif not init_value.is_undefined():
-		iv = do_reval_as(init_value, var.type)
-		llvm_store(left, iv)
+		llvm_store_value(left, init_value, var.type)
 
 	return None
 
@@ -3243,6 +3278,14 @@ def print_stmt_const(x):
 		locals_add(id_str, v)
 		return None
 
+	# слот выделен в entry-блоке (см. print_slots) - только для массива
+	# или записи без VLA
+	slot = fctx['slots'].get(id(x))
+	if slot != None:
+		llvm_store_value(slot, iv, x.value.type)
+		locals_add(id_str, slot)
+		return None
+
 	v = do_reval(iv)
 	t = x.value.type
 
@@ -3259,13 +3302,7 @@ def print_stmt_const(x):
 	# поскольку их могут индексировать переменной
 	# а массив-значение в "регистре" невозможно индексировать переменной
 	if t.is_sized_array() or t.is_record():
-		slot = fctx['slots'].get(id(x))
-		if slot != None:
-			# слот выделен в entry-блоке (см. print_slots)
-			llvm_store(slot, v)
-			v = slot
-		else:
-			v = llvm_alloca_store(t, id_str=None, init_value=v)
+		v = llvm_alloca_store(t, id_str=None, init_value=v)
 
 	locals_add(id_str, v)
 	return None
@@ -4168,6 +4205,7 @@ def run(module, outname):
 		lo("declare i8* @malloc(i32)")
 
 	lo("declare void @llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)")
+	lo("declare void @llvm.memmove.p0.p0.i32(i8*, i8*, i32, i1)")
 	lo("declare void @llvm.memset.p0.i32(i8*, i8, i32, i1)\n")
 
 	lo("declare i8* @llvm.stacksave()\n")
