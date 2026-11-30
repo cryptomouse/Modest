@@ -1,0 +1,34 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: record array from a run-time generic array
+// EXPECTED-FAIL(c11): BUG#142 a record array built from a run-time generic array is copied as is
+// EXPECTED-FAIL(llvm): BUG#142 a record array built from a run-time generic array is copied as is
+//
+// `[2]Cell r`, where `r` is a generic array of `{m}` records known only at
+// run time, constructs each item: `{m = k}` becomes `Cell {n = 7, m = k}`.
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type Cell = {
+	n: Int32 = 7
+	m: Int32
+}
+
+
+func main () -> Int {
+	var k: Int32 = 3
+	let r = [{m = k}, {m = 1}]
+	let a: [2]Cell = r
+
+	if a[0].n != 7 or a[0].m != 3 or a[1].n != 7 or a[1].m != 1 {
+		printf("a = [{%d, %d}, {%d, %d}], expected [{7, 3}, {7, 1}]\n", a[0].n, a[0].m, a[1].n, a[1].m)
+		return exitFailure
+	}
+
+	printf("passed: record array from a run-time generic array\n")
+	return exitSuccess
+}

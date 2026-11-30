@@ -1,0 +1,82 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: generic item type
+// EXPECT-OUT: passed: construct from generic
+// EXPECT-OUT: passed: rows of different length
+//
+// A generic array literal kept by `let` has the common type of its items.
+// `{}` converts to any record, so next to `{m = 5}` it gives way: the
+// items are `{m}`, not `{}` — `g[0].m` exists, whatever the order.
+// Rows of different length meet at the longer one, and their items still
+// meet at the common record type.
+//
+// The nested literal built straight into `[2][2]Cell` is in
+// `literal_nested_empty.modest`.
+// Guards BUG#140 (fixed 2026-11-30).
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type Cell = {
+	n: Int32 = 7
+	m: Int32
+}
+
+
+func isCell (c: Cell, m: Int32) -> Bool {
+	return c.n == 7 and c.m == m
+}
+
+
+// (the last item is not `{}`: the modest backend would drop a zero tail
+// and with it the length of `g` - BUG#141)
+func testGenericItemType () -> Bool {
+	let g = [{m = 5}, {}, {m = 2}]
+	let h = [{}, {m = 6}]
+	return g[0].m == 5 and g[1].m == 0 and g[2].m == 2 and h[0].m == 0 and h[1].m == 6
+}
+
+
+func testConstructFromGeneric () -> Bool {
+	let g = [{m = 5}, {}]
+	let h = [{}, {m = 6}]
+	let a: [2]Cell = g
+	let b: [2]Cell = h
+	return isCell(a[0], 5) and isCell(a[1], 0) and isCell(b[0], 0) and isCell(b[1], 6)
+}
+
+
+func testRowsOfDifferentLength () -> Bool {
+	let g = [[{m = 1}], [{}, {m = 2}]]
+	let a: [2][2]Cell = g
+	let gOk = lengthof(g[0]) == 2 and g[0][0].m == 1 and g[0][1].m == 0
+	let aOk = isCell(a[0][0], 1) and isCell(a[0][1], 0) and isCell(a[1][0], 0) and isCell(a[1][1], 2)
+	return gOk and aOk
+}
+
+
+func check (ok: Bool, name: *Str8) -> Bool {
+	if not ok {
+		printf("failed: %s\n", name)
+		return false
+	}
+	printf("passed: %s\n", name)
+	return true
+}
+
+
+func main () -> Int {
+	var ok = true
+
+	ok = check(testGenericItemType(), "generic item type") and ok
+	ok = check(testConstructFromGeneric(), "construct from generic") and ok
+	ok = check(testRowsOfDifferentLength(), "rows of different length") and ok
+
+	if not ok {
+		return exitFailure
+	}
+	return exitSuccess
+}

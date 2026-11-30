@@ -2,11 +2,14 @@
 // BACKENDS: c11, llvm, modest
 // EXPECT-EXIT: 0
 // EXPECT-OUT: passed: empty record in a nested array literal
-// EXPECTED-FAIL: BUG#140 a nested array literal rejects `{}` after a row of `{m = ...}`
 //
 // An empty record literal `{}` is a valid item of a `[2][2]Cell` literal
 // wherever it stands: it is `Cell {}`, every field at its default.  A row
 // may also be shorter than the array; the rest takes the defaults.
+//
+// A `{}` next to `{m = 5}` in a literal kept on its own is in
+// `literal_common_empty.modest`.
+// Guards BUG#140 (fixed 2026-11-30).
 
 include "libc/ctypes64"
 include "libc/stdio"

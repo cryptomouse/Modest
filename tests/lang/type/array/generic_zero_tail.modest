@@ -1,0 +1,26 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: zero tail of a generic array literal
+// EXPECTED-FAIL(modest): BUG#141 the modest backend drops the zero tail of a generic array literal
+//
+// A generic array literal kept by `let` has the length it is written with:
+// the zeros at its end are items like any other, `g[2]` is in bounds.
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+func main () -> Int {
+	let g = [1, 0, 0]
+	let r = [{m = 1}, {}]
+
+	if lengthof(g) != 3 or g[2] != 0 or lengthof(r) != 2 or r[1].m != 0 {
+		printf("failed: zero tail of a generic array literal\n")
+		return exitFailure
+	}
+
+	printf("passed: zero tail of a generic array literal\n")
+	return exitSuccess
+}

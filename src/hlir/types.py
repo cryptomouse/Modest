@@ -1362,6 +1362,14 @@ class Type(Entity):
 		#from error import info
 		#info("select_common_type_record", ti)
 
+		# `{}` приводится к любой записи - он и уступает (docs/lang/type/generic.md);
+		# иначе zip ниже обрезал бы поля: [{m = 5}, {}] - элементы {}, а не {m}
+		if a.is_unit(): return b
+		if b.is_unit(): return a
+		# у generic-записи и цели должны совпадать имена полей: {a, b} и {a} несовместимы
+		if len(a.fields) != len(b.fields):
+			return None
+
 		fields = []
 		for fieldA, fieldB in zip(a.fields, b.fields):
 			if fieldA.id.str != fieldB.id.str:
@@ -1384,16 +1392,16 @@ class Type(Entity):
 		#from error import info
 		#info("select_common_type_array", ti)
 
-		# TODO: тут все плохо, нужно поправить, тк все может однажды навернуться!
-		if a.volume.asset == b.volume.asset:
-			if a.of.is_generic():
-				return b
-			if b.of.is_generic():
-				return a
-		elif a.volume.asset < b.volume.asset:
-			return b
-
-		return a
+		# общий тип элементов, а не тип одной из строк, длина - большая
+		# (короткая строка дополнится хвостом по умолчанию):
+		#   [[{m = 1}], [{}, {}]] -> [2]{m}, а не [2]{} (тогда {m = 1} не влез бы)
+		of = Type.select_common_type(a.of, b.of, ti)
+		if of == None or of.is_bad():
+			return of
+		longer = b if a.volume.asset < b.volume.asset else a
+		if of is longer.of:
+			return longer
+		return TypeArray(of, volume=longer.volume, generic=True, ti=longer.ti)
 
 
 	def create_zero_literal(self, ti=None):

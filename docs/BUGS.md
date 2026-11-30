@@ -777,26 +777,47 @@ TypeError: can only concatenate str (not "NoneType") to str
 - Reproducer: `tests/lang/stmt/let/generic_float_array.modest`, marked
   `EXPECTED-FAIL(llvm)`.
 
-## BUG#140: A nested array literal rejects `{}` after a row of `{m = ...}`
+## BUG#141: The modest backend drops the zero tail of a generic array literal
+
+```modest
+let g = [1, 0, 0]
+return g[2]
+```
+
+```modest
+let g = [1]          // printed back by -mbackend=modest
+return g[2]          // error: array index out of bounds
+```
+
+- `str_value_array` (`src/backend/modest.py`) leaves out trailing zero
+  items.  That is right under a cons to a longer sized array —
+  `[3]Int32 [1]` fills the tail itself — but a generic literal's length is
+  part of its type, so a literal kept by `let` (or a row of a nested
+  literal) comes back shorter, and the round trip fails or changes types.
+  C and LLVM are unaffected.
+- Reproducer: `tests/lang/type/array/generic_zero_tail.modest`, marked
+  `EXPECTED-FAIL(modest)`.
+
+
+## BUG#142: A record array built from a run-time generic array is copied as is
 
 ```modest
 type Cell = {
 	n: Int32 = 7
 	m: Int32
 }
-let a: [2][2]Cell = [[{m = 1}, {m = 2}], [{}, {m = 3}]]
-// error: cannot implicitly construct `{}` from `{m: Integer(2)}`
+let r = [{m = k}, {m = 1}]   // k known only at run time
+let a: [2]Cell = r           // a = [{3, 1}, {garbage}], expected [{7, 3}, {7, 1}]
 ```
 
-- Fails when the first row's items are `{m = ...}` and a later row has a
-  `{}`: `[[{m = 1}], [{}]]` fails too.  Yet `[[{}], [{m = 1}]]` and
-  `[[{m = 1}, {}], [{}, {m = 1}]]` compile — the outcome depends on where
-  the `{}` stands.  Each row on its own (`[2]Cell [{}, {m = 3}]`) is fine.
-- The error comes from the semantic pass, while it picks the common item
-  type of the generic literal (`value_array_create`, `src/value/array.py`);
-  all backends are affected.
-- It also breaks the modest backend's round trip: that backend drops a
-  zero tail, so `[[{m = k}, {}], [{}, {m = k}]]` comes out as
-  `[[{m = k}], [{}, {m = k}]]`, which is then rejected.
-- Reproducer: `tests/lang/type/record/literal_nested_empty.modest`,
-  marked `EXPECTED-FAIL`.
+```c
+__builtin_memcpy(&a, &r, sizeof(struct cell [2]));   // r is struct {int32_t m;} [2]
+```
+
+- `r` is a variable of a generic array type, not a literal, so the cons
+  has no per-item `asset` to print, and both backends copy its storage as
+  if it already were `[2]Cell`: the fields land in the wrong places, the
+  defaults are lost, and the copy reads past the end of `r`.
+- With `r` known at compile time the frontend folds it, and all is well.
+- Reproducer: `tests/lang/type/record/array_from_generic_runtime.modest`,
+  marked `EXPECTED-FAIL(c11)` and `EXPECTED-FAIL(llvm)`.
