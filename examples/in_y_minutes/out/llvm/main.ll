@@ -35,6 +35,7 @@ target triple = "arm64-apple-macosx27.0.0"
 %Str32 = type [0 x %Char32]
 %__VA_List = type i8*
 declare void @llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)
+declare void @llvm.memmove.p0.p0.i32(i8*, i8*, i32, i1)
 declare void @llvm.memset.p0.i32(i8*, i8, i32, i1)
 
 declare i8* @llvm.stacksave()
@@ -474,75 +475,77 @@ define internal void @tourData() {
 	%4 = insertvalue [5 x %Int32] %3, %Int32 4, 3
 	%5 = insertvalue [5 x %Int32] %4, %Int32 5, 4
 	store [5 x %Int32] %5, [5 x %Int32]* %arr
-	%6 = load [5 x %Int32], [5 x %Int32]* %arr
-	store [5 x %Int32] %6, [5 x %Int32]* %copy
-	%7 = getelementptr [5 x %Int32], [5 x %Int32]* %copy, %Int32 0, %Int32 0
-	store %Int32 100, %Int32* %7
-	%8 = getelementptr [5 x %Int32], [5 x %Int32]* %arr, %Int32 0, %Int32 0
-	%9 = load %Int32, %Int32* %8
-	%10 = getelementptr [5 x %Int32], [5 x %Int32]* %copy, %Int32 0, %Int32 0
-	%11 = load %Int32, %Int32* %10
-	%12 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([27 x i8]* @.str12 to [0 x i8]*), %Int32 %9, %Int32 %11)	; 1, 100
+	%6 = bitcast [5 x %Int32]* %copy to i8*
+	%7 = bitcast [5 x %Int32]* %arr to i8*
+	call void (i8*, i8*, i32, i1) @llvm.memcpy.p0.p0.i32(i8* %6, i8* %7, %Nat32 20, i1 0)
+	%8 = getelementptr [5 x %Int32], [5 x %Int32]* %copy, %Int32 0, %Int32 0
+	store %Int32 100, %Int32* %8
+	%9 = getelementptr [5 x %Int32], [5 x %Int32]* %arr, %Int32 0, %Int32 0
+	%10 = load %Int32, %Int32* %9
+	%11 = getelementptr [5 x %Int32], [5 x %Int32]* %copy, %Int32 0, %Int32 0
+	%12 = load %Int32, %Int32* %11
+	%13 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([27 x i8]* @.str12 to [0 x i8]*), %Int32 %10, %Int32 %12)	; 1, 100
 	store %Nat32 0, %Nat32* %i
 ; while_1
 	br label %again_1
 again_1:
-	%13 = load %Nat32, %Nat32* %i
-	%14 = icmp ult %Nat32 %13, 5
-	br %Bool %14 , label %body_1, label %break_1
+	%14 = load %Nat32, %Nat32* %i
+	%15 = icmp ult %Nat32 %14, 5
+	br %Bool %15 , label %body_1, label %break_1
 body_1:
-	%15 = load %Nat32, %Nat32* %i
-	%16 = bitcast %Nat32 %15 to %Nat32
-	%17 = getelementptr [5 x %Int32], [5 x %Int32]* %arr, %Int32 0, %Nat32 %16
-	%18 = load %Int32, %Int32* %17
-	%19 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([4 x i8]* @.str13 to [0 x i8]*), %Int32 %18)
-	%20 = load %Nat32, %Nat32* %i
-	%21 = add %Nat32 %20, 1
-	store %Nat32 %21, %Nat32* %i
+	%16 = load %Nat32, %Nat32* %i
+	%17 = bitcast %Nat32 %16 to %Nat32
+	%18 = getelementptr [5 x %Int32], [5 x %Int32]* %arr, %Int32 0, %Nat32 %17
+	%19 = load %Int32, %Int32* %18
+	%20 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([4 x i8]* @.str13 to [0 x i8]*), %Int32 %19)
+	%21 = load %Nat32, %Nat32* %i
+	%22 = add %Nat32 %21, 1
+	store %Nat32 %22, %Nat32* %i
 	br label %again_1
 break_1:
-	%22 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([2 x i8]* @.str14 to [0 x i8]*))
+	%23 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([2 x i8]* @.str14 to [0 x i8]*))
 	store %main_Point zeroinitializer, %main_Point* %origin
-	%23 = insertvalue %main_Point zeroinitializer, %Float64 3.0, 0
-	%24 = insertvalue %main_Point %23, %Float64 4.0, 1
-	store %main_Point %24, %main_Point* %corner
+	%24 = insertvalue %main_Point zeroinitializer, %Float64 3.0, 0
+	%25 = insertvalue %main_Point %24, %Float64 4.0, 1
+	store %main_Point %25, %main_Point* %corner
 ; if_0
 	br %Bool 1 , label %then_0, label %endif_0
 then_0:
-	%25 = load %main_Point, %main_Point* %origin
-	%26 = load %main_Point, %main_Point* %corner
-	%27 = call %Float64 @distance(%main_Point %25, %main_Point %26)
-	%28 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([15 x i8]* @.str15 to [0 x i8]*), %Float64 %27)
+	%26 = load %main_Point, %main_Point* %origin
+	%27 = load %main_Point, %main_Point* %corner
+	%28 = call %Float64 @distance(%main_Point %26, %main_Point %27)
+	%29 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([15 x i8]* @.str15 to [0 x i8]*), %Float64 %28)
 	br label %endif_0
 endif_0:
-	%29 = load %main_Point, %main_Point* %corner
-	store %main_Point %29, %main_Point* %p
+	%30 = bitcast %main_Point* %p to i8*
+	%31 = bitcast %main_Point* %corner to i8*
+	call void (i8*, i8*, i32, i1) @llvm.memcpy.p0.p0.i32(i8* %30, i8* %31, %Nat32 16, i1 0)
 	store %main_Point* %p, %main_Point** %pp
-	%30 = load %main_Point*, %main_Point** %pp
-	%31 = getelementptr %main_Point, %main_Point* %30, %Int32 0, %Int32 0
-	store %Float64 99.0, %Float64* %31
 	%32 = load %main_Point*, %main_Point** %pp
-	%33 = insertvalue %main_Point zeroinitializer, %Float64 1.0, 0
-	%34 = insertvalue %main_Point %33, %Float64 2.0, 1
-	store %main_Point %34, %main_Point* %32
-	%35 = getelementptr %main_Point, %main_Point* %p, %Int32 0, %Int32 0
-	%36 = load %Float64, %Float64* %35
-	%37 = getelementptr %main_Point, %main_Point* %p, %Int32 0, %Int32 1
+	%33 = getelementptr %main_Point, %main_Point* %32, %Int32 0, %Int32 0
+	store %Float64 99.0, %Float64* %33
+	%34 = load %main_Point*, %main_Point** %pp
+	%35 = insertvalue %main_Point zeroinitializer, %Float64 1.0, 0
+	%36 = insertvalue %main_Point %35, %Float64 2.0, 1
+	store %main_Point %36, %main_Point* %34
+	%37 = getelementptr %main_Point, %main_Point* %p, %Int32 0, %Int32 0
 	%38 = load %Float64, %Float64* %37
-	%39 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([14 x i8]* @.str16 to [0 x i8]*), %Float64 %36, %Float64 %38)
+	%39 = getelementptr %main_Point, %main_Point* %p, %Int32 0, %Int32 1
+	%40 = load %Float64, %Float64* %39
+	%41 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([14 x i8]* @.str16 to [0 x i8]*), %Float64 %38, %Float64 %40)
 	store %main_Point* null, %main_Point** %none
 ; if_1
-	%40 = load %main_Point*, %main_Point** %none
-	%41 = icmp eq %main_Point* %40, null
-	br %Bool %41 , label %then_1, label %endif_1
+	%42 = load %main_Point*, %main_Point** %none
+	%43 = icmp eq %main_Point* %42, null
+	br %Bool %43 , label %then_1, label %endif_1
 then_1:
-	%42 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([13 x i8]* @.str17 to [0 x i8]*))
+	%44 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([13 x i8]* @.str17 to [0 x i8]*))
 	br label %endif_1
 endif_1:
-	%43 = bitcast [5 x %Int32]* %arr to [0 x %Int32]*
-	%44 = getelementptr [0 x %Int32], [0 x %Int32]* %43, %Int32 0, %Int32 1
-	%45 = load %Int32, %Int32* %44
-	%46 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([12 x i8]* @.str18 to [0 x i8]*), %Int32 %45)
+	%45 = bitcast [5 x %Int32]* %arr to [0 x %Int32]*
+	%46 = getelementptr [0 x %Int32], [0 x %Int32]* %45, %Int32 0, %Int32 1
+	%47 = load %Int32, %Int32* %46
+	%48 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([12 x i8]* @.str18 to [0 x i8]*), %Int32 %47)
 	ret void
 .temps:
 	br label %.start

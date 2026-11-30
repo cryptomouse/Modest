@@ -35,6 +35,7 @@ target triple = "arm64-apple-macosx27.0.0"
 %Str32 = type [0 x %Char32]
 %__VA_List = type i8*
 declare void @llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)
+declare void @llvm.memmove.p0.p0.i32(i8*, i8*, i32, i1)
 declare void @llvm.memset.p0.i32(i8*, i8, i32, i1)
 
 declare i8* @llvm.stacksave()
