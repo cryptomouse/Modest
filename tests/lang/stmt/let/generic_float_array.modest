@@ -1,0 +1,30 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: generic fractional array
+// EXPECTED-FAIL(llvm): BUG#138 a generic local array of fractional numbers crashes the LLVM backend
+//
+// A `let` holding a literal with a fractional number has a generic element
+// type, like one of integers.  Assigned to arrays of Float32 and Float64, it
+// takes the element type of each.
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+func main () -> Int {
+	let f = [1.5, 2]
+
+	var f32: [2]Float32 = []
+	var f64: [2]Float64 = []
+	f32 = f
+	f64 = f
+	if f32[0] != 1.5 or f32[1] != 2 or f64[0] != 1.5 or f64[1] != 2 {
+		printf("f32 = [%f, %f], f64 = [%f, %f], expected [1.5, 2]\n", f32[0], f32[1], f64[0], f64[1])
+		return exitFailure
+	}
+
+	printf("passed: generic fractional array\n")
+	return exitSuccess
+}

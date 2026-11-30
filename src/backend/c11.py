@@ -2108,29 +2108,10 @@ def do_assign_array(left, right, ti, may_overlap=False):
 	if vla_literal_type(left.type, right) != None:
 		return assign_vla_literal(left, right)
 
-	l_root = get_root_value(left)
-	r_root = get_root_value(right)
-
-	#if Type.eq(l_root.type, r_root.type):
-	if r_root.type.is_string():
-		return assign_by_memcopy(left, right, may_overlap)
-
-	# сравниваем размер элемента с типом right как он есть (в т.ч. под
-	# явным приведением, напр. `[3]Int32 [1, 2, 3]`) - а не с типом
-	# необёрнутого литерала (r_root), у которого может быть другой,
-	# по умолчанию выведенный тип элемента
-	if l_root.type.of.get_size() == right.type.of.get_size():
-		return assign_by_memcopy(left, right, may_overlap)
-
-	cleft = do_cvalue_addr_of(left)
-	cright = do_cvalue_addr_of(right)
-	slen = None
-	if left.is_var() or left.is_const():
-		slen = do_cvalue_lengthof(left)
-	else:
-		slen = cvalue_volume(left.type)
-	#return CStmtExpr(CValueCall(CValueIdentifier("ARRCPY"), [cleft, CValueParen(cright), slen]))
-	return CStmtExpr(cvalue_memcopy(cleft, CValueParen(cright), slen, may_overlap))
+	# Тип элемента справа тот же, что слева (или это строка): другой
+	# семантика не пропускает
+	#	[3]Int64 a    // a: [3]Int32 - cannot construct
+	return assign_by_memcopy(left, right, may_overlap)
 
 
 
@@ -3006,20 +2987,6 @@ def do_helper_use_bigint():
 	return (CRawText(sstr),)
 
 
-# not used, __builtin_memcpy() instead now
-def do_helper_use_arrcpy():
-	sstr = ''
-	sstr += ("\n#define ARRCPY(dst, src, len) \\")
-	sstr += ("\n	do { \\")
-	sstr += ("\n		uint32_t _len = (uint32_t)(len); \\")
-	sstr += ("\n		for (uint32_t _i = 0; _i < _len; _i++) { \\")
-	sstr += ("\n			(*(dst))[_i] = (*(src))[_i]; \\")
-	sstr += ("\n		} \\")
-	sstr += ("\n	} while (0)")
-	module_undef_list.append("ARRCPY")
-	return (CRawText(sstr),)
-
-
 #func packFixed32 (i: Nat32, m: Nat32, n: Nat32 fraction: Nat8) -> Fixed32 {
 #	let tail = Nat64 m * (Nat64(Word32 1 << fraction) - 1) / Nat64 n
 #	return unsafe Fixed32 ((Word32 i << fraction) or unsafe Word32 tail)
@@ -3046,7 +3013,6 @@ h_helpers = {
 c_helpers = {
 	'use_abs': do_helper_use_stdlib,
 	'use_lengthof': do_helper_use_lengthof,
-	'use_arrcpy': do_helper_use_arrcpy,
 	'use_raw_cast': do_helper_use_rawcast,
 	'use_fixed_point': do_helper_use_fixed_point,
 	'use_bigint': do_helper_use_bigint,

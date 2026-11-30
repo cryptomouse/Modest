@@ -727,3 +727,52 @@ body_1:
 - The C backend is unaffected: a C VLA is released when its block ends.
 - Reproducer: `tests/lang/stmt/while/stack_vla.modest`, marked
   `EXPECTED-FAIL(llvm)`.
+
+## BUG#137: C backend reads a row of a generic local array with its minimal element type
+
+```modest
+let m = [[1, 2], [3, 400]]      // generic element type
+row = m[1]                      // row: [2]Int64
+```
+
+```c
+__builtin_memcpy(&row, &((int16_t [2][2])m)[1], sizeof(int64_t [2]));
+```
+
+- A generic `let` has no storage of its own: every use rebuilds the
+  literal as a compound literal.  Used whole (`row = m`) it is rebuilt
+  with the destination's type (`(int64_t [2][2])m`) and works.  Indexed,
+  it is rebuilt with its minimal type (`int16_t`), and the row is then
+  copied with the destination's size: 16 bytes (`int64_t [2]`) read from
+  a row of 4 (`int16_t [2]`), past its end.
+- Assignment and a slice target give garbage at run time (`26214403, 0`
+  instead of `3, 400`); a `var` initializer does not compile
+  (`int64_t row2[2] = ((int16_t [2][2])m)[1]`: array initializer must be
+  an initializer list).
+- `let z = [1, 2, 3]` used whole is fine, and so is LLVM.
+- Reproducer: `tests/lang/stmt/let/generic_array_row.modest`, marked
+  `EXPECTED-FAIL(c11)`.
+
+## BUG#138: LLVM backend crashes on a generic local array of fractional numbers
+
+```modest
+let f = [1.5, 2]
+f64 = f                         // f64: [2]Float64
+```
+
+```
+TypeError: can only concatenate str (not "NoneType") to str
+  (get_id_str <- get_type_id <- str_type)
+%f = alloca                     ; the .ll so far: no type to print
+```
+
+- The `let` gets a stack slot (`print_slots`) of its own, generic type,
+  and the generic fractional type has no LLVM name.  The integer case
+  (`let z = [1, 2, 3]`) is not affected.
+- The C backend is unaffected: there the `let` has no storage, and each
+  use rebuilds the literal with the destination's type.
+- Possibly the same root as BUG#137: where a generic `let` needs a type
+  of its own (storage, indexing), the backend takes the generic one
+  instead of the type at the place of use.
+- Reproducer: `tests/lang/stmt/let/generic_float_array.modest`, marked
+  `EXPECTED-FAIL(llvm)`.

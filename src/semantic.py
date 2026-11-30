@@ -2612,22 +2612,6 @@ def do_stmt_assign(x):
 		# значит их (массив/запись) можно считать инициализированными, но это конечно полуправда
 		value_lvalue_root(l).is_initialized = True
 
-# Есть проблема - generic массив справа неявно приводится к типу массива слева
-# и как следствие right имеет тип левого (из ValueLiteral он превращается в ValueCons)
-# НО ведь в коде реально right может иметь другой тип, и это приводит к пиздецу..
-# (кароче присваивание generic массива )
-#	if l.type.is_array() and r.type.is_array():
-#		if l.type.of.get_size() != r.type.of.get_size():
-#			cmodule_use('use_lengthof')
-#			cmodule_use('use_arrcpy')
-# поэтому пока ВСЕГДА использую ARRCPY
-	if l.type.is_array() and r.type.is_array():
-		if l.type.of.get_size() != r.type.of.get_size():
-			if not r.is_zero():
-				cmodule_use('use_lengthof')
-				#cmodule_use('use_arrcpy')
-
-
 	r = transmission(l.type, r, x['ti'])
 	return StmtAssign(l, r, ti=x['ti'])
 
