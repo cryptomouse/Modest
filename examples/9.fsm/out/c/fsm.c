@@ -27,7 +27,7 @@ void fsm_task(struct fsm_fsm *self) {
 		const fsm_ComplexState state = self->state;
 		const fsm_ComplexState next_state = self->next_state;
 		printf("[%s] #%s_%u -> #%s_%u\n", self->id, state.state->id, state.stage, next_state.state->id, next_state.stage);
-		self->state = self->next_state;
+		__builtin_memmove(&self->state, &self->next_state, sizeof(fsm_ComplexState));
 	}
 	fsm_StateServiceRoutine *const handler = self->state.state->handler;
 	self->next_state = handler(self->state, self->payload);

@@ -2,12 +2,15 @@
 // BACKENDS: c11, llvm, modest
 // EXPECT-EXIT: 0
 // EXPECT-OUT: passed: aggregate copy over itself
-// EXPECTED-FAIL(c11): BUG#136 an overlapping array or record assignment is emitted as memcpy
 //
 // The source and the destination of an array or record assignment may be
-// the same memory, whole (`a = a`) or in part (two fields of a union at
-// different offsets).  A value copy reads all of the source first, so the
-// result is what memmove gives, not memcpy.
+// the same memory, whole (`a = a`) or in part: two slices of one array,
+// two fields of a union at different offsets, two pointers one element
+// apart, or an array returned into the very memory it was read from.  A
+// value copy reads all of the source first, so the result is what memmove
+// gives, not memcpy.
+//
+// Guards BUG#136 (fixed 2026-11-30).
 
 include "libc/ctypes64"
 include "libc/stdio"
@@ -34,6 +37,20 @@ type ShiftedRec = @layout("union") {
 }
 
 
+var g: Shifted
+
+
+func headItems () -> [3]Int32 {
+	return g.head.items
+}
+
+
+@runtime
+func opaque (n: Nat32) -> Nat32 {
+	return n
+}
+
+
 func testWhole () -> Bool {
 	var a: [4]Int32 = [1, 2, 3, 4]
 	a = a
@@ -51,6 +68,46 @@ func testShifted () -> Bool {
 	u.tail.items = u.head.items
 	if u.tail.items != [1, 2, 3] or u.head.items != [1, 1, 2] {
 		printf("tail [%d, %d, %d], head [%d, %d, %d]\n", u.tail.items[0], u.tail.items[1], u.tail.items[2], u.head.items[0], u.head.items[1], u.head.items[2])
+		return false
+	}
+	return true
+}
+
+
+func testSlices () -> Bool {
+	var a: [8]Int32 = [1, 2, 3, 4, 5, 6, 7, 8]
+	a[1:7] = a[0:6]
+	if a != [1, 1, 2, 3, 4, 5, 6, 8] {
+		printf("a[1:7] = a[0:6]: [%d, %d, %d, %d, %d, %d, %d, %d]\n", a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7])
+		return false
+	}
+
+	// bounds known only at run time, and the other direction
+	var b: [8]Int32 = [1, 2, 3, 4, 5, 6, 7, 8]
+	let i = opaque(1)
+	let j = opaque(0)
+	b[j:j + 6] = b[i:i + 6]
+	if b != [2, 3, 4, 5, 6, 7, 7, 8] {
+		printf("b[0:6] = b[1:7]: [%d, %d, %d, %d, %d, %d, %d, %d]\n", b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7])
+		return false
+	}
+
+	var c: [8]Int32 = [1, 2, 3, 4, 5, 6, 7, 8]
+	c[i:i + 6] = c[j:j + 6]
+	if c != [1, 1, 2, 3, 4, 5, 6, 8] {
+		printf("c[1:7] = c[0:6]: [%d, %d, %d, %d, %d, %d, %d, %d]\n", c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7])
+		return false
+	}
+	return true
+}
+
+
+// the caller hands g.tail.items to headItems as the buffer for its result
+func testReturn () -> Bool {
+	g.head.items = [1, 2, 3]
+	g.tail.items = headItems()
+	if g.tail.items != [1, 2, 3] {
+		printf("g.tail.items = headItems(): [%d, %d, %d]\n", g.tail.items[0], g.tail.items[1], g.tail.items[2])
 		return false
 	}
 	return true
@@ -77,10 +134,36 @@ func testRecord () -> Bool {
 }
 
 
+func testPointer () -> Bool {
+	var u = ShiftedRec {head = {t = {a = 1, b = 2, c = 3}, pad = 0}}
+	let p: *Triple = &u.head.t
+	let q: *Triple = &u.tail.t
+	*q = *p
+	if u.tail.t.c != 3 or u.head.t.c != 2 {
+		printf("*q = *p: tail.c = %d, head.c = %d\n", u.tail.t.c, u.head.t.c)
+		return false
+	}
+
+	// a field reached through a pointer (auto-deref)
+	var w = ShiftedRec {head = {t = {a = 1, b = 2, c = 3}, pad = 0}}
+	let hp: *HeadRec = &w.head
+	let tp: *TailRec = &w.tail
+	tp.t = hp.t
+	if w.tail.t.c != 3 or w.head.t.c != 2 {
+		printf("tp.t = hp.t: tail.c = %d, head.c = %d\n", w.tail.t.c, w.head.t.c)
+		return false
+	}
+	return true
+}
+
+
 func main () -> Int {
 	if not testWhole() { return exitFailure }
 	if not testShifted() { return exitFailure }
+	if not testSlices() { return exitFailure }
+	if not testReturn() { return exitFailure }
 	if not testRecord() { return exitFailure }
+	if not testPointer() { return exitFailure }
 	printf("passed: aggregate copy over itself\n")
 	return exitSuccess
 }

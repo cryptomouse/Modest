@@ -1869,6 +1869,15 @@ def cvalue_memcpy(dst, src, size):
 	return CValueCall(CValueIdentifier("__builtin_memcpy"), [dst, src, size])
 
 
+# Приемник присваивания может делить память с источником, приемник
+# инициализации - никогда.  При перекрытии memcpy - UB, нужен memmove
+#	a[1:7] = a[0:6]   ->   __builtin_memmove(&a[1], &a[0], ...)
+def cvalue_memcopy(dst, src, size, may_overlap):
+	if not may_overlap:
+		return cvalue_memcpy(dst, src, size)
+	return CValueCall(CValueIdentifier("__builtin_memmove"), [dst, src, size])
+
+
 def cvalue_memcmp(a, b, size):
 	assert(isinstance(a, CValue))
 	assert(isinstance(b, CValue))
@@ -2085,7 +2094,8 @@ def do_cvalue_initializer(_type, value, ctx, is_macro=False):
 # Stmt
 #
 
-def do_assign_array(left, right, ti):
+# may_overlap - см. cvalue_memcopy
+def do_assign_array(left, right, ti, may_overlap=False):
 	# array = function()
 	if right.is_call():
 		rv = Initializer(Id("sret"), left)
@@ -2103,14 +2113,14 @@ def do_assign_array(left, right, ti):
 
 	#if Type.eq(l_root.type, r_root.type):
 	if r_root.type.is_string():
-		return assign_by_memcopy(left, right)
+		return assign_by_memcopy(left, right, may_overlap)
 
 	# сравниваем размер элемента с типом right как он есть (в т.ч. под
 	# явным приведением, напр. `[3]Int32 [1, 2, 3]`) - а не с типом
 	# необёрнутого литерала (r_root), у которого может быть другой,
 	# по умолчанию выведенный тип элемента
 	if l_root.type.of.get_size() == right.type.of.get_size():
-		return assign_by_memcopy(left, right)
+		return assign_by_memcopy(left, right, may_overlap)
 
 	cleft = do_cvalue_addr_of(left)
 	cright = do_cvalue_addr_of(right)
@@ -2120,7 +2130,7 @@ def do_assign_array(left, right, ti):
 	else:
 		slen = cvalue_volume(left.type)
 	#return CStmtExpr(CValueCall(CValueIdentifier("ARRCPY"), [cleft, CValueParen(cright), slen]))
-	return CStmtExpr(cvalue_memcpy(cleft, CValueParen(cright), slen))
+	return CStmtExpr(cvalue_memcopy(cleft, CValueParen(cright), slen, may_overlap))
 
 
 
@@ -2225,9 +2235,77 @@ def do_cstmt_assign(x):
 	right = x.right
 
 	if left.type.is_array():
-		return do_assign_array(left, right, x.ti)
+		# литерал, расширение массива - свежая копия, перекрываться не с чем
+		may_overlap = memory_path_kind(right) != None
+		return do_assign_array(left, right, x.ti, may_overlap=may_overlap)
+
+	if left.type.is_record() and record_copy_may_overlap(left, right):
+		return CStmtExpr(cvalue_memcopy(
+			do_cvalue_addr_of(left),
+			do_cvalue_addr_of(right),
+			cvalue_sizeof_type(left.type),
+			may_overlap=True
+		))
 
 	return CStmtAssignment(do_cvalue(left), do_cvalue(right))
+
+
+# Присваивание структур C допускает только точное совпадение приемника с
+# источником.  Частично записи перекрываются лишь через union или через
+# указатель (q смотрит со сдвигом внутрь *p):
+#	u.tail.t = u.head.t        *p = *q
+# Путь без того и другого - переменная, ее поля и элементы - с другим
+# таким путем совпадает целиком или не пересекается вовсе
+def record_copy_may_overlap(left, right):
+	l = memory_path_kind(left)
+	r = memory_path_kind(right)
+	if l == None or r == None:
+		return False
+	return l == 'shared' or r == 'shared'
+
+
+# None - значение не в памяти (вызов, литерал, приведение с копией);
+# 'shared' - путь идет через union или указатель; 'plain' - нет
+def memory_path_kind(v):
+	kind = 'plain'
+	while True:
+		if v.is_subexpr():
+			v = v.value
+		elif v.is_cons():
+			# у записи насквозь проходит только приведение к той же записи
+			# (см. do_cvalue_cons_record), остальные строят копию: RAWCAST,
+			# литерал.  Массив копирует из корня (get_root_value), кроме
+			# расширения
+			t = v.type
+			f = v.value.type
+			if t.is_array():
+				if is_array_widening(v):
+					return None
+			elif not (t.is_record() and f.is_record() and t.uid == f.uid and t.brand == f.brand):
+				return None
+			v = v.value
+		elif v.is_deref():
+			return 'shared'
+		elif v.is_access_record():
+			lt = v.left.type
+			if lt.is_pointer():
+				return 'shared'
+			if lt.is_record() and lt.layout == TYPE_RECORD_LAYOUT_UNION:
+				kind = 'shared'
+			v = v.left
+		elif v.is_index() or v.is_slice():
+			if v.left.type.is_pointer():
+				return 'shared'
+			v = v.left
+		elif v.is_var():
+			return kind
+		elif v.is_const():
+			# константа-макрос адреса не имеет, и перекрываться ей не с чем
+			if const_as_macro(v):
+				return None
+			return kind
+		else:
+			return None
 
 
 
@@ -2242,12 +2320,16 @@ def do_cstmt_return(x):
 				do_cvalue_call(x.value, ctx=[], sret=CValueIdentifier("__out"))
 			)
 
-		# memcpy отдает dst, так что он же и есть результат
+		# memmove отдает dst, так что он же и есть результат.  __out - часто
+		# сам приемник присваивания у вызывающего (do_assign_array), и
+		# источник может с ним перекрываться:
+		#	g.tail.items = headItems()    // return g.head.items
 		return CStmtReturn(
-			cvalue_memcpy(
+			cvalue_memcopy(
 				CValueIdentifier("__out"),
 				do_cvalue_addr_of(x.value),
-				cvalue_sizeof_type(x.value.type)
+				cvalue_sizeof_type(x.value.type),
+				may_overlap=True
 			)
 		)
 
@@ -3489,16 +3571,17 @@ def do_memzero(value):
 	return CStmtExpr(cvalue_memzero(do_cvalue_addr_of(value), cvalue_sizeof_type(value.type)))
 
 
-def assign_by_memcopy(left, right):
+def assign_by_memcopy(left, right, may_overlap):
 	# TODO: improve it
 	if get_root_value(right).is_zero():
 		return do_memzero(left)
 
 	return CStmtExpr(
-		cvalue_memcpy(
+		cvalue_memcopy(
 			do_cvalue_addr_of(left),
 			do_cvalue_addr_of(right),
-			cvalue_sizeof_type(left.type)
+			cvalue_sizeof_type(left.type),
+			may_overlap
 		)
 	)
 

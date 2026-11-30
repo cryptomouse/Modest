@@ -3019,7 +3019,7 @@ def llvm_store_value(dst, value, t, may_overlap=False):
 def print_stmt_assign(x):
 	l = do_eval(x.left)
 	if is_vla_copy(x.left.type, x.right):
-		llvm_copy_vla(l, x.left.type, x.right)
+		llvm_copy_vla(l, x.left.type, x.right, may_overlap=True)
 		return
 	if vla_literal_type(x.left.type, x.right) != None:
 		llvm_copy_vla_literal(l, x.left.type, x.right)
@@ -3038,12 +3038,16 @@ def is_vla_copy(to, value):
 	return value.asset == None or value.is_const()
 
 
-# Копируется размер приемника, как и в C-бэкенде (QUESTION#7)
-def llvm_copy_vla(dst, t, value):
+# Копируется размер приемника, как и в C-бэкенде (QUESTION#7).
+# may_overlap - см. llvm_store_value: `a[i:i+n] = a[j:j+n]`
+def llvm_copy_vla(dst, t, value, may_overlap=False):
 	src = do_eval(value)
 	handleVLA(t)
 	size = trim(t.runtimeSizeBytes, 32)
-	llvm_memcpy(dst, src, size)
+	if may_overlap:
+		llvm_memmove(dst, src, size)
+	else:
+		llvm_memcpy(dst, src, size)
 
 
 # Литерал в VLA (см. vla_literal_type) собираем своей длины во временном
