@@ -17,7 +17,7 @@
 // of it.  The LLVM backend puts such slots into a block of their own at
 // the end of the function, run once before the body.
 //
-// The slots of `var` and `let` are taken in the entry block; that is
+// The slots of `var` and `let` are taken in the same block; that is
 // `stack_local.modest`.  Other expressions that need a temporary are
 // `stack_temporary_paths.modest`.
 //

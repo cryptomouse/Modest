@@ -89,6 +89,33 @@ valuable guarantee for embedded targets.
 (Related but rejected for now: RVO-style lowering of array returns to
 write directly into `__out` — deliberately left to the C optimizer.)
 
+## LLVM backend: share stack slots between disjoint scopes
+
+Noted 2026-12-01. Every `var`/`let` slot and every temporary is an
+`alloca` taken once for the whole function (BUG#96), and each one keeps
+its own memory, even when the scopes never overlap:
+
+```modest
+while a { var buf: [256]Word8 ... }
+while b { var tmp: [256]Word8 ... }   // 512 bytes of frame, 256 would do
+```
+
+Clang marks each local's scope with `llvm.lifetime.start/end`, and the
+StackColoring pass then gives such slots one place in the frame:
+
+```llvm
+call void @llvm.lifetime.start.p0i8(i64 256, i8* %buf.i8)   ; scope entered
+call void @llvm.lifetime.end.p0i8(i64 256, i8* %buf.i8)     ; scope left
+```
+
+Direction: `start` where the declaration is, `end` at the end of its
+block and on every exit from it: `again`, `break`, `return`. These are
+the same exits a VLA's `stackrestore` needs (BUG#135), so the two can
+share one walk. Matters for
+embedded targets, where the frame is the stack budget (see
+[Stack budget diagnostics](#stack-budget-diagnostics)). StackColoring
+runs only with optimization on.
+
 ## Settings hierarchy: config → CLI → pragma
 
 Idea (2026-06-12): one settings model with three layers, closest to the

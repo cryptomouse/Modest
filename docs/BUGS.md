@@ -722,8 +722,8 @@ body_1:
 - Fix: what clang does for C — `llvm.stacksave` when a block that
   declares a VLA is entered, `llvm.stackrestore` when it is left, at its
   end and on `again` and `break` out of it.  Fixed-size slots are not
-  affected: they are taken before the body (`print_slots`,
-  `print_temps`), below any saved mark.
+  affected: they are taken before the body (`print_temps`),
+  below any saved mark.
 - The C backend is unaffected: a C VLA is released when its block ends.
 - Reproducer: `tests/lang/stmt/while/stack_vla.modest`, marked
   `EXPECTED-FAIL(llvm)`.
@@ -766,9 +766,9 @@ TypeError: can only concatenate str (not "NoneType") to str
 %f = alloca                     ; the .ll so far: no type to print
 ```
 
-- The `let` gets a stack slot (`print_slots`) of its own, generic type,
-  and the generic fractional type has no LLVM name.  The integer case
-  (`let z = [1, 2, 3]`) is not affected.
+- The `let` gets a stack slot (`print_stmt_const`) of its own, generic
+  type, and the generic fractional type has no LLVM name.  The integer
+  case (`let z = [1, 2, 3]`) is not affected.
 - The C backend is unaffected: there the `let` has no storage, and each
   use rebuilds the literal with the destination's type.
 - Possibly the same root as BUG#137: where a generic `let` needs a type

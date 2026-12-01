@@ -11,8 +11,9 @@
 // once for the whole function, not once per iteration, or the program
 // runs out of stack.
 //
-// The LLVM backend allocates every such slot in the function's entry
-// block and names it after the variable.  Variables of one name from
+// The LLVM backend allocates every such slot in a block of its own at the
+// end of the function, run once before the body, and names it after the
+// variable.  Variables of one name from
 // different scopes, a variable shadowing a parameter, and a variable named
 // like one of the backend's own labels (`body_1`) each need a slot name of
 // their own; the third test checks that each still reads its own value.

@@ -104,20 +104,28 @@ def param_needs_holder(t):
 	return t.is_record() and not t.is_empty_record()
 
 
-# Слоты локальных переменных выделяются один раз на всю функцию, в entry-
-# блоке. alloca вне entry-блока - динамическая: она выполняется заново при
-# каждом проходе и освобождается только при возврате из функции, так что
-# `var` в теле цикла брал бы новый кусок стека на каждой итерации (BUG#96).
+# Слоты фиксированного размера - у `var`/`let` и временные слоты выражений -
+# выделяются один раз на всю функцию. alloca посреди тела динамическая: она
+# выполняется заново при каждом проходе и освобождается только при возврате
+# из функции, так что `var` в теле цикла брал бы новый кусок стека на каждой
+# итерации (BUG#96).
 #
-# print_def_func() заранее обходит тело, выделяет слоты и печатает их сразу
-# после `{`; print_stmt_var() и print_stmt_const() берут готовый слот по
-# своему оператору и делают только store начального значения на месте.
-# Временные слоты выражений заранее не известны - см. print_temps().
+# Поэтому llvm_alloca() в теле функции ничего не печатает, а запоминает слот
+# в fctx['temps']; print_temps() выводит их все в блок .temps в конце
+# функции - порядок блоков в тексте неважен, а выполняется .temps ровно один
+# раз, до тела:
+#
+#	entry:   ...  br label %.temps
+#	.start:  ...  store %Vec2 %6, %Vec2* %.tmp1  ...
+#	.temps:  %p = alloca %Point  %.tmp1 = alloca %Vec2  br label %.start
+#
+# -O2 сливает entry и .temps в один блок, и слоты становятся статическими.
 # VLA остаются где были: их размер известен только при выполнении.
 #
-# Слот называется по переменной; одинаковые имена из разных областей
-# различаются суффиксом: counter, counter.2, ... Точки в идентификаторах
-# Modest нет, поэтому суффикс не совпадет с пользовательским именем.
+# Слот `var`/`let` называется по переменной; одинаковые имена из разных
+# областей различаются суффиксом: counter, counter.2, ... Безымянные слоты -
+# .tmp1, .tmp2, ... Точки в идентификаторах Modest нет, так что ни суффикс,
+# ни .tmpN не совпадут с пользовательским именем или безымянным регистром.
 
 # имена меток, которые печатают print_stmt_if() и print_stmt_while()
 LABEL_PREFIXES = ('then', 'else', 'endif', 'again', 'break', 'body')
@@ -126,61 +134,6 @@ LABEL_PREFIXES = ('then', 'else', 'endif', 'again', 'break', 'body')
 def is_label_name(name):
 	prefix, sep, num = name.rpartition('_')
 	return sep != '' and prefix in LABEL_PREFIXES and num.isdigit()
-
-
-# Тип слота для `var`/`let`, или None, если слот выделяется не здесь
-def stmt_slot_type(x):
-	if x.is_stmt_def_var():
-		t = x.value.type
-		if t.contains_vla():
-			return None
-		return t
-
-	# x.is_stmt_def_const(); условия - те же, что в print_stmt_const()
-	iv = x.init_value
-	if iv.type.is_string():
-		return None
-	if iv.is_call() and need_sret(iv.func.type):
-		return None
-	t = x.value.type
-	if t.contains_vla():
-		return None
-	if t.is_sized_array() or t.is_record():
-		return t
-	return None
-
-
-def collect_slot_stmts(x, acc):
-	if x == None:
-		return
-	if x.is_stmt_block():
-		for stmt in x.stmts:
-			collect_slot_stmts(stmt, acc)
-	elif x.is_stmt_if():
-		collect_slot_stmts(x.then, acc)
-		collect_slot_stmts(x.els, acc)
-	elif x.is_stmt_while():
-		collect_slot_stmts(x.stmt, acc)
-	elif x.is_stmt_def_var() or x.is_stmt_def_const():
-		t = stmt_slot_type(x)
-		if t != None:
-			alignment = 0
-			if x.is_stmt_def_var():
-				alignment = t.get_align()
-				# @alignment(N) - как написано, даже меньше естественного
-				if x.hasAttribute('alignment'):
-					alignment = x.getAttribute('alignment').asset
-			acc.append((x, get_id_str(x.value), t, alignment))
-		collect_vla_literal_slot(x.value.type, x.init_value, acc)
-	elif x.is_stmt_assign():
-		collect_vla_literal_slot(x.left.type, x.right, acc)
-
-
-# литералу в VLA - временный массив его длины (см. llvm_copy_vla_literal)
-def collect_vla_literal_slot(t, v, acc):
-	lt = vla_literal_type(t, v)
-	if lt != None:
-		acc.append((v, 'literal', lt, 0))
 
 
 def unique_slot_name(id_str, taken):
@@ -193,32 +146,6 @@ def unique_slot_name(id_str, taken):
 	return name
 
 
-# Печатает alloca всех слотов функции; вызывается сразу после `{`
-def print_slots(fn, body):
-	taken = set()
-	for param in fn.type.params:
-		taken.add(get_id_str(param))
-		taken.add('__' + param.id.str)
-
-	acc = []
-	collect_slot_stmts(body, acc)
-	for x, id_str, t, alignment in acc:
-		name = unique_slot_name(id_str, taken)
-		fctx['slots'][id(x)] = llvm_alloca(t, id_str=name, alignment=alignment)
-
-
-# Временный слот (адрес для значения из регистра) понадобится только по
-# ходу печати выражения, когда entry-блок уже выведен. Его alloca уходит в
-# блок .temps в конце функции - порядок блоков в тексте неважен, а
-# выполняется .temps ровно один раз, до тела:
-#
-#	entry:   <слоты var/let>  br label %.temps
-#	.start:  ...  store %Vec2 %6, %Vec2* %.tmp1  ...
-#	.temps:  %.tmp1 = alloca %Vec2  br label %.start
-#
-# -O2 сливает entry и .temps в один блок, и слоты становятся статическими.
-# Имена с точкой не пересекаются ни с идентификаторами Modest, ни со
-# сквозной нумерацией безымянных регистров.
 def print_temps():
 	temps = fctx['temps']
 	fctx['temps'] = None
@@ -1136,7 +1063,6 @@ def print_eq_helper(h):
 		'free_reg': 0,
 		'locals': [],
 		'stackptr': None,
-		'slots': {},
 	})
 
 	params = "i8* %a, i8* %b"
@@ -1217,9 +1143,13 @@ def llvm_alloca(typ, id_str=None, size=None, alignment=0):
 	assert(isinstance(typ, Type))
 
 	# в теле функции слот фиксированного размера откладывается в .temps
+	# (см. print_temps)
 	temps = fctx.get('temps')
 	if size == None and temps != None:
-		name = id_str or '.tmp%d' % (len(temps) + 1)
+		if id_str != None:
+			name = unique_slot_name(id_str, fctx['slot_names'])
+		else:
+			name = '.tmp%d' % (len(temps) + 1)
 		temps.append((name, typ, alignment))
 		llv = llvm_value_reg(name, typ)
 		llv['is_adr'] = True
@@ -3146,11 +3076,11 @@ def llvm_copy_vla(dst, t, value, may_overlap=False):
 
 
 # Литерал в VLA (см. vla_literal_type) собираем своей длины во временном
-# слоте (он в entry-блоке, так что цикл не растит стек), приемник
-# обнуляем и копируем в него литерал построчно
+# слоте (он в .temps, так что цикл не растит стек), приемник обнуляем и
+# копируем в него литерал построчно
 def llvm_copy_vla_literal(dst, t, value):
 	lt = vla_literal_type(t, value)
-	tmp = fctx['slots'][id(value)]
+	tmp = llvm_alloca(lt)
 	llvm_store(tmp, do_reval(vla_literal_as(value, t, lt)))
 
 	handleVLA(t)
@@ -3327,21 +3257,18 @@ def print_stmt_var(x):
 
 	freeze_vla_volumes(t)
 
-	# слот выделен в entry-блоке (см. print_slots)
-	left = fctx['slots'].get(id(x))
-
-	if left == None:
-		sz = None
-
-		# VLA VLA VLA
-		# Calculate size of VLA value in runtime (!)
-		if t.contains_vla():
-			handleVLA(t)
-			sz = t.runtimeSizeRoots
+	if not t.contains_vla():
+		alignment = t.get_align()
+		# @alignment(N) - как написано, даже меньше естественного
+		if x.hasAttribute('alignment'):
+			alignment = x.getAttribute('alignment').asset
+		left = llvm_alloca(t, id_str=id_str, alignment=alignment)
+	else:
+		# размер VLA известен только при выполнении
+		handleVLA(t)
+		sz = t.runtimeSizeRoots
 		if t.is_runtime_sized():
 			t = t.get_array_root()
-		# VLA VLA VLA
-
 		left = llvm_alloca(t, size=sz, alignment=t.get_align())
 
 	locals_add(id_str, left)
@@ -3386,11 +3313,11 @@ def print_stmt_const(x):
 		locals_add(id_str, v)
 		return None
 
-	# слот выделен в entry-блоке (см. print_slots) - только для массива
-	# или записи без VLA
-	slot = fctx['slots'].get(id(x))
-	if slot != None:
-		llvm_store_value(slot, iv, x.value.type)
+	# массив или запись без VLA - в именованный слот
+	t = x.value.type
+	if not t.contains_vla() and (t.is_sized_array() or t.is_record()):
+		slot = llvm_alloca(t, id_str=id_str)
+		llvm_store_value(slot, iv, t)
 		locals_add(id_str, slot)
 		return None
 
@@ -3781,8 +3708,8 @@ def print_def_func(x):
 
 		'stackptr': None,  # for VLA
 
-		# id(StmtDefVar/StmtDefConst) => слот в entry-блоке (see print_slots)
-		'slots': {},
+		# имена, уже занятые слотами и параметрами (see unique_slot_name)
+		'slot_names': set(),
 	}
 
 	fctx_push(fctx)
@@ -3838,7 +3765,9 @@ def print_def_func(x):
 	out(" {")
 	indent_up()
 
-	print_slots(fn, x.stmt)
+	for param in params:
+		fctx['slot_names'].add(get_id_str(param))
+		fctx['slot_names'].add('__' + param.id.str)
 
 	# for any composite parameter print local holder value
 	for param in params:
