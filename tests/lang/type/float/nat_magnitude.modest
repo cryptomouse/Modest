@@ -1,0 +1,77 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: nat from float, upper half
+// EXPECT-OUT: passed: nat from float, every width
+// EXPECT-OUT: passed: nat from float, operand once
+// EXPECT-OUT: passed: nat from float, global const
+//
+// `FloatY -> NatX` is the magnitude of the truncated value.  The backends
+// take it in the float, before the conversion: going through a signed
+// integer of the source width first would overflow on the upper half of
+// `NatX`, which a float holds fine:
+//   Nat32 (Float32 3e9):  (int32_t)g  ->  out of range
+// The operand is still evaluated once — the magnitude is not spelled
+// `f < 0 ? -f : f` — and a folded constant goes into a global initializer.
+// Guards BUG#94 (fixed 2026-12-01).
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+const negBig: Float64 = -1000.75
+var globalNat: Nat16 = Nat16 negBig
+
+var calls: Int32
+
+
+func nextNeg () -> Float64 {
+	calls = calls + 1
+	return -7.5
+}
+
+
+func main () -> Int {
+	var big32: Float32 = 3000000000.0
+	var negBig32: Float32 = -3000000000.0
+	var big64: Float64 = 15000000000000000000.0
+
+	if Nat32 big32 != 3000000000 or Nat32 negBig32 != 3000000000 {
+		printf("Nat32 Float32 +-3e9 = %u, %u\n", Nat32 big32, Nat32 negBig32)
+		printf("failed: nat from float, upper half\n")
+		return exitFailure
+	}
+
+	if Nat64 big64 != 15000000000000000000 {
+		printf("failed: nat from float, upper half\n")
+		return exitFailure
+	}
+	printf("passed: nat from float, upper half\n")
+
+	var h: Float16 = -3.5
+	var s: Float32 = -0.75
+	var p: Float64 = 9.9
+
+	if Nat8 h != 3 or Nat16 s != 0 or Nat64 s != 0 or Nat8 p != 9 or Nat64 Float64 -1.5 != 1 {
+		printf("failed: nat from float, every width\n")
+		return exitFailure
+	}
+	printf("passed: nat from float, every width\n")
+
+	let n = Nat32 nextNeg()
+	if n != 7 or calls != 1 {
+		printf("Nat32 call = %u, calls = %d\n", n, calls)
+		printf("failed: nat from float, operand once\n")
+		return exitFailure
+	}
+	printf("passed: nat from float, operand once\n")
+
+	if globalNat != 1000 {
+		printf("failed: nat from float, global const\n")
+		return exitFailure
+	}
+	printf("passed: nat from float, global const\n")
+
+	return exitSuccess
+}

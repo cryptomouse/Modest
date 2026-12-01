@@ -2223,8 +2223,15 @@ def do_eval_from_fixed(x):
 
 # Модуль знакового v в ширине его типа - abs() из C, без интринсика:
 # icmp/sub/select оптимизатор и сам сворачивает в llvm.abs. MIN остается
-# MIN, но как беззнаковое это и есть верный модуль (0x80 у Int8 -> 128)
+# MIN, но как беззнаковое это и есть верный модуль (0x80 у Int8 -> 128).
+# FloatX - то же на fcmp/fsub (знак нуля потерять не страшно: дальше
+# только fptoui)
 def llvm_abs(v, type):
+	if type.is_float():
+		zero = llvm_value_num(type, 0.0)
+		neg = llvm_eval_binary('fcmp olt', v, zero, ValueUndefined(typeBool))
+		nv = llvm_eval_binary('fsub', zero, v)
+		return llvm_select(neg, nv, v, type)
 	zero = llvm_value_num(type, 0)
 	neg = llvm_eval_binary('icmp slt', v, zero, ValueUndefined(typeBool))
 	nv = llvm_eval_binary('sub', zero, v)
@@ -2368,6 +2375,16 @@ def do_eval_cons(x):
 	# (uint32_t)abs(i) в C11. Модуль - в ширине ИСТОЧНИКА, а уж потом
 	# zext/trunc/bitcast из select_cast_operator
 	if type.is_nat() and from_type.is_int():
+		if x.is_immediate() and x.asset != None:
+			return do_eval_literal(x)
+		v = do_reval(value)
+		return docast(llvm_abs(v, from_type), type)
+
+	# FloatY -> NatX - тоже модуль (дробь к нулю), но берем его ДО
+	# fptoui, во float: fptosi в ширине источника переполнился бы на
+	# верхней половине NatX
+	#   Nat32 (Float32 3e9):  fptosi float -> i32  =  poison
+	if type.is_nat() and from_type.is_float():
 		if x.is_immediate() and x.asset != None:
 			return do_eval_literal(x)
 		v = do_reval(value)

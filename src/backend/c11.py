@@ -1095,6 +1095,9 @@ def do_cvalue_cons_nat(x, ctx):
 		ctype = do_ctype(type)
 		return CValueCast(ctype, acall)
 
+	if from_type.is_float():
+		return do_cvalue_cons_nat_from_float(x, ctx)
+
 	if x.method in ['implicit', 'default']:
 		if value.is_literal():
 			return do_cvalue_literal_number(type, value, ctx)
@@ -1104,6 +1107,30 @@ def do_cvalue_cons_nat(x, ctx):
 
 	cv = do_cvalue_cast(type, value, ctx=ctx)
 	return cv
+
+
+# FloatY -> NatX - модуль, как у IntY -> NatX, но во float и ДО приведения:
+#   (uint8_t)f  ->  (uint8_t)__builtin_fabs(f)
+# Отрицательный float в беззнаковый - UB в C (6.3.1.4p1), а abs() после
+# (int32_t) переполнился бы на верхней половине NatX (Nat32 из 3e9f).
+# Свернутую константу печатаем значением: так же печатает и LLVM, и
+# вызов в статическом инициализаторе не нужен
+def do_cvalue_cons_nat_from_float(x, ctx):
+	t = x.type
+	from_type = x.value.type
+
+	if x.is_immediate() and x.asset != None:
+		return cvalue_literal_integer(int(x.asset), width=t.width, is_unsigned=True, ctx=ctx)
+
+	if from_type.width <= 32:
+		fn = "__builtin_fabsf"
+	elif from_type.width <= 64:
+		fn = "__builtin_fabs"
+	else:
+		fn = "__builtin_fabsl"
+
+	acall = CValueCall(CValueIdentifier(fn), [do_cvalue(x.value, ctx=ctx)])
+	return CValueCast(do_ctype(t), acall)
 
 
 # Rational, свернутый в FloatX уже double. Сам Rational C печатает как

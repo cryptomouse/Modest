@@ -350,33 +350,6 @@ func main () -> Int {
 - No reproducer in the suite yet - `layout_convert.modest` (BUG#73) only
   exercises `var` sources, which this does not affect.
 
-## BUG#94: `NatX` of a negative `FloatY` applies `abs()` only when folded
-
-```modest
-const c: Float64 = -2.75
-var f: Float64 = -2.75
-let a = Nat8 c                // front end: 2    c11: 0    llvm: 2
-let b = Nat8 f                // c11: 0    llvm: 0
-```
-
-- `IntY -> NatX` applies `abs()`, and `FixedY -> NatX` truncates and then
-  applies it (`docs/lang/value/cons.md`). The front end folds a constant
-  `FloatY` the same way: `value_nat_cons` (`src/value/nat.py`) takes
-  `abs()` of the truncated value for every source.
-- Neither backend does that at run time. The C backend prints the
-  conversion as it is — `(uint8_t)f`, and `(uint8_t)NEG_HALF` for a
-  `const`, since it prints the expression rather than the folded value —
-  and LLVM emits `fptoui`. A negative float converted to an unsigned type
-  is UB in C (6.3.1.4p1) and `poison` in LLVM; both give 0 in practice.
-- So the same `Nat8 c` is 2 under LLVM and 0 under C11.
-- Expected: `abs()` of the truncated value, as for the other signed
-  sources — i.e. `fptosi` at the width of the source, then the same path
-  as `IntY -> NatX`. If the language instead decides that a negative float
-  does not fit `NatX` (QUESTION#6, UB#3), the fold has to stop applying
-  `abs()` and `cons.md` has to say so.
-- Coverage: `tests/lang/type/float/nat_negative.modest`, marked
-  `EXPECTED-FAIL`.
-
 ## BUG#95: C backend passes an array return buffer of the other record name as it stands
 
 ```modest

@@ -84,7 +84,7 @@ func testConstant () -> Bool {
 		return false
 	}
 
-	// NatX of a negative float is BUG#94, so only a positive one here
+	// a negative one is in tests/lang/type/float/nat_negative.modest
 	if Nat8 half != 2 {
 		printf("Nat8 2.75 = %u, expected 2\n", Nat32 Nat8 half)
 		return false

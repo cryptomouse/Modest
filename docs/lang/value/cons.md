@@ -44,7 +44,7 @@ Per-target rules (`X`, `Y` — widths; verified against the compiler):
 | Target | Implicit | Explicit | Unsafe only |
 | :-- | :-- | :-- | :-- |
 | `IntX` | `Integer`, `IntY` Y≤X | + `NatY`, `WordY` Y≤X; `FloatY`, `FixedY`; `Rational` | wider sources; `*T` |
-| `NatX` | `Integer`, `NatY` Y≤X | + `IntY`, `WordY` Y≤X; `FloatY`, `FixedY` (`IntY` applies `abs`; `FixedY` truncates, then `abs`) | wider sources; `*T` |
+| `NatX` | `Integer`, `NatY` Y≤X | + `IntY`, `WordY` Y≤X; `FloatY`, `FixedY` (`IntY` applies `abs`; `FloatY` and `FixedY` truncate, then `abs`) | wider sources; `*T` |
 | `WordX` | `Integer`, `WordY` Y≤X | + `WordY` any Y (truncates); `IntY`, `NatY`, `CharY`, `FloatY` Y≤X; `Bool` | wider `IntY`/`NatY`/`FloatY`; `*T` |
 | `FloatX` | `Rational`, `Integer` | + `FloatY` any Y; `IntY`, `NatY`, `FixedY` | `WordY` (bit reinterpret) |
 | `CharX` | length-1 `String`; generic char | + `Integer`, `WordY` Y≤X | any numeric but `FloatY` (never: go through `IntY`) |
@@ -65,7 +65,8 @@ Key behaviors:
   IEEE 754's: an overflowing float is an infinity, and `unsafe` asks for
   that answer at compile time too.
 - `IntY → NatX` applies `abs()` — a numeric conversion, not bit
-  reinterpretation.
+  reinterpretation. `FloatY → NatX` and `FixedY → NatX` truncate and
+  then apply it: `Nat8 f` with `f = -2.75` is 2.
 - signed → `WordX` zero-extends, **not** sign-extends.
 - `WordY → WordX` narrows without `unsafe`, keeping the low X bits: a
   `WordX` holds bits, not a number — it has neither arithmetic nor
