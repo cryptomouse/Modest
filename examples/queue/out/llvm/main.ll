@@ -279,7 +279,6 @@ declare %Bool @ringWord8_get(%ringWord8_RingWord8* %q, %Word8* %b)
 @br0 = internal global %ringWord8_RingWord8 zeroinitializer
 @ii = internal global %Int32 0
 define internal void @fill(%Nat32 %n) {
-	%i = alloca %Nat32, align 4
 	br label %.temps
 .start:
 	store %Nat32 0, %Nat32* %i
@@ -313,12 +312,11 @@ endif_0:
 break_1:
 	ret void
 .temps:
+	%i = alloca %Nat32, align 4
 	br label %.start
 }
 
 define internal void @fetch(%Nat32 %n) {
-	%i = alloca %Nat32, align 4
-	%x = alloca %Word8, align 1
 	br label %.temps
 .start:
 	store %Nat32 0, %Nat32* %i
@@ -352,6 +350,8 @@ endif_0:
 break_1:
 	ret void
 .temps:
+	%i = alloca %Nat32, align 4
+	%x = alloca %Word8, align 1
 	br label %.start
 }
 

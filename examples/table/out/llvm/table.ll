@@ -178,8 +178,6 @@ declare %SizeT @strcspn(%Str8* %str1, %Str8* %str2)
 };
 
 define void @table_print(%table_Table* %table) {
-	%i = alloca %Nat32, align 4
-	%j = alloca %Nat32, align 4
 	%1 = alloca i8*
 	%2 = call i8* @llvm.stacksave() 
 	store i8* %2, i8** %1
@@ -449,13 +447,12 @@ break_5:
 	call void @llvm.stackrestore(i8* %173)
 	ret void
 .temps:
+	%i = alloca %Nat32, align 4
+	%j = alloca %Nat32, align 4
 	br label %.start
 }
 
 define internal void @printRow([0 x %Str8*]* %raw_row, [0 x %Nat32]* %sz, %Nat32 %nCols) {
-	%j = alloca %Nat32, align 4
-	%len = alloca %Nat32, align 4
-	%k = alloca %Nat32, align 4
 	%1 = alloca i8*
 	%2 = call i8* @llvm.stacksave() 
 	store i8* %2, i8** %1
@@ -531,12 +528,13 @@ break_1:
 	call void @llvm.stackrestore(i8* %44)
 	ret void
 .temps:
+	%j = alloca %Nat32, align 4
+	%len = alloca %Nat32, align 4
+	%k = alloca %Nat32, align 4
 	br label %.start
 }
 
 define internal void @separator([0 x %Nat32]* %sz, %Nat32 %n) {
-	%i = alloca %Nat32, align 4
-	%j = alloca %Nat32, align 4
 	br label %.temps
 .start:
 	store %Nat32 0, %Nat32* %i
@@ -574,6 +572,8 @@ break_1:
 	%15 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([3 x i8]* @.str7 to [0 x i8]*))
 	ret void
 .temps:
+	%i = alloca %Nat32, align 4
+	%j = alloca %Nat32, align 4
 	br label %.start
 }
 

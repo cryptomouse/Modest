@@ -350,34 +350,6 @@ func main () -> Int {
 - No reproducer in the suite yet - `layout_convert.modest` (BUG#73) only
   exercises `var` sources, which this does not affect.
 
-## BUG#87: C backend overflows `int` on a folded literal expression
-
-```modest
-const b = 0x7FFFFFFF + 1       // c11: -2147483648    llvm: 2147483648
-var x: Int64 = 0x7FFFFFFF + 1  // c11: -2147483648
-var w: Int64 = 0x40000000 * 2  // c11: -2147483648
-```
-
-- The front end folds `0x7FFFFFFF + 1` exactly, to 2147483648
-  (`Integer(32)`), and the LLVM backend emits that value.  The C backend
-  emits the expression as written instead: `#define B (0x7FFFFFFF + 1)`.
-- Each operand gets its C suffix from its own value
-  (`cvalue_literal_integer`, `src/backend/c11.py`): both fit an `int`, so
-  neither gets one, and C adds them as `int` — signed overflow, undefined
-  behaviour, and clang says so (`overflow in expression; result is
-  -2'147'483'648 with type 'int'`).  Where it lands afterwards does not
-  matter: `Int64` gets the wrapped value.
-- `0xFFFFFFFF + 1` is correct only by luck: `0xFFFFFFFF` alone is wide
-  enough to get the `UL` suffix, and the sum is done in `long`.
-- Until 2026-09-30 `do_cvalue_bin_expr` cast the operands to the C type of
-  the result when the result was wider.  That did not help here either:
-  `Integer(32)` maps to the signed `int32_t`, which does not hold 2³¹.
-- Fix: emit an immediate `Integer` expression from its folded `asset`, the
-  way `do_cvalue_bin` already does for `Rational`/`FloatX` (keeping the
-  source expression next to it as a comment), or give the operands the
-  suffix the *result's* width needs.
-- Only the C backend.  No test covers it.
-
 ## BUG#94: `NatX` of a negative `FloatY` applies `abs()` only when folded
 
 ```modest

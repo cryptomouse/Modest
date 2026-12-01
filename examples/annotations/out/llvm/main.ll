@@ -195,7 +195,6 @@ define internal void @hello() {
 }
 
 define %Int32 @main() {
-	%staticCounter = alloca %Nat32, align 4
 	br label %.temps
 .start:
 	store %Nat32 0, %Nat32* %staticCounter
@@ -206,6 +205,7 @@ define %Int32 @main() {
 	%4 = call %Int32 @staticInlineHintFunc(%Int32 0)
 	ret %Int32 0
 .temps:
+	%staticCounter = alloca %Nat32, align 4
 	br label %.start
 }
 

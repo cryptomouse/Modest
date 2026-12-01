@@ -135,7 +135,6 @@ declare void @perror(%ConstCharStr* %str)
 @.str2 = private constant [23 x i8] [i8 109, i8 117, i8 108, i8 116, i8 105, i8 112, i8 108, i8 121, i8 32, i8 116, i8 97, i8 98, i8 108, i8 101, i8 32, i8 102, i8 111, i8 114, i8 32, i8 37, i8 100, i8 10, i8 0]
 ; -- endstrings --
 define internal void @mtab(%Nat32 %n) {
-	%m = alloca %Nat32, align 4
 	br label %.temps
 .start:
 	store %Nat32 1, %Nat32* %m
@@ -157,6 +156,7 @@ body_1:
 break_1:
 	ret void
 .temps:
+	%m = alloca %Nat32, align 4
 	br label %.start
 }
 

@@ -230,25 +230,27 @@ define void @fsm_init(%fsm_FSM* %self, %Str8* %id, %fsm_StateDesc* %initState, i
 	%1 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 0
 	store %Str8* %id, %Str8** %1
 	%2 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 1
-	%3 = insertvalue %fsm_ComplexState zeroinitializer, %fsm_StateDesc* %initState, 0
-	store %fsm_ComplexState %3, %fsm_ComplexState* %2
-	%4 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 2
-	%5 = insertvalue %fsm_ComplexState zeroinitializer, %fsm_StateDesc* %initState, 0
-	store %fsm_ComplexState %5, %fsm_ComplexState* %4
-	%6 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 3
-	store i8* %payload, i8** %6
-	%7 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 4
-	store %Nat32 0, %Nat32* %7
-	%8 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 5
-	store %Bool 0, %Bool* %8
+	%3 = bitcast %fsm_ComplexState* %2 to i8*
+	call void (i8*, i8, i32, i1) @llvm.memset.p0.i32(i8* %3, i8 0, %Nat32 16, i1 0)
+	%4 = getelementptr %fsm_ComplexState, %fsm_ComplexState* %2, %Int32 0, %Int32 0
+	store %fsm_StateDesc* %initState, %fsm_StateDesc** %4
+	%5 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 2
+	%6 = bitcast %fsm_ComplexState* %5 to i8*
+	call void (i8*, i8, i32, i1) @llvm.memset.p0.i32(i8* %6, i8 0, %Nat32 16, i1 0)
+	%7 = getelementptr %fsm_ComplexState, %fsm_ComplexState* %5, %Int32 0, %Int32 0
+	store %fsm_StateDesc* %initState, %fsm_StateDesc** %7
+	%8 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 3
+	store i8* %payload, i8** %8
+	%9 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 4
+	store %Nat32 0, %Nat32* %9
+	%10 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 5
+	store %Bool 0, %Bool* %10
 	ret void
 .temps:
 	br label %.start
 }
 
 define void @fsm_task(%fsm_FSM* %self) {
-	%state = alloca %fsm_ComplexState
-	%next_state = alloca %fsm_ComplexState
 	br label %.temps
 .start:
 ; if_0
@@ -323,6 +325,8 @@ endif_1:
 	store %fsm_ComplexState %54, %fsm_ComplexState* %49
 	ret void
 .temps:
+	%state = alloca %fsm_ComplexState
+	%next_state = alloca %fsm_ComplexState
 	br label %.start
 }
 
@@ -370,7 +374,6 @@ define %fsm_ComplexState @fsm_cmdSwitchState(%fsm_FSM* %self, %fsm_StateDesc* %s
 }
 
 define %fsm_ComplexState @fsm_cmdSwitchStage(%fsm_FSM* %self, %Word16 %stage) {
-	%newState = alloca %fsm_ComplexState, align 8
 	br label %.temps
 .start:
 	%1 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 4
@@ -387,12 +390,11 @@ define %fsm_ComplexState @fsm_cmdSwitchStage(%fsm_FSM* %self, %Word16 %stage) {
 	%8 = load %fsm_ComplexState, %fsm_ComplexState* %newState
 	ret %fsm_ComplexState %8
 .temps:
+	%newState = alloca %fsm_ComplexState, align 8
 	br label %.start
 }
 
 define %fsm_ComplexState @fsm_cmdNextStage(%fsm_FSM* %self) {
-	%state = alloca %fsm_ComplexState
-	%newState = alloca %fsm_ComplexState, align 8
 	br label %.temps
 .start:
 	%1 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 4
@@ -416,12 +418,12 @@ define %fsm_ComplexState @fsm_cmdNextStage(%fsm_FSM* %self) {
 	%14 = load %fsm_ComplexState, %fsm_ComplexState* %newState
 	ret %fsm_ComplexState %14
 .temps:
+	%state = alloca %fsm_ComplexState
+	%newState = alloca %fsm_ComplexState, align 8
 	br label %.start
 }
 
 define %fsm_ComplexState @fsm_cmdNextStageLimited(%fsm_FSM* %self, %Nat32 %t) {
-	%state = alloca %fsm_ComplexState
-	%newState = alloca %fsm_ComplexState, align 8
 	br label %.temps
 .start:
 	%1 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 4
@@ -443,6 +445,8 @@ define %fsm_ComplexState @fsm_cmdNextStageLimited(%fsm_FSM* %self, %Nat32 %t) {
 	%13 = load %fsm_ComplexState, %fsm_ComplexState* %newState
 	ret %fsm_ComplexState %13
 .temps:
+	%state = alloca %fsm_ComplexState
+	%newState = alloca %fsm_ComplexState, align 8
 	br label %.start
 }
 

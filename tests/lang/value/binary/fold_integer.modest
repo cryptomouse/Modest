@@ -1,0 +1,86 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-CODE(c11): int64_t x = 2147483648
+// EXPECT-OUT: passed: fold integer
+//
+// A literal expression is folded exactly by the compiler, and the C
+// backend prints the folded value, not the expression — in C each operand
+// is an `int`, and the sum overflows it:
+//   var x: Int64 = 0x7FFFFFFF + 1  ->  int64_t x = 0x7FFFFFFF + 1;  // -2147483648
+// The same goes for a generic constant out of a typed one: `Integer i16`
+// is printed as -7, and `k * 1000000000` was done in `int`.
+//
+// Nested and parenthesized folds, integer and fractional, are here too:
+// the folded value used to carry its expression as a comment, and a
+// nested fold nested comments, which C does not have:
+//   /*/*0.1 + 0.2*/0.3 + 0.3*/0.6
+// Guards BUG#87 (fixed 2026-12-01).
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+const big = 0x7FFFFFFF + 1
+const i16: Int16 = -7
+const k = Integer i16
+
+
+func testOverflow () -> Bool {
+	var x: Int64 = 0x7FFFFFFF + 1
+	var w: Int64 = 0x40000000 * 2
+	let z: Int64 = big
+	if x != 2147483648 or w != 2147483648 or z != 2147483648 {
+		printf("0x7FFFFFFF + 1 = %lld, 0x40000000 * 2 = %lld, big = %lld, expected 2147483648\n", x, w, z)
+		return false
+	}
+
+	let y: Int64 = k * 1000000000
+	if y != -7000000000 {
+		printf("k * 1000000000 = %lld, expected -7000000000\n", y)
+		return false
+	}
+
+	return true
+}
+
+
+func testNested () -> Bool {
+	let s: Int32 = 1 + 2 * 3 - 4
+	if s != 3 {
+		printf("1 + 2 * 3 - 4 = %d, expected 3\n", s)
+		return false
+	}
+
+	let n: Int64 = (0x7FFFFFFF + 1) * 2 + 1
+	if n != 4294967297 {
+		printf("(0x7FFFFFFF + 1) * 2 + 1 = %lld, expected 4294967297\n", n)
+		return false
+	}
+
+	let f: Float64 = 0.1 + 0.2 + 0.3
+	if f != 0.6 {
+		printf("0.1 + 0.2 + 0.3 = %.17f, expected 0.6\n", f)
+		return false
+	}
+
+	return true
+}
+
+
+func main () -> Int {
+	var result = true
+	result = testOverflow() and result
+	result = testNested() and result
+
+	if not result {
+		printf("failed: fold integer\n")
+		return exitFailure
+	}
+
+	printf("passed: fold integer\n")
+	return exitSuccess
+}
+
+

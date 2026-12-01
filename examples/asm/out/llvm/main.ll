@@ -147,7 +147,6 @@ define internal void @memoryBarrier() {
 }
 
 define internal %Int64 @sum64(%Int64 %a, %Int64 %b) {
-	%sum = alloca %Int64, align 8
 	br label %.temps
 .start:
 	store %Int64 0, %Int64* %sum
@@ -156,11 +155,11 @@ define internal %Int64 @sum64(%Int64 %a, %Int64 %b) {
 	%2 = load %Int64, %Int64* %sum
 	ret %Int64 %2
 .temps:
+	%sum = alloca %Int64, align 8
 	br label %.start
 }
 
 define internal %Int64 @sub64(%Int64 %a, %Int64 %b) {
-	%sub = alloca %Int64, align 8
 	br label %.temps
 .start:
 	store %Int64 0, %Int64* %sub
@@ -169,12 +168,11 @@ define internal %Int64 @sub64(%Int64 %a, %Int64 %b) {
 	%2 = load %Int64, %Int64* %sub
 	ret %Int64 %2
 .temps:
+	%sub = alloca %Int64, align 8
 	br label %.start
 }
 
 define internal void @sumsub64(%Int64 %a, %Int64 %b) {
-	%sum = alloca %Int64, align 8
-	%sub = alloca %Int64, align 8
 	br label %.temps
 .start:
 	store %Int64 0, %Int64* %sum
@@ -190,12 +188,12 @@ define internal void @sumsub64(%Int64 %a, %Int64 %b) {
 	%7 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([21 x i8]* @.str2 to [0 x i8]*), %Int64 %6)
 	ret void
 .temps:
+	%sum = alloca %Int64, align 8
+	%sub = alloca %Int64, align 8
 	br label %.start
 }
 
 define %Int @main() {
-	%a = alloca %Int64, align 8
-	%b = alloca %Int64, align 8
 	br label %.temps
 .start:
 	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([17 x i8]* @.str3 to [0 x i8]*))
@@ -219,6 +217,8 @@ define %Int @main() {
 	call void @sumsub64(%Int64 %14, %Int64 %15)
 	ret %Int 0
 .temps:
+	%a = alloca %Int64, align 8
+	%b = alloca %Int64, align 8
 	br label %.start
 }
 

@@ -173,7 +173,8 @@ then_0:
 	ret %list_List* null
 	br label %endif_0
 endif_0:
-	store %list_List zeroinitializer, %list_List* %2
+	%5 = bitcast %list_List* %2 to i8*
+	call void (i8*, i8, i32, i1) @llvm.memset.p0.i32(i8* %5, i8 0, %Nat32 24, i1 0)
 	ret %list_List* %2
 .temps:
 	br label %.start
@@ -267,7 +268,8 @@ then_0:
 	ret %list_Node* null
 	br label %endif_0
 endif_0:
-	store %list_Node zeroinitializer, %list_Node* %2
+	%5 = bitcast %list_Node* %2 to i8*
+	call void (i8*, i8, i32, i1) @llvm.memset.p0.i32(i8* %5, i8 0, %Nat32 24, i1 0)
 	ret %list_Node* %2
 .temps:
 	br label %.start
@@ -350,9 +352,6 @@ endif_0:
 }
 
 define %list_Node* @list_node_get(%list_List* %list, %Int32 %pos) {
-	%node = alloca %list_Node*, align 8
-	%i = alloca %Nat32, align 4
-	%i.2 = alloca %Nat32, align 4
 	br label %.temps
 .start:
 ; if_0
@@ -447,6 +446,9 @@ endif_1:
 	%45 = load %list_Node*, %list_Node** %node
 	ret %list_Node* %45
 .temps:
+	%node = alloca %list_Node*, align 8
+	%i = alloca %Nat32, align 4
+	%i.2 = alloca %Nat32, align 4
 	br label %.start
 }
 

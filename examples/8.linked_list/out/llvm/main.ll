@@ -206,7 +206,6 @@ define internal void @nat32_list_insert(%list_List* %lst, %Nat32 %x) {
 }
 
 define internal void @list_print_forward(%list_List* %lst) {
-	%pn = alloca %list_Node*, align 8
 	br label %.temps
 .start:
 	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([21 x i8]* @.str1 to [0 x i8]*))
@@ -231,11 +230,11 @@ body_1:
 break_1:
 	ret void
 .temps:
+	%pn = alloca %list_Node*, align 8
 	br label %.start
 }
 
 define internal void @list_print_backward(%list_List* %lst) {
-	%pn = alloca %list_Node*, align 8
 	br label %.temps
 .start:
 	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([22 x i8]* @.str3 to [0 x i8]*))
@@ -260,11 +259,11 @@ body_1:
 break_1:
 	ret void
 .temps:
+	%pn = alloca %list_Node*, align 8
 	br label %.start
 }
 
 define %Int @main() {
-	%i = alloca %Int32, align 4
 	br label %.temps
 .start:
 	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([21 x i8]* @.str5 to [0 x i8]*))
@@ -369,6 +368,7 @@ break_2:
 	call void @list_print_forward(%list_List* %2)
 	ret %Int 0
 .temps:
+	%i = alloca %Int32, align 4
 	br label %.start
 }
 

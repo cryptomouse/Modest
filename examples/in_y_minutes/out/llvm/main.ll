@@ -358,8 +358,6 @@ define internal %Float64 @distance(%main_Point %__a, %main_Point %__b) alwaysinl
 }
 
 define internal %Int32 @sum(%Int32 %n) {
-	%total = alloca %Int32, align 4
-	%i = alloca %Int32, align 4
 	br label %.temps
 .start:
 	store %Int32 0, %Int32* %total
@@ -383,6 +381,8 @@ break_1:
 	%8 = load %Int32, %Int32* %total
 	ret %Int32 %8
 .temps:
+	%total = alloca %Int32, align 4
+	%i = alloca %Int32, align 4
 	br label %.start
 }
 
@@ -400,9 +400,6 @@ define internal void @announce() {
 }
 
 define internal void @tourValues() {
-	%i32 = alloca %Int32, align 4
-	%f64 = alloca %Float64, align 8
-	%counter = alloca %Int32, align 4
 	br label %.temps
 .start:
 	store %Int32 42, %Int32* %i32
@@ -423,16 +420,13 @@ define internal void @tourValues() {
 	%12 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([21 x i8]* @.str8 to [0 x i8]*), %Str8* bitcast ([15 x i8]* @.str7 to [0 x i8]*), %Int32 %11)
 	ret void
 .temps:
+	%i32 = alloca %Int32, align 4
+	%f64 = alloca %Float64, align 8
+	%counter = alloca %Int32, align 4
 	br label %.start
 }
 
 define internal void @tourBits() {
-	%u = alloca %Word32, align 4
-	%v = alloca %Word32, align 4
-	%narrow = alloca %Word32, align 4
-	%full = alloca %Word32, align 4
-	%w = alloca %Word64, align 8
-	%asInt = alloca %Int64, align 8
 	br label %.temps
 .start:
 	store %Word32 15, %Word32* %u
@@ -455,26 +449,28 @@ define internal void @tourBits() {
 	%12 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([26 x i8]* @.str11 to [0 x i8]*), %Word64 %10, %Int64 %11)
 	ret void
 .temps:
+	%u = alloca %Word32, align 4
+	%v = alloca %Word32, align 4
+	%narrow = alloca %Word32, align 4
+	%full = alloca %Word32, align 4
+	%w = alloca %Word64, align 8
+	%asInt = alloca %Int64, align 8
 	br label %.start
 }
 
 define internal void @tourData() {
-	%arr = alloca [5 x %Int32], align 4
-	%copy = alloca [5 x %Int32], align 4
-	%i = alloca %Nat32, align 4
-	%origin = alloca %main_Point
-	%corner = alloca %main_Point
-	%p = alloca %main_Point, align 8
-	%pp = alloca %main_Point*, align 8
-	%none = alloca %main_Point*, align 8
 	br label %.temps
 .start:
-	%1 = insertvalue [5 x %Int32] zeroinitializer, %Int32 1, 0
-	%2 = insertvalue [5 x %Int32] %1, %Int32 2, 1
-	%3 = insertvalue [5 x %Int32] %2, %Int32 3, 2
-	%4 = insertvalue [5 x %Int32] %3, %Int32 4, 3
-	%5 = insertvalue [5 x %Int32] %4, %Int32 5, 4
-	store [5 x %Int32] %5, [5 x %Int32]* %arr
+	%1 = getelementptr [5 x %Int32], [5 x %Int32]* %arr, %Int32 0, %Int32 0
+	store %Int32 1, %Int32* %1
+	%2 = getelementptr [5 x %Int32], [5 x %Int32]* %arr, %Int32 0, %Int32 1
+	store %Int32 2, %Int32* %2
+	%3 = getelementptr [5 x %Int32], [5 x %Int32]* %arr, %Int32 0, %Int32 2
+	store %Int32 3, %Int32* %3
+	%4 = getelementptr [5 x %Int32], [5 x %Int32]* %arr, %Int32 0, %Int32 3
+	store %Int32 4, %Int32* %4
+	%5 = getelementptr [5 x %Int32], [5 x %Int32]* %arr, %Int32 0, %Int32 4
+	store %Int32 5, %Int32* %5
 	%6 = bitcast [5 x %Int32]* %copy to i8*
 	%7 = bitcast [5 x %Int32]* %arr to i8*
 	call void (i8*, i8*, i32, i1) @llvm.memcpy.p0.p0.i32(i8* %6, i8* %7, %Nat32 20, i1 0)
@@ -504,57 +500,65 @@ body_1:
 	br label %again_1
 break_1:
 	%23 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([2 x i8]* @.str14 to [0 x i8]*))
-	store %main_Point zeroinitializer, %main_Point* %origin
-	%24 = insertvalue %main_Point zeroinitializer, %Float64 3.0, 0
-	%25 = insertvalue %main_Point %24, %Float64 4.0, 1
-	store %main_Point %25, %main_Point* %corner
+	%24 = bitcast %main_Point* %origin to i8*
+	call void (i8*, i8, i32, i1) @llvm.memset.p0.i32(i8* %24, i8 0, %Nat32 16, i1 0)
+	%25 = getelementptr %main_Point, %main_Point* %corner, %Int32 0, %Int32 0
+	store %Float64 3.0, %Float64* %25
+	%26 = getelementptr %main_Point, %main_Point* %corner, %Int32 0, %Int32 1
+	store %Float64 4.0, %Float64* %26
 ; if_0
 	br %Bool 1 , label %then_0, label %endif_0
 then_0:
-	%26 = load %main_Point, %main_Point* %origin
-	%27 = load %main_Point, %main_Point* %corner
-	%28 = call %Float64 @distance(%main_Point %26, %main_Point %27)
-	%29 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([15 x i8]* @.str15 to [0 x i8]*), %Float64 %28)
+	%27 = load %main_Point, %main_Point* %origin
+	%28 = load %main_Point, %main_Point* %corner
+	%29 = call %Float64 @distance(%main_Point %27, %main_Point %28)
+	%30 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([15 x i8]* @.str15 to [0 x i8]*), %Float64 %29)
 	br label %endif_0
 endif_0:
-	%30 = bitcast %main_Point* %p to i8*
-	%31 = bitcast %main_Point* %corner to i8*
-	call void (i8*, i8*, i32, i1) @llvm.memcpy.p0.p0.i32(i8* %30, i8* %31, %Nat32 16, i1 0)
+	%31 = bitcast %main_Point* %p to i8*
+	%32 = bitcast %main_Point* %corner to i8*
+	call void (i8*, i8*, i32, i1) @llvm.memcpy.p0.p0.i32(i8* %31, i8* %32, %Nat32 16, i1 0)
 	store %main_Point* %p, %main_Point** %pp
-	%32 = load %main_Point*, %main_Point** %pp
-	%33 = getelementptr %main_Point, %main_Point* %32, %Int32 0, %Int32 0
-	store %Float64 99.0, %Float64* %33
-	%34 = load %main_Point*, %main_Point** %pp
-	%35 = insertvalue %main_Point zeroinitializer, %Float64 1.0, 0
-	%36 = insertvalue %main_Point %35, %Float64 2.0, 1
-	store %main_Point %36, %main_Point* %34
-	%37 = getelementptr %main_Point, %main_Point* %p, %Int32 0, %Int32 0
-	%38 = load %Float64, %Float64* %37
-	%39 = getelementptr %main_Point, %main_Point* %p, %Int32 0, %Int32 1
-	%40 = load %Float64, %Float64* %39
-	%41 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([14 x i8]* @.str16 to [0 x i8]*), %Float64 %38, %Float64 %40)
+	%33 = load %main_Point*, %main_Point** %pp
+	%34 = getelementptr %main_Point, %main_Point* %33, %Int32 0, %Int32 0
+	store %Float64 99.0, %Float64* %34
+	%35 = load %main_Point*, %main_Point** %pp
+	%36 = getelementptr %main_Point, %main_Point* %35, %Int32 0, %Int32 0
+	store %Float64 1.0, %Float64* %36
+	%37 = getelementptr %main_Point, %main_Point* %35, %Int32 0, %Int32 1
+	store %Float64 2.0, %Float64* %37
+	%38 = getelementptr %main_Point, %main_Point* %p, %Int32 0, %Int32 0
+	%39 = load %Float64, %Float64* %38
+	%40 = getelementptr %main_Point, %main_Point* %p, %Int32 0, %Int32 1
+	%41 = load %Float64, %Float64* %40
+	%42 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([14 x i8]* @.str16 to [0 x i8]*), %Float64 %39, %Float64 %41)
 	store %main_Point* null, %main_Point** %none
 ; if_1
-	%42 = load %main_Point*, %main_Point** %none
-	%43 = icmp eq %main_Point* %42, null
-	br %Bool %43 , label %then_1, label %endif_1
+	%43 = load %main_Point*, %main_Point** %none
+	%44 = icmp eq %main_Point* %43, null
+	br %Bool %44 , label %then_1, label %endif_1
 then_1:
-	%44 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([13 x i8]* @.str17 to [0 x i8]*))
+	%45 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([13 x i8]* @.str17 to [0 x i8]*))
 	br label %endif_1
 endif_1:
-	%45 = bitcast [5 x %Int32]* %arr to [0 x %Int32]*
-	%46 = getelementptr [0 x %Int32], [0 x %Int32]* %45, %Int32 0, %Int32 1
-	%47 = load %Int32, %Int32* %46
-	%48 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([12 x i8]* @.str18 to [0 x i8]*), %Int32 %47)
+	%46 = bitcast [5 x %Int32]* %arr to [0 x %Int32]*
+	%47 = getelementptr [0 x %Int32], [0 x %Int32]* %46, %Int32 0, %Int32 1
+	%48 = load %Int32, %Int32* %47
+	%49 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([12 x i8]* @.str18 to [0 x i8]*), %Int32 %48)
 	ret void
 .temps:
+	%arr = alloca [5 x %Int32], align 4
+	%copy = alloca [5 x %Int32], align 4
+	%i = alloca %Nat32, align 4
+	%origin = alloca %main_Point
+	%corner = alloca %main_Point
+	%p = alloca %main_Point, align 8
+	%pp = alloca %main_Point*, align 8
+	%none = alloca %main_Point*, align 8
 	br label %.start
 }
 
 define internal void @tourControl() {
-	%k = alloca %Int32, align 4
-	%j = alloca %Int32, align 4
-	%cb = alloca %main_Action*, align 8
 	br label %.temps
 .start:
 ; if_0
@@ -637,6 +641,9 @@ endif_4:
 	call void %28()
 	ret void
 .temps:
+	%k = alloca %Int32, align 4
+	%j = alloca %Int32, align 4
+	%cb = alloca %main_Action*, align 8
 	br label %.start
 }
 

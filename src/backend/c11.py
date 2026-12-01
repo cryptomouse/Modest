@@ -2028,20 +2028,19 @@ def do_cvalue_bin(x, ctx):
 	if x.type.is_fixed() and x.op in [HLIR_VALUE_OP_MUL, HLIR_VALUE_OP_DIV]:
 		return do_cvalue_fixed_bin(x, ctx)
 
-	# Rational свернут точно (Fraction), FloatX - с округлением один раз.
-	# Переизлучать операнды текстом значит отдать эту арифметику C, а он
-	# пересчитает ее в double и вернет другое число: '0.1 + 0.2' у нас
-	# 0.29999999999999998890, а у C 0.30000000000000004441.
-	# Печатаем свернутое, но само выражение оставляем рядом комментарием:
-	# в исходнике человек написал 'totalVolume / elementVolume', и по
-	# голому 3.125 в .c этого уже не видно
-	if x.is_immediate() and (x.asset != None) and x.type.is_fractional():
+	# Свернутое при компиляции печатаем значением, а не выражением: C
+	# пересчитал бы его в своих типах и получил бы другое число.
+	# Rational свернут точно (Fraction), FloatX - с округлением один раз:
+	#   0.1 + 0.2       у нас 0.29999999999999998890, у C 0.30000000000000004441
+	# Integer - в произвольной ширине, а C считает в int:
+	#   0x7FFFFFFF + 1  у нас 2147483648, у C переполнение int
+	if x.is_immediate() and (x.asset != None):
 		if x.type.is_float():
-			cv = do_cvalue_literal_float(x, x.type, ctx)
-		else:
-			cv = do_cvalue_literal_rational(x, ctx)
-		cv.mark = str_cvalue(do_cvalue_bin_expr(x, ctx))
-		return cv
+			return do_cvalue_literal_float(x, x.type, ctx)
+		if x.type.is_rational():
+			return do_cvalue_literal_rational(x, ctx)
+		if x.type.is_integer():
+			return do_cvalue_literal_number(x.type, x, ctx)
 
 	return do_cvalue_bin_expr(x, ctx)
 

@@ -83,7 +83,8 @@ endif_0:
 define void @queue_deinit(%queue_Queue* %q) {
 	br label %.temps
 .start:
-	store %queue_Queue zeroinitializer, %queue_Queue* %q
+	%1 = bitcast %queue_Queue* %q to i8*
+	call void (i8*, i8, i32, i1) @llvm.memset.p0.i32(i8* %1, i8 0, %Nat32 16, i1 0)
 	ret void
 .temps:
 	br label %.start
@@ -94,8 +95,10 @@ define void @queue_clear(%queue_Queue* %q) {
 .start:
 	%1 = getelementptr %queue_Queue, %queue_Queue* %q, %Int32 0, %Int32 0
 	%2 = load %Nat32, %Nat32* %1
-	%3 = insertvalue %queue_Queue zeroinitializer, %Nat32 %2, 0
-	store %queue_Queue %3, %queue_Queue* %q
+	%3 = bitcast %queue_Queue* %q to i8*
+	call void (i8*, i8, i32, i1) @llvm.memset.p0.i32(i8* %3, i8 0, %Nat32 16, i1 0)
+	%4 = getelementptr %queue_Queue, %queue_Queue* %q, %Int32 0, %Int32 0
+	store %Nat32 %2, %Nat32* %4
 	ret void
 .temps:
 	br label %.start

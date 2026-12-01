@@ -221,8 +221,6 @@ endif_0:
 }
 
 define %Nat32 @queueWord8_read(%queueWord8_QueueWord8* %q, [0 x %Word8]* %data, %Nat32 %len) {
-	%n = alloca %Nat32, align 4
-	%x = alloca %Word8, align 1
 	br label %.temps
 .start:
 	store %Nat32 0, %Nat32* %n
@@ -255,11 +253,12 @@ break_1:
 	%12 = load %Nat32, %Nat32* %n
 	ret %Nat32 %12
 .temps:
+	%n = alloca %Nat32, align 4
+	%x = alloca %Word8, align 1
 	br label %.start
 }
 
 define %Nat32 @queueWord8_write(%queueWord8_QueueWord8* %q, [0 x %Word8]* %data, %Nat32 %len) {
-	%n = alloca %Nat32, align 4
 	br label %.temps
 .start:
 	store %Nat32 0, %Nat32* %n
@@ -290,6 +289,7 @@ break_1:
 	%12 = load %Nat32, %Nat32* %n
 	ret %Nat32 %12
 .temps:
+	%n = alloca %Nat32, align 4
 	br label %.start
 }
 

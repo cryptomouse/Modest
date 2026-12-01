@@ -275,44 +275,38 @@ declare %Int @accept(%Int %socket, %SockAddr* %addr, %SocklenT* %addrlen)
 @.str11 = private constant [34 x i8] [i8 91, i8 43, i8 93, i8 32, i8 68, i8 105, i8 115, i8 99, i8 111, i8 110, i8 110, i8 101, i8 99, i8 116, i8 101, i8 100, i8 32, i8 102, i8 114, i8 111, i8 109, i8 32, i8 116, i8 104, i8 101, i8 32, i8 115, i8 101, i8 114, i8 118, i8 101, i8 114, i8 10, i8 0]
 ; -- endstrings --
 define internal %Bool @sendFile(%FILE* %fp, %Int %sockFd) {
-	%data = alloca [1024 x %Char8], align 1
 	br label %.temps
 .start:
-	%1 = trunc %Size 1024 to %Nat32
-	%2 = mul %Nat32 %1, 1
-	%3 = bitcast [1024 x %Char8]* %data to i8*
-	call void (i8*, i8, i32, i1) @llvm.memset.p0.i32(i8* %3, i8 0, %Nat32 %2, i1 0)
+	%1 = bitcast [1024 x %Char8]* %data to i8*
+	call void (i8*, i8, i32, i1) @llvm.memset.p0.i32(i8* %1, i8 0, %Nat32 1024, i1 0)
 ; while_1
 	br label %again_1
 again_1:
-	%4 = bitcast [1024 x %Char8]* %data to %CharStr*
-	%5 = call %CharStr* @fgets(%CharStr* %4, %Int 1024, %FILE* %fp)
-	%6 = icmp ne %CharStr* %5, null
-	br %Bool %6 , label %body_1, label %break_1
+	%2 = bitcast [1024 x %Char8]* %data to %CharStr*
+	%3 = call %CharStr* @fgets(%CharStr* %2, %Int 1024, %FILE* %fp)
+	%4 = icmp ne %CharStr* %3, null
+	br %Bool %4 , label %body_1, label %break_1
 body_1:
 ; if_0
-	%7 = bitcast [1024 x %Char8]* %data to i8*
-	%8 = call %SSizeT @send(%Int %sockFd, i8* %7, %SizeT 1024, %Int 0)
-	%9 = icmp eq %SSizeT %8, -1
-	br %Bool %9 , label %then_0, label %endif_0
+	%5 = bitcast [1024 x %Char8]* %data to i8*
+	%6 = call %SSizeT @send(%Int %sockFd, i8* %5, %SizeT 1024, %Int 0)
+	%7 = icmp eq %SSizeT %6, -1
+	br %Bool %7 , label %then_0, label %endif_0
 then_0:
 	ret %Bool 0
 	br label %endif_0
 endif_0:
-	%11 = trunc %Size 1024 to %Nat32
-	%12 = mul %Nat32 %11, 1
-	%13 = bitcast [1024 x %Char8]* %data to i8*
-	call void (i8*, i8, i32, i1) @llvm.memset.p0.i32(i8* %13, i8 0, %Nat32 %12, i1 0)
+	%9 = bitcast [1024 x %Char8]* %data to i8*
+	call void (i8*, i8, i32, i1) @llvm.memset.p0.i32(i8* %9, i8 0, %Nat32 1024, i1 0)
 	br label %again_1
 break_1:
 	ret %Bool 1
 .temps:
+	%data = alloca [1024 x %Char8], align 1
 	br label %.start
 }
 
 define %Int @main() {
-	%server_addr = alloca %SockAddrIn, align 4
-	%e = alloca %Int, align 4
 	br label %.temps
 .start:
 	%1 = call %Int @socket(%AddressFamily 2, %Int 1, %Int 0)
@@ -325,49 +319,55 @@ then_0:
 	br label %endif_0
 endif_0:
 	%3 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([27 x i8]* @.str2 to [0 x i8]*))
-	%4 = insertvalue %SockAddrIn zeroinitializer, %AddressFamily 2, 1
-	%5 = insertvalue %SockAddrIn %4, %UnsignedShort 8080, 2
-	%6 = call %InAddrT @inet_addr([0 x %ConstChar]* bitcast ([10 x i8]* @.str3 to [0 x i8]*))
-	%7 = insertvalue %Struct_in_addr zeroinitializer, %InAddrT %6, 0
-	%8 = insertvalue %SockAddrIn %5, %Struct_in_addr %7, 3
-	store %SockAddrIn %8, %SockAddrIn* %server_addr
-	%9 = bitcast %SockAddrIn* %server_addr to i8*
-	%10 = bitcast i8* %9 to %SockAddr*
-	%11 = call %Int @connect(%Int %1, %SockAddr* %10, %SocklenT 16)
-	store %Int %11, %Int* %e
+	%4 = call %InAddrT @inet_addr([0 x %ConstChar]* bitcast ([10 x i8]* @.str3 to [0 x i8]*))
+	%5 = bitcast %SockAddrIn* %server_addr to i8*
+	call void (i8*, i8, i32, i1) @llvm.memset.p0.i32(i8* %5, i8 0, %Nat32 16, i1 0)
+	%6 = getelementptr %SockAddrIn, %SockAddrIn* %server_addr, %Int32 0, %Int32 1
+	store %AddressFamily 2, %Nat8* %6
+	%7 = getelementptr %SockAddrIn, %SockAddrIn* %server_addr, %Int32 0, %Int32 2
+	store %UnsignedShort 8080, %UnsignedShort* %7
+	%8 = getelementptr %SockAddrIn, %SockAddrIn* %server_addr, %Int32 0, %Int32 3
+	%9 = getelementptr %Struct_in_addr, %Struct_in_addr* %8, %Int32 0, %Int32 0
+	store %InAddrT %4, %InAddrT* %9
+	%10 = bitcast %SockAddrIn* %server_addr to i8*
+	%11 = bitcast i8* %10 to %SockAddr*
+	%12 = call %Int @connect(%Int %1, %SockAddr* %11, %SocklenT 16)
+	store %Int %12, %Int* %e
 ; if_1
-	%12 = load %Int, %Int* %e
-	%13 = icmp slt %Int %12, 0
-	br %Bool %13 , label %then_1, label %endif_1
+	%13 = load %Int, %Int* %e
+	%14 = icmp slt %Int %13, 0
+	br %Bool %14 , label %then_1, label %endif_1
 then_1:
 	call void @perror(%ConstCharStr* bitcast ([24 x i8]* @.str4 to [0 x i8]*))
 	call void @exit(%Int 1)
 	br label %endif_1
 endif_1:
-	%14 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([25 x i8]* @.str5 to [0 x i8]*))
-	%15 = call %FILE* @fopen(%ConstCharStr* bitcast ([9 x i8]* @.str6 to [0 x i8]*), %ConstCharStr* bitcast ([2 x i8]* @.str7 to [0 x i8]*))
+	%15 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([25 x i8]* @.str5 to [0 x i8]*))
+	%16 = call %FILE* @fopen(%ConstCharStr* bitcast ([9 x i8]* @.str6 to [0 x i8]*), %ConstCharStr* bitcast ([2 x i8]* @.str7 to [0 x i8]*))
 ; if_2
-	%16 = icmp eq %FILE* %15, null
-	br %Bool %16 , label %then_2, label %endif_2
+	%17 = icmp eq %FILE* %16, null
+	br %Bool %17 , label %then_2, label %endif_2
 then_2:
 	call void @perror(%ConstCharStr* bitcast ([26 x i8]* @.str8 to [0 x i8]*))
 	call void @exit(%Int 1)
 	br label %endif_2
 endif_2:
-	%17 = call %Bool @sendFile(%FILE* %15, %Int %1)
+	%18 = call %Bool @sendFile(%FILE* %16, %Int %1)
 ; if_3
-	br %Bool %17 , label %then_3, label %else_3
+	br %Bool %18 , label %then_3, label %else_3
 then_3:
-	%18 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([33 x i8]* @.str9 to [0 x i8]*))
+	%19 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([33 x i8]* @.str9 to [0 x i8]*))
 	br label %endif_3
 else_3:
 	call void @perror(%ConstCharStr* bitcast ([26 x i8]* @.str10 to [0 x i8]*))
 	br label %endif_3
 endif_3:
-	%19 = call %Int @close(%Int %1)
-	%20 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([34 x i8]* @.str11 to [0 x i8]*))
+	%20 = call %Int @close(%Int %1)
+	%21 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([34 x i8]* @.str11 to [0 x i8]*))
 	ret %Int 0
 .temps:
+	%server_addr = alloca %SockAddrIn, align 4
+	%e = alloca %Int, align 4
 	br label %.start
 }
 
