@@ -1,0 +1,55 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: record
+// EXPECT-OUT: passed: nested rows
+// EXPECT-OUT: passed: initializer
+//
+// A `let` holding a record or a nested array literal with fractional
+// numbers has a generic type with no storage of its own: each use takes
+// the type of its place, as with a flat array of them.
+//
+// Guards BUG#138 (fixed 2026-12-01).
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type Point = record {
+	x: Float64
+	y: Float32
+}
+
+
+func main () -> Int {
+	let r = {x = 1.5, y = 2}
+	var p: Point = {x = 0, y = 0}
+	p = r
+	if p.x != 1.5 or p.y != 2 {
+		printf("p = {%f, %f}, expected {1.5, 2}\n", p.x, p.y)
+		return exitFailure
+	}
+	printf("passed: record\n")
+
+	let n = [[1.5, 2], [3, 4.25]]
+	var m32: [2][2]Float32 = []
+	var m64: [2][2]Float64 = []
+	m32 = n
+	m64 = n
+	if m32[0][0] != 1.5 or m32[1][1] != 4.25 or m64[0][1] != 2 or m64[1][0] != 3 {
+		printf("m32 = %f %f, m64 = %f %f, expected 1.5 4.25, 2 3\n", m32[0][0], m32[1][1], m64[0][1], m64[1][0])
+		return exitFailure
+	}
+	printf("passed: nested rows\n")
+
+	var q: Point = r
+	var row: [2]Float64 = n[1]
+	if q.x != 1.5 or q.y != 2 or row[0] != 3 or row[1] != 4.25 {
+		printf("q = {%f, %f}, row = [%f, %f]\n", q.x, q.y, row[0], row[1])
+		return exitFailure
+	}
+	printf("passed: initializer\n")
+
+	return exitSuccess
+}

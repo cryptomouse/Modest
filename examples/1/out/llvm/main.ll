@@ -35,6 +35,7 @@ target triple = "arm64-apple-macosx27.0.0"
 %Str32 = type [0 x %Char32]
 %__VA_List = type i8*
 declare void @llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)
+declare void @llvm.memmove.p0.p0.i32(i8*, i8*, i32, i1)
 declare void @llvm.memset.p0.i32(i8*, i8, i32, i1)
 
 declare i8* @llvm.stacksave()
@@ -131,15 +132,28 @@ declare void @perror(%ConstCharStr* %str)
 ; -- end print imports 'main' --
 ; -- strings --
 ; -- endstrings --
-define internal %Int32 @sum(%Int32 %a, %Int32 %b) {
-	%1 = add %Int32 %a, %b
-	ret %Int32 %1
-}
-
 define %Int32 @main() {
-	%k = alloca %Int32, align 4
-	store %Int32 3, %Int32* %k
+	br label %.temps
+.start:
+	store %Float64 0.3, %Float64* %fk
+	%1 = insertvalue [3 x %Float64] zeroinitializer, %Float64 1.5, 0
+	%2 = insertvalue [3 x %Float64] %1, %Float64 2.0, 1
+	%3 = load %Float64, %Float64* %fk
+	%4 = insertvalue [3 x %Float64] %2, %Float64 %3, 2
+	store [3 x %Float64] %4, [3 x %Float64]* %f
+	%5 = bitcast [3 x %Float64]* %f64 to i8*
+	call void (i8*, i8, i32, i1) @llvm.memset.p0.i32(i8* %5, i8 0, %Nat32 24, i1 0)
+; -- cons_composite_from_composite_by_adr --
+	%6 = bitcast [3 x %Float64]* %f to [3 x %Float64]*
+	%7 = load [3 x %Float64], [3 x %Float64]* %6
+; -- end cons_composite_from_composite_by_adr --
+	store [3 x %Float64] %7, [3 x %Float64]* %f64
 	ret %Int32 0
+.temps:
+	%fk = alloca %Float64, align 8
+	%f = alloca [3 x %Float64]
+	%f64 = alloca [3 x %Float64], align 8
+	br label %.start
 }
 
 

@@ -3313,8 +3313,16 @@ def print_stmt_const(x):
 		locals_add(id_str, v)
 		return None
 
-	# массив или запись без VLA - в именованный слот
+	# Константному generic-значению слот не нужен: каждое использование
+	# заново собирает литерал с типом места (`f64 = f` -> store double 1.5),
+	# а индексировать generic-массив в рантайме семантика не даёт.
+	# Слот же требует LLVM-типа, которого нет у generic дробного (BUG#138):
+	#   let f = [1.5, 2]   ->   %f = alloca [2 x ???]
 	t = x.value.type
+	if t.is_generic() and iv.is_immediate():
+		return None
+
+	# массив или запись без VLA - в именованный слот
 	if not t.contains_vla() and (t.is_sized_array() or t.is_record()):
 		slot = llvm_alloca(t, id_str=id_str)
 		llvm_store_value(slot, iv, t)
