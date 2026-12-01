@@ -202,11 +202,17 @@ def value_array_cons(t, v, method, ti):
 	# immediate (ex: `[{tag = 1, p = &n}]` - адрес известен лишь при линковке):
 	# иначе бэкенду достается generic-массив, а его элементы - generic-записи
 	# со своей раскладкой (BUG#49); так же делает value_record_cons
+	v_asset = v.asset
+	if v_asset == None and v.type.is_generic_array() and not t.is_generic():
+		# элементы того же типа (`[w, 1]`, w: Int64) копируются как есть
+		if not Type.eq(result_type.of, v.type.of):
+			v_asset = generic_array_items_as_asset(v, ti)
+
 	size = 0
-	if v.asset != None:
+	if v_asset != None:
 		items = []
 
-		for item in v.asset:
+		for item in v_asset:
 			from .cons import value_cons_implicit_check
 			casted_item = value_cons_implicit_check(result_type.of, item)
 			casted_item.nl = item.nl
@@ -225,6 +231,36 @@ def value_array_cons(t, v, method, ti):
 
 	nv.type.size = size
 	return nv
+
+
+# run-time generic-массив (`let r = [{m = k}, {m = 1}]`) asset-а не имеет,
+# но длина его известна при компиляции: берем элементы по одному, и каждый
+# конструируется как элемент литерала
+#   [2]Cell r  ->  [2]Cell [r[0], r[1]]  ->  [{n = 7, m = r[0].m}, ...]
+# иначе бэкенд скопировал бы `r` как есть, в чужой раскладке (BUG#142)
+def generic_array_items_as_asset(v, ti):
+	# новый способ получить run-time generic-значение - сюда, а не молча
+	# в побайтовое копирование
+	from .record import is_side_effect_free
+	assert is_side_effect_free(v), "generic array source with side effects"
+
+	# длина generic-массива - длина его литерала
+	volume = v.type.volume
+	assert volume != None and volume.is_immediate()
+
+	from .integer import value_integer_create
+	from .cons import value_cons_implicit_check
+	import semantic
+	items = []
+	i = 0
+	while i < volume.asset:
+		index = value_cons_implicit_check(semantic.typeSysInt, value_integer_create(i, ti=ti))
+		item = ValueIndex(v.type.of, v, index, ti=ti)
+		item.is_initialized = v.is_initialized
+		item.stage = HLIR_VALUE_STAGE_RUNTIME
+		items.append(item)
+		i += 1
+	return items
 
 
 # Concat two immediate arrays

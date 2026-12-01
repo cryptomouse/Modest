@@ -6,14 +6,15 @@ include "libc/ctypes64"
 include "libc/stdio"
 
 
+type Cell = { n: Int32 = 7, m: Int32 }
 
 
 func main () -> Int32 {
-	var k: Int32 = 1
-	let a = [1, 2, k]
-	k = 10
-	var a1: [3]Int32 = a
-	//var a2: [3]Int64 = a
+	var k: Int32 = 42
+	let x = {m = k}
+	let c: Cell = x
+
+	let a: [10]Cell = [x]
 	return 0
 }
 

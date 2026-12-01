@@ -80,6 +80,40 @@ def value_record_can(to, from_type, method, ti):
 
 
 
+# Источник читается по разу на каждый элемент/поле, так что годится
+# только тот, что читается без побочных эффектов: имя, его элемент по
+# известному индексу, его поле (строже, чем надо: `r[n + 1]` тоже отвергнет)
+#   Cell f()  ->  {n = 7, m = f().m, ...}   // f() - по разу на поле, BUG#74
+# Generic-тип не вернуть из функции, так что run-time значение
+# generic-типа другим и не бывает.  (Не Value#is_pure_expr: та отвергает
+# любую локальную константу - для свертки при компиляции)
+def is_side_effect_free(v):
+	if v.is_var() or v.is_const():
+		return True
+	if v.is_index():
+		return v.index.is_immediate() and is_side_effect_free(v.left)
+	if v.is_access_record():
+		return is_side_effect_free(v.left)
+	return False
+
+
+# run-time generic-запись (`let x = {m = k}`) asset-а не имеет, но поля ее
+# известны при компиляции: читаем их по одному, как инициализаторы литерала
+#   Cell x  ->  Cell {m = x.m}  ->  {n = 7, m = x.m}
+# иначе бэкенду достается cons между разными раскладками (BUG#142)
+def generic_record_fields_as_asset(v, ti):
+	# новый способ получить run-time generic-значение - сюда, а не молча
+	# в побайтовое копирование
+	assert is_side_effect_free(v), "generic record source with side effects"
+	items = []
+	for field in v.type.fields:
+		access = ValueAccessRecord(field.type, v, field, ti=ti)
+		access.is_initialized = v.is_initialized
+		access.stage = HLIR_VALUE_STAGE_RUNTIME
+		items.append(Initializer(field.id, access, ti=ti))
+	return items
+
+
 def value_record_cons(t, v, method, ti):
 	#info("value_record_cons", ti)
 	nv = ValueCons(t, t, v, method, ti=ti)
@@ -98,12 +132,16 @@ def value_record_cons(t, v, method, ti):
 	# литерал записи всегда имеет тип Generic(Array)
 	# это позволяет конструировать из него разные записи
 
-	if v.asset != None:
+	v_asset = v.asset
+	if v_asset == None and v.type.is_generic() and not t.is_generic():
+		v_asset = generic_record_fields_as_asset(v, ti)
+
+	if v_asset != None:
 		# конструируем запись на основе другой generic записи
 		items = []
 		for field in t.fields:
 			nl = 1
-			explicit_initializer = get_item_by_id(v.asset, field.id.str)
+			explicit_initializer = get_item_by_id(v_asset, field.id.str)
 
 			iv = None
 			if explicit_initializer != None:

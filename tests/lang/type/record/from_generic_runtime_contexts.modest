@@ -1,0 +1,120 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: single record
+// EXPECT-OUT: passed: let and var
+// EXPECT-OUT: passed: assignment
+// EXPECT-OUT: passed: argument and return
+// EXPECT-OUT: passed: other field order
+// EXPECT-OUT: passed: nested rows
+// EXPECT-OUT: passed: record field
+// EXPECT-OUT: passed: longer array
+// EXPECT-OUT: passed: indexing a run-time generic let
+// EXPECT-OUT: passed: construction from a run-time generic source
+//
+// A generic record or array known only at run time (`let r = [{m = k}]`)
+// is constructed into a concrete type item by item and field by field,
+// just like the literal it came from: fields go by name, missing ones get
+// their defaults.  The backends used to copy its storage as is:
+//
+//   Cell x          // (struct cell)x - not C; LLVM: n = 3 instead of 7
+//   [2]Cell r       // memcpy(&a, &r, sizeof(struct cell [2])) - garbage
+//
+// The last check is the C backend indexing such a `let`: it has storage of
+// its own, so `q[0]` is not `((struct {...} [1])q)[0]`, a cast to an array.
+//
+// Guards BUG#142 (fixed 2026-11-30).
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type Cell = {
+	n: Int32 = 7
+	m: Int32
+}
+
+type P = {
+	x: Int64
+	y: Int8
+}
+
+type Box = {
+	cells: [2]Cell
+}
+
+
+func isCell (c: Cell, m: Int32) -> Bool {
+	return c.n == 7 and c.m == m
+}
+
+
+func sumCells (a: [2]Cell) -> Int32 {
+	return a[0].n + a[0].m + a[1].n + a[1].m
+}
+
+
+func make (k: Int32) -> [2]Cell {
+	let r = [{m = k}, {m = 1}]
+	return r
+}
+
+
+func check (ok: Bool, what: *Str8) -> Bool {
+	if ok {
+		printf("passed: %s\n", what)
+	} else {
+		printf("failed: %s\n", what)
+	}
+	return ok
+}
+
+
+func main () -> Int {
+	var k: Int32 = 3
+	var w: Int64 = 5
+	var ok = true
+
+	let x = {m = k}
+	let c: Cell = x
+	ok = check(isCell(c, 3), "single record") and ok
+
+	let r = [{m = k}, {m = 1}]
+	let a: [2]Cell = r
+	var v: [2]Cell = r
+	let letVarOk = isCell(a[0], 3) and isCell(a[1], 1) and isCell(v[0], 3) and isCell(v[1], 1)
+	ok = check(letVarOk, "let and var") and ok
+
+	var s: [2]Cell
+	s = r
+	ok = check(isCell(s[0], 3) and isCell(s[1], 1), "assignment") and ok
+
+	let mk = make(4)
+	ok = check(sumCells(r) == 18 and isCell(mk[0], 4) and isCell(mk[1], 1), "argument and return") and ok
+
+	let q = [{y = 1, x = w}]
+	let p: [1]P = q
+	ok = check(p[0].x == 5 and p[0].y == 1, "other field order") and ok
+
+	let rr = [[{m = k}], [{m = 1}]]
+	let aa: [2][1]Cell = rr
+	ok = check(isCell(aa[0][0], 3) and isCell(aa[1][0], 1), "nested rows") and ok
+
+	let bx = Box {cells = r}
+	ok = check(isCell(bx.cells[0], 3) and isCell(bx.cells[1], 1), "record field") and ok
+
+	var wide: [3]Cell = r
+	ok = check(isCell(wide[0], 3) and isCell(wide[1], 1) and isCell(wide[2], 0), "longer array") and ok
+
+	let ix = q[0].x + Int64 r[1].m
+	ok = check(ix == 6, "indexing a run-time generic let") and ok
+
+	if not ok {
+		printf("failed: construction from a run-time generic source\n")
+		return exitFailure
+	}
+
+	printf("passed: construction from a run-time generic source\n")
+	return exitSuccess
+}

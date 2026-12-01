@@ -2,11 +2,11 @@
 // BACKENDS: c11, llvm, modest
 // EXPECT-EXIT: 0
 // EXPECT-OUT: passed: record array from a run-time generic array
-// EXPECTED-FAIL(c11): BUG#142 a record array built from a run-time generic array is copied as is
-// EXPECTED-FAIL(llvm): BUG#142 a record array built from a run-time generic array is copied as is
 //
 // `[2]Cell r`, where `r` is a generic array of `{m}` records known only at
 // run time, constructs each item: `{m = k}` becomes `Cell {n = 7, m = k}`.
+//
+// Guards BUG#142 (fixed 2026-11-30).
 
 include "libc/ctypes64"
 include "libc/stdio"

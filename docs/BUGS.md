@@ -777,25 +777,4 @@ TypeError: can only concatenate str (not "NoneType") to str
 - Reproducer: `tests/lang/stmt/let/generic_float_array.modest`, marked
   `EXPECTED-FAIL(llvm)`.
 
-## BUG#142: A record array built from a run-time generic array is copied as is
 
-```modest
-type Cell = {
-	n: Int32 = 7
-	m: Int32
-}
-let r = [{m = k}, {m = 1}]   // k known only at run time
-let a: [2]Cell = r           // a = [{3, 1}, {garbage}], expected [{7, 3}, {7, 1}]
-```
-
-```c
-__builtin_memcpy(&a, &r, sizeof(struct cell [2]));   // r is struct {int32_t m;} [2]
-```
-
-- `r` is a variable of a generic array type, not a literal, so the cons
-  has no per-item `asset` to print, and both backends copy its storage as
-  if it already were `[2]Cell`: the fields land in the wrong places, the
-  defaults are lost, and the copy reads past the end of `r`.
-- With `r` known at compile time the frontend folds it, and all is well.
-- Reproducer: `tests/lang/type/record/array_from_generic_runtime.modest`,
-  marked `EXPECTED-FAIL(c11)` and `EXPECTED-FAIL(llvm)`.

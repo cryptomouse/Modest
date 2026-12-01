@@ -844,6 +844,11 @@ def do_cvalue_cons_record(x, ctx):
 	if x.value.is_immediate() or (is_generic_literal and x.asset != None):
 		return do_cvalue_cons_record_literal_from_cons_asset(x, ctx)
 
+	# run-time generic-запись: поля семантика уже прочла по одному
+	#   Cell x  ->  (struct cell){.n = 7, .m = x.m}, а не (struct cell)x
+	if is_cons_from_generic_runtime(x):
+		return do_cvalue_literal_record_from_asset_list(x.asset, ctx, ctype=do_ctype(to_type))
+
 	cv = do_cvalue(value, ctx=ctx)
 	cv = CValueCast(do_ctype(to_type), cv)
 	return cv
@@ -1400,8 +1405,11 @@ def do_cvalue_index(x, ctx):
 	while cl.is_access_module():
 		cl = cl.value
 
+	# литерал-макрос индексируем через compound literal; у run-time
+	# generic `let` есть свое хранилище, а к типу массива C не приводит:
+	#   let q = [{x = w}]   // q[0], а не ((struct {...} [1])q)[0]
 	if cl.is_const():
-		if cl.type.is_generic() or cl.is_global():
+		if const_as_macro(cl):
 			if not left.type.is_string():
 				ts = do_ctype(left.type)
 				lx = CValueCast(ts, lx)
@@ -3478,6 +3486,14 @@ def cons_vla_from_literal_array(x):
 
 
 
+# cons из run-time generic-константы (`let r = [{m = k}]`, а не литерала):
+# семантика разложила ее в asset поэлементно, и печатается такой cons
+# литералом, как cons над литералом
+#   [2]Cell r  ->  (struct cell [2]){{.n = 7, .m = r[0].m}, ...}
+def is_cons_from_generic_runtime(x):
+	return x.is_cons() and x.asset != None and x.value.asset == None and x.value.type.is_generic()
+
+
 # получает Value, возаращает такой CValue у которого можно взять ref ⚠️
 def do_cvalue_mem(x):
 	cv = do_cvalue(x)
@@ -3485,7 +3501,7 @@ def do_cvalue_mem(x):
 	if x.type.is_string():
 		return cv
 
-	if x.is_array() or (x.is_cons() and x.value.is_array()):
+	if x.is_array() or (x.is_cons() and x.value.is_array()) or is_cons_from_generic_runtime(x):
 		t = vla_literal_type(x.type, x) or x.type
 		cv = CValueCast(do_ctype(t), cv)
 		return cv
@@ -3530,7 +3546,9 @@ def do_cvalue_addr_of(x, parr_relax=False):
 
 	if x.type.is_array() and parr_relax:
 		root = get_root_value(x)
-		if root.is_array():
+		# у cons из run-time generic-массива корень - сам источник в чужой
+		# раскладке; передаем литерал, собранный из asset, как литерал
+		if root.is_array() or is_cons_from_generic_runtime(x):
 			return do_cvalue_mem(x)
 		if PTR_TO_ARR_AS_PTR_TO_ITEM and root.is_const() and const_as_macro(root):
 			return do_cvalue_mem(x)
