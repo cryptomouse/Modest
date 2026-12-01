@@ -930,6 +930,13 @@ def fixed_cons_via_macro(value, x):
 def do_cvalue_cons(x, ctx):
 	t = x.type
 
+	# Integer/Rational из конкретной константы печатаем свернутым значением:
+	# источник в C несет свой тип, и арифметика пошла бы в нем
+	#   const b = Integer i16;  b * 1000000000  ->  int16_t * int: переполнение
+	#   const d = Integer f64;  d * 2           ->  -2.75 * 2 в double
+	if (t.is_integer() or t.is_rational()) and not x.value.type.is_generic():
+		return do_cvalue_literal_with_type(x, t, ctx)
+
 	if x.value.type.is_fixed() and not t.is_fixed():
 		# (!) WordX сюда не попадает намеренно: он забирает сырое
 		# хранилище как есть, без снятия масштаба (docs/CHEATSHEET.md)

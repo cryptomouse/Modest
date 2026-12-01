@@ -1,0 +1,110 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: generic from const
+//
+// `Integer c` / `Rational c` turn a constant of a concrete type back into
+// a generic one, which then adapts to each use site like a literal does:
+//   const limit: Nat32 = 100
+//   let a: Int8 = Integer limit   // Nat32 alone would not go into Int8
+// The value is what the constant really holds: a FloatX one is already
+// rounded to its width, a fraction is dropped toward zero.  The C backend
+// prints the folded value, not the source — `Integer f64 * 2` printed as
+// `F64 * 2` would be done in `double`.
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type Color = @branded Nat8
+
+
+const red = Color 3
+const limit: Nat32 = 100
+const f32: Float32 = 0.1
+const f64: Float64 = -2.75
+const mask: Word8 = 0x0F
+const letter: Char8 = Char8 'A'
+const half: Fixed32 = 1.5
+
+
+func testAdapts () -> Bool {
+	let a: Int8 = Integer limit
+	let b: Int64 = Integer limit * 1000
+	let c: Float32 = Rational limit / 8
+	if a != 100 or b != 100000 or c != 12.5 {
+		printf("Integer limit: %d %lld %f, expected 100 100000 12.5\n", Int32 a, b, Float64 c)
+		return false
+	}
+
+	// the brand goes with the concrete type
+	let r: Int32 = Integer red
+	if r != 3 {
+		printf("Integer red = %d, expected 3\n", r)
+		return false
+	}
+
+	let l: Nat64 = Integer letter
+	if l != 65 {
+		printf("Integer letter = %llu, expected 65\n", l)
+		return false
+	}
+
+	return true
+}
+
+
+func testFractional () -> Bool {
+	// -2.75 -> -2, and the product is integer: -4, not -5.5
+	let d: Int32 = Integer f64 * 2
+	if d != -4 {
+		printf("Integer f64 * 2 = %d, expected -4\n", d)
+		return false
+	}
+
+	// what the Float32 holds, not the 0.1 it was written as
+	let x: Float64 = Rational f32
+	if x != Float64 f32 or x == 0.1 {
+		printf("Rational f32 = %.17f, expected %.17f\n", x, Float64 f32)
+		return false
+	}
+
+	let h: Float64 = Rational half * 3
+	if h != 4.5 {
+		printf("Rational half * 3 = %f, expected 4.5\n", h)
+		return false
+	}
+
+	return true
+}
+
+
+func testWordWidth () -> Bool {
+	// a Word keeps its width: ~ over 8 bits, not over the 4 that 0xF needs
+	let w: Word8 = ~Integer mask
+	if w != 0xF0 {
+		printf("~Integer mask = 0x%x, expected 0xF0\n", Word32 w)
+		return false
+	}
+
+	return true
+}
+
+
+func main () -> Int {
+	var result = true
+	result = testAdapts() and result
+	result = testFractional() and result
+	result = testWordWidth() and result
+
+	if not result {
+		printf("failed: generic from const\n")
+		return exitFailure
+	}
+
+	printf("passed: generic from const\n")
+	return exitSuccess
+}
+
+

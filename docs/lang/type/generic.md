@@ -44,6 +44,13 @@ implicitly construct a value of the required concrete type.
   value adapts independently at each use site. `var` forces a concrete
   type (the target default for a bare literal — see
   [var](../def/var.md)).
+- A constant of a concrete type becomes generic again by explicit
+  construction — `Integer c`, `Rational c` (see
+  [value construction](../value/cons.md)); a run-time value cannot:
+  ```modest
+  public const limit: Nat32 = 100  // public const: no generic type
+  let a: Int8 = Integer limit      // at the use site it adapts again
+  ```
 - The **empty literals** `[]` and `{}` implicitly convert to *any* array
   or record type and zero-fill it.
 - A generic array converts implicitly to an array of the same length;

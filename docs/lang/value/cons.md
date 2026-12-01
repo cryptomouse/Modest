@@ -52,6 +52,8 @@ Per-target rules (`X`, `Y` — widths; verified against the compiler):
 | `*T` | `nil`; `*[N]T`→`*[]T`; `String`→`*[]CharX` | `*Unit`→`*T`, `*T`→`*Unit` | `*U` (other pointee); integer sources |
 | `[N]T` | generic array, same length | generic array, shorter (zero-fills tail); `[M]T` M≤N (tail takes the element default) | — |
 | record | generic record, same fields | generic record, missing fields zero-fill | — |
+| `Integer` | `Integer` | + `Rational`; **constant** `IntY`, `NatY`, `WordY`, `CharY`, `FloatY`, `FixedY` | — |
+| `Rational` | `Integer`, `Rational` | + **constant** `IntY`, `NatY`, `FloatY`, `FixedY` | — |
 | `Unit` | — | any (discards the value) | — |
 | `@branded T` | nothing implicit | parent `T` and back | — |
 
@@ -94,6 +96,18 @@ Key behaviors:
   A constant NaN or infinity fits no integer: `Int32 builtin.nan` is
   `integer overflow`, and unlike a finite value out of range it stays an
   error under `unsafe` too — there is no integer to give.
+- `Integer c` and `Rational c` turn a *constant* of a concrete type
+  back into a generic value, which adapts to each use site like a
+  literal: `const limit: Nat32 = 100` does not go into an `Int8`,
+  `Integer limit` does. A run-time source is an error
+  (``cannot construct `Integer` from run-time value``). The value is what the
+  constant holds: a `FloatY` is already rounded to its width
+  (`Rational f` with `f: Float32 = 0.1` is not `0.1`), and `Integer`
+  drops a fraction toward zero. The result is as wide as its value,
+  except out of a `WordY`, where it keeps the width Y: `~Integer m` with
+  `m: Word8 = 0x0F` is `0xF0`. `WordY` and `CharY` are not numbers and
+  do not go into `Rational` — write `Rational Integer w`. A brand is
+  dropped.
 - Operands of binary operations are **not** promoted implicitly —
   construct explicitly to a common type first
   (see [binary](./binary.md)).

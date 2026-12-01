@@ -1,0 +1,47 @@
+// TEST: reject
+// BACKENDS: c11, llvm, modest
+// EXPECT-ERROR: cannot construct `Integer` from run-time value
+// EXPECT-ERROR: cannot construct `Rational` from run-time value
+// EXPECT-ERROR: cannot construct 'Rational' from 'Word8' value
+// EXPECT-ERROR: cannot construct 'Rational' from 'Char8' value
+// EXPECT-ERROR: cannot construct 'Integer' from 'Bool' value
+// EXPECT-ERROR: cannot construct `Integer` from infinity
+// EXPECT-ERROR: type mismatch Int8 & Integer(9)
+// EXPECT-ERROR: type mismatch Int8 & Integer(17)
+// EXPECT-ERROR-COUNT: 8
+//
+// What `Integer c` / `Rational c` (generic_from_const.modest) refuse:
+// - a run-time value: generic exists only at compile time, this would be
+//   a cast in disguise;
+// - WordX and CharX into Rational: bits and codes, not numbers — the
+//   way there is `Rational Integer w`;
+// - Bool, and a NaN or infinity, which no Integer holds;
+// - the result is as wide as its value, not as its source type, so 300
+//   out of a Nat32 still does not go into Int8.  So does `Integer 100000`
+//   out of a literal: it used to come out as `Integer(0)` and slip into
+//   Int8 (`int8_t h = 100000;`).
+
+include "libc/ctypes64"
+
+
+const mask: Word8 = 0x0F
+const letter: Char8 = Char8 'A'
+const flag: Bool = true
+const negInf: Float64 = -builtin.inf
+const many: Nat32 = 300
+
+
+func main () -> Int {
+	var v: Int32 = 5
+	let a = Integer v
+	let b = Rational v
+	let c = Rational mask
+	let d = Rational letter
+	let e = Integer flag
+	let f = Integer negInf
+	let g: Int8 = Integer many
+	let h: Int8 = Integer 100000
+	return 0
+}
+
+

@@ -83,6 +83,10 @@ let pi = 3.14        // type is Rational
 var g: Float32 = pi  // Rational implicitly cast to Float32
 ```
 
+> A *constant* of a concrete type turns generic again by construction:
+> `const n: Nat32 = 10` → `Integer n`, `Rational n`. Only a compile-time
+> value; `WordX`/`CharX` go into `Integer` only.
+
 > `Rational` is an exact fraction, not a float — see
 > [rational precision](lang/type/generic.md#rational-precision).
 

@@ -284,6 +284,9 @@ def str_type2(t):
 	elif t.is_pointer(): return str_type_pointer(t)
 	elif t.is_variant(): return str_type_variant(t)
 	elif t.is_string(): return "String(length=%d)" % t.length
+	# ширина 0 - это `Integer`, как его пишут в коде (`Integer n`):
+	# у значения ширина не бывает меньше 1
+	elif t.is_integer() and t.width == 0: return "Integer"
 	elif t.is_integer(): return "Integer(%d)" % t.width
 	elif t.is_rational(): return "Rational"
 	elif t.is_undefined(): return "Undefined"
