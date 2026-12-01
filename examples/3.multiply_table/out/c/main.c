@@ -14,7 +14,7 @@ static void mtab(uint32_t n) {
 }
 
 int main(void) {
-	#define n (2 * 2)
+	#define n 4
 	printf("multiply table for %d\n", (int32_t)n);
 	mtab(n);
 	return 0;

@@ -24,7 +24,7 @@ static uint32_t pageCounter;
 
 static void handleRequest(int32_t clientSocket) {
 	uint8_t buffer[RECEIVE_BUFFER_SIZE] = {0};
-	const ssize_t bytesReceived = read(clientSocket, buffer, LENGTHOF(buffer) - 1);
+	const ssize_t bytesReceived = read(clientSocket, buffer, 1023);
 	if (bytesReceived < 0) {
 		perror("cannot read socket");
 		close(clientSocket);
