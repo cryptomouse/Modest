@@ -752,3 +752,36 @@ __builtin_memcpy(&row, &((int16_t [2][2])m)[1], sizeof(int64_t [2]));
 - `let z = [1, 2, 3]` used whole is fine, and so is LLVM.
 - Reproducer: `tests/lang/stmt/let/generic_array_row.modest`, marked
   `EXPECTED-FAIL(c11)`.
+
+## BUG#143: LLVM backend passes a big aggregate to and from a function as a value
+
+```modest
+func g (x: [4096]Int32) -> Int32 {...}     // or x: Big, with arr: [4096]Int32
+func h (p: *Big) -> Big {...}
+```
+
+```llvm
+define %Int32 @g([4096 x %Int32] %__x) {
+	store [4096 x %Int32] %__x, [4096 x %Int32]* %x
+...
+	%2 = load [4096 x %Int32], [4096 x %Int32]* %b
+	%3 = call %Int32 @g([4096 x %Int32] %2)
+```
+
+- An array or record parameter is a first-class LLVM value, and so is a
+  record result: `need_sret` (`src/backend/llvm.py`) sends only an array
+  result through memory.  LLVM lowers such a value element by element, so
+  at `-O0` each of them is unrolled in machine code: `g` alone takes 98 KB
+  of `__TEXT`, `g` with one call 215 KB, `h` with its call 180 KB — for
+  4096 `Int32`, against 0.2 KB for `g (x: *[4096]Int32)`.  `-O2` folds it
+  away where it can inline.
+- The program works; only its size and the time to compile it suffer.
+- Fix, probably: what clang does for C — a big aggregate parameter goes
+  by pointer to a copy the caller makes (`byval`), a big record result
+  through `sret`, the way an array result already does.  Small records
+  (`{x, y}`) are better left in registers.  A function seen from another
+  module has to agree on the same rule.
+- The C backend is unaffected: an array parameter is a pointer there
+  (`int32_t *_x`), and a struct is passed the C way.
+- No reproducer in the suite: the run-time behaviour is right, and the
+  tests do not measure code size.
