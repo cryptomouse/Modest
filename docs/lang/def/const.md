@@ -21,14 +21,11 @@ const <#identifier#>: <#type_expression#> = <#value_expression#>
 - With a type annotation the value is implicitly
   [constructed](../value/cons.md) to that type at the definition.
 - Constants may be defined at module level and inside functions.
-- A `public const` must have a non-generic type: `expected immediate value`
-  applies to the initializer as usual, but on top of that a generic type
-  (`Integer`, `Rational`, `String`, ...) is rejected with `public constant
-  must have a non-generic type`, since a generic type only adapts at each
-  use site within the module and has no single concrete representation to
-  export. Give the constant an explicit type annotation, or construct a
-  branded value, to make it concrete. A private/default constant may keep
-  a generic type.
+- A `public const` may keep a generic type, like a private one: the
+  importer gets the value and adapts it to its own types at each use site.
+  In the C header it becomes a macro with the bare value:
+  `public const msInSecond = 1000` → `#define M_MS_IN_SECOND 1000`
+  (arrays and records as `{2, 3, 5}` / `{.x = 1, .y = 2}`).
 - For immutable *runtime* bindings inside functions use
   [`let`](../stmt/let.md).
 
@@ -44,5 +41,5 @@ const a: Int8 = one   // Integer adapts to Int8
 const b: Nat64 = one  // ... and to Nat64
 
 public const answer: Int32 = 42  // public + explicit type: concrete, OK
-public const bad = 42            // error: public constant must have a non-generic type
+public const msInSecond = 1000   // public + generic: adapts at each use site
 ```

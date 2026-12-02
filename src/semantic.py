@@ -3108,8 +3108,10 @@ def def_const_common(x, ast_annos):
 		error("unsuitable type", x['ti'])
 
 	if definition.access_level == HLIR_ACCESS_LEVEL_PUBLIC:
-		if const_type.is_generic():
-			error("public constant must have a non-generic type", x['ti'])
+		# generic public const разрешена: в .h она уходит макросом со значением
+		#   public const msInSecond = 1000  ->  #define M_MS_IN_SECOND 1000
+		#if const_type.is_generic():
+		#	error("public constant must have a non-generic type", x['ti'])
 		pi = check_public_interface(const_type, x['type']['ti'] if x['type'] != None else x['ti'])
 		if pi != None:
 			error_private_in_public("constant", id.str, pi)

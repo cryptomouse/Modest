@@ -3,11 +3,9 @@
 // EXPECT-EXIT: 0
 // EXPECT-OUT: passed: public_generic
 //
-// Companion to public_generic_reject.modest: a public const is only
-// rejected when its type is *generic* (the bare compile-time type of a
-// literal). Giving it an explicit type, or constructing a branded value,
-// makes it concrete and public is fine; a private/default const keeps its
-// generic type either way.
+// A public const may be concrete (explicit type or a constructed branded
+// value) or keep the generic type of its literal, like a private one.
+// Use from another module: public_generic_import.modest.
 
 include "libc/ctypes64"
 include "libc/stdio"
@@ -18,16 +16,18 @@ public type Branded = @branded Int32
 
 public const answer: Int32 = 42       // public + explicit type: concrete
 public const branded = Branded 7      // public + construction: concrete
-const hidden = 42 + 1                 // private + generic: still fine
+public const shown = 42 + 1           // public + generic: fine too
+const hidden = 42 + 1                 // private + generic
 
 
 func main () -> Int {
 	var x = answer
-	var y = hidden
+	var y: Int64 = shown
+	var w = hidden
 	var z = Int32 branded
 
-	if x != 42 or y != 43 or z != 7 {
-		printf("x=%d y=%d z=%d\n", x, y, z)
+	if x != 42 or y != 43 or w != 43 or z != 7 {
+		printf("x=%d y=%lld w=%d z=%d\n", x, y, w, z)
 		return exitFailure
 	}
 

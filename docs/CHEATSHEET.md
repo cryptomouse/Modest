@@ -235,7 +235,7 @@ let local = 42               // immutable binding — only inside functions
 
 > `var` always gets a concrete type: declared explicitly, inferred from the initializer, or — for generic literals (`var i = 0`) — the target default type set by `integer_width` / `float_width` in `cfg/*.toml` (`Int32` and `Float64` in `cfg/default.toml`). `const` and `let` retain the compile-time generic type of their initializer.
 
-> **`public const` must have a non-generic type** — give it an explicit type annotation or construct a branded value; a private/default `const` may stay generic.
+> A `public const` may stay generic too (`public const msInSecond = 1000`): importers adapt it at each use site; in the C header it is a macro with the bare value.
 
 ### Type Definitions
 ```modest

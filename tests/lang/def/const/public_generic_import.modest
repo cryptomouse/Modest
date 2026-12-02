@@ -1,0 +1,51 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// LINK: ./_fixture/units.modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: public_generic_import
+//
+// A public const may keep a generic type: the importer gets the value and
+// adapts it to its own types at each use site, like a local generic const.
+//   public const msInSecond = 1000
+//   var a: Nat32 = units.msInSecond   // and Int64, Float64, ... elsewhere
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+include "libc/string"
+import "./_fixture/units"
+
+
+type Point = {x: Int32, y: Int32}
+
+
+func main () -> Int {
+	var ms32: Nat32 = units.msInSecond
+	var ms64: Int64 = units.msInSecond * 60
+	var big: Int64 = units.bigCount
+	var f: Float64 = units.half
+	var primes: [4]Int32 = units.primes
+	var p: Point = units.origin
+
+	if ms32 != 1000 or ms64 != 60000 or big != 5000000000 {
+		printf("ms32=%u ms64=%lld big=%lld\n", ms32, ms64, big)
+		return exitFailure
+	}
+	if f != 0.5 {
+		printf("f=%f\n", f)
+		return exitFailure
+	}
+	if primes[0] != 2 or primes[3] != 7 or p.x != 10 or p.y != 20 {
+		printf("primes[3]=%d p={%d, %d}\n", primes[3], p.x, p.y)
+		return exitFailure
+	}
+	if strcmp(units.greeting, "hello") != 0 {
+		printf("greeting=%s\n", units.greeting)
+		return exitFailure
+	}
+
+	printf("passed: public_generic_import\n")
+	return exitSuccess
+}
+
+

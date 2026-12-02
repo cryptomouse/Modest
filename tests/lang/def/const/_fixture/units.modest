@@ -1,0 +1,11 @@
+// Module for public_generic_import.modest: public constants of every
+// generic type, exported without a type annotation.
+
+public const msInSecond = 1000
+public const bigCount = 5000000000                // > Int32: needs a wide type at the use site
+public const half = 1.0 / 3.0 * 1.5
+public const greeting = "hello"
+public const primes = [2, 3, 5, 7]
+public const origin = {x = 10, y = 20}
+
+
