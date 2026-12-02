@@ -4,7 +4,6 @@
 // EXPECT-OUT: passed: VLA in a loop
 // EXPECT-OUT: passed: VLA in a loop left by again
 // EXPECT-OUT: passed: stack VLA
-// EXPECTED-FAIL(llvm): BUG#135 a VLA declared in a loop body takes new stack on every iteration
 //
 // A VLA declared in the body of a loop that runs a million times.  Its
 // storage must be given back when the body is left, by the end of the
@@ -12,6 +11,8 @@
 //
 // Fixed-size slots are taken once for the whole function; that is
 // `stack_local.modest` and `stack_temporary.modest`.
+//
+// Guards BUG#135 (fixed 2026-12-02).
 
 include "libc/ctypes64"
 include "libc/stdio"

@@ -642,37 +642,6 @@ var m: [2][3]Int32 = [x, a[3:6]]        // x: [3]Int32, a: [6]Int32
 - Reproducer: `tests/lang/value/slice/in_literal.modest`, marked
   `EXPECTED-FAIL(c11)`.
 
-## BUG#135: LLVM backend takes new stack for a VLA on every loop iteration
-
-```modest
-while i < 1000000 {
-	var buf: [n]Int32       // n = 64: 256 bytes more on every pass
-	i = i + 1
-}
-```
-
-```llvm
-body_1:
-	%9 = alloca %Int32, %Size %7      ; dynamic: released only by `ret`
-	...
-	br label %again_1                 ; no stackrestore on this path
-```
-
-- A VLA's size is known only at run time, so its `alloca` stays where it
-  is declared.  The function saves the stack pointer on entry and
-  restores it before `return` (attribute `stacksave`), which gives
-  nothing: `ret` frees the frame anyway.  Inside a loop the stack grows
-  by the VLA's size on every iteration until the program crashes
-  (exit -11).
-- Fix: what clang does for C — `llvm.stacksave` when a block that
-  declares a VLA is entered, `llvm.stackrestore` when it is left, at its
-  end and on `again` and `break` out of it.  Fixed-size slots are not
-  affected: they are taken before the body (`print_temps`),
-  below any saved mark.
-- The C backend is unaffected: a C VLA is released when its block ends.
-- Reproducer: `tests/lang/stmt/while/stack_vla.modest`, marked
-  `EXPECTED-FAIL(llvm)`.
-
 ## BUG#137: C backend reads a row of a generic local array with its minimal element type
 
 ```modest

@@ -1,0 +1,136 @@
+// TEST: run
+// BACKENDS: c11, llvm
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: VLA in a loop left by break
+// EXPECT-OUT: passed: VLA in a nested block of a loop
+// EXPECT-OUT: passed: VLA of the outer loop kept by inner exits
+// EXPECT-OUT: passed: stack VLA nested
+//
+// A VLA in a loop body must be given back on every way out of the body:
+// `break` from an inner loop run a million times, a VLA in an `if`
+// inside the body.  Leaving an inner loop must not free the VLA of the
+// outer one, declared before the inner loop started:
+//
+//   var outer: [n]Int32     // stays
+//   while ... { var inner: [n]Int32 ; break }
+//   outer[0]                // still readable
+//
+// Guards BUG#135 (fixed 2026-12-02).
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+// 256 bytes of VLA per iteration: far past a usual 8 MiB stack.
+const iterations: Int32 = 1000000
+
+
+@runtime
+func opaque (n: Int32) -> Int32 {
+	return n
+}
+
+
+func testBreak () -> Bool {
+	let n = opaque(64)
+	var sum: Int32 = 0
+	var i: Int32 = 0
+	while i < iterations {
+		while true {
+			var buf: [n]Int32
+			buf[n - 1] = 1
+			sum = sum + buf[n - 1]
+			break
+		}
+		i = i + 1
+	}
+
+	if sum != iterations {
+		printf("sum = %d, expected %d\n", sum, iterations)
+		return false
+	}
+
+	printf("passed: VLA in a loop left by break\n")
+	return true
+}
+
+
+func testNestedBlock () -> Bool {
+	let n = opaque(64)
+	var sum: Int32 = 0
+	var i: Int32 = 0
+	while i < iterations {
+		if i >= 0 {
+			var buf: [n]Int32
+			buf[0] = 1
+			sum = sum + buf[0]
+		}
+		i = i + 1
+	}
+
+	if sum != iterations {
+		printf("sum = %d, expected %d\n", sum, iterations)
+		return false
+	}
+
+	printf("passed: VLA in a nested block of a loop\n")
+	return true
+}
+
+
+func testOuterKept () -> Bool {
+	let n = opaque(64)
+	var sum: Int32 = 0
+	var i: Int32 = 0
+	while i < 1000 {
+		var outer: [n]Int32
+		outer[0] = i
+		outer[n - 1] = i
+
+		var j: Int32 = 0
+		while j < 1000 {
+			var inner: [n]Int32
+			inner[0] = -1
+			inner[n - 1] = -1
+			j = j + 1
+			if j % 2 == 0 {
+				again
+			}
+			if j == 999 {
+				break
+			}
+		}
+
+		// writes to the inner VLAs must not have landed on `outer`
+		if outer[0] != i or outer[n - 1] != i {
+			printf("outer = %d, %d, expected %d\n", outer[0], outer[n - 1], i)
+			return false
+		}
+		sum = sum + 1
+		i = i + 1
+	}
+
+	if sum != 1000 {
+		printf("sum = %d, expected 1000\n", sum)
+		return false
+	}
+
+	printf("passed: VLA of the outer loop kept by inner exits\n")
+	return true
+}
+
+
+func main () -> Int {
+	var ok = testBreak()
+	ok = testNestedBlock() and ok
+	ok = testOuterKept() and ok
+
+	if not ok {
+		printf("failed: stack VLA nested\n")
+		return exitFailure
+	}
+
+	printf("passed: stack VLA nested\n")
+	return exitSuccess
+}

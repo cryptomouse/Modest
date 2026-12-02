@@ -3206,15 +3206,36 @@ def print_stmt_while(x):
 	cv = do_reval(x.cond)
 	llvm_br(cv, body_label, break_label)
 	llvm_label(body_label)
+
+	# A VLA's alloca stays where it is declared, so the stack it takes
+	# must be given back on every exit from the body, or it piles up:
+	#   body_1:  %sp = stacksave ; ... alloca %Int32, %Size %n ...
+	#            stackrestore(%sp) ; br label %again_1
+	# The mark is taken per iteration, so restoring it also frees VLAs of
+	# nested blocks and runtime-sized temporaries of the body.
+	if fctx['func'].hasAttribute('stacksave'):
+		sp = llvm_alloca(typeFreePointer)
+		stacksave(sp)
+		fctx['loop_stackptr'][cur_while_id] = sp
+
 	print_stmt(x.stmt)
+	loop_stack_release()
 	llvm_jump(again_label)
 	llvm_label(break_label)
 	fctx['cur_while_id'] = old_while_id
 
 
+# stack of a VLA in the body of the current loop (see print_stmt_while)
+def loop_stack_release():
+	sp = fctx['loop_stackptr'].get(fctx['cur_while_id'])
+	if sp != None:
+		stackrestore(sp)
+
+
 def print_stmt_again(x):
 	global fctx
 	cur_while_id = fctx['cur_while_id']
+	loop_stack_release()
 	llvm_jump('again_%d' % cur_while_id)
 	reg_get()  # for LLVM
 
@@ -3222,24 +3243,17 @@ def print_stmt_again(x):
 def print_stmt_break(x):
 	global fctx
 	cur_while_id = fctx['cur_while_id']
+	loop_stack_release()
 	llvm_jump('break_%d' % cur_while_id)
 	reg_get()  # for LLVM
 
 
 def print_stmt_return(x):
-	# VLA: the stack saved at the start of the function (see print_def_func)
-	# is restored only after the return value is computed (and, for sret,
-	# stored), since it may read the array:
-	#   %r = load i32, i32* %vla_elem ; stackrestore(%sp) ; ret i32 %r
-	def release():
-		if fctx['stackptr'] != None:
-			stackrestore(fctx['stackptr'])
-
+	# VLA stack needs no stackrestore here: `ret` frees the whole frame
 	if x.value != None and not x.value.type.is_unit():
 		to = fctx['func'].type.to
 		if not need_sret(fctx['func'].type):
 			v = do_reval_as(x.value, to)
-			release()
 			lo("ret ")
 			llvm_print_type_value(v)
 			reg_get()  # for LLVM
@@ -3249,7 +3263,6 @@ def print_stmt_return(x):
 		p2retval = llvm_value_reg("0", TypePointer(to))
 		llvm_store_value(p2retval, x.value, to, may_overlap=True)
 
-	release()
 	lo("ret void")
 	reg_get()  # for LLVM
 	return None
@@ -3731,7 +3744,9 @@ def print_def_func(x):
 		# <id> => <llvm_value>
 		'locals': [],
 
-		'stackptr': None,  # for VLA
+		# while id => slot with the stack mark taken on entering its body
+		# (see print_stmt_while)
+		'loop_stackptr': {},
 
 		# имена, уже занятые слотами и параметрами (see unique_slot_name)
 		'slot_names': set(),
@@ -3837,16 +3852,6 @@ def print_def_func(x):
 			# чтобы при обращении __va_arg va (будто к параметру va)
 			# генерировался %2 = va_arg i8** %1, i32 (обращ. к указ. на лок. перем.)
 			locals_add(va_list_param_id, va_list_srorage)
-
-	# VLA требует чтобы стек был сохранен в начале работы функции
-	# и восстановлен перед возвратом из нее (see: print_stmt_return)
-	if fn.hasAttribute('stacksave'):
-		#; stack save
-		# %3 = alloca i8*, align 8 ; stack save
-		# %7 = call i8* @llvm.stacksave()
-		stackptr = llvm_alloca(typeFreePointer)
-		stacksave(stackptr)
-		fctx['stackptr'] = stackptr
 
 	lo("br label %.temps")
 	llvm_label(".start")
