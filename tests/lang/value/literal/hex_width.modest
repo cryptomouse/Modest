@@ -13,9 +13,11 @@
 // `0x1FF` 9, `0x01FF` 16, `0x0` 4.  Without leading zeros that is the same
 // as the width of the value.
 //
-// A literal goes implicitly into a type at least as wide — so `0x0F` goes
+// A literal goes implicitly into a WordX at least as wide — so `0x0F` goes
 // into a Word8 and `0x000F` does not (reject_hex_width.modest) — and
-// explicitly into any type its value fits.  `&`, `|` and `^` keep the width
+// explicitly into any type its value fits.  The written width is a WordX
+// thing only: in IntX and NatX a hex literal is a number, and goes into
+// any type its value fits, implicitly too.  `&`, `|` and `^` keep the width
 // of the wider operand; arithmetic and decimal literals have the width of
 // the value.
 //
@@ -69,6 +71,15 @@ func testExplicit () -> Bool {
 	var c = Int8 0x007F
 	if a != 0x0F or b != 255 or c != 127 {
 		printf("explicit 0x000F / 0x00FF / 0x007F = 0x%x / %u / %d\n", Word32 a, Nat32 b, Int32 c)
+		return false
+	}
+
+	// In IntX and NatX the value counts, not the spelling.
+	var n: Nat8 = 0x00FF
+	var i: Int8 = 0x007F
+	var j: Int16 = 0x000000FF
+	if n != 255 or i != 127 or j != 255 {
+		printf("implicit 0x00FF / 0x007F / 0x000000FF = %u / %d / %d\n", Nat32 n, Int32 i, Int32 j)
 		return false
 	}
 

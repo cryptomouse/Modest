@@ -233,7 +233,7 @@ let local = 42               // immutable binding — only inside functions
 
 > `let` is only allowed inside function bodies. For module-level values use `var` or `const`.
 
-> `var` always gets a concrete type: declared explicitly, inferred from the initializer, or — for generic literals (`var i = 0`) — the target default type set by `integer_width` / `float_width` in `cfg/*.toml` (`Int32` and `Float64` in `cfg/default.toml`). `const` and `let` retain the compile-time generic type of their initializer.
+> `var` always gets a concrete type: declared explicitly, inferred from the initializer, or — for generic literals (`var i = 0`) — the target default type set by `integer_width` / `float_width` in `cfg/*.toml` (`Int32` and `Float64` in `cfg/default.toml`); the value must fit it: `var x = 3000000000` is an error, write `var x: Int64 = 3000000000`. `const` and `let` retain the compile-time generic type of their initializer.
 
 > A `public const` may stay generic too (`public const msInSecond = 1000`): importers adapt it at each use site; in the C header it is a macro with the bare value.
 
@@ -552,8 +552,10 @@ w << n, w >> n       // shifts: left WordX (or a hex literal); right NatX or a n
 >
 > **A hex literal is as wide as it is written** (`0x0F` is 8 bits, `0x000F`
 > 16), and that width sticks:
-> - it goes implicitly only into a type at least that wide —
->   `var w: Word8 = 0x000F` is an error;
+> - it goes implicitly only into a `WordX` at least that wide —
+>   `var w: Word8 = 0x000F` is an error; in `IntX`/`NatX` a hex literal is
+>   a number and only its value has to fit (`var a: Int8 = 0xFF` is an error,
+>   `var n: Nat8 = 0x00FF` is fine);
 > - `~` inverts it in that width: `~0x0F` is `0xF0` even as a `Word32` —
 >   write `~0x0000000F` or `~Word32 0x0F` for a full-width mask;
 > - a decimal literal cannot be shifted: `Word32 1 << 4` or `0x01 << 4`.

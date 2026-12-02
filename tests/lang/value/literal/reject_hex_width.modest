@@ -1,8 +1,5 @@
 // TEST: reject
 // EXPECT-ERROR: type mismatch Word8 & Integer(16)
-// EXPECT-ERROR: integer overflow
-// EXPECT-ERROR: attempt to construct `Nat8` from `Integer(16)`
-// EXPECT-ERROR: type mismatch Int8 & Integer(16)
 // EXPECT-ERROR: type mismatch Word8 & Integer(16)
 // EXPECT-ERROR: type mismatch Word8 & Integer(16)
 // EXPECT-ERROR: type mismatch Word8 & Integer(16)
@@ -10,7 +7,9 @@
 // EXPECT-ERROR: word overflow
 //
 // A hex literal is as wide as it is written — `0x000F` is 16 bits, however
-// small its value — and it does not go implicitly into a narrower type.
+// small its value — and it does not go implicitly into a narrower WordX.
+// In IntX and NatX it is a number, checked by its value like a decimal
+// (hex_width.modest, int_overflow_reject.modest).
 // Either the literal is written to fit (`0x0F`, `0xF`) or the construction
 // is made explicit (`Word8 0x000F`), and then the value is what has to fit.
 //
@@ -22,10 +21,7 @@ include "libc/ctypes64"
 
 
 func main () -> Int {
-	// Into each integer class.
 	var w: Word8 = 0x000F
-	var n: Nat8 = 0x000F
-	var i: Int8 = 0x000F
 
 	// Through the operators that keep the width.
 	var a: Word8 = 0x0F | 0x0100

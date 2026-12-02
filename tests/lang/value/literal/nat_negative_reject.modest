@@ -1,0 +1,37 @@
+// TEST: reject
+// EXPECT-ERROR: integer overflow
+// EXPECT-ERROR: integer overflow
+// EXPECT-ERROR: integer overflow
+// EXPECT-ERROR: integer overflow
+// EXPECT-ERROR: integer overflow
+// EXPECT-ERROR-COUNT: 5
+// EXPECTED-FAIL: BUG#145 a negative generic integer goes into NatX silently
+//
+// A negative generic integer does not fit NatX, wherever it goes there
+// implicitly.  It used to be let through, and the backends gave it two
+// different values:
+//   var a: Nat8 = -1   // c11: 255 (C wraps the literal), llvm: 1 (abs)
+// The message is the one `var a: Int8 = 200` gets (int_overflow_reject.modest).
+
+include "libc/ctypes64"
+
+
+const k = -7
+
+
+func f (n: Nat32) -> Nat32 {
+	return n
+}
+
+
+func main () -> Int {
+	var a: Nat8 = -1
+	var c: Nat32 = 2 - 5
+	var d: Nat32 = k
+	var e = f(-3)
+	var n: Nat32 = 10
+	var g = n + -4
+	return 0
+}
+
+

@@ -27,7 +27,7 @@
 // on the other side of `==`.  128-bit values do not go through printf;
 // they are checked by relations that only the exact values satisfy.
 //
-// A generic literal as a variadic argument is in variadic_wide_generic.modest.
+// Values that do not fit, as a variadic argument too: int_overflow_reject.modest.
 // Suffix choice next to operands (wrap, signedness): int_suffix.modest.
 
 include "libc/ctypes64"

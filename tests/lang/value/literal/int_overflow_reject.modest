@@ -1,0 +1,41 @@
+// TEST: reject
+// EXPECT-ERROR: integer overflow
+// EXPECT-ERROR: integer overflow
+// EXPECT-ERROR: integer overflow
+// EXPECT-ERROR: integer overflow
+// EXPECT-ERROR: integer overflow
+// EXPECT-ERROR: integer overflow
+// EXPECT-ERROR: integer overflow
+// EXPECT-ERROR: integer overflow
+// EXPECT-ERROR: integer overflow
+// EXPECT-ERROR-COUNT: 9
+//
+// A generic integer goes into IntX only if its value fits, sign included.
+// The width of `Integer` is that of the magnitude, so a width check let the
+// top half of the range through, wrapped:
+//   var a: Int8 = 200          // was -56
+//   var x = 3000000000         // default Int32: was -1294967296
+//   printf("%lld", 3000000000) // c11 passed 3000000000, llvm -1294967296
+// A hex literal is a bit pattern only for WordX; in IntX it is a number
+// too, so `Int8 0xFF` is 255 and does not fit.  The fitting edges
+// (127, -128, ...) are in int_contexts.modest.
+//
+// Guards BUG#144 (fixed 2026-12-02).
+
+include "libc/ctypes64"
+include "libc/stdio"
+
+
+func main () -> Int {
+	var a: Int8 = 200
+	var b: Int8 = 128
+	var c: Int8 = -129
+	var d = Int8 200
+	var e: Int32 = 3000000000
+	var f = 3000000000
+	printf("%lld\n", 3000000000)
+	var g: Int8 = 0xFF
+	var h: Int8 = ~0x0F
+	return 0
+}
+

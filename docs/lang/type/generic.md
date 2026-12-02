@@ -26,11 +26,17 @@ implicitly construct a value of the required concrete type.
   `Integer(8)`, `0x000F` `Integer(16)`, `0x0` `Integer(4)`. `&`, `|`,
   `^`, `~` and the shifts keep it (see [binary](../value/binary.md) and
   [unary](../value/unary.md)). No width is rounded up to 8/16/32 bits.
-- The implicit conversion succeeds if the target is at least as wide as
-  that width: `var w: Word8 = 0x000F` is an error, even though 15 fits.
-  Write the literal to fit (`0x0F`) or construct explicitly
-  (`Word8 0x000F`) — the explicit form checks only the value. Overflow
-  is a compile-time error either way.
+- Into `IntX` and `NatX` the value is what has to fit, sign included,
+  for decimal and hex alike: `var a: Int8 = 127` and `Nat8 = 0x00FF`
+  are fine, `var a: Int8 = 200` and `var b: Int8 = 0xFF` are not. Where
+  nothing gives a type (`var x = 3000000000`, a variadic argument) the
+  default (`Int32`) has to hold the value just the same.
+- Into `WordX` a hex literal is a bit pattern of its written width: the
+  implicit conversion succeeds if the target is at least that wide —
+  `var w: Word8 = 0x000F` is an error, even though 15 fits. Write the
+  literal to fit (`0x0F`) or construct explicitly (`Word8 0x000F`) — the
+  explicit form checks only the value. Overflow is a compile-time error
+  either way.
 - Expressions over generic values are evaluated at compile time and stay
   generic: `const two = 1 + 1` is still `Integer`.
 - `Rational` is backed by an exact arbitrary-precision fraction (unlike
