@@ -531,3 +531,79 @@ construction of a longer fixed array already does.
   (BUG#112, BUG#115) the literal is copied min(L, n) items at every
   level and the rest of the VLA is zero-filled — option C, taken only because it never reads or writes
   past either end, not as the answer
+
+---
+
+## QUESTION#8: What does a negative value known at compile time give in NatX?
+
+**Question.** `IntY → NatX` is `abs()`, and so are `FloatY → NatX` and
+`FixedY → NatX` after truncation. For a value at run time that is the
+rule, written down. But when the value is known at compile time and is
+negative, should the compiler still take `abs()` quietly, or say that a
+negative value does not fit `NatX`?
+
+```modest
+const x: Int8 = -1
+var a = Nat8 x                  // 1, or an error?
+var b = Nat8 (Fixed32 -2.75)    // 2, or an error?
+var c = Nat8 -1                 // an error (generic, settled)
+```
+
+### Where it stands today
+
+Split by the type of the source:
+
+- a **generic** value (`Integer`, `Rational`) is an error, implicitly,
+  explicitly and under `unsafe`: it has no signed type to take `abs()`
+  of, and the backends used to disagree on it (BUG#145, fixed — C wrapped
+  `-1` to 255, LLVM gave 1);
+- a **typed** constant (`IntY`, `FloatY`, `FixedY`) gives `abs()`,
+  folded at compile time — so `Nat8 x` gives the same for `const x` as
+  for `var x`.
+
+The split is a deliberate stop-gap, not a decision: the line runs where
+it did least damage while fixing BUG#145.
+
+### Options
+
+**A. Keep the split.** What there is today, written down.
+
+- A constant and a variable of the same type behave the same — folding
+  never changes what a program means.
+- But `Nat8 -1` is an error while `Nat8 (Int8 -1)` is 1: the visible
+  difference between the two is only a type in the middle.
+
+**B. Every known negative value is an error.** Typed constants too.
+
+- Consistent with how a known overflow is treated everywhere else
+  (`Int8 200`, `Nat8 300.0` are errors, not wraps).
+- `Nat8 x` would then compile for `var x` and fail for `const x` with
+  the same value — folding starts to decide what is legal. Tests that
+  pin `abs()` on constants would turn into reject tests:
+  `type/fixed/comptime`, `type/float/nat_magnitude`,
+  `type/float/nat_negative`, `value/cons/reject_fractional_to_int_overflow`.
+
+**C. Rethink `IntY → NatX` itself.** The quiet `abs()` is the dark corner
+this question sits in. Alternatives: a negative source is out of range
+like any other overflow (and then QUESTION#6 decides what happens at run
+time — undefined, saturate to 0, or trap); `abs()` only when written out;
+bit reinterpretation only under `unsafe`.
+
+- Removes the split at its root: known negative → error, run-time
+  negative → whatever QUESTION#6 says.
+- The largest change: every `NatX` construction from a signed source in
+  the library and the examples needs a look, and both backends lose the
+  `abs()` they emit today.
+
+### What an answer touches
+
+- [`value/cons.md`](./value/cons.md) — the `IntY → NatX` rule
+- [`CHEATSHEET.md`](../CHEATSHEET.md) — the conversion table and the
+  notes under it
+- `value_nat_cons` (`src/value/nat.py`) — the generic-only check
+- the `abs()` emitted by both backends for `IntY → NatX` (option C)
+
+### Related
+
+- QUESTION#6 — what a run-time value that does not fit gives
+- BUG#145 (fixed) — `tests/lang/value/literal/nat_negative_reject.modest`

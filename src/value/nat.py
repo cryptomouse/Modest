@@ -71,6 +71,7 @@ def value_nat_cons(t, v, method, ti):
 	#   var a: Nat8 = -1        // ошибка, а не 1 (и не 255, как печатал C)
 	#   Nat8 (Fixed32 -2.75)    // 2, как и в рантайме
 	# дробь отбрасываем к нулю до проверки: Nat8 -0.5 - это 0
+	# Граница generic/typed - временная, см. QUESTION#8
 	if v.is_immediate() and v.type.is_generic() and frac_to_int(v) < 0:
 		error("integer overflow", ti)
 		info("attempt to construct `%s` from negative `%s`" % (t.to_str(), v.type.to_str()), ti)

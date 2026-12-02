@@ -16,8 +16,8 @@
 // abs() is what IntY, FloatY and FixedY give in NatX, and a folded constant
 // of such a type keeps it (Nat8 (Fixed32 -2.75) is 2, as at run time:
 // tests/lang/type/float/nat_negative.modest); a generic value has no
-// signed type to come from.  A fraction is cut toward zero first, so
-// `Nat8 -0.5` is 0 and fine.
+// signed type to come from.  Where that line should run is QUESTION#8.
+// A fraction is cut toward zero first, so `Nat8 -0.5` is 0 and fine.
 // The message is the one `var a: Int8 = 200` gets (int_overflow_reject.modest).
 //
 // Guards BUG#145 (fixed 2026-12-02).
