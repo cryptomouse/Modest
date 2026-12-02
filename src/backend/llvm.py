@@ -1062,7 +1062,6 @@ def print_eq_helper(h):
 		'cur_while_id': 0,
 		'free_reg': 0,
 		'locals': [],
-		'stackptr': None,
 	})
 
 	params = "i8* %a, i8* %b"
@@ -3218,7 +3217,10 @@ def print_stmt_while(x):
 		stacksave(sp)
 		fctx['loop_stackptr'][cur_while_id] = sp
 
-	print_stmt(x.stmt)
+	if x.stmt.is_stmt_block():
+		print_stmt_block(x.stmt, own_stack=False)
+	else:
+		print_stmt(x.stmt)
 	loop_stack_release()
 	llvm_jump(again_label)
 	llvm_label(break_label)
@@ -3299,6 +3301,7 @@ def print_stmt_var(x):
 		sz = t.runtimeSizeRoots
 		if t.is_runtime_sized():
 			t = t.get_array_root()
+		block_stack_mark()
 		left = llvm_alloca(t, size=sz, alignment=t.get_align())
 
 	locals_add(id_str, left)
@@ -3335,6 +3338,7 @@ def print_stmt_const(x):
 	if is_vla_copy(x.value.type, iv) or is_literal:
 		t = x.value.type
 		handleVLA(t)
+		block_stack_mark()
 		v = llvm_alloca(t.get_array_root(), size=t.runtimeSizeRoots, alignment=t.get_align())
 		if is_literal:
 			llvm_copy_vla_literal(v, t, iv)
@@ -3381,13 +3385,37 @@ def print_stmt_const(x):
 	return None
 
 
-def print_stmt_block(s):
+# own_stack=False: the stack of the block's VLAs is given back by its
+# owner - the loop (see print_stmt_while) or `ret` of the function
+def print_stmt_block(s, own_stack=True):
 	locals_push()
+	mark = {'own': own_stack, 'sp': None}
+	fctx['block_marks'].append(mark)
 
 	for stmt in s.stmts:
 		print_stmt(stmt)
 
+	fctx['block_marks'].pop()
+	if mark['sp'] != None:
+		stackrestore(mark['sp'])
+
 	locals_pop()
+
+
+# Called before a VLA's alloca.  A block takes its stack mark on its
+# first VLA, so the block end frees all of them and the peak is
+# max, not sum, of sibling blocks:
+#   if a { %sp = stacksave ; alloca x ... stackrestore(%sp) }
+#   if b { %sp = stacksave ; alloca y ... stackrestore(%sp) }
+# A statement of the block runs before every later one, so the mark is
+# taken on every path that reaches the block end.  `again`, `break` and
+# `return` leave the block past its end and free it by an outer mark.
+def block_stack_mark():
+	mark = fctx['block_marks'][-1]
+	if mark['own'] and mark['sp'] == None:
+		sp = llvm_alloca(typeFreePointer)
+		stacksave(sp)
+		mark['sp'] = sp
 
 
 
@@ -3748,6 +3776,9 @@ def print_def_func(x):
 		# (see print_stmt_while)
 		'loop_stackptr': {},
 
+		# a mark per open block, innermost last (see block_stack_mark)
+		'block_marks': [],
+
 		# имена, уже занятые слотами и параметрами (see unique_slot_name)
 		'slot_names': set(),
 	}
@@ -3857,7 +3888,7 @@ def print_def_func(x):
 	llvm_label(".start")
 	fctx['temps'] = []
 
-	print_stmt_block(x.stmt)
+	print_stmt_block(x.stmt, own_stack=False)
 
 	def return_default_value():
 		from hlir.types import create_default_value

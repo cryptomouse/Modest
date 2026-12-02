@@ -110,9 +110,9 @@ call void @llvm.lifetime.end.p0i8(i64 256, i8* %buf.i8)     ; scope left
 
 Direction: `start` where the declaration is, `end` at the end of its
 block and on every exit from it: `again`, `break`, `return`. A VLA's
-`stackrestore` is done on the same exits, but per loop body, not per
-block (`print_stmt_while`, `loop_stack_release`); `lifetime.end` needs
-the finer, per-block walk. Matters for
+stack is already given back that way: at the end of its block
+(`block_stack_mark`) and on `again`/`break` by the loop's mark
+(`print_stmt_while`); the same places can emit `lifetime.end`. Matters for
 embedded targets, where the frame is the stack budget (see
 [Stack budget diagnostics](#stack-budget-diagnostics)). StackColoring
 runs only with optimization on.

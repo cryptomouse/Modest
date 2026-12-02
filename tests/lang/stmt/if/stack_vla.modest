@@ -1,0 +1,128 @@
+// TEST: run
+// BACKENDS: c11, llvm
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: VLA of a branch freed at its end
+// EXPECT-OUT: passed: VLA of an outer branch kept by inner ones
+// EXPECT-OUT: passed: stack VLA in branches
+//
+// The stack of a VLA declared in an `if` branch is given back when the
+// branch ends, not when the function returns.  Whatever runs after the
+// branch - here a recursive call - does not pay for it:
+//
+//   if a { var buf: [n]Word8 }    // 16 KiB, freed here
+//   deep(depth - 1)               // 10000 levels: ~0 MiB, not 160 MiB
+//
+// Freeing an inner branch must not free a VLA of the enclosing one.
+// Loops give their body's stack back on each iteration; that is
+// `while/stack_vla.modest`.
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+// 16 KiB of VLA per level: far past a usual 8 MiB stack if kept.
+const depth: Int32 = 10000
+const size: Int32 = 16384
+
+
+@runtime
+func opaque (n: Int32) -> Int32 {
+	return n
+}
+
+
+// `var` VLA in `then`, `let` copy of a VLA in `else`, a VLA in a nested
+// branch: none of them may stay on the stack during the recursive call
+func deep (level: Int32, n: Int32) -> Int32 {
+	var got: Int32 = 0
+	if level % 2 == 0 {
+		var buf: [n]Word8
+		buf[n - 1] = 1
+		got = Int32(buf[n - 1])
+	} else {
+		var src: [n]Word8
+		src[0] = 1
+		if got == 0 {
+			let copy = src
+			got = Int32(copy[0])
+		}
+	}
+
+	if level > 0 {
+		return deep(level - 1, n) + got
+	}
+	return got
+}
+
+
+func testFreed () -> Bool {
+	let n = opaque(size)
+	let sum = deep(depth, n)
+	if sum != depth + 1 {
+		printf("sum = %d, expected %d\n", sum, depth + 1)
+		return false
+	}
+
+	printf("passed: VLA of a branch freed at its end\n")
+	return true
+}
+
+
+func testOuterKept () -> Bool {
+	let n = opaque(64)
+	var ok = true
+	if n > 0 {
+		var outer: [n]Int32
+		outer[0] = 7
+		outer[n - 1] = 7
+
+		if n > 1 {
+			var inner: [n]Int32
+			inner[0] = -1
+			inner[n - 1] = -1
+		}
+
+		// a VLA taken after the inner branch reuses its stack, not ours
+		var next: [n]Int32
+		next[0] = -2
+		next[n - 1] = -2
+
+		var i: Int32 = 0
+		while i < 10 {
+			var tmp: [n]Int32
+			tmp[0] = -3
+			tmp[n - 1] = -3
+			i = i + 1
+		}
+
+		if outer[0] != 7 or outer[n - 1] != 7 {
+			printf("outer = %d, %d, expected 7\n", outer[0], outer[n - 1])
+			ok = false
+		}
+		if next[0] != -2 or next[n - 1] != -2 {
+			printf("next = %d, %d, expected -2\n", next[0], next[n - 1])
+			ok = false
+		}
+	}
+
+	if ok {
+		printf("passed: VLA of an outer branch kept by inner ones\n")
+	}
+	return ok
+}
+
+
+func main () -> Int {
+	var ok = testFreed()
+	ok = testOuterKept() and ok
+
+	if not ok {
+		printf("failed: stack VLA in branches\n")
+		return exitFailure
+	}
+
+	printf("passed: stack VLA in branches\n")
+	return exitSuccess
+}
+

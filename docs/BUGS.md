@@ -642,6 +642,7 @@ var m: [2][3]Int32 = [x, a[3:6]]        // x: [3]Int32, a: [6]Int32
 - Reproducer: `tests/lang/value/slice/in_literal.modest`, marked
   `EXPECTED-FAIL(c11)`.
 
+
 ## BUG#137: C backend reads a row of a generic local array with its minimal element type
 
 ```modest
