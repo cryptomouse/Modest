@@ -1,0 +1,183 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: big aggregate call
+//
+// Arrays and records bigger than 16 bytes, passed to a function and
+// returned from it.  The parameter is the caller's value at the moment of
+// the call, even when the callee changes the original through a pointer
+// (`touch(a, &a)`); a record of 16 bytes or less and of more than that
+// behave alike.
+//
+// LLVM passes such a value by pointer and the callee copies it on entry,
+// the way the C backend does; a result goes through sret:
+//   define i32 @g([256 x i32]* %__x)    ; memcpy(%x, %__x, 1024)
+//   define void @h(%Big* %0, ...)
+// Guards BUG#143 (fixed 2026-12-02).
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type Small = {
+	a: Int32
+	b: Int32
+	c: Int32
+	d: Int32
+}
+
+type Mid = {
+	a: Int32
+	b: Int32
+	c: Int32
+	d: Int32
+	e: Int32
+}
+
+type Big = {
+	h: Int32
+	arr: [256]Int32
+}
+
+type Wide = @layout("union") {
+	w: Word32
+	arr: [8]Word32
+}
+
+
+func sum (x: [256]Int32) -> Int32 {
+	var s: Int32 = 0
+	var i: Nat32 = 0
+	while i < 256 {
+		s = s + x[i]
+		i = i + 1
+	}
+	return s
+}
+
+
+// `x` is a copy: writing through `p` into the original must not show in it
+func touch (x: [256]Int32, p: *[256]Int32) -> Int32 {
+	p[0] = 100
+	return x[0]
+}
+
+
+func touchBig (x: Big, p: *Big) -> Int32 {
+	p.h = 100
+	p.arr[7] = 100
+	return x.h + x.arr[7]
+}
+
+
+func makeBig (h: Int32, k: Int32) -> Big {
+	return {h = h, arr = [k, k, k]}
+}
+
+
+func bump (x: Big) -> Big {
+	var y = x
+	y.h = y.h + 1
+	y.arr[255] = y.arr[255] + 1
+	return y
+}
+
+
+func depth (x: Big, n: Int32) -> Int32 {
+	if n == 0 {
+		return x.h
+	}
+	return depth(bump(x), n - 1)
+}
+
+
+func mid (m: Mid) -> Mid {
+	return {a = m.e, b = m.d, c = m.c, d = m.b, e = m.a}
+}
+
+
+func small (s: Small) -> Small {
+	return {a = s.d, b = s.c, c = s.b, d = s.a}
+}
+
+
+func wide (u: Wide) -> Wide {
+	var v = u
+	v.arr[7] = u.arr[0]
+	return v
+}
+
+
+func main () -> Int {
+	var k: Int32 = 2
+
+	var a: [256]Int32 = [k, k]
+	if sum(a) != 4 {
+		printf("sum(a) = %d, expected 4\n", sum(a))
+		return exitFailure
+	}
+
+	if sum([k, k, k]) != 6 {
+		printf("sum([k, k, k]) = %d, expected 6\n", sum([k, k, k]))
+		return exitFailure
+	}
+
+	let t = touch(a, &a)
+	if t != 2 or a[0] != 100 {
+		printf("touch = %d, a[0] = %d, expected 2, 100\n", t, a[0])
+		return exitFailure
+	}
+
+	var b = makeBig(5, k)
+	if b.h != 5 or b.arr[2] != 2 or b.arr[3] != 0 or sum(b.arr) != 6 {
+		printf("makeBig = {h = %d, arr[2] = %d, arr[3] = %d, sum %d}, expected {5, 2, 0, 6}\n", b.h, b.arr[2], b.arr[3], sum(b.arr))
+		return exitFailure
+	}
+
+	let tb = touchBig(b, &b)
+	if tb != 5 or b.h != 100 or b.arr[7] != 100 {
+		printf("touchBig = %d, b = {h = %d, arr[7] = %d}, expected 5, {100, 100}\n", tb, b.h, b.arr[7])
+		return exitFailure
+	}
+
+	// result of a call straight into a parameter, and into a field access
+	let c = bump(bump(makeBig(1, k)))
+	if c.h != 3 or c.arr[255] != 2 or makeBig(9, k).h != 9 or bump(c).arr[0] != 2 {
+		printf("bump = {h = %d, arr[255] = %d}, expected {3, 2}\n", c.h, c.arr[255])
+		return exitFailure
+	}
+
+	if depth(makeBig(0, k), 10) != 10 {
+		printf("depth = %d, expected 10\n", depth(makeBig(0, k), 10))
+		return exitFailure
+	}
+
+	let fb: *(x: Big) -> Big = &bump
+	if fb(c).h != 4 {
+		printf("fb(c).h = %d, expected 4\n", fb(c).h)
+		return exitFailure
+	}
+
+	let m = mid({a = 1, b = 2, c = 3, d = 4, e = k})
+	if m.a != 2 or m.b != 4 or m.c != 3 or m.d != 2 or m.e != 1 {
+		printf("mid = {%d, %d, %d, %d, %d}, expected {2, 4, 3, 2, 1}\n", m.a, m.b, m.c, m.d, m.e)
+		return exitFailure
+	}
+
+	let s = small({a = 1, b = 2, c = 3, d = k})
+	if s.a != 2 or s.b != 3 or s.c != 2 or s.d != 1 {
+		printf("small = {%d, %d, %d, %d}, expected {2, 3, 2, 1}\n", s.a, s.b, s.c, s.d)
+		return exitFailure
+	}
+
+	var u: Wide = {w = 7}
+	let v = wide(u)
+	if v.w != 7 or v.arr[7] != 7 or v.arr[1] != 0 {
+		printf("wide = {w = %u, arr[7] = %u, arr[1] = %u}, expected {7, 7, 0}\n", v.w, v.arr[7], v.arr[1])
+		return exitFailure
+	}
+
+	printf("passed: big aggregate call\n")
+	return exitSuccess
+}

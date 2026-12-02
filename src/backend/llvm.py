@@ -82,16 +82,40 @@ INTEGER_WIDTH = 32  # ширина C-шного int цели (integer_width из
 # LLVM не умеет нативно возвращать большие значения
 # Для этого есть механизм sret;
 # когда первым параметром идет указатель на возвращаемое значение (ABI)
+#
+# Агрегат значением LLVM разворачивает поэлементно, и на -O0 каждый такой
+# параметр или результат - это код на каждый элемент (BUG#143):
+#	define i32 @g([4096 x i32] %x)   ->   98 KB машинного кода
+# Поэтому массив и запись больше RET_SIZE_MAX идут через память: результат
+# через sret, параметр - указателем (см. param_by_pointer).  Тот же порог
+# у C ABI x86-64 и AArch64, им же C-компилятор режет struct в C-бэкенде
 RET_SIZE_MAX = 16
+
+def is_big_aggregate(t):
+	if t.is_sized_array():
+		return not t.contains_vla()
+	return t.is_record() and t.is_concretic() and t.get_size() > RET_SIZE_MAX
+
+
 def need_sret(func_type):
-	return func_type.to.is_sized_array()
-	#return func_type.to.get_size() > RET_SIZE_MAX
+	return is_big_aggregate(func_type.to)
+
+
+# Параметр приходит указателем на значение в памяти вызывающего, и
+# вызываемая функция сразу копирует его в свой слот - как C-бэкенд:
+#	define i32 @g([4096 x i32]* %__x)   ; memcpy(%x, %__x, 16384)
+# Копия нужна: параметр неизменяем, но оригинал может поменяться через
+# другой путь, пока функция работает (`f(a, &a)`)
+def param_by_pointer(t):
+	return is_big_aggregate(t)
 
 
 # Composite parameters arrive as values, so they have no address — but
 # reaching a field or an element goes through a pointer (see 'ass'/'ass2').
 # Such a parameter is spilled into a local holder on entry, and the holder
 # is what the body works with; the incoming value is named '__<id>'.
+# A big one (param_by_pointer) arrives as a pointer instead, and the holder
+# is filled from it with memcpy.
 #
 # Three places must agree on this, or the emitted IR contradicts itself:
 # str_func_params() names the incoming value, and print_def_func() both
@@ -1592,7 +1616,9 @@ def do_eval_call(v):
 	# eval all args
 	args = []
 	for i, a in enumerate(v.args):
-		if i < nparams:
+		if i < nparams and param_by_pointer(callee_type.params[i].type):
+			arg = eval_arg_by_pointer(a.value, callee_type.params[i].type)
+		elif i < nparams:
 			arg = do_reval_as(a.value, callee_type.params[i].type)
 		else:
 			arg = do_reval(a.value)
@@ -1600,12 +1626,13 @@ def do_eval_call(v):
 			arg = llvm_promote_variadic_arg(arg, a.value.type)
 		args.append(arg)
 
-	sret = need_sret(ftype)
+	# по указателю на функцию - тип самой функции
+	sret = need_sret(callee_type)
 
 	sret_retval = False
 	if sret:
 		out("; alloca memory for return value")
-		sret_retval = llvm_alloca(ftype.to)
+		sret_retval = llvm_alloca(callee_type.to)
 
 	# eval func
 	f = do_eval(func)
@@ -1631,7 +1658,7 @@ def do_eval_call(v):
 	else:
 		if ftype.to.is_unit():
 			out("void")
-		elif ftype.to.is_array():
+		elif sret:
 			out("void")
 		else:
 			print_type(ftype.to)
@@ -1654,6 +1681,25 @@ def do_eval_call(v):
 	return rv
 
 
+
+
+# Аргумент для param_by_pointer: адрес значения типа t.  Лежащее в памяти
+# отдаем как есть (копию снимет вызываемая функция), литерал и значение в
+# регистре кладем во временный слот
+def eval_arg_by_pointer(value, t):
+	if is_aggregate_literal(value):
+		tmp = llvm_alloca(t)
+		llvm_store_value(tmp, value, t)
+		return tmp
+
+	v = do_eval(value)
+	if not v['is_adr']:
+		v = llvm_alloca_store(v['type'], init_value=v)
+
+	p = llvm_cast('bitcast', v, TypePointer(t))
+	p['type'] = t
+	p['is_adr'] = True
+	return p
 
 
 def index(x):
@@ -3620,6 +3666,8 @@ def str_func_params(ftype, only_types=False, with_attributes=True):
 			sstr += ", "
 
 		sstr += str_type(param.type)
+		if param_by_pointer(param.type):
+			sstr += "*"
 
 		if not only_types:
 			if has_holder:
@@ -3860,7 +3908,12 @@ def print_def_func(x):
 			# сохраняем переданное по значению составное значение в выделенный
 			# выше "регистр" - теперь это локальная копия, и далее работать
 			# будем только с ней (у нее, в отличие от параметра, есть адрес)
-			llvm_store(pholder, loadedParam)
+			if param_by_pointer(ptype):
+				loadedParam['is_adr'] = True
+				size = llvm_value_num(typeNat32, ptype.get_size())
+				llvm_memcpy(pholder, loadedParam, size)
+			else:
+				llvm_store(pholder, loadedParam)
 
 	if len(params) > 0:
 		last_param = params[-1]
