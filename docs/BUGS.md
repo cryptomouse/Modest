@@ -701,26 +701,24 @@ define %Int32 @g([4096 x %Int32] %__x) {
 - No reproducer in the suite: the run-time behaviour is right, and the
   tests do not measure code size.
 
-## BUG#144: A generic integer gets the default type even when its value does not fit
+## BUG#145: A negative generic integer goes into NatX silently, and the backends disagree on its value
 
 ```modest
-var x = 3000000000              // Int32 x = -1294967296, no diagnostic
-printf("%lld\n", 3000000000)    // c11: 3000000000, llvm: -1294967296
+var a: Nat8 = -1          // c11: 255, llvm: 1
+var c: Nat32 = 2 - 5      // c11: 4294967293, llvm: 3
+var e = f(-3)             // f (n: Nat32): c11: 4294967293, llvm: 3
+var g = n + -4            // Nat32 n = 10: c11: 6, llvm: 14
 ```
 
-- Where nothing gives a type — a `var` without one, an extra (variadic)
-  argument — `_select_default_type_for` (`src/value/cons.py`) picks
-  `typeSysInt` (`Int32` in `cfg/default.toml`) for any generic `Integer`,
-  without looking at the value.  An explicit `var x: Int32 = 3000000000`
-  is refused; the default one is not.
-- `var x`: both backends wrap the value to 32 bits silently.
-- Variadic argument (it warns "extra argument with generic type"): the
-  backends disagree.  C prints the literal with its own suffix
-  (`3000000000LL`) and passes 64 bits; LLVM passes an `i32`, so values in
-  [2^31, 2^32) come out wrapped, while `5000000000` happens to survive.
-- To decide: an error ("value does not fit the default type Int32"), as
-  Go does (`constant 3000000000 overflows int32`), or a default wide
-  enough for the value (Int64), as C does for an unsuffixed literal.
-- Reproducer: `tests/lang/value/literal/variadic_wide_generic.modest`,
-  marked `EXPECTED-FAIL(llvm)`; `var x` has none yet — what it should
-  give depends on the decision.
+- `value_nat_can` (`src/value/nat.py`) lets any `Integer` into `NatX`, and
+  `value_nat_cons` checks only the width of the magnitude, so a negative
+  value is never refused.  Semantic folds it the `IntY → NatX` way, with
+  `abs()` (`Nat8 -1` has asset 1), and LLVM prints that asset; C prints
+  the literal itself (`uint8_t a = -1;`), and C wraps it.
+- Wanted: an error for the implicit case — a negative value does not fit
+  `NatX`, as `var a: Int8 = 200` does not fit `Int8`.
+- To decide: explicit `Nat8 -1`.  `abs()` is documented for `IntY → NatX`
+  (docs/CHEATSHEET.md), but a generic `Integer` is not an `IntY`; an
+  error there too would match how `Int8 200` is refused now.
+- Reproducer: `tests/lang/value/literal/nat_negative_reject.modest`,
+  marked `EXPECTED-FAIL`.
