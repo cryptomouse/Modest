@@ -9,7 +9,7 @@ import shutil
 from hlir import *
 from error import info, warning, error, fatal, trace
 from unicode import chars_to_utf32
-from bits import align_bits_up, nbits_for_num
+from bits import align_bits_up
 from real import str_fractional, float_special, pack_float
 from common import features, get_setting
 from cshape import *
@@ -586,31 +586,51 @@ def do_cvalue_literal_pointer(v, ctx):
 
 
 
-def cvalue_literal_integer(asset, width=0, is_unsigned=False, as_hex=False, nsigns=0, ctx=None):
+# Суффикс - самый узкий из int / unsigned / long long / unsigned long long,
+# в который значение влезает, со знаком из типа (is_unsigned - для NatX и
+# WordX). Литерал шире или беззнаковее своего операнда меняет арифметику
+# вокруг него:
+#   n + 3000000000UL   // Nat32: на LP64 считается в 64 битах, не заворачивается
+#   x < 3000000000UL   // Int64 x = -1: x уходит в unsigned, дает false
+# поэтому L (32 или 64 бита - от платформы) не используем вовсе, а U ставим
+# только беззнаковому типу - или значению, которому без U нет места (> INT64_MAX).
+def cvalue_literal_integer(asset, is_unsigned=False, as_hex=False, nsigns=0, ctx=None):
 
-	# у -2^63 модуль в long long не влезает: `-9223372036854775808LL`
-	# это минус над литералом, который C читает уже как беззнаковый
+	# модуль минимума не влезает в знаковый тип своей ширины:
+	# `-2147483648` - это минус над 2147483648, а он уже long
+	if asset == -(1 << 31):
+		return CValueIdentifier("INT32_MIN")
 	if asset == -(1 << 63):
 		return CValueIdentifier("INT64_MIN")
 
-	#width = max(width, nbits_for_num(asset, signed=not is_unsigned))
-	width = nbits_for_num(asset, signed=not is_unsigned)
+	if asset < -(1 << 63) or asset > 0xFFFFFFFFFFFFFFFF:
+		return cvalue_literal_int128(asset, is_unsigned, ctx)
 
-	suffix = ''
-	if width >= 32: #csettings['int_width']:
-		if is_unsigned and width >= 32:
-			suffix += "U"    # unsigned
+	if asset > 0x7FFFFFFFFFFFFFFF:
+		is_unsigned = True
 
-		# (!) по ширине значения, а не типа: иначе каждый 0 в Int64
-		# обрастет суффиксом. Шире 32 бит - всегда LL: long бывает
-		# 32-битным. Неправильным L не было бы и там (C11 6.4.4.1 сам
-		# расширяет литерал до long long), но LL говорит это явно
-		if width > 32:
-			suffix += "LL"   # long long int
-		else:
-			suffix += "L"    # long int, не меньше 32 бит везде
+	if is_unsigned:
+		suffix = "U" if asset > 0x7FFFFFFF else ""
+		if asset > 0xFFFFFFFF:
+			suffix += "LL"
+	else:
+		suffix = "LL" if abs(asset) > 0x7FFFFFFF else ""
 
 	return CValueInteger(asset, as_hex=as_hex, nsigns=nsigns, suffix=suffix)
+
+
+# У C нет литералов шире 64 бит: собираем значение из двух половин его
+# 128-битного дополнительного кода. BIG_INT128 дает unsigned __int128 -
+# знаковому значению возвращаем знак, иначе арифметика рядом беззнаковая:
+#   b / BIG_INT128(0x152D, ...)  // Int128 b < 0: деление беззнаковое
+def cvalue_literal_int128(asset, is_unsigned, ctx):
+	bits = asset & ((1 << 128) - 1)
+	high = cvalue_literal_integer(bits >> 64, is_unsigned=True, as_hex=True, ctx=ctx)
+	low = cvalue_literal_integer(bits & 0xFFFFFFFFFFFFFFFF, is_unsigned=True, as_hex=True, ctx=ctx)
+	cv = CValueCall(CValueIdentifier("BIG_INT128"), [high, low])
+	if is_unsigned:
+		return cv
+	return CValueCast(CTypeIdentifier("__int128"), cv)
 
 
 
@@ -618,7 +638,7 @@ def cvalue_literal_integer(asset, width=0, is_unsigned=False, as_hex=False, nsig
 # отдельно от do_cvalue_literal_number, тк сюда приходят не только
 # литералы, но и свернутые cons/bin - а у них нет поля nsigns
 def do_cvalue_fixed(t, v, ctx):
-	return cvalue_literal_integer(int(v.asset), width=t.width, ctx=ctx)
+	return cvalue_literal_integer(int(v.asset), ctx=ctx)
 
 
 
@@ -628,7 +648,7 @@ def do_cvalue_from_fixed_folded(t, x, ctx):
 	if t.is_float() or t.is_rational():
 		return do_cvalue_literal_rational(x, ctx)
 
-	return cvalue_literal_integer(int(x.asset), width=t.width,
+	return cvalue_literal_integer(int(x.asset),
 		is_unsigned=t.is_nat() or t.is_word(), as_hex=t.is_word(), ctx=ctx)
 
 
@@ -692,15 +712,11 @@ def do_cvalue_from_fixed_nat(t, x, ctx):
 def do_cvalue_literal_number(t, v, ctx):
 	#if not (t.is_generic()):
 	#	info("??", v.ti)
-	if t.width > 64:
-		high = cvalue_literal_integer(int(v.asset) >> 64, width=64, is_unsigned=not t.is_signed(), as_hex=True, ctx=ctx)
-		low = cvalue_literal_integer(int(v.asset) & 0xffffffffffffffff, width=64, is_unsigned=not t.is_signed(), as_hex=True, ctx=ctx)
-		return CValueCall(CValueIdentifier("BIG_INT128"), [high, low])
-
-	is_unsigned = t.is_nat() or t.is_word() or (t.is_integer() and v.asset >= 0)
+	# Integer - точное значение со знаком, как у литерала без суффикса в C
+	is_unsigned = t.is_nat() or t.is_word()
 	# nsigns есть только у ValueLiteral; свернутый доступ к полю (acc) его не несет
 	as_hex = v.hasAttribute('hexadecimal') or t.is_word()
-	cv = cvalue_literal_integer(int(v.asset), width=t.width, is_unsigned=is_unsigned, as_hex=as_hex, nsigns=getattr(v, 'nsigns', 0), ctx=ctx)
+	cv = cvalue_literal_integer(int(v.asset), is_unsigned=is_unsigned, as_hex=as_hex, nsigns=getattr(v, 'nsigns', 0), ctx=ctx)
 	return cv
 
 
@@ -952,6 +968,15 @@ def do_cvalue_cons(x, ctx):
 	if (x.value.type.is_float() and t.is_word()) or (x.value.type.is_word() and t.is_float()):
 		return do_cvalue_float_bits(x, ctx)
 
+	# целый литерал пишем по типу цели (суффикс - см. cvalue_literal_integer);
+	# явное конструирование оставляет приведение - оно задает тип выражения
+	#   Nat64 4000000000  ->  (uint64_t)4000000000U
+	if x.value.is_literal() and x.value.type.is_integer() and (t.is_int() or t.is_nat() or t.is_word()):
+		cv = do_cvalue_literal_number(t, x.value, ctx)
+		if x.method == 'explicit':
+			cv = CValueCast(do_ctype(t), cv)
+		return cv
+
 	cv = None
 	if t.is_int(): cv = do_cvalue_cons_int(x, ctx)
 	elif t.is_nat(): cv = do_cvalue_cons_nat(x, ctx)
@@ -985,7 +1010,7 @@ def do_cvalue_float_bits(x, ctx):
 
 	if x.is_immediate():
 		if t.is_word():
-			return cvalue_literal_integer(x.asset, width=t.width, is_unsigned=True, as_hex=True, ctx=ctx)
+			return cvalue_literal_integer(x.asset, is_unsigned=True, as_hex=True, ctx=ctx)
 		return do_cvalue_literal_float(x, t, ctx)
 
 	float_type = from_type if from_type.is_float() else t
@@ -1027,11 +1052,7 @@ def do_cvalue_cons_word(x, ctx):
 	#	return cv
 
 	if x.method in ['implicit', 'default']:
-		if value.is_literal():
-			return do_cvalue_literal_number(type, value, ctx)
-		#if type.width <= 32:
-		cv = do_cvalue(value, ctx=ctx)
-		return cv
+		return do_cvalue(value, ctx=ctx)
 
 
 	if from_type.is_int():
@@ -1059,11 +1080,7 @@ def do_cvalue_cons_int(x, ctx):
 		return do_cvalue(value, ctx=ctx)
 
 	if x.method in ['implicit', 'default']:
-		if value.is_literal():
-			return do_cvalue_literal_number(type, value, ctx)
-		#if type.width <= 32:
-		cv = do_cvalue(value, ctx=ctx)
-		return cv
+		return do_cvalue(value, ctx=ctx)
 
 	cv = do_cvalue_cast(type, value, ctx=ctx)
 	return cv
@@ -1099,11 +1116,7 @@ def do_cvalue_cons_nat(x, ctx):
 		return do_cvalue_cons_nat_from_float(x, ctx)
 
 	if x.method in ['implicit', 'default']:
-		if value.is_literal():
-			return do_cvalue_literal_number(type, value, ctx)
-		#if type.width <= 32:
-		cv = do_cvalue(value, ctx=ctx)
-		return cv
+		return do_cvalue(value, ctx=ctx)
 
 	cv = do_cvalue_cast(type, value, ctx=ctx)
 	return cv
@@ -1120,7 +1133,7 @@ def do_cvalue_cons_nat_from_float(x, ctx):
 	from_type = x.value.type
 
 	if x.is_immediate() and x.asset != None:
-		return cvalue_literal_integer(int(x.asset), width=t.width, is_unsigned=True, ctx=ctx)
+		return cvalue_literal_integer(int(x.asset), is_unsigned=True, ctx=ctx)
 
 	if from_type.width <= 32:
 		fn = "__builtin_fabsf"
@@ -1505,9 +1518,9 @@ def cvalue_folded_literal_bits(x, ctx):
 		return None
 	num = int(x.asset)
 	if t.spelled:
-		return cvalue_literal_integer(num, width=t.width, is_unsigned=True,
+		return cvalue_literal_integer(num, is_unsigned=True,
 			as_hex=True, nsigns=(t.width + 3) // 4, ctx=ctx)
-	return cvalue_literal_integer(num, width=t.width, is_unsigned=num >= 0, ctx=ctx)
+	return cvalue_literal_integer(num, ctx=ctx)
 
 
 def do_cvalue_shl(x, ctx):
@@ -2144,6 +2157,10 @@ def do_cvalue_initializer(_type, value, ctx, is_macro=False):
 					return do_cvalue_literal_rational(value, ctx)
 				if to.is_float() and v.type.is_rational():
 					return do_cvalue(v, ctx=ctx)
+				# литерал по типу цели, а не по своему Integer:
+				#   uint32_t n = 3000000000LL;  ->  uint32_t n = 3000000000U;
+				if v.is_literal() and v.type.is_integer() and (to.is_int() or to.is_nat() or to.is_word()):
+					return do_cvalue_literal_number(to, v, ctx)
 				if not (to.is_fixed() or to.is_char()):
 					return do_cvalue(v, ctx=ctx)
 
@@ -3036,6 +3053,7 @@ def do_helper_use_rawcast():
 def do_helper_use_bigint():
 	sstr = ''
 	sstr += ("\n#ifndef __BIG_INT128__")
+	sstr += ("\n#define __BIG_INT128__")
 	sstr += ("\n#define BIG_INT128(hi64, lo64) (((unsigned __int128)(hi64) << 64) | ((unsigned __int128)(lo64)))")
 	sstr += ("\n__attribute__((unused)) static inline __int128 abs128(__int128 x) {return x < 0 ? -x : x;}")
 	sstr += ("\n#endif  /* __BIG_INT128__ */")

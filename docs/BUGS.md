@@ -700,3 +700,27 @@ define %Int32 @g([4096 x %Int32] %__x) {
   (`int32_t *_x`), and a struct is passed the C way.
 - No reproducer in the suite: the run-time behaviour is right, and the
   tests do not measure code size.
+
+## BUG#144: A generic integer gets the default type even when its value does not fit
+
+```modest
+var x = 3000000000              // Int32 x = -1294967296, no diagnostic
+printf("%lld\n", 3000000000)    // c11: 3000000000, llvm: -1294967296
+```
+
+- Where nothing gives a type — a `var` without one, an extra (variadic)
+  argument — `_select_default_type_for` (`src/value/cons.py`) picks
+  `typeSysInt` (`Int32` in `cfg/default.toml`) for any generic `Integer`,
+  without looking at the value.  An explicit `var x: Int32 = 3000000000`
+  is refused; the default one is not.
+- `var x`: both backends wrap the value to 32 bits silently.
+- Variadic argument (it warns "extra argument with generic type"): the
+  backends disagree.  C prints the literal with its own suffix
+  (`3000000000LL`) and passes 64 bits; LLVM passes an `i32`, so values in
+  [2^31, 2^32) come out wrapped, while `5000000000` happens to survive.
+- To decide: an error ("value does not fit the default type Int32"), as
+  Go does (`constant 3000000000 overflows int32`), or a default wide
+  enough for the value (Int64), as C does for an unsuffixed literal.
+- Reproducer: `tests/lang/value/literal/variadic_wide_generic.modest`,
+  marked `EXPECTED-FAIL(llvm)`; `var x` has none yet — what it should
+  give depends on the decision.

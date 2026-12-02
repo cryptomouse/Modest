@@ -2411,6 +2411,11 @@ def do_eval_cons(x):
 	if type.is_scalar():
 		if from_type.is_integer() or from_type.is_rational():
 			if type.width == from_type.width:
+				# свернутое значение - литералом: под cons может лежать не
+				# литерал, а выражение, и его вычисление - это регистр
+				#   var g: Int32 = -2147483648  // Integer 32 бит: sub i32 0, ...
+				if x.is_immediate() and x.asset != None and from_type.is_integer():
+					return do_eval_literal(x)
 				return do_reval(value)
 
 

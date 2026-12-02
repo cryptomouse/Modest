@@ -1,0 +1,250 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: global record: -128 127 255 -32768 32767 65535 -2147483648 2147483647 4294967295 80000000 -9223372036854775808 9223372036854775807 18446744073709551615 8000000000000000 128: ok
+// EXPECT-OUT: local record: -128 127 255 -32768 32767 65535 -2147483648 2147483647 4294967295 80000000 -9223372036854775808 9223372036854775807 18446744073709551615 8000000000000000 128: ok
+// EXPECT-OUT: assignment: -128 127 255 -32768 32767 65535 -2147483648 2147483647 4294967295 80000000 -9223372036854775808 9223372036854775807 18446744073709551615 8000000000000000 128: ok
+// EXPECT-OUT: var init: -128 127 255 -32768 32767 65535 -2147483648 2147483647 4294967295 80000000 -9223372036854775808 9223372036854775807 18446744073709551615 8000000000000000 128: ok
+// EXPECT-OUT: arguments: -128 127 255 -32768 32767 65535 -2147483648 2147483647 4294967295 80000000 -9223372036854775808 9223372036854775807 18446744073709551615 8000000000000000 128: ok
+// EXPECT-OUT: return: -128 127 255 -32768 32767 65535 -2147483648 2147483647 4294967295 80000000 -9223372036854775808 9223372036854775807 18446744073709551615 8000000000000000 128: ok
+// EXPECT-OUT: generic const: -128 127 255 -32768 32767 65535 -2147483648 2147483647 4294967295 80000000 -9223372036854775808 9223372036854775807 18446744073709551615 8000000000000000 128: ok
+// EXPECT-OUT: global arrays: -2147483648 2147483647 4294967295 -9223372036854775808 9223372036854775807 18446744073709551615
+// EXPECT-OUT: local arrays: -2147483648 2147483647 4294967295 -9223372036854775808 9223372036854775807 18446744073709551615
+// EXPECT-OUT: passed: int_contexts
+//
+// The edge values of every integer width, written as literals in every
+// place a literal goes: a global and a local record literal, an
+// assignment, a `var` initializer, a function argument, a `return`, a
+// generic constant, global and local array literals.  Each context fills
+// the same record, and one function prints it, so every line above must
+// come out the same.
+//
+// The edges are where the C literal's own type matters: `2147483648` is
+// no longer an `int`, `-2147483648` is a minus over a `long`,
+// `9223372036854775808` fits only `unsigned long long`, and past 64 bits
+// there is no C literal at all.  The value is printed, not compared with
+// another literal, so a wrong literal cannot hide behind the same mistake
+// on the other side of `==`.  128-bit values do not go through printf;
+// they are checked by relations that only the exact values satisfy.
+//
+// A generic literal as a variadic argument is in variadic_wide_generic.modest.
+// Suffix choice next to operands (wrap, signedness): int_suffix.modest.
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type Edges = {
+	i8min: Int8
+	i8max: Int8
+	n8max: Nat8
+	i16min: Int16
+	i16max: Int16
+	n16max: Nat16
+	i32min: Int32
+	i32max: Int32
+	n32max: Nat32
+	w32top: Word32
+	i64min: Int64
+	i64max: Int64
+	n64max: Nat64
+	w64top: Word64
+	i128min: Int128
+	i128max: Int128
+	n128max: Nat128
+}
+
+
+const cI8min = -128
+const cI8max = 127
+const cN8max = 255
+const cI16min = -32768
+const cI16max = 32767
+const cN16max = 65535
+const cI32min = -2147483648
+const cI32max = 2147483647
+const cN32max = 4294967295
+const cW32top = 0x80000000
+const cI64min = -9223372036854775808
+const cI64max = 9223372036854775807
+const cN64max = 18446744073709551615
+const cW64top = 0x8000000000000000
+const cI128min = -170141183460469231731687303715884105728
+const cI128max = 170141183460469231731687303715884105727
+const cN128max = 340282366920938463463374607431768211455
+
+
+var globalEdges: Edges = {
+	i8min = -128
+	i8max = 127
+	n8max = 255
+	i16min = -32768
+	i16max = 32767
+	n16max = 65535
+	i32min = -2147483648
+	i32max = 2147483647
+	n32max = 4294967295
+	w32top = 0x80000000
+	i64min = -9223372036854775808
+	i64max = 9223372036854775807
+	n64max = 18446744073709551615
+	w64top = 0x8000000000000000
+	i128min = -170141183460469231731687303715884105728
+	i128max = 170141183460469231731687303715884105727
+	n128max = 340282366920938463463374607431768211455
+}
+
+var globalI32: [2]Int32 = [-2147483648, 2147483647]
+var globalN32: [1]Nat32 = [4294967295]
+var globalI64: [2]Int64 = [-9223372036854775808, 9223372036854775807]
+var globalN64: [1]Nat64 = [18446744073709551615]
+
+
+// 10^36: Int128 max is 170.14 * 10^36, Nat128 max 340.28 * 10^36
+const e36 = 1000000000000000000000000000000000000
+
+func ok128 (e: *Edges) -> Bool {
+	return e.i128min + e.i128max == -1 and e.n128max + 1 == 0 and e.i128max / e36 == 170 and e.i128min / e36 == -170 and e.n128max / e36 == 340
+}
+
+
+func show (where: *Str8, e: *Edges) -> Unit {
+	printf("%s: %d %d %u %d %d %u", where, e.i8min, e.i8max, e.n8max, e.i16min, e.i16max, e.n16max)
+	printf(" %d %d %u %x", e.i32min, e.i32max, e.n32max, e.w32top)
+	printf(" %lld %lld %llu %llx", e.i64min, e.i64max, e.n64max, e.w64top)
+	if ok128(e) {
+		printf(" 128: ok\n")
+	} else {
+		printf(" 128: wrong\n")
+	}
+}
+
+
+func fromArgs (i8min: Int8, i8max: Int8, n8max: Nat8, i16min: Int16, i16max: Int16, n16max: Nat16, i32min: Int32, i32max: Int32, n32max: Nat32, w32top: Word32, i64min: Int64, i64max: Int64, n64max: Nat64, w64top: Word64, i128min: Int128, i128max: Int128, n128max: Nat128) -> Edges {
+	return {
+		i8min = i8min
+		i8max = i8max
+		n8max = n8max
+		i16min = i16min
+		i16max = i16max
+		n16max = n16max
+		i32min = i32min
+		i32max = i32max
+		n32max = n32max
+		w32top = w32top
+		i64min = i64min
+		i64max = i64max
+		n64max = n64max
+		w64top = w64top
+		i128min = i128min
+		i128max = i128max
+		n128max = n128max
+	}
+}
+
+
+func retI8min () -> Int8 {return -128}
+func retI8max () -> Int8 {return 127}
+func retN8max () -> Nat8 {return 255}
+func retI16min () -> Int16 {return -32768}
+func retI16max () -> Int16 {return 32767}
+func retN16max () -> Nat16 {return 65535}
+func retI32min () -> Int32 {return -2147483648}
+func retI32max () -> Int32 {return 2147483647}
+func retN32max () -> Nat32 {return 4294967295}
+func retW32top () -> Word32 {return 0x80000000}
+func retI64min () -> Int64 {return -9223372036854775808}
+func retI64max () -> Int64 {return 9223372036854775807}
+func retN64max () -> Nat64 {return 18446744073709551615}
+func retW64top () -> Word64 {return 0x8000000000000000}
+func retI128min () -> Int128 {return -170141183460469231731687303715884105728}
+func retI128max () -> Int128 {return 170141183460469231731687303715884105727}
+func retN128max () -> Nat128 {return 340282366920938463463374607431768211455}
+
+
+func main () -> Int {
+	show("global record", &globalEdges)
+
+	var local: Edges = {
+		i8min = -128
+		i8max = 127
+		n8max = 255
+		i16min = -32768
+		i16max = 32767
+		n16max = 65535
+		i32min = -2147483648
+		i32max = 2147483647
+		n32max = 4294967295
+		w32top = 0x80000000
+		i64min = -9223372036854775808
+		i64max = 9223372036854775807
+		n64max = 18446744073709551615
+		w64top = 0x8000000000000000
+		i128min = -170141183460469231731687303715884105728
+		i128max = 170141183460469231731687303715884105727
+		n128max = 340282366920938463463374607431768211455
+	}
+	show("local record", &local)
+
+	var assigned: Edges
+	assigned.i8min = -128
+	assigned.i8max = 127
+	assigned.n8max = 255
+	assigned.i16min = -32768
+	assigned.i16max = 32767
+	assigned.n16max = 65535
+	assigned.i32min = -2147483648
+	assigned.i32max = 2147483647
+	assigned.n32max = 4294967295
+	assigned.w32top = 0x80000000
+	assigned.i64min = -9223372036854775808
+	assigned.i64max = 9223372036854775807
+	assigned.n64max = 18446744073709551615
+	assigned.w64top = 0x8000000000000000
+	assigned.i128min = -170141183460469231731687303715884105728
+	assigned.i128max = 170141183460469231731687303715884105727
+	assigned.n128max = 340282366920938463463374607431768211455
+	show("assignment", &assigned)
+
+	var i8min: Int8 = -128
+	var i8max: Int8 = 127
+	var n8max: Nat8 = 255
+	var i16min: Int16 = -32768
+	var i16max: Int16 = 32767
+	var n16max: Nat16 = 65535
+	var i32min: Int32 = -2147483648
+	var i32max: Int32 = 2147483647
+	var n32max: Nat32 = 4294967295
+	var w32top: Word32 = 0x80000000
+	var i64min: Int64 = -9223372036854775808
+	var i64max: Int64 = 9223372036854775807
+	var n64max: Nat64 = 18446744073709551615
+	var w64top: Word64 = 0x8000000000000000
+	var i128min: Int128 = -170141183460469231731687303715884105728
+	var i128max: Int128 = 170141183460469231731687303715884105727
+	var n128max: Nat128 = 340282366920938463463374607431768211455
+	var inited = fromArgs(i8min, i8max, n8max, i16min, i16max, n16max, i32min, i32max, n32max, w32top, i64min, i64max, n64max, w64top, i128min, i128max, n128max)
+	show("var init", &inited)
+
+	var args = fromArgs(-128, 127, 255, -32768, 32767, 65535, -2147483648, 2147483647, 4294967295, 0x80000000, -9223372036854775808, 9223372036854775807, 18446744073709551615, 0x8000000000000000, -170141183460469231731687303715884105728, 170141183460469231731687303715884105727, 340282366920938463463374607431768211455)
+	show("arguments", &args)
+
+	var returned = fromArgs(retI8min(), retI8max(), retN8max(), retI16min(), retI16max(), retN16max(), retI32min(), retI32max(), retN32max(), retW32top(), retI64min(), retI64max(), retN64max(), retW64top(), retI128min(), retI128max(), retN128max())
+	show("return", &returned)
+
+	var consts = fromArgs(cI8min, cI8max, cN8max, cI16min, cI16max, cN16max, cI32min, cI32max, cN32max, cW32top, cI64min, cI64max, cN64max, cW64top, cI128min, cI128max, cN128max)
+	show("generic const", &consts)
+
+	printf("global arrays: %d %d %u %lld %lld %llu\n", globalI32[0], globalI32[1], globalN32[0], globalI64[0], globalI64[1], globalN64[0])
+
+	var localI32: [2]Int32 = [-2147483648, 2147483647]
+	var localN32: [1]Nat32 = [4294967295]
+	var localI64: [2]Int64 = [-9223372036854775808, 9223372036854775807]
+	var localN64: [1]Nat64 = [18446744073709551615]
+	printf("local arrays: %d %d %u %lld %lld %llu\n", localI32[0], localI32[1], localN32[0], localI64[0], localI64[1], localN64[0])
+
+	printf("passed: int_contexts\n")
+	return exitSuccess
+}
+

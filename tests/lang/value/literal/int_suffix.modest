@@ -1,0 +1,75 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: int_suffix
+// EXPECT-CODE(c11): #define BIG 3000000000LL
+// EXPECT-CODE(c11): #define WIDE ((uint64_t)4000000000U)
+// EXPECT-CODE(c11): uint32_t n = 3000000000U;
+// EXPECT-CODE(c11): uint32_t w = 0x80000000U;
+// EXPECT-CODE(c11): int32_t m = INT32_MIN;
+// EXPECT-CODE(c11): uint64_t u = 18446744073709551615ULL;
+// EXPECT-CODE(c11): (__int128)BIG_INT128(
+//
+// The C suffix of an integer literal is the narrowest of int / unsigned /
+// long long / unsigned long long that holds the value, signed unless the
+// type is NatX/WordX.  A literal wider or "more unsigned" than its operand
+// changes the arithmetic around it:
+//   n + 3000000000UL   // Nat32: 64-bit on LP64, does not wrap
+//   x < 3000000000UL   // Int64 x = -1: x goes unsigned, false
+// LLVM computes in the type itself, so it is the reference here.
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+const big = 3000000000                // generic Integer: signed in C
+const wide = Nat64 4000000000
+
+
+func main () -> Int {
+	var x: Int64 = -1
+	var n: Nat32 = 3000000000
+	var w: Word32 = 0x80000000
+	var m: Int32 = -2147483648
+	var u: Nat64 = 18446744073709551615
+	var q: Int128 = -100000000000000000000000
+
+	// generic Integer must not drag a signed operand into unsigned
+	if not (x < big) {
+		printf("-1 < big is false\n")
+		return exitFailure
+	}
+
+	// a 32-bit unsigned literal must not widen 32-bit arithmetic
+	var r: Nat32 = (n + 3000000000) / 2
+	if r != 852516352 {
+		printf("(n + 3000000000) / 2 = %u, expected 852516352\n", r)
+		return exitFailure
+	}
+	if ((w | 0x80000000) << 1) != 0 {
+		printf("(w | 0x80000000) << 1 kept the high bit\n")
+		return exitFailure
+	}
+
+	// INT32_MIN stays int: `-2147483648` is minus over a long
+	if m != -2147483648 or Int64 m - 1 != -2147483649 {
+		printf("m = %d\n", m)
+		return exitFailure
+	}
+
+	if u != 18446744073709551615 or wide != 4000000000 {
+		printf("u = %llu, wide = %llu\n", u, wide)
+		return exitFailure
+	}
+
+	// a literal past 64 bits keeps its sign: no unsigned __int128 division
+	if q / 100000000000000000000000 != -1 {
+		printf("q / 1e23 != -1\n")
+		return exitFailure
+	}
+
+	printf("passed: int_suffix\n")
+	return exitSuccess
+}
+
