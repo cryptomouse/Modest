@@ -658,7 +658,7 @@ Unit value            // discard a value (suppress warnings)
 | Target | Safe sources | Unsafe sources | Comment |
 |---|---|---|---|
 | `IntX` | `Integer`, `IntY`(Y≤X), `NatY`(Y≤X), `WordY`(Y≤X), `FloatY`, `FixedY`, `Rational` | `IntY`(Y>X), `NatY`(Y>X), `WordY`(Y>X), `*T` | `FloatY→IntX` and `FixedY→IntX` truncate the fraction toward zero, at any width; compile-time overflow = error, run-time = UB#3; `*T` only if pointer width ≤ X |
-| `NatX` | `Integer`, `NatY`(Y≤X), `WordY`(Y≤X), `IntY`(Y≤X), `FloatY`, `FixedY`, `Rational` | `NatY`(Y>X), `WordY`(Y>X), `IntY`(Y>X), `*T` | `IntY→NatX` applies `abs()`; `FloatY→NatX` and `FixedY→NatX` truncate toward zero, then `abs()` |
+| `NatX` | `Integer`, `NatY`(Y≤X), `WordY`(Y≤X), `IntY`(Y≤X), `FloatY`, `FixedY`, `Rational` | `NatY`(Y>X), `WordY`(Y>X), `IntY`(Y>X), `*T` | `IntY→NatX` applies `abs()`; `FloatY→NatX` and `FixedY→NatX` truncate toward zero, then `abs()`; a negative generic value (`-1`, `-1.5`) is an error, even explicit |
 | `WordX` | `Integer`, `WordY`(any Y), `IntY`(Y≤X), `NatY`(Y≤X), `CharY`(Y≤X), `FloatY`(Y≤X), `FixedY`(Y≤X), `Bool` | `IntY`(Y>X), `NatY`(Y>X), `FloatY`(Y>X), `FixedY`(Y>X), `*T` | `WordY`(Y>X) truncates to the low X bits; signed→Word zero-extends (not sign-extends); `FloatY→WordX` reinterprets bits; `FixedY→WordX` gives the raw scaled storage |
 | `FloatX` | `Integer`, `Rational`, `IntY`, `NatY`, `FloatY`, `FixedY` | `WordY` | `WordY→FloatX` reinterprets bits; `FixedY→FloatX` removes the scale; compile-time overflow = error (`Float16 70000.0`), at run time IEEE infinity |
 | `FixedX` | `Integer`, `Rational`, `IntY`, `NatY`, `FloatY`, `FixedY` | `WordY` | applies the scale of the target's own `@fraction`; `WordY→FixedX` takes the raw storage as is |
@@ -670,7 +670,7 @@ Unit value            // discard a value (suppress warnings)
 | `Unit` | any | — | discards the value; suppresses unused-value warning |
 
 > **Non-obvious behaviors to keep in mind:**
-> - `IntY → NatX` applies `abs()` — this is a semantic conversion, not a bitwise reinterpretation.
+> - `IntY → NatX` applies `abs()` — this is a semantic conversion, not a bitwise reinterpretation. A negative generic value has no signed type to take `abs()` of: `Nat8 -1` and `var n: Nat8 = -1` are errors.
 > - `WordY → WordX` narrows without `unsafe` and keeps the low X bits — `Word8 (Word32 0x12345)`
 >   is `0x45`. A `WordX` is a bag of bits with neither arithmetic nor ordering, so dropping the
 >   high ones is the operation being asked for. `IntX`/`NatX` carry a number and still need `unsafe`.

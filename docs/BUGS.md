@@ -700,25 +700,3 @@ define %Int32 @g([4096 x %Int32] %__x) {
   (`int32_t *_x`), and a struct is passed the C way.
 - No reproducer in the suite: the run-time behaviour is right, and the
   tests do not measure code size.
-
-## BUG#145: A negative generic integer goes into NatX silently, and the backends disagree on its value
-
-```modest
-var a: Nat8 = -1          // c11: 255, llvm: 1
-var c: Nat32 = 2 - 5      // c11: 4294967293, llvm: 3
-var e = f(-3)             // f (n: Nat32): c11: 4294967293, llvm: 3
-var g = n + -4            // Nat32 n = 10: c11: 6, llvm: 14
-```
-
-- `value_nat_can` (`src/value/nat.py`) lets any `Integer` into `NatX`, and
-  `value_nat_cons` checks only the width of the magnitude, so a negative
-  value is never refused.  Semantic folds it the `IntY → NatX` way, with
-  `abs()` (`Nat8 -1` has asset 1), and LLVM prints that asset; C prints
-  the literal itself (`uint8_t a = -1;`), and C wraps it.
-- Wanted: an error for the implicit case — a negative value does not fit
-  `NatX`, as `var a: Int8 = 200` does not fit `Int8`.
-- To decide: explicit `Nat8 -1`.  `abs()` is documented for `IntY → NatX`
-  (docs/CHEATSHEET.md), but a generic `Integer` is not an `IntY`; an
-  error there too would match how `Int8 200` is refused now.
-- Reproducer: `tests/lang/value/literal/nat_negative_reject.modest`,
-  marked `EXPECTED-FAIL`.

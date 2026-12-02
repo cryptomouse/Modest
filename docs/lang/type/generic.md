@@ -28,7 +28,9 @@ implicitly construct a value of the required concrete type.
   [unary](../value/unary.md)). No width is rounded up to 8/16/32 bits.
 - Into `IntX` and `NatX` the value is what has to fit, sign included,
   for decimal and hex alike: `var a: Int8 = 127` and `Nat8 = 0x00FF`
-  are fine, `var a: Int8 = 200` and `var b: Int8 = 0xFF` are not. Where
+  are fine, `var a: Int8 = 200` and `var b: Int8 = 0xFF` are not. A
+  negative value does not fit `NatX` even explicitly (`Nat8 -1`): the
+  `abs()` of `IntY → NatX` is for a value that has a signed type. Where
   nothing gives a type (`var x = 3000000000`, a variadic argument) the
   default (`Int32`) has to hold the value just the same.
 - Into `WordX` a hex literal is a bit pattern of its written width: the

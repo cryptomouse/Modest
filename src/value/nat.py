@@ -65,10 +65,18 @@ def value_nat_cons(t, v, method, ti):
 		if v.is_immediate():
 			from_width = nbits_for_num(abs(frac_to_int(v)))
 
-	if method != 'unsafe':
-		if from_width > to_width:
-			error("integer overflow", ti)
-			info("attempt to construct `%s` from `%s`" % (t.to_str(), v.type.to_str()), ti)
+	# abs() - это IntY/FloatY/FixedY -> NatX, и свернутая константа такого
+	# типа дает то же, что рантайм.  У generic-значения типа со знаком нет:
+	# отрицательное в NatX просто не влезает - даже явно и под unsafe
+	#   var a: Nat8 = -1        // ошибка, а не 1 (и не 255, как печатал C)
+	#   Nat8 (Fixed32 -2.75)    // 2, как и в рантайме
+	# дробь отбрасываем к нулю до проверки: Nat8 -0.5 - это 0
+	if v.is_immediate() and v.type.is_generic() and frac_to_int(v) < 0:
+		error("integer overflow", ti)
+		info("attempt to construct `%s` from negative `%s`" % (t.to_str(), v.type.to_str()), ti)
+	elif method != 'unsafe' and from_width > to_width:
+		error("integer overflow", ti)
+		info("attempt to construct `%s` from `%s`" % (t.to_str(), v.type.to_str()), ti)
 
 	if v.type.is_signed():
 		from semantic import cmodule_use

@@ -66,7 +66,9 @@ Key behaviors:
   that answer at compile time too.
 - `IntY → NatX` applies `abs()` — a numeric conversion, not bit
   reinterpretation. `FloatY → NatX` and `FixedY → NatX` truncate and
-  then apply it: `Nat8 f` with `f = -2.75` is 2.
+  then apply it: `Nat8 f` with `f = -2.75` is 2. A negative generic
+  value has no signed type to take `abs()` of, so it does not fit
+  `NatX` at all: `Nat8 -1` is an error, even under `unsafe`.
 - signed → `WordX` zero-extends, **not** sign-extends.
 - `WordY → WordX` narrows without `unsafe`, keeping the low X bits: a
   `WordX` holds bits, not a number — it has neither arithmetic nor
