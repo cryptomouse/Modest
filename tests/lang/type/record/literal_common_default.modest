@@ -2,11 +2,14 @@
 // BACKENDS: c11, llvm, modest
 // EXPECT-EXIT: 0
 // EXPECT-OUT: passed: field default through a common literal type
-// EXPECTED-FAIL(c11, llvm): BUG#146 `{}` beside `{n = 1}` gets n = 0 instead of the field default
 //
 // A field omitted in a record item of an array literal takes the field's
 // default, whatever the other items name: `{}` is `{n = 7, m = 0}` next to
-// `{m = 1}` and next to `{n = 1}` alike.
+// `{m = 1}` and next to `{n = 1}` alike — also one level down, and in the
+// tail a short row gets.  The items first take a common generic type
+// (`[2]{n}`), where `{}` holds `n` only as the generic default, `0`: that
+// is the value while the literal stays generic.
+// Guards BUG#146 (fixed 2026-12-03).
 
 include "libc/ctypes64"
 include "libc/stdio"
@@ -18,14 +21,40 @@ type Cell = {
 	m: Int32
 }
 
+type Box = {
+	c: Cell
+	h: Int32
+}
+
 
 func main () -> Int {
 	var k: Int32 = 1
 
 	let a: [2]Cell = [{m = k}, {}]
 	let b: [2]Cell = [{n = k}, {}]
-	if a[1].n != 7 or a[1].m != 0 or b[1].n != 7 or b[1].m != 0 {
+	if a[1].n != 7 or a[1].m != 0 or b[1].n != 7 or b[1].m != 0 or b[0].n != 1 {
 		printf("a[1] = {%d, %d}, b[1] = {%d, %d}, expected {7, 0}, {7, 0}\n", a[1].n, a[1].m, b[1].n, b[1].m)
+		return exitFailure
+	}
+
+	let x: [2]Box = [{c = {n = k}, h = 1}, {c = {}, h = 2}]
+	if x[0].c.n != 1 or x[1].c.n != 7 or x[1].h != 2 {
+		printf("x = [{c.n = %d}, {c.n = %d, h = %d}], expected [{1}, {7, 2}]\n", x[0].c.n, x[1].c.n, x[1].h)
+		return exitFailure
+	}
+
+	// [[{n = k}], [{}, {}]]: the first row is short, its tail is a default
+	let r: [2][2]Cell = [[{n = k}], [{}, {}]]
+	if r[0][0].n != 1 or r[0][1].n != 7 or r[1][0].n != 7 or r[1][1].n != 7 {
+		printf("r = [[%d, %d], [%d, %d]], expected [[1, 7], [7, 7]]\n", r[0][0].n, r[0][1].n, r[1][0].n, r[1][1].n)
+		return exitFailure
+	}
+
+	// still generic: the generic default
+	let g = [{n = 1}, {}]
+	let gn: Int32 = g[1].n
+	if gn != 0 {
+		printf("g[1].n = %d, expected 0\n", gn)
 		return exitFailure
 	}
 

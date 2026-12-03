@@ -283,6 +283,9 @@ class Initializer(Entity):
 		# этот инициализатор описывает явно именованную сущность? (аргумент)
 		# нужно чтобы принтер знал когда стоит печатать аргумент как "key=value"
 		self.named = named
+		# поле generic-записи, которое литерал не назвал: значение - умолчание
+		# generic-типа, а конкретная запись даст полю свое (value_record_cons)
+		self.implicit = False
 
 
 class Stmt(Entity):

@@ -143,6 +143,15 @@ def value_record_cons(t, v, method, ti):
 			nl = 1
 			explicit_initializer = get_item_by_id(v_asset, field.id.str)
 
+			# Поле, которого литерал не назвал, остается неназванным и в
+			# промежуточной generic-записи: свое умолчание дает только
+			# конечная запись (BUG#146)
+			#	[{n = k}, {}]  ->  [2]{n} [{n = k}, {n = 0 implicit}]
+			#	[2]Cell ...    ->  [{n = k, m = 0}, {n = 7, m = 0}]
+			if explicit_initializer != None and explicit_initializer.implicit:
+				explicit_initializer = None
+
+			implicit = False
 			iv = None
 			if explicit_initializer != None:
 				iv = explicit_initializer.value
@@ -151,12 +160,15 @@ def value_record_cons(t, v, method, ti):
 				iv = field.init_value
 				if iv.is_undefined():
 					iv = create_default_value(field.type, ti)
+				implicit = t.is_generic()
 			else:
 				iv = create_default_value(field.type, ti)
+				implicit = t.is_generic()
 
 			from .cons import value_cons_implicit_check
 			iv = value_cons_implicit_check(field.type, iv)
 			ni = Initializer(field.id, iv, ti=ti)
+			ni.implicit = implicit
 			#info(field.id.c, ti)
 			ni.nl = nl
 			items.append(ni)
