@@ -2079,27 +2079,13 @@ def eval_cons_array(x):
 # `[N]T a` из более короткого `a: [M]T`: bitcast+load всего [N x T] из
 # адреса `a` прочитал бы память за его концом, а extractvalue/insertvalue
 # на каждый элемент - это 2*M инструкций.  Собираем во временном слоте
-# (он в .temps, см. print_temps): значения по умолчанию, поверх них
-# memcpy префикса из `a`.  Отдаем адрес слота, как у переменной: кто
-# копирует массив, скопирует его memcpy (llvm_store_value)
-#	memset(%.tmp1, 0, N*sizeof(T))
-#	memcpy(%.tmp1, %a, M*sizeof(T))
+# (он в .temps, см. print_temps) и отдаем его адрес, как у переменной
+#	memcpy(%.tmp1, %a, M*sizeof(T)) ; хвост - llvm_fill_default
+# Записываемое в память (`var b = [N]T a`) идет мимо слота, сразу в
+# приемник (llvm_store_widening из llvm_store_value)
 def eval_array_widening(x):
-	from_type = x.value.type
-	src = do_eval(x.value)
-	if not src['is_adr']:
-		# значение без адреса (результат вызова и т.п.)
-		src = llvm_alloca_store(from_type, init_value=src)
-
 	tmp = llvm_alloca(x.type)
-	default = create_default_value(x.type, x.ti)
-	if default.is_zero():
-		llvm_memzero(tmp, llvm_value_num(typeNat32, x.type.get_size()))
-	else:
-		llvm_store(tmp, do_reval(default))
-
-	size = llvm_value_num(typeNat32, from_type.get_size())
-	llvm_memcpy(tmp, src, size, volatile=llvm_is_volatile(src))
+	llvm_store_widening(tmp, x, x.type, may_overlap=False)
 	return tmp
 
 
@@ -2999,6 +2985,11 @@ def llvm_store_value(dst, value, t, may_overlap=False):
 		llvm_store_literal(dst, value, t, may_overlap)
 		return
 
+	# без временного слота, сразу в приемник
+	if is_array_widening(value) and not llvm_is_volatile(dst) and value.type.get_size() == t.get_size():
+		llvm_store_widening(dst, value, t, may_overlap)
+		return
+
 	vt = value.type
 	if not (is_memory_copy_type(t) and is_memory_copy_type(vt) and vt.get_size() == t.get_size()):
 		llvm_store(dst, do_reval_as(value, t))
@@ -3053,12 +3044,12 @@ def llvm_store_literal(dst, x, t, may_overlap):
 	if not complete:
 		llvm_memzero(dst, llvm_value_num(typeNat32, t.get_size()))
 	for path, item_type, v in stores:
-		p = dst
-		pt = t
-		for index, next_type in path:
-			p = llvm_gep(p, pt, [llvm_value_num_zero, llvm_value_num(typeInt32, index)], next_type, pt)
-			pt = next_type
-		if v['is_adr']:
+		p = llvm_literal_item_ptr(dst, t, path)
+		if isinstance(v, tuple):
+			# хвост значений по умолчанию (см. collect_literal_stores)
+			count, ti = v
+			llvm_fill_default(p, item_type, count, ti)
+		elif v['is_adr']:
 			size = llvm_value_num(typeNat32, item_type.get_size())
 			llvm_memcpy(p, v, size, volatile=llvm_is_volatile(v))
 		else:
@@ -3072,8 +3063,16 @@ def collect_literal_stores(x, t, path, stores, may_overlap):
 	items = []
 	if t.is_array():
 		complete = len(x.asset) == t.volume.asset
+		# хвост ненулевых значений по умолчанию - одним заполнением
+		# (llvm_fill_default); нулевые и так накроет memset
+		tail = default_tail_start(x.asset, t.of)
+		count = len(x.asset) - tail
+		if count < 2 or x.asset[tail].is_zero():
+			tail = len(x.asset)
+		else:
+			stores.append((path + [(tail, t.of)], t.of, (count, x.asset[tail].ti)))
 		i = 0
-		for item in x.asset:
+		for item in x.asset[:tail]:
 			items.append((i, t.of, item))
 			i = i + 1
 	else:
@@ -3098,6 +3097,115 @@ def collect_literal_stores(x, t, path, stores, may_overlap):
 		stores.append((item_path, item_type, eval_literal_item(item, item_type, may_overlap)))
 
 	return complete
+
+
+# Адрес элемента литерала по его path (см. collect_literal_stores)
+def llvm_literal_item_ptr(dst, t, path):
+	p = dst
+	pt = t
+	for index, next_type in path:
+		p = llvm_gep(p, pt, [llvm_value_num_zero, llvm_value_num(typeInt32, index)], next_type, pt)
+		pt = next_type
+	return p
+
+
+# Значение элемента по умолчанию - тот же литерал, что фронтенд строит для
+# `T {}` / `T []` (create_default_value): cons от пустого литерала.  Так же
+# выглядит и написанный руками `{}`, и значит он то же самое
+def is_default_literal(x, t):
+	if not (x.is_cons() and Type.eq(x.type, t)):
+		return False
+	v = x.value
+	return (v.is_record() or v.is_array()) and v.asset == []
+
+
+# Хвост массива из значений по умолчанию: фронтенд дописывает их к
+# литералу до полной длины (value_array_cons), по одному на элемент
+#	[4096]Cell [{m = k}]  ->  [{n = 7, m = k}, Cell {}, Cell {}, ...]
+# Возвращает, с какого элемента он начинается
+def default_tail_start(items, et):
+	i = len(items)
+	while i > 0 and is_default_literal(items[i - 1], et):
+		i = i - 1
+	return i
+
+
+# count элементов типа et с адреса p - значением et по умолчанию.  Ненулевое
+# собираем один раз в p[0] и размножаем его (llvm_memfill)
+def llvm_fill_default(p, et, count, ti):
+	es = et.get_size()
+	default = create_default_value(et, ti)
+	if default.is_zero():
+		llvm_memzero(p, llvm_value_num(typeNat32, count * es))
+		return
+	llvm_store_value(p, default, et)
+	if count > 1:
+		llvm_memfill(p, es, count)
+
+
+# Элемент в p[0] размножается на count элементов по size байт: удвоением,
+# за log2(count) memcpy - каждый копирует уже заполненную голову за нее
+#	[a] -> [a a] -> [a a a a] -> [a a a a a a a a] ...
+# Хелпер один на модуль, печатается после него (print_memfill_helper)
+memfill_used = False
+
+def llvm_memfill(p, size, count):
+	global memfill_used
+	memfill_used = True
+	p2 = llvm_cast('bitcast', p, typeFreePointer)
+	lo("call void @__memfill(")
+	llvm_print_type_value(p2)
+	out(", i32 %d, i32 %d)" % (size, count))
+
+
+memfill_impl = """
+define internal void @__memfill(i8* %dst, i32 %size, i32 %count) {
+entry:
+	%total = mul i32 %size, %count
+	%start = icmp ult i32 %size, %total
+	br i1 %start, label %loop, label %done
+loop:
+	%filled = phi i32 [%size, %entry], [%next, %loop]
+	%rest = sub i32 %total, %filled
+	%less = icmp ult i32 %filled, %rest
+	%n = select i1 %less, i32 %filled, i32 %rest
+	%to = getelementptr i8, i8* %dst, i32 %filled
+	call void @llvm.memcpy.p0.p0.i32(i8* %to, i8* %dst, i32 %n, i1 0)
+	%next = add i32 %filled, %n
+	%more = icmp ult i32 %next, %total
+	br i1 %more, label %loop, label %done
+done:
+	ret void
+}
+"""
+
+def print_memfill_helper():
+	if memfill_used:
+		out(memfill_impl)
+
+
+# `[N]T a` прямо в приемник: голова - копия `a`, хвост - значения по
+# умолчанию.  Голову копируем первой: `a` может лежать в самом приемнике
+# (`a = [8]Int32 a[2:6]`), и хвост ее тогда уже не испортит
+def llvm_store_widening(dst, x, t, may_overlap):
+	from_type = x.value.type
+	src = do_eval(x.value)
+	if not src['is_adr']:
+		# значение без адреса (результат вызова и т.п.)
+		src = llvm_alloca_store(from_type, init_value=src)
+
+	size = llvm_value_num(typeNat32, from_type.get_size())
+	volatile = llvm_is_volatile(src)
+	if may_overlap:
+		llvm_memmove(dst, src, size, volatile=volatile)
+	else:
+		llvm_memcpy(dst, src, size, volatile=volatile)
+
+	m = from_type.volume.asset
+	n = t.volume.asset
+	if n > m:
+		p = llvm_gep(dst, t, [llvm_value_num_zero, llvm_value_num(typeInt32, m)], t.of, t)
+		llvm_fill_default(p, t.of, n - m, x.ti)
 
 
 # Агрегат с адресом копируем memcpy уже после memset, но только если он
@@ -4377,6 +4485,7 @@ def run(module, outname):
 
 	print_module(module)
 	print_eq_helpers()
+	print_memfill_helper()
 	print_llvm_used()
 	output_close()
 

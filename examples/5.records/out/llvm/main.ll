@@ -317,17 +317,19 @@ define internal %Double @distance(%main_Point %__a, %main_Point %__b) {
 	br label %.start
 }
 
-define internal %Double @lineLength(%main_Line %__line) {
+define internal %Double @lineLength(%main_Line* %__line) {
 	%line = alloca %main_Line
-	store %main_Line %__line, %main_Line* %line
+	%1 = bitcast %main_Line* %line to i8*
+	%2 = bitcast %main_Line* %__line to i8*
+	call void (i8*, i8*, i32, i1) @llvm.memcpy.p0.p0.i32(i8* %1, i8* %2, %Nat32 32, i1 0)
 	br label %.temps
 .start:
-	%1 = getelementptr %main_Line, %main_Line* %line, %Int32 0, %Int32 0
-	%2 = load %main_Point, %main_Point* %1
-	%3 = getelementptr %main_Line, %main_Line* %line, %Int32 0, %Int32 1
+	%3 = getelementptr %main_Line, %main_Line* %line, %Int32 0, %Int32 0
 	%4 = load %main_Point, %main_Point* %3
-	%5 = call %Double @distance(%main_Point %2, %main_Point %4)
-	ret %Double %5
+	%5 = getelementptr %main_Line, %main_Line* %line, %Int32 0, %Int32 1
+	%6 = load %main_Point, %main_Point* %5
+	%7 = call %Double @distance(%main_Point %4, %main_Point %6)
+	ret %Double %7
 .temps:
 	br label %.start
 }
@@ -354,8 +356,8 @@ define internal void @ptr_example() {
 define %Int @main() {
 	br label %.temps
 .start:
-	%1 = load %main_Line, %main_Line* @line
-	%2 = call %Double @lineLength(%main_Line %1)
+	%1 = bitcast %main_Line* @line to %main_Line*
+	%2 = call %Double @lineLength(%main_Line* %1)
 	%3 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([18 x i8]* @.str2 to [0 x i8]*), %Double %2)
 	call void @ptr_example()
 	ret %Int 0

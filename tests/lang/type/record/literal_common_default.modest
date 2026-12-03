@@ -1,0 +1,34 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: field default through a common literal type
+// EXPECTED-FAIL(c11, llvm): BUG#146 `{}` beside `{n = 1}` gets n = 0 instead of the field default
+//
+// A field omitted in a record item of an array literal takes the field's
+// default, whatever the other items name: `{}` is `{n = 7, m = 0}` next to
+// `{m = 1}` and next to `{n = 1}` alike.
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type Cell = {
+	n: Int32 = 7
+	m: Int32
+}
+
+
+func main () -> Int {
+	var k: Int32 = 1
+
+	let a: [2]Cell = [{m = k}, {}]
+	let b: [2]Cell = [{n = k}, {}]
+	if a[1].n != 7 or a[1].m != 0 or b[1].n != 7 or b[1].m != 0 {
+		printf("a[1] = {%d, %d}, b[1] = {%d, %d}, expected {7, 0}, {7, 0}\n", a[1].n, a[1].m, b[1].n, b[1].m)
+		return exitFailure
+	}
+
+	printf("passed: field default through a common literal type\n")
+	return exitSuccess
+}

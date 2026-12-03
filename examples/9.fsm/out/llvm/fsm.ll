@@ -450,38 +450,44 @@ define %fsm_ComplexState @fsm_cmdNextStageLimited(%fsm_FSM* %self, %Nat32 %t) {
 	br label %.start
 }
 
-define %fsm_ComplexState @fsm_getComplexState(%fsm_FSM %__fsm) {
+define %fsm_ComplexState @fsm_getComplexState(%fsm_FSM* %__fsm) {
 	%fsm = alloca %fsm_FSM
-	store %fsm_FSM %__fsm, %fsm_FSM* %fsm
+	%1 = bitcast %fsm_FSM* %fsm to i8*
+	%2 = bitcast %fsm_FSM* %__fsm to i8*
+	call void (i8*, i8*, i32, i1) @llvm.memcpy.p0.p0.i32(i8* %1, i8* %2, %Nat32 56, i1 0)
 	br label %.temps
 .start:
-	%1 = getelementptr %fsm_FSM, %fsm_FSM* %fsm, %Int32 0, %Int32 1
-	%2 = load %fsm_ComplexState, %fsm_ComplexState* %1
-	ret %fsm_ComplexState %2
+	%3 = getelementptr %fsm_FSM, %fsm_FSM* %fsm, %Int32 0, %Int32 1
+	%4 = load %fsm_ComplexState, %fsm_ComplexState* %3
+	ret %fsm_ComplexState %4
 .temps:
 	br label %.start
 }
 
-define %fsm_StateDesc* @fsm_getState(%fsm_FSM %__fsm) {
+define %fsm_StateDesc* @fsm_getState(%fsm_FSM* %__fsm) {
 	%fsm = alloca %fsm_FSM
-	store %fsm_FSM %__fsm, %fsm_FSM* %fsm
+	%1 = bitcast %fsm_FSM* %fsm to i8*
+	%2 = bitcast %fsm_FSM* %__fsm to i8*
+	call void (i8*, i8*, i32, i1) @llvm.memcpy.p0.p0.i32(i8* %1, i8* %2, %Nat32 56, i1 0)
 	br label %.temps
 .start:
-	%1 = getelementptr %fsm_FSM, %fsm_FSM* %fsm, %Int32 0, %Int32 1, %Int32 0
-	%2 = load %fsm_StateDesc*, %fsm_StateDesc** %1
-	ret %fsm_StateDesc* %2
+	%3 = getelementptr %fsm_FSM, %fsm_FSM* %fsm, %Int32 0, %Int32 1, %Int32 0
+	%4 = load %fsm_StateDesc*, %fsm_StateDesc** %3
+	ret %fsm_StateDesc* %4
 .temps:
 	br label %.start
 }
 
-define %fsm_StageId @fsm_getStage(%fsm_FSM %__fsm) {
+define %fsm_StageId @fsm_getStage(%fsm_FSM* %__fsm) {
 	%fsm = alloca %fsm_FSM
-	store %fsm_FSM %__fsm, %fsm_FSM* %fsm
+	%1 = bitcast %fsm_FSM* %fsm to i8*
+	%2 = bitcast %fsm_FSM* %__fsm to i8*
+	call void (i8*, i8*, i32, i1) @llvm.memcpy.p0.p0.i32(i8* %1, i8* %2, %Nat32 56, i1 0)
 	br label %.temps
 .start:
-	%1 = getelementptr %fsm_FSM, %fsm_FSM* %fsm, %Int32 0, %Int32 1, %Int32 1
-	%2 = load %fsm_StageId, %fsm_StageId* %1
-	ret %fsm_StageId %2
+	%3 = getelementptr %fsm_FSM, %fsm_FSM* %fsm, %Int32 0, %Int32 1, %Int32 1
+	%4 = load %fsm_StageId, %fsm_StageId* %3
+	ret %fsm_StageId %4
 .temps:
 	br label %.start
 }

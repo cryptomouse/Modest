@@ -91,9 +91,9 @@ static void tourBits(void) {
 	uint32_t v = 0x33;
 	printf("u | v = %x\n", u | v);
 	uint32_t narrow = 0xF0;
-	uint32_t full = 0xFFFFFFF0UL;
+	uint32_t full = 0xFFFFFFF0U;
 	printf("~0x0F = %x, ~0x0000000F = %x\n", narrow, full);
-	uint64_t w = (uint64_t)1 << 63;
+	uint64_t w = (uint64_t)0x1 << 63;
 	int64_t asInt = (int64_t)w;
 	printf("w = %llx -> asInt = %lld\n", w, asInt);
 }

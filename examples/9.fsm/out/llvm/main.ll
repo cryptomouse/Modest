@@ -162,9 +162,9 @@ declare %fsm_ComplexState @fsm_cmdSwitchState(%fsm_FSM* %self, %fsm_StateDesc* %
 declare %fsm_ComplexState @fsm_cmdSwitchStage(%fsm_FSM* %self, %Word16 %stage)
 declare %fsm_ComplexState @fsm_cmdNextStage(%fsm_FSM* %self)
 declare %fsm_ComplexState @fsm_cmdNextStageLimited(%fsm_FSM* %self, %Nat32 %t)
-declare %fsm_ComplexState @fsm_getComplexState(%fsm_FSM %__fsm)
-declare %fsm_StateDesc* @fsm_getState(%fsm_FSM %__fsm)
-declare %fsm_StageId @fsm_getStage(%fsm_FSM %__fsm)
+declare %fsm_ComplexState @fsm_getComplexState(%fsm_FSM* %__fsm)
+declare %fsm_StateDesc* @fsm_getState(%fsm_FSM* %__fsm)
+declare %fsm_StageId @fsm_getStage(%fsm_FSM* %__fsm)
 declare %Str8* @fsm_getStateName(%fsm_FSM* %fsm)
 
 ; end from import "fsm"

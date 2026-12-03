@@ -1,0 +1,145 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: array widening fill
+//
+// The default tail of a widened array or of a short array literal, at
+// every length: one element, two, an odd count, hundreds.  The element
+// default is nonzero (a record field `= 7`), nested (a row of such
+// records), or zero over a dirty stack.  The source of a widening may lie
+// in the destination itself (`a = [8]Int32 a[2:6]`).
+//
+// LLVM builds the default element once and stamps it over the tail:
+//   store 7, b[4].n ; __memfill(&b[4], 8, 4092)
+// __memfill copies the filled head over the rest, doubling it each time.
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type Cell = {
+	n: Int32 = 7
+	m: Int32
+}
+
+
+// Elements from `from` on are all Cell {}; a mismatch returns its index + 1
+func checkTail (p: *[300]Cell, from: Nat32, to: Nat32) -> Nat32 {
+	var i = from
+	while i < to {
+		if p[i].n != 7 or p[i].m != 0 {
+			return i + 1
+		}
+		i = i + 1
+	}
+	return 0
+}
+
+
+func sumN (x: [300]Cell) -> Int32 {
+	var s: Int32 = 0
+	var i: Nat32 = 0
+	while i < 300 {
+		s = s + x[i].n
+		i = i + 1
+	}
+	return s
+}
+
+
+func main () -> Int {
+	var k: Int32 = 3
+
+	// stack below is dirty, so a forgotten zero shows up
+	var junk: [300]Cell = []
+	var j: Nat32 = 0
+	while j < 300 {
+		junk[j] = {n = 5, m = 5}
+		j = j + 1
+	}
+
+	let a: [3]Cell = [Cell {n = k, m = k}, Cell {m = 1}, Cell {n = 0}]
+
+	var w = [300]Cell a
+	if w[0].n != 3 or w[1].n != 7 or w[1].m != 1 or w[2].n != 0 or checkTail(&w, 3, 300) != 0 {
+		printf("[300]Cell a: head {%d, %d, %d}, tail mismatch at %u\n", w[0].n, w[1].n, w[2].n, checkTail(&w, 3, 300))
+		return exitFailure
+	}
+
+	// tails of one, two and an odd number of elements
+	var w4 = [4]Cell a
+	var w5 = [5]Cell a
+	var w40 = [40]Cell a
+	if w4[3].n != 7 or w5[3].n != 7 or w5[4].n != 7 or w5[4].m != 0 or w40[39].n != 7 or w40[3].n != 7 {
+		printf("short tails: w4[3].n = %d, w5[4].n = %d, w40[39].n = %d, expected 7\n", w4[3].n, w5[4].n, w40[39].n)
+		return exitFailure
+	}
+
+	// into a variable that already holds something
+	w = junk
+	w = [300]Cell a
+	if w[0].n != 3 or checkTail(&w, 3, 300) != 0 {
+		printf("w = [300]Cell a: tail mismatch at %u\n", checkTail(&w, 3, 300))
+		return exitFailure
+	}
+
+	// as a value: an argument
+	if sumN([300]Cell a) != 3 + 7 + 0 + 297 * 7 {
+		printf("sumN([300]Cell a) = %d, expected %d\n", sumN([300]Cell a), 3 + 7 + 0 + 297 * 7)
+		return exitFailure
+	}
+
+	// a short literal: the frontend fills its tail with Cell {}
+	var l: [300]Cell = [Cell {n = k}]
+	if l[0].n != 3 or l[0].m != 0 or checkTail(&l, 1, 300) != 0 {
+		printf("[Cell {n = k}]: l[0].n = %d, tail mismatch at %u\n", l[0].n, checkTail(&l, 1, 300))
+		return exitFailure
+	}
+
+	l = [Cell {m = k}, Cell {}, Cell {n = 1}]
+	if l[0].n != 7 or l[0].m != 3 or l[1].n != 7 or l[2].n != 1 or checkTail(&l, 3, 300) != 0 {
+		printf("[{m = k}, {}, {n = 1}]: {%d, %d}, %d, %d, tail mismatch at %u\n", l[0].n, l[0].m, l[1].n, l[2].n, checkTail(&l, 3, 300))
+		return exitFailure
+	}
+
+	// nested: the tail element is a row of records
+	let r: [2][3]Cell = [[Cell {n = k}], [Cell {m = k}]]
+	var g = [50][3]Cell r
+	if g[0][0].n != 3 or g[0][1].n != 7 or g[1][0].m != 3 or g[1][0].n != 7 or g[2][0].n != 7 or g[49][2].n != 7 or g[49][2].m != 0 {
+		printf("[50][3]Cell r: g[0][0].n = %d, g[2][0].n = %d, g[49][2] = {%d, %d}\n", g[0][0].n, g[2][0].n, g[49][2].n, g[49][2].m)
+		return exitFailure
+	}
+
+	var lg: [50][3]Cell = [[Cell {n = k}]]
+	if lg[0][0].n != 3 or lg[0][1].n != 7 or lg[1][0].n != 7 or lg[49][2].n != 7 {
+		printf("[[Cell {n = k}]]: lg[0][1].n = %d, lg[49][2].n = %d, expected 7\n", lg[0][1].n, lg[49][2].n)
+		return exitFailure
+	}
+
+	// zero default over a dirty stack
+	var junkInt: [300]Int32 = []
+	j = 0
+	while j < 300 {
+		junkInt[j] = 9
+		j = j + 1
+	}
+	let small: [2]Int32 = [k, k]
+	var z = [300]Int32 small
+	if z[0] != 3 or z[1] != 3 or z[2] != 0 or z[299] != 0 {
+		printf("[300]Int32 small: [%d, %d, %d, ... %d], expected [3, 3, 0, ... 0]\n", z[0], z[1], z[2], z[299])
+		return exitFailure
+	}
+
+	// the source lies in the destination
+	var o: [8]Int32 = [1, 2, 3, 4, 5, 6, 7, 8]
+	o = [8]Int32 o[2:6]
+	if o[0] != 3 or o[3] != 6 or o[4] != 0 or o[7] != 0 {
+		printf("o = [8]Int32 o[2:6]: [%d, ... %d, %d, ... %d], expected [3, ... 6, 0, ... 0]\n", o[0], o[3], o[4], o[7])
+		return exitFailure
+	}
+
+	printf("passed: array widening fill\n")
+	return exitSuccess
+}
+

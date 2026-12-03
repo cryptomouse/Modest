@@ -14,12 +14,12 @@ static struct fsm_state_desc state2 = (struct fsm_state_desc){.id = "state2", .n
 
 static fsm_ComplexState routine0(fsm_ComplexState state, void *payload) {
 	(void)payload;
-	if (state.stage == (fsm_StageId)0) {
+	if (state.stage == (fsm_StageId)0x0) {
 		return fsm_cmdNextStage(&fsm0);
-	} else if (state.stage == (fsm_StageId)1) {
+	} else if (state.stage == (fsm_StageId)0x1) {
 		return fsm_cmdNextStageLimited(&fsm0, 2000);
-	} else if (state.stage == (fsm_StageId)2) {
-	} else if (state.stage == (fsm_StageId)3) {
+	} else if (state.stage == (fsm_StageId)0x2) {
+	} else if (state.stage == (fsm_StageId)0x3) {
 		return fsm_cmdSwitchState(&fsm0, &state1);
 	}
 	return state;
@@ -27,12 +27,12 @@ static fsm_ComplexState routine0(fsm_ComplexState state, void *payload) {
 
 static fsm_ComplexState routine1(fsm_ComplexState state, void *payload) {
 	(void)payload;
-	if (state.stage == (fsm_StageId)0) {
+	if (state.stage == (fsm_StageId)0x0) {
 		return fsm_cmdNextStage(&fsm0);
-	} else if (state.stage == (fsm_StageId)1) {
+	} else if (state.stage == (fsm_StageId)0x1) {
 		return fsm_cmdNextStageLimited(&fsm0, 2000);
-	} else if (state.stage == (fsm_StageId)2) {
-	} else if (state.stage == (fsm_StageId)3) {
+	} else if (state.stage == (fsm_StageId)0x2) {
+	} else if (state.stage == (fsm_StageId)0x3) {
 		return fsm_cmdSwitchState(&fsm0, &state2);
 	}
 	return state;
@@ -40,12 +40,12 @@ static fsm_ComplexState routine1(fsm_ComplexState state, void *payload) {
 
 static fsm_ComplexState routine2(fsm_ComplexState state, void *payload) {
 	(void)payload;
-	if (state.stage == (fsm_StageId)0) {
+	if (state.stage == (fsm_StageId)0x0) {
 		return fsm_cmdNextStage(&fsm0);
-	} else if (state.stage == (fsm_StageId)1) {
+	} else if (state.stage == (fsm_StageId)0x1) {
 		return fsm_cmdNextStageLimited(&fsm0, 2000);
-	} else if (state.stage == (fsm_StageId)2) {
-	} else if (state.stage == (fsm_StageId)3) {
+	} else if (state.stage == (fsm_StageId)0x2) {
+	} else if (state.stage == (fsm_StageId)0x3) {
 		return fsm_cmdSwitchState(&fsm0, &state0);
 	}
 	return state;

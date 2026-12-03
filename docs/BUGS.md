@@ -667,3 +667,34 @@ __builtin_memcpy(&row, &((int16_t [2][2])m)[1], sizeof(int64_t [2]));
 - `let z = [1, 2, 3]` used whole is fine, and so is LLVM.
 - Reproducer: `tests/lang/stmt/let/generic_array_row.modest`, marked
   `EXPECTED-FAIL(c11)`.
+
+## BUG#146: `{}` beside `{n = ...}` in an array literal loses the field default of `n`
+
+```modest
+type Cell = {
+	n: Int32 = 7
+	m: Int32
+}
+let a: [2]Cell = [{m = k}, {}]      // a[1] = {7, 0} - right
+let b: [2]Cell = [{n = k}, {}]      // b[1] = {0, 0}, must be {7, 0}
+```
+
+- The items get a common generic type first.  Since BUG#140
+  (`select_common_type_record`, `src/hlir/types.py`), `{}` gives way to
+  the other item, so the common type of `[{n = k}, {}]` is `[2]{n}`, and
+  `{}` is constructed as `{n}` before the array becomes `[2]Cell`.  That
+  construction (`src/value/record.py`, the loop over `t.fields`) gives the
+  missing `n` the default of its generic type — an explicit `0` — and the
+  explicit `0` then wins over `n`'s own default `7` in `Cell`.
+- Only a field that another item names is hit: in `[{m = k}, {}]` the
+  common type is `{m}`, `n` stays unnamed, and `Cell` fills it with `7`.
+  `[Cell {n = k}, {}]` is right too: there the common type is `Cell`.
+- Both C and LLVM give `0`: the value is wrong in the frontend.  Found
+  bisecting `f6c7dd49`, the BUG#140 fix; before it the same literal gave
+  `7`.
+- Fix, probably: a field missing from an item converted to a generic
+  record stays unset (undefined), not zero, so that the final record type
+  fills it with its own default.
+- Reproducer: `tests/lang/type/record/literal_common_default.modest`,
+  marked `EXPECTED-FAIL(c11, llvm)`; the modest backend only prints the
+  literal back, as written.
