@@ -85,3 +85,35 @@ struct point p = (struct point){.x = 10, .y = 20};
 - Where it stands: the postfix stays for now (2026-12-05). What would
   reopen it: a real clash with a `name__` identifier, or the next change
   in this part of the backend.
+
+## DOUBT#4: A run-time generic `let` loses the field defaults its literal would give
+
+A field an item of an array literal leaves out takes the default of the
+record the literal finally becomes (BUG#146). On the way there the items
+take a common generic type, and the omitted field holds the generic
+default `0` marked as implicit (`Initializer.implicit`); converting to the
+concrete record drops the mark and takes the field's own default
+(`value_record_cons`, `src/value/record.py`). A run-time `let` stores the
+generic value as it is, and the mark does not survive memory:
+
+```modest
+type Cell = {n: Int32 = 7, m: Int32}
+let z = [{n = k}, {}]  // [2]{n} in memory: z[1].n == 0
+var b: [2]Cell = z     // b[1].n == 0; [2]Cell [{n = k}, {}] gives 7
+```
+
+- The conversion of a run-time generic record reads its fields from
+  memory one by one (`generic_record_fields_as_asset`, BUG#142): all it
+  knows is a value of type `{n}`, not which of its fields the literal
+  named.
+- Two readings: `z` is a finished value, so `0` is right; or a generic
+  `let` stands for its literal, as a compile-time one does
+  (`let c = [{n = 1}, {}]` gives `7`), so `7` is right.
+- The second needs the "not named" marks kept beside the value: in the
+  `let` definition (its asset holds the run-time initializers) or in the
+  generic type itself, per item.
+- Where it stands: `0` stays and is documented (2026-12-05,
+  [generic](lang/type/generic.md)); the test
+  `tests/lang/type/record/literal_common_default.modest` pins it. What
+  would reopen it: a real program tripping over it, or a redesign of how
+  a run-time generic `let` is kept.

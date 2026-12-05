@@ -67,6 +67,19 @@ implicitly construct a value of the required concrete type.
 - A generic record converts implicitly to a record with exactly the same
   field names; construction to a record with extra fields zero-fills
   them.
+- ⚠️ A field an item of a literal leaves out takes the default of the
+  record the literal finally becomes — unless the literal was first
+  stored in a run-time `let`. Such a `let` keeps the common generic type
+  of the items, where the omitted field holds the generic default `0`,
+  and a later conversion copies that `0` (DOUBT#4):
+  ```modest
+  type Cell = {n: Int32 = 7, m: Int32}
+  var a: [2]Cell = [{n = k}, {}]  // a[1].n == 7
+  let z = [{n = k}, {}]           // [2]{n}: z[1].n == 0
+  var b: [2]Cell = z              // b[1].n == 0, not 7
+  ```
+  A `let` of compile-time values (`let c = [{n = 1}, {}]`) is a literal
+  at every use and gives `7`.
 - Branded types are never an implicit target — see
   [branded](./branded.md).
 

@@ -8,7 +8,8 @@
 // `{m = 1}` and next to `{n = 1}` alike — also one level down, and in the
 // tail a short row gets.  The items first take a common generic type
 // (`[2]{n}`), where `{}` holds `n` only as the generic default, `0`: that
-// is the value while the literal stays generic.
+// is the value while the literal stays generic — and what a run-time
+// generic `let` keeps and passes on (DOUBT#4).
 // Guards BUG#146 (fixed 2026-12-03).
 
 include "libc/ctypes64"
@@ -55,6 +56,17 @@ func main () -> Int {
 	let gn: Int32 = g[1].n
 	if gn != 0 {
 		printf("g[1].n = %d, expected 0\n", gn)
+		return exitFailure
+	}
+
+	// a compile-time `let` is the literal at every use; a run-time one
+	// holds `[2]{n}` with z[1].n == 0, and the conversion copies it
+	let c = [{n = 1}, {}]
+	let z = [{n = k}, {}]
+	let cc: [2]Cell = c
+	let zc: [2]Cell = z
+	if cc[1].n != 7 or zc[0].n != 1 or zc[1].n != 0 or zc[1].m != 0 {
+		printf("cc[1].n = %d, zc = [%d, {%d, %d}], expected 7, [1, {0, 0}]\n", cc[1].n, zc[0].n, zc[1].n, zc[1].m)
 		return exitFailure
 	}
 
