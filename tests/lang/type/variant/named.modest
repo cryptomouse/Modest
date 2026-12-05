@@ -1,0 +1,47 @@
+// TEST: build
+// BACKENDS: c11
+//
+// A variant bound to a name.  The definition alone used to crash the C
+// backend: the name takes away the variant's anonymous tag, and nothing
+// gave it another one.  Now the struct is tagged after the type:
+//   type Res = Int32 or Err  ->  typedef struct named_res named_Res;
+//
+// The value goes through everything a spelled-out variant cannot do
+// (BUG#57): a declared variable, a parameter, a result, an assignment.
+// `type Unused` checks that a definition nobody refers to builds too.
+//
+// c11 only, and nothing to read back at run time: see `basic.modest`.
+// Guards BUG#56 (fixed 2026-12-05).
+
+include "libc/ctypes64"
+include "libc/stdlib"
+
+
+type Err = @branded Nat32
+
+type Res = Int32 or Err
+
+type Unused = Int32 or Err
+
+
+func divide (a: Int32, b: Int32) -> Res {
+	if b == 0 {
+		return Err 1
+	}
+	return a / b
+}
+
+
+func pass (r: Res) -> Res {
+	return r
+}
+
+
+func main () -> Int {
+	var r: Res = divide(10, 2)
+	var q: Res = pass(r)
+	q = pass(divide(1, 0))
+	r = q
+	return exitSuccess
+}
+

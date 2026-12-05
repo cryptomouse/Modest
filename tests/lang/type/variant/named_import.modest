@@ -1,0 +1,26 @@
+// TEST: build
+// BACKENDS: c11
+// LINK: ./_fixture/result.modest
+//
+// A public named variant, used from another module: its struct goes out
+// in the header with the typedef, so the importer can hold and pass it.
+//
+// c11 only, and nothing to read back at run time: see `basic.modest`.
+// Guards BUG#56 (fixed 2026-12-05).
+
+include "libc/ctypes64"
+include "libc/stdlib"
+import "./_fixture/result"
+
+
+func pass (r: result.Res) -> result.Res {
+	return r
+}
+
+
+func main () -> Int {
+	var r: result.Res = result.divide(10, 2)
+	r = pass(result.divide(1, 0))
+	return exitSuccess
+}
+

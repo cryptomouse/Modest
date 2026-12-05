@@ -140,27 +140,6 @@ static struct empty e = (void){0};   // error: variable has incomplete type 'voi
 - No reproducer in the suite: `tests/lang/type/record/` has no empty-record
   case.
 
-## BUG#56: A named variant type crashes the C backend
-
-```modest
-type Err = @branded Nat32
-type Res = Int32 or Err     // never used
-```
-
-```
-TypeError: can only concatenate str (not "NoneType") to str
-```
-
-- `do_ctype_variant` (`src/backend/c11.py:240`) builds the C name from
-  `t.c_anon_id`, which is `None` until something assigns it — nothing
-  does for a variant reached through a `type` definition, and the
-  definition alone is enough to crash: the type need not be used.
-- The LLVM backend accepts the same file — but it does not lower a
-  variant at all (`eval_cons_or`, `src/backend/llvm.py:1612`, is a bare
-  `1/0`), so nothing that uses one gets past it either.
-- Experimental type. `tests/lang/type/variant/basic.modest` covers what does
-  work and spells the type out inline to stay clear of this.
-
 ## BUG#57: Each written-out variant type becomes its own C struct
 
 ```modest
@@ -192,10 +171,8 @@ struct main__anonymous_variant_1 r = divide(10, 2);
   give them one, or emit one struct per distinct variant (a name derived
   from the members, defined under an `#ifndef` so that two headers can
   both carry it).
-- The natural way to write this — name the type once and use the name —
-  is BUG#56, so both spellings of a shared variant type are currently
-  unusable and only a value inferred from the call (`let r = divide(...)`)
-  gets through.
+- Naming the type once and using the name avoids it: `type Res = Int32
+  or Err` is one C struct (`tests/lang/type/variant/named.modest`).
 - Coverage: `tests/lang/type/variant/basic.modest` holds the working shape and
   points here.
 
@@ -641,3 +618,30 @@ var m: [2][3]Int32 = [x, a[3:6]]        // x: [3]Int32, a: [6]Int32
   array items into it, the way an array *assignment* already goes.
 - Reproducer: `tests/lang/value/slice/in_literal.modest`, marked
   `EXPECTED-FAIL(c11)`.
+
+
+## BUG#148: A local variant variable without an initializer crashes the C backend
+
+```modest
+var q: Int32 or Err        // or `var q: Res`, Res = Int32 or Err
+```
+
+```
+ZeroDivisionError: division by zero
+```
+
+- A local variable without an initializer gets a default value, and
+  `do_cstmt_var` (`src/backend/c11.py`) prints it as a literal.
+  `do_cvalue_literal_with_type` has no case for a variant and falls
+  through to a bare `1/0`.
+- A global works: `do_def_var` skips a default value and C zeroes the
+  variable itself.  The local path has no such skip.
+- What the default *is* has to be decided first.  A zeroed struct is
+  `tag = 0` with a zero first alternative, which is a valid value of the
+  first member type; that matches the global, and C can print it as
+  `(struct ...){0}`.
+- The LLVM backend crashes on the same line too, but for its own reason:
+  it does not lower variants at all (`eval_cons_or`,
+  `src/backend/llvm.py`, is a bare `1/0`).
+- Coverage: none yet; `tests/lang/type/variant/named.modest` initializes
+  every variable to stay clear of it.

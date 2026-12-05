@@ -1,0 +1,18 @@
+// A public named variant, for `named_import.modest`: its struct has to
+// reach the header, or the importer cannot hold the value.
+
+include "libc/ctypes64"
+
+
+public type Err = @branded Nat32
+
+public type Res = Int32 or Err
+
+
+public func divide (a: Int32, b: Int32) -> Res {
+	if b == 0 {
+		return Err 1
+	}
+	return a / b
+}
+

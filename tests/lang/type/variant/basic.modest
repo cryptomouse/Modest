@@ -8,9 +8,8 @@
 // the language level, and there is nothing to assert at run time yet.
 //
 // c11 only: the variant is a proof-of-concept in that backend, and the
-// LLVM backend does not lower `or` at all (`eval_cons_or`).  A *named*
-// variant (`type Res = Int32 or Err`) crashes the C backend as well —
-// BUG#56 — so the type is spelled out inline here.
+// LLVM backend does not lower `or` at all (`eval_cons_or`).  The type is
+// spelled out inline here; a named one is in `named.modest`.
 //
 // This is the example from `docs/lang/type/variant.md`, which used to
 // crash the compiler outright.
@@ -42,5 +41,4 @@ func main () -> Int {
 	let bad = divide(1, 0)
 	return exitSuccess
 }
-
 

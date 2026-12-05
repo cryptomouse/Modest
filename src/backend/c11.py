@@ -341,7 +341,7 @@ def do_ctype_variant(t, specs):
 	return CTypeIdentifier('struct ' + t.c_anon_id, specifiers=specs)
 
 
-def do_def_type_variant(t):
+def do_def_type_variant(t, tag=None):
 	# Подтипы union'а должны быть полными - но порядок обеспечивает
 	# flush_anons: вариант не выйдет раньше того, что он держит по значению
 	result = []
@@ -355,7 +355,7 @@ def do_def_type_variant(t):
 		CField(id='tag', type=CTypeIdentifier('uint8_t'), specifiers=[], nl=1),
 		CField(id='value', type=union_type, specifiers=[], nl=1),
 	]
-	struct_type = CTypeStruct(outer_fields, specifiers=[], tag='struct ' + t.c_anon_id)
+	struct_type = CTypeStruct(outer_fields, specifiers=[], tag='struct ' + (tag or t.c_anon_id))
 	result.append(CStmtDefVar('', struct_type, storage_class='', attributes={}))
 	return result
 
@@ -2762,6 +2762,14 @@ def do_def_type(x):
 	if print_right:
 		result = do_def_type_record(x.type)
 		return result
+
+	# Именованный вариант анонимного тега не имеет (semantic его снял) -
+	# структура получает тег от имени типа, а имя - typedef на нее (BUG#56):
+	#   type Res = Int32 or Err  ->  typedef struct res Res; struct res {...};
+	if orig_type.is_variant() and not is_named(orig_type):
+		tag = get_record_tag(x.type)
+		dt = CStmtDefType(id_str, CTypeIdentifier('struct ' + tag))
+		return (dt,) + tuple(do_def_type_variant(orig_type, tag=tag))
 
 	volumes = freeze_vla_volumes(orig_type, id_str)
 	# x.type - копия orig_type, сделанная до freeze (Type.update), и
