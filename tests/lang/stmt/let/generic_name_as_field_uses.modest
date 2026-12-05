@@ -47,3 +47,4 @@ func main () -> Int {
 	printf("passed: generic let used by name next to a same-named field\n")
 	return exitSuccess
 }
+

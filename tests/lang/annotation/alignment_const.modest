@@ -41,3 +41,4 @@ func main () -> Int {
 	printf("passed: alignment_const\n")
 	return exitSuccess
 }
+

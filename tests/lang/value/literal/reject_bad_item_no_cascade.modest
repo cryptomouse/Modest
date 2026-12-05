@@ -29,4 +29,3 @@ func f () -> Unit {
 	let v = take(w, 1)
 }
 
-

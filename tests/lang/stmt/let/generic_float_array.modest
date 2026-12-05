@@ -29,3 +29,4 @@ func main () -> Int {
 	printf("passed: generic fractional array\n")
 	return exitSuccess
 }
+

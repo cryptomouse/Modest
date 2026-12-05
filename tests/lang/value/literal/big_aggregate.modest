@@ -115,3 +115,4 @@ func main () -> Int {
 	printf("passed: big aggregate literal\n")
 	return exitSuccess
 }
+

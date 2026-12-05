@@ -26,3 +26,4 @@ public func main() -> Int32 {
 	let x = unsafe(Nat8 a)
 	return Int32 x
 }
+

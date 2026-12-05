@@ -8,4 +8,3 @@ public const greeting = "hello"
 public const primes = [2, 3, 5, 7]
 public const origin = {x = 10, y = 20}
 
-

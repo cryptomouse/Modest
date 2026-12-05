@@ -25,4 +25,3 @@ func withArgs (x: Fixed32 @fraction(16)) -> Unit {
 func number (p: Int32, 5) -> Unit {
 }
 
-

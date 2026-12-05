@@ -7,3 +7,4 @@ include "libc/stat"
 public func major (d: DevT) -> DevT {
 	return d / DevT 256
 }
+

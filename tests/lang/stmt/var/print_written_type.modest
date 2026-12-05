@@ -55,3 +55,4 @@ func main () -> Int {
 	printf("passed: print written type\n")
 	return 0
 }
+

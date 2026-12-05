@@ -70,3 +70,4 @@ func main () -> Int {
 	printf("passed: zero tail in other contexts\n")
 	return exitSuccess
 }
+

@@ -135,4 +135,3 @@ public func getStateName (fsm: *FSM) -> *Str8 {
 	return fsm.state.state.id
 }
 
-

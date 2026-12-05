@@ -28,15 +28,15 @@ it says so.
   annotations, they are separated by **exactly one empty line** (not one
   or two, as between bare function definitions) — the comment block
   already sets the next function apart.
-- The file ends with the last line, then **one empty line**, and nothing
-  more. The last bytes are exactly `}\n\n` (or `<last line>\n\n`):
+- The file ends with exactly **two `\n` characters** after its last
+  character, and nothing else — no spaces, no tabs. The last three bytes
+  are `}\n\n` (or `<last char>\n\n`):
   ```
-  }⏎      ← last line of code
+  }⏎      ← last line of code, ended by its own \n
   ⏎       ← the one empty line
   ```
-  Not `}\n` (what most editors and tools write), not `}\n\n\n`.
-  VS Code numbers one more line after the final `\n`, so it shows two
-  blank line numbers below `}` — that is correct; three is one too many.
+  Not `}\n`, not `}\n\n\n`. VS Code numbers one more line after the
+  final `\n`, so below `}` it shows two blank line numbers, not three.
   Check: `tail -c 3 file.modest | od -c` prints `}  \n  \n`.
   `misc/stylecheck.py` checks it (rule `eof`), `--fix` repairs it.
 

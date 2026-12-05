@@ -33,3 +33,4 @@ func main () -> Int {
 	printf("passed: record defaults in a run-time array literal\n")
 	return exitSuccess
 }
+

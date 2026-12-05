@@ -32,3 +32,4 @@ func main () -> Int {
 	printf("passed: record array from a run-time generic array\n")
 	return exitSuccess
 }
+

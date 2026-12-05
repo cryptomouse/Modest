@@ -14,13 +14,19 @@ of casts).
 
 read docs/CHEATSHEET.md before writing Modest code
 
+## Code style — READ THIS before writing Modest code
+
+Before creating or editing any `.modest` file, **read `docs/STYLE.md` in
+full** and follow it: empty lines between definitions, spacing, braces,
+names, and the file ending (exactly `}\n\n`). The cheatsheet's style
+summary is not a substitute. Reviewing or explaining code does not need it.
+
 ## Deeper docs
 
 - `docs/agents/claude/context.md` — task-oriented guide: where to look for each task type
 - `docs/agents/claude/hlir-internals.md` — HLIR Type/Value/Stmt classes with fields
 - `docs/lang/` — per-feature language documentation
 - `docs/EBNF.txt` — grammar
-- `docs/STYLE.md` — official code style; follow it in every `.modest` file
 - `docs/DOCS_STYLE.md` — how to write pages under `docs/`
 
 ## Comments

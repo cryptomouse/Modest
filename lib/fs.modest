@@ -209,4 +209,3 @@ public func removeAll (path: *Str8) -> Bool {
 	return unlink(path) == 0
 }
 
-

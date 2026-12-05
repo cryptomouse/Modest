@@ -41,3 +41,4 @@ func main () -> Int {
 	printf("passed: empty record in a nested array literal\n")
 	return exitSuccess
 }
+

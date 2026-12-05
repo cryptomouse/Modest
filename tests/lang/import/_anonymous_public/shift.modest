@@ -9,4 +9,3 @@ public type Pair = {
 	public w: {c: Int32}
 }
 
-

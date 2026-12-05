@@ -8,3 +8,4 @@ include "./hidden"
 // `hidden` is in scope here, only not passed on
 public const outerAnswer: Int32 = innerAnswer + hiddenAnswer
 const outerSecret: Int32 = 1
+

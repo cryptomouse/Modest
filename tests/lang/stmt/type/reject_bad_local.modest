@@ -18,4 +18,3 @@ func main () -> Int {
 	return afterTheType
 }
 
-

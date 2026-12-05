@@ -167,3 +167,4 @@ func main () -> Int {
 	printf("passed: aggregate copy over itself\n")
 	return exitSuccess
 }
+

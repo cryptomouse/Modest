@@ -23,4 +23,3 @@ public var v1: Hidden
 public var v2: *Hidden
 public var v3: [2]{f: Hidden}
 
-

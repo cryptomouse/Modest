@@ -134,3 +134,4 @@ func main () -> Int {
 	printf("passed: stack VLA nested\n")
 	return exitSuccess
 }
+

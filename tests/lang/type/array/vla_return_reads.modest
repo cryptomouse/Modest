@@ -53,3 +53,4 @@ func main () -> Int {
 	printf("passed: return reads a VLA\n")
 	return exitSuccess
 }
+

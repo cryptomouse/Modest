@@ -51,3 +51,4 @@ func main () -> Int {
 	printf("passed: include binding type\n")
 	return exitSuccess
 }
+

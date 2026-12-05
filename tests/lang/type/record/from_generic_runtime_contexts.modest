@@ -118,3 +118,4 @@ func main () -> Int {
 	printf("passed: construction from a run-time generic source\n")
 	return exitSuccess
 }
+

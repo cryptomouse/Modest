@@ -79,3 +79,4 @@ func main () -> Int {
 	printf("passed: slice in a literal\n")
 	return exitSuccess
 }
+
