@@ -2,12 +2,13 @@
 // BACKENDS: c11, llvm, modest
 // EXPECT-EXIT: 0
 // EXPECT-OUT: passed: row of a generic array
-// EXPECTED-FAIL(c11): BUG#137 a row of a generic local array is read with its minimal element type
 //
 // A `let` holding a nested literal of plain numbers has a generic element
 // type.  A row of it taken by index, copied into an array of a concrete
 // element type, has to come out with that element type: by assignment,
 // into a slice, and as a `var` initializer.
+//
+// Guards BUG#137 (fixed 2026-12-05).
 
 include "libc/ctypes64"
 include "libc/stdio"
@@ -40,3 +41,4 @@ func main () -> Int {
 	printf("passed: row of a generic array\n")
 	return exitSuccess
 }
+

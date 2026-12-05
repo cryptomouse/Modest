@@ -1,0 +1,40 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: generic let named like a field
+// EXPECTED-FAIL(c11): BUG#147 a local generic let becomes a macro that hides a field of the same name
+//
+// A local `let` with a generic type shares its name with a record field.
+// The field stays reachable after the `let`: in a record literal, by
+// reading it, and for a scalar `let` as well as an array one.
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type Point = record {
+	x: Int32
+	y: Int32
+}
+
+
+func main () -> Int {
+	let x = 5
+	let y = [1, 2]
+
+	var p = Point {x = 10, y = 20}
+	if p.x != 10 or p.y != 20 {
+		printf("p = {%d, %d}, expected {10, 20}\n", p.x, p.y)
+		return exitFailure
+	}
+
+	if x + y[1] != 7 {
+		printf("x + y[1] = %d, expected 7\n", x + y[1])
+		return exitFailure
+	}
+
+	printf("passed: generic let named like a field\n")
+	return exitSuccess
+}
+

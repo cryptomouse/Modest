@@ -3545,6 +3545,19 @@ def is_cons_from_generic_runtime(x):
 	return x.is_cons() and x.asset != None and x.value.asset == None and x.value.type.is_generic()
 
 
+# cons из строки generic-массива: индекс константный (в run-time generic
+# индексировать нельзя), семантика свернула строку в asset уже с типом
+# элемента цели - печатаем ее литералом, как cons над литералом
+#   let m = [[1, 2], [3, 400]];  row = m[1]
+#   &{3, 400}  ->  &(int64_t [2]){3, 400}
+def is_cons_from_generic_row(x):
+	return x.is_cons() and x.asset != None and x.value.is_index() and x.value.type.is_generic()
+
+
+def is_cons_printed_as_literal(x):
+	return is_cons_from_generic_runtime(x) or is_cons_from_generic_row(x)
+
+
 # получает Value, возаращает такой CValue у которого можно взять ref ⚠️
 def do_cvalue_mem(x):
 	cv = do_cvalue(x)
@@ -3552,7 +3565,7 @@ def do_cvalue_mem(x):
 	if x.type.is_string():
 		return cv
 
-	if x.is_array() or (x.is_cons() and x.value.is_array()) or is_cons_from_generic_runtime(x):
+	if x.is_array() or (x.is_cons() and x.value.is_array()) or is_cons_printed_as_literal(x):
 		t = vla_literal_type(x.type, x) or x.type
 		cv = CValueCast(do_ctype(t), cv)
 		return cv
@@ -3599,7 +3612,7 @@ def do_cvalue_addr_of(x, parr_relax=False):
 		root = get_root_value(x)
 		# у cons из run-time generic-массива корень - сам источник в чужой
 		# раскладке; передаем литерал, собранный из asset, как литерал
-		if root.is_array() or is_cons_from_generic_runtime(x):
+		if root.is_array() or is_cons_printed_as_literal(x):
 			return do_cvalue_mem(x)
 		if PTR_TO_ARR_AS_PTR_TO_ITEM and root.is_const() and const_as_macro(root):
 			return do_cvalue_mem(x)

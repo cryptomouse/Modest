@@ -643,27 +643,28 @@ var m: [2][3]Int32 = [x, a[3:6]]        // x: [3]Int32, a: [6]Int32
   `EXPECTED-FAIL(c11)`.
 
 
-## BUG#137: C backend reads a row of a generic local array with its minimal element type
+## BUG#147: C backend lets a local generic `let` hide a record field of the same name
 
 ```modest
-let m = [[1, 2], [3, 400]]      // generic element type
-row = m[1]                      // row: [2]Int64
+let x = 5
+var p = Point {x = 10, y = 20}   // p.x
 ```
 
 ```c
-__builtin_memcpy(&row, &((int16_t [2][2])m)[1], sizeof(int64_t [2]));
+#define x 5
+struct point p = (struct point){.x = 10, .y = 20};   // .5 = 10
 ```
 
-- A generic `let` has no storage of its own: every use rebuilds the
-  literal as a compound literal.  Used whole (`row = m`) it is rebuilt
-  with the destination's type (`(int64_t [2][2])m`) and works.  Indexed,
-  it is rebuilt with its minimal type (`int16_t`), and the row is then
-  copied with the destination's size: 16 bytes (`int64_t [2]`) read from
-  a row of 4 (`int16_t [2]`), past its end.
-- Assignment and a slice target give garbage at run time (`26214403, 0`
-  instead of `3, 400`); a `var` initializer does not compile
-  (`int64_t row2[2] = ((int16_t [2][2])m)[1]`: array initializer must be
-  an initializer list).
-- `let z = [1, 2, 3]` used whole is fine, and so is LLVM.
-- Reproducer: `tests/lang/stmt/let/generic_array_row.modest`, marked
+- A local `let` of a generic type is printed as a macro under its own
+  name (`const_as_macro`, `do_cstmt_const` in `src/backend/c11.py`), and
+  the macro lives until `#undef` at the end of the function.  Every later
+  token with that name is replaced, field names included: a designator
+  in a record literal (`.x = 10`) and a field access (`p.x`) both stop
+  compiling.
+- A scalar `let x = 5` does it as well as an array `let y = [1, 2]`.  A
+  global `let` is safe in practice: its macro name is UPPER_SNAKE
+  (`maxN` → `MAX_N`).  LLVM is fine.
+- Fix, probably: give the local macro a name a field cannot have, the
+  way the global one is renamed.
+- Reproducer: `tests/lang/stmt/let/generic_name_as_field.modest`, marked
   `EXPECTED-FAIL(c11)`.

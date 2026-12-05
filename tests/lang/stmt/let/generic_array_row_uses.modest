@@ -1,0 +1,71 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: uses of a row of a generic array
+//
+// A row of a generic `let` array, taken by a constant index, is used where
+// its address is needed: as an argument of an array parameter, as a row of
+// generic records, as a plane of a 3-D array, and copied into an array of
+// a narrower element type.
+//
+// Guards BUG#137 (fixed 2026-12-05).
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type Cell = record {
+	n: Int64
+	k: Int64
+}
+
+
+func sum2 (a: [2]Int64) -> Int64 {
+	return a[0] + a[1]
+}
+
+
+func main () -> Int {
+	let grid = [[1, 2], [3, 400]]
+	let cells = [[{n = 1, k = 2}], [{n = 3, k = 400}]]
+	let cube = [[[1, 2], [3, 4]], [[5, 6], [7, 800]]]
+
+	let s = sum2(grid[1])
+	if s != 403 {
+		printf("sum2(grid[1]) = %lld, expected 403\n", s)
+		return exitFailure
+	}
+
+	var cr: [1]Cell = []
+	cr = cells[1]
+	if cr[0].n != 3 or cr[0].k != 400 {
+		printf("cr = cells[1]: {%lld, %lld}, expected {3, 400}\n", cr[0].n, cr[0].k)
+		return exitFailure
+	}
+
+	var plane: [2][2]Int64 = []
+	plane = cube[1]
+	if plane[0][0] != 5 or plane[1][1] != 800 {
+		printf("plane = cube[1]: [%lld .. %lld], expected [5 .. 800]\n", plane[0][0], plane[1][1])
+		return exitFailure
+	}
+
+	var row: [2]Int64 = []
+	row = cube[1][1]
+	if row[0] != 7 or row[1] != 800 {
+		printf("row = cube[1][1]: [%lld, %lld], expected [7, 800]\n", row[0], row[1])
+		return exitFailure
+	}
+
+	var narrow: [2]Int32 = []
+	narrow = grid[1]
+	if narrow[0] != 3 or narrow[1] != 400 {
+		printf("narrow = grid[1]: [%d, %d], expected [3, 400]\n", narrow[0], narrow[1])
+		return exitFailure
+	}
+
+	printf("passed: uses of a row of a generic array\n")
+	return exitSuccess
+}
+
