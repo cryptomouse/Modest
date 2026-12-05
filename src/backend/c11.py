@@ -1644,6 +1644,8 @@ def do_cvalue_const(x, ctx):
 	if x.is_global(): #and not x.id.hasAttribute('nodecorate'):
 		if x.id.c_alias == None and x.id.common == None:
 			id_str = camel_to_upper_snake(id_str)
+	elif const_as_macro(x):
+		id_str = local_macro_name(x)
 
 	cv = CValueIdentifier(id_str)
 
@@ -2468,6 +2470,16 @@ def const_as_macro(v):
 	return False
 
 
+# Локальную generic-константу печатаем макросом, а он заменяет все токены
+# с ее именем до #undef, имена полей тоже - поэтому имя с постфиксом
+# (не префиксом: `__x` зарезервировано за реализацией C).  См. DOUBT#3
+#   let x = 5;  Point {x = 1}
+#   #define x 5    ... (struct point){.x = 1}   ->  .5 = 1
+#   #define x__ 5  ... (struct point){.x = 1}
+def local_macro_name(v):
+	return get_id_str(v) + '__'
+
+
 def do_cstmt_const(x):
 	const_value = x.value
 	type = const_value.type
@@ -2480,7 +2492,7 @@ def do_cstmt_const(x):
 
 	# print only generic constant as C macrodefinition
 	if const_as_macro(const_value):
-		id_str = get_id_str(const_value)
+		id_str = local_macro_name(const_value)
 		global func_undef_list
 		func_undef_list.append(id_str)
 		# если точный тип константы неизвестен - печатаем ее как макро

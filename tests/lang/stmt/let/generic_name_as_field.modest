@@ -2,11 +2,12 @@
 // BACKENDS: c11, llvm, modest
 // EXPECT-EXIT: 0
 // EXPECT-OUT: passed: generic let named like a field
-// EXPECTED-FAIL(c11): BUG#147 a local generic let becomes a macro that hides a field of the same name
 //
 // A local `let` with a generic type shares its name with a record field.
 // The field stays reachable after the `let`: in a record literal, by
 // reading it, and for a scalar `let` as well as an array one.
+//
+// Guards BUG#147 (fixed 2026-12-05).
 
 include "libc/ctypes64"
 include "libc/stdio"

@@ -1,0 +1,49 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: generic let used by name next to a same-named field
+//
+// A generic `let` array is used whole, where its name, not a folded value,
+// ends up in the output: copied into a variable and passed as an argument.
+// A record field of the same name is read and written next to it.
+//
+// Guards BUG#147 (fixed 2026-12-05).
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type Box = record {
+	vals: [3]Int32
+	n: Int32
+}
+
+
+func sum3 (a: [3]Int32) -> Int32 {
+	return a[0] + a[1] + a[2]
+}
+
+
+func main () -> Int {
+	let vals = [1, 2, 300]
+	let n = [[4, 5], [6, 7]]
+
+	var b = Box {}
+	b.vals = vals
+	b.n = sum3(vals)
+	if b.vals[2] != 300 or b.n != 303 {
+		printf("b = {[.., %d], %d}, expected {[.., 300], 303}\n", b.vals[2], b.n)
+		return exitFailure
+	}
+
+	var grid: [2][2]Int64 = []
+	grid = n
+	if grid[1][1] != 7 {
+		printf("grid[1][1] = %lld, expected 7\n", grid[1][1])
+		return exitFailure
+	}
+
+	printf("passed: generic let used by name next to a same-named field\n")
+	return exitSuccess
+}
