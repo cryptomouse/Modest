@@ -18,8 +18,6 @@
 // refused (nofp_float.modest).  Values are checked against their raw storage
 // through `unsafe WordX`, as comptime.modest does.
 
-pragma unsafe
-
 include "libc/ctypes64"
 include "libc/stdio"
 include "libc/stdlib"

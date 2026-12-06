@@ -21,8 +21,6 @@
 // constant is never dereferenced: its address is not mapped here.
 // Guards BUG#129 (fixed 2026-11-18).
 
-pragma unsafe
-
 include "libc/ctypes64"
 include "libc/stdio"
 include "libc/stdlib"

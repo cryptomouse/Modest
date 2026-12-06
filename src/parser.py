@@ -2471,7 +2471,7 @@ class Parser:
 		id = self.parse_identifier() # pragma 'name'
 
 		# a trailing comment ends the arguments, as it ends any statement:
-		# `pragma unsafe  // why` has none
+		# `pragma do_not_include  // why` has none
 		args = []
 		while not (self.look_sep() or self.is_comment() or self.is_end()):
 			args.append(self.expr_value())

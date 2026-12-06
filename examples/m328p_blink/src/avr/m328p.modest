@@ -1,7 +1,5 @@
 // avr/m328p
 
-pragma unsafe
-
 include "avr"
 
 

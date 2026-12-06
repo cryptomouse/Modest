@@ -8,10 +8,6 @@
 #define LENGTHOF(x) (sizeof(x) / sizeof((x)[0]))
 #endif
 // sqrt
-// `include` pastes a module's names directly into scope — used for C
-// bindings and library modules. `import "mymodule"` instead requires a
-// `mymodule.` prefix on every name it brings in (see docs/lang).
-// allows unsafe(...) below, from this line to the end of the file
 // --- Types ------------------------------------------------------------------
 //
 // PascalCase for types, camelCase for everything else. Base types: Bool,
@@ -59,16 +55,16 @@ static void announce(void) {
 }
 
 static void tourValues(void) {
-	#define n 42
-	#define pi 3.14159
-	int32_t i32 = n;
-	double f64 = pi;
+	#define n__ 42
+	#define pi__ 3.14159
+	int32_t i32 = n__;
+	double f64 = pi__;
 	printf("i32 = %d, f64 = %f\n", i32, f64);
 	int32_t counter = 10;
 	counter = 20;
-	#define fixed 30
+	#define fixed__ 30
 	// let: immutable
-	printf("counter + fixed = %d\n", counter + fixed);
+	printf("counter + fixed = %d\n", counter + fixed__);
 	const int32_t a = 1;
 	const int64_t b = 2;
 	const int64_t c = (int64_t)a + b;
@@ -81,9 +77,9 @@ static void tourValues(void) {
 	char *const greeting = "Hello, Modest!";
 	const char initial = 'M';
 	printf("%s (starts with %c)\n", greeting, initial);
-	#undef n
-	#undef pi
-	#undef fixed
+	#undef n__
+	#undef pi__
+	#undef fixed__
 }
 
 static void tourBits(void) {

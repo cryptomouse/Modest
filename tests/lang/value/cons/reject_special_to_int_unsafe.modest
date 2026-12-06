@@ -14,8 +14,6 @@
 // rather than calling it an overflow.
 // Guards BUG#120 (fixed 2026-11-08).
 
-pragma unsafe
-
 include "libc/ctypes64"
 
 

@@ -25,8 +25,6 @@
 //
 // Guards BUG#36 (fixed 2026-09-28).
 
-pragma unsafe
-
 include "libc/ctypes64"
 include "libc/stdio"
 include "libc/stdlib"

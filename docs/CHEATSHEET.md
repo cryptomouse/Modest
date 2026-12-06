@@ -337,7 +337,6 @@ See [built-in constants](lang/builtin_constants.md) for the full list.
 Module-level directives; each takes effect from its line to the end of the file.
 
 ```modest
-pragma unsafe                // allow unsafe(...) constructions in this module
 pragma prefix "p"            // output-symbol prefix for this module ("" disables it)
 pragma c_include "header.h"  // emit #include "header.h" in C output
 pragma do_not_include        // importers do not #include this module's header
@@ -641,7 +640,7 @@ Syntax: `TargetType sourceValue`
 Int32 10              // integer literal → Int32
 Float64 3.14          // rational literal → Float64
 Nat8 0xFF             // integer literal → Nat8
-unsafe(*Int32 ptr)    // pointer reinterpretation (needs pragma unsafe)
+unsafe(*Int32 ptr)    // pointer reinterpretation
 Point {x = 1, y = 2}  // record construction
 [4]Int32 [1, 2, 3]    // explicit array (fills remaining with 0)
 Unit value            // discard a value (suppress warnings)
@@ -650,9 +649,9 @@ Unit value            // discard a value (suppress warnings)
 ### Construction rules
 
 > **Safe** — written as plain construction: `Nat8 x`.
-> **Unsafe** — needs `pragma unsafe` in the module *and* the `unsafe(...)`
-> operator at the use site: `unsafe(Nat8 x)`. Permission lives in the source,
-> not on the command line.
+> **Unsafe** — needs the `unsafe(...)` operator at the use site:
+> `unsafe(Nat8 x)`. Permission lives in the source, not on the command line.
+> (`pragma unsafe` is deprecated: still accepted, with a warning.)
 > Width notation: `Y≤X` means source width is narrower or equal; `Y>X` means wider.
 
 | Target | Safe sources | Unsafe sources | Comment |

@@ -7,8 +7,6 @@
 //
 // Known-answer test for misc/chacha20, against the RFC 8439 vectors.
 
-pragma unsafe
-
 include "libc/ctypes64"
 include "libc/stdio"
 include "libc/stdlib"

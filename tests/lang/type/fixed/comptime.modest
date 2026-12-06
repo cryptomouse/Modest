@@ -24,11 +24,7 @@
 // into the storage — and the program only prints comparisons.  The run-time
 // half of the type lives next door, in runtime.modest, which checks the same
 // operations built by the backends instead of folded.  The two stay apart so
-// that a break names its own half — the fold or the codegen — and because the
-// bit-exact checks here need `pragma unsafe`, which run-time code has no
-// reason to ask for.
-
-pragma unsafe
+// that a break names its own half — the fold or the codegen.
 
 include "libc/ctypes64"
 include "libc/stdio"

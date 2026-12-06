@@ -21,8 +21,6 @@
 // order of the expectations above, each with a constant of its own.
 // Guards BUG#83 (fixed 2026-11-01).
 
-pragma unsafe
-
 include "libc/ctypes64"
 include "libc/stdio"
 include "libc/stdlib"

@@ -1,0 +1,37 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: unsafe without pragma
+//
+// `unsafe(...)` at the use site is all a module needs; `pragma unsafe`
+// is no longer asked for (import/pragma_unsafe_deprecated.modest).  Used to be:
+//   let x = unsafe(Nat8 a)  ->  error: 'unsafe' requires 'pragma unsafe'
+// A nested use and one in a function other than main, too.
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+var g: Int32 = 5
+
+
+func address () -> Nat64 {
+	return unsafe(Nat64 &g) + 1
+}
+
+
+func main () -> Int {
+	let a: Int32 = 300
+	let x = unsafe(Nat8 a)
+	let y = unsafe(Nat8 unsafe(Int16 Int32 812))
+
+	if x != 44 or y != 44 or address() == 1 {
+		printf("failed: unsafe without pragma\n")
+		return exitFailure
+	}
+
+	printf("passed: unsafe without pragma\n")
+	return exitSuccess
+}
+

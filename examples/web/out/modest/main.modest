@@ -1,7 +1,5 @@
 // Simple Web server example
 
-pragma unsafe
-
 include "libc/ctypes"
 include "libc/stdio"
 include "libc/stdlib"

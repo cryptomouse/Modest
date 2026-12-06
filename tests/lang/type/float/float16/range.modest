@@ -13,8 +13,6 @@
 // what happens when the range is left anyway, under `unsafe`, where the
 // answer is IEEE 754's — infinity.
 
-pragma unsafe
-
 include "libc/ctypes64"
 include "libc/stdio"
 include "libc/stdlib"

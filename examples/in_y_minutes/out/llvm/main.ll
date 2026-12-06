@@ -304,10 +304,6 @@ declare %LongDouble @fmal(%LongDouble %a, %LongDouble %b, %LongDouble %c)
 @.str26 = private constant [16 x i8] [i8 115, i8 117, i8 109, i8 40, i8 48, i8 46, i8 46, i8 53, i8 41, i8 32, i8 61, i8 32, i8 37, i8 100, i8 10, i8 0]
 ; -- endstrings --; sqrt
 
-; `include` pastes a module's names directly into scope — used for C
-; bindings and library modules. `import "mymodule"` instead requires a
-; `mymodule.` prefix on every name it brings in (see docs/lang).; allows unsafe(...) below, from this line to the end of the file
-
 
 ; --- Types ------------------------------------------------------------------
 ;

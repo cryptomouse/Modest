@@ -1,0 +1,21 @@
+// TEST: reject
+// BACKENDS: c11, llvm, modest
+// FLAGS: -fparanoid
+// EXPECT-ERROR: 'pragma unsafe' is deprecated
+// EXPECT-ERROR-COUNT: 1
+//
+// `pragma unsafe` is still accepted but warns: `unsafe(...)` no longer
+// needs it.  -fparanoid turns the warning into an error, which is what a
+// reject test can see.  The pragma is visited by several passes, yet it
+// is reported once:
+//   pragma unsafe  ->  warning: 'pragma unsafe' is deprecated  (x1, not x3)
+
+pragma unsafe
+
+include "libc/ctypes64"
+
+
+func main () -> Int {
+	return 0
+}
+

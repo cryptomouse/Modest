@@ -395,7 +395,7 @@
 | Где | Ур. | Сообщение |
 |---|---|---|
 | [semantic.py:797](../src/semantic.py#L797) | error | `"@%s is not allowed on a %s" % (kind, for_what)` |
-| [semantic.py:2346](../src/semantic.py#L2346) | error | `"'unsafe' requires 'pragma unsafe' in this module"` |
+| [semantic.py:3613](../src/semantic.py#L3613) | warning | `"'pragma unsafe' is deprecated: 'unsafe(...)' no longer needs it"` |
 | [semantic.py:2549](../src/semantic.py#L2549) | error | `"type declaration is allowed only at the top level, with @extern"` |
 | [semantic.py:2975](../src/semantic.py#L2975) | error | `"type declaration without @extern, expected '='"` |
 | [semantic.py:2984](../src/semantic.py#L2984) | error | `"@extern on a type takes a typedef name, like \"FILE\""` |

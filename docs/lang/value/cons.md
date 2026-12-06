@@ -4,7 +4,7 @@ Modest has no type casts. A value of one type is obtained from another by
 *construction*: the target type applied to a source value produces a new
 value. Construction is *implicit* (at assignment, initialization, call,
 return), *explicit* (written in code) or *unsafe* (explicit, requires the
-`unsafe` keyword at the use site and `pragma unsafe` in the module).
+`unsafe` keyword at the use site).
 
 ## Syntax
 
@@ -126,7 +126,6 @@ var b: Bool = i != 0        // no Bool construction
 var a: [10]Int32 = [10]Int32 [1, 2, 3]  // tail zero-filled
 var p: Point3D = Point3D {x = 1}        // y, z zero-filled
 
-pragma unsafe                // module opts into unsafe
 let addr = unsafe(Nat64 &i)  // pointer -> address
 let q = unsafe(*Float32 &i)  // reinterpret pointee
 ```

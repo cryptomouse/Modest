@@ -9,8 +9,6 @@
 // constructions an assignment has to keep are in cons.modest.
 // Guards BUG#90, BUG#128 (fixed 2026-11-18).
 
-pragma unsafe
-
 
 type Desc = {
 	buf: Word32

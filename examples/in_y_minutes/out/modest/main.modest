@@ -7,15 +7,12 @@
 // Lines marked `// error: ...` are commented out: they show what the
 // compiler rejects and why.
 
-include "libc/ctypes64"  // Int32, Nat32, Float64, ... — type aliases
-include "libc/stdio"  // printf
-include "libc/math"  // sqrt
-
 // `include` pastes a module's names directly into scope — used for C
 // bindings and library modules. `import "mymodule"` instead requires a
 // `mymodule.` prefix on every name it brings in (see docs/lang).
-
-pragma unsafe  // allows unsafe(...) below, from this line to the end of the file
+include "libc/ctypes64"  // Int32, Nat32, Float64, ... — type aliases
+include "libc/stdio"  // printf
+include "libc/math"  // sqrt
 
 
 // --- Types ------------------------------------------------------------------
@@ -106,7 +103,7 @@ func tourValues () -> Unit {
 	// let h: Float64 = height  // error: type mismatch Float64 & Meters
 	printf("height = %f\n", Float64 height)
 
-	// narrowing is unsafe: needs `pragma unsafe` and unsafe(...)
+	// narrowing is unsafe: needs unsafe(...)
 	let big: Nat32 = 200
 	let small = unsafe(Nat8 big)
 	printf("small = %u\n", small)

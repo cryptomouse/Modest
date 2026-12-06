@@ -2,7 +2,7 @@
 // BACKENDS: c11, llvm, modest
 // EXPECT-EXIT: 0
 // EXPECT-OUT: passed: print directives
-// EXPECT-CODE(modest): pragma unsafe  // allows unsafe(...) below
+// EXPECT-CODE(modest): pragma unsafe  // deprecated, still printed back
 // EXPECT-CODE(modest): include "libc/ctypes64"  // Int, Nat8
 // EXPECT-CODE(modest): include "libc/stdio"
 // EXPECT-CODE(modest): include "libc/stdlib"  // exitSuccess
@@ -19,7 +19,7 @@
 // glue a trailing comment to its line:
 //   include "libc/stdio"// printf
 
-pragma unsafe  // allows unsafe(...) below
+pragma unsafe  // deprecated, still printed back
 include "libc/ctypes64"  // Int, Nat8
 include "libc/stdio"
 include "libc/stdlib"  // exitSuccess

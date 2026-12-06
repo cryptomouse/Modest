@@ -14,7 +14,7 @@ pragma <#name#> [<#arguments#>]
 
 | Pragma | Effect |
 | :-- | :-- |
-| `pragma unsafe` | allow `unsafe` constructions in this module |
+| `pragma unsafe` | deprecated, warns: `unsafe(...)` no longer needs it |
 | `pragma prefix "p"` | output-symbol prefix for this module (empty string disables) |
 | `pragma c_include "h.h"` | emit `#include "h.h"` in C output |
 | `pragma do_not_include` | importers do not `#include` this module's header |
@@ -32,10 +32,8 @@ public func write (fd: Int, buf: Ptr, n: Size) -> Size
 ```
 
 ```modest
-pragma unsafe
+// the generated C gets #include "./sha256.h"
 pragma c_include "./sha256.h"
-
-let bytes = unsafe(*[]Word8 data)
 ```
 
 ## See also

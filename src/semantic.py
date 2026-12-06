@@ -2342,9 +2342,6 @@ def do_value_immediate_string(x, ctx):
 
 
 def do_value_unsafe(x, ctx):
-	if not cmodule.hasAttribute('unsafe'):
-		error("'unsafe' requires 'pragma unsafe' in this module", x['ti'])
-
 	global unsafe_mode
 	prev_unsafe_mode = unsafe_mode
 	unsafe_mode = True
@@ -3608,7 +3605,12 @@ def do_directive_pragma(x) -> StmtDirective | None:
 	elif id == 'feature':
 		cmodule.addAttribute(args[0])
 	elif id == 'unsafe':
-		cmodule.addAttribute('unsafe')
+		# Deprecated for now: `unsafe(...)` at the use site is marker
+		# enough, and a module-wide permission written into nearly every
+		# file was noise.  Kept as a directive so that it still parses and
+		# round-trips, and may come back once the language settles.
+		if report:
+			warning("'pragma unsafe' is deprecated: 'unsafe(...)' no longer needs it", x['ti'])
 		y = StmtDirectivePragma(id, [], x['ti'])
 	elif id == 'prefix':
 		if args[0]['kind'] != AST_VALUE_STRING:
@@ -3627,7 +3629,7 @@ def do_directive_pragma(x) -> StmtDirective | None:
 # A directive (import, include, pragma) goes into the module's defs with
 # the blank lines and the comment above it, and keeps its place there, so
 # that -mbackend=modest prints the head of a file back as it was written:
-#   pragma unsafe  // why
+#   pragma do_not_include  // why
 #   include "libc/stdio"
 # The node is remembered on the AST node: the pragmas and comments before
 # the first definition are placed in step 0 of translate(), with the

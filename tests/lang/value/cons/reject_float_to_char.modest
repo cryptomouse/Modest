@@ -18,8 +18,6 @@
 // `cast %Float64 ... to %Char8`; the construction is now refused before it
 // reaches any backend.
 
-pragma unsafe
-
 include "libc/ctypes64"
 
 

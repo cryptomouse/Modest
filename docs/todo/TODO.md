@@ -126,7 +126,7 @@ code wins (same shadowing rule as name scoping):
 2. CLI flags (`-m`, `-f`) — knowledge of this particular build (CI,
    debugging); already override config;
 3. module-level pragmas — the module author's knowledge, travels with
-   the code; already exists ad hoc (`pragma unsafe`, `pragma prefix`).
+   the code; already exists ad hoc (`pragma prefix`, `pragma c_include`).
 
 Design constraints to resolve **before** implementing:
 
