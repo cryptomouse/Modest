@@ -1,0 +1,68 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// LINK: ./_fixture/tables.modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: stored_import
+// EXPECT-CODE(llvm): @tables_primes = available_externally constant
+// EXPECT-CODE(llvm): @tables_origin.str1 = available_externally constant
+// EXPECT-CODE(llvm): @tables_origin = available_externally constant
+// EXPECT-CODE(llvm): @tables_items.str2 = available_externally constant
+// EXPECT-CODE(llvm): @tables_greeting = available_externally constant
+//
+// An aggregate constant of a concrete type lives in its own module, and an
+// importer gets it with its value: LLVM folds what it can and links the
+// rest to the one definition (docs/lang/def/const.md, "Storage").
+//   @tables_primes = available_externally constant [4 x i32] [...]
+// A string inside it has a shared name too, so a folded `items[1].name`
+// and one read from `@tables_items` are the same pointer.
+// The constant `*Str8` used to crash the importer: its string had no id.
+// Guards BUG#149 (fixed 2026-12-06).
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+include "libc/string"
+import "./_fixture/tables"
+
+
+@runtime
+func opaque (n: Int32) -> Int32 {
+	return n
+}
+
+
+func main () -> Int {
+	let i = opaque(1)
+	let three = opaque(3)
+
+	if tables.primes[three] != 7 or tables.primes[i] != 3 {
+		printf("primes[3] = %d, primes[1] = %d\n", tables.primes[three], tables.primes[i])
+		return exitFailure
+	}
+
+	let copy = tables.items
+	let p = tables.origin
+	if copy[1].n != 2 or p.n != 10 or tables.items[i].n != 2 {
+		printf("copy[1].n = %d, p.n = %d\n", copy[1].n, p.n)
+		return exitFailure
+	}
+
+	if strcmp(tables.items[i].name, "two") != 0 or strcmp(tables.origin.name, "origin") != 0 {
+		printf("items[1].name = %s, origin.name = %s\n", tables.items[i].name, tables.origin.name)
+		return exitFailure
+	}
+
+	if strcmp(tables.greeting, "hello") != 0 or tables.box.tag != 5 {
+		printf("greeting = %s, box.tag = %d\n", tables.greeting, tables.box.tag)
+		return exitFailure
+	}
+
+	if tables.pick(i) != 12 {
+		printf("pick(1) = %d, expected 12\n", tables.pick(i))
+		return exitFailure
+	}
+
+	printf("passed: stored_import\n")
+	return exitSuccess
+}
+

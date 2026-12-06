@@ -1869,9 +1869,18 @@ def access_root(x):
 
 
 
+# Поле, которое semantic свернул в значение.  Кроме строки: она известна
+# только при линковке, числа у нее нет, и литерал выходил
+# `inttoptr (i64 None ...)`.  Такое поле читается из записи - запись-
+# константа хранится (is_stored_const)
+#   const item: Item = {name = "solo"};  item.name
+def is_folded_field(x):
+	return x.is_immediate() and x.asset != None
+
+
 def do_eval_access(x):
 	#warning("do_eval_access()", x.ti)
-	if x.is_immediate():
+	if is_folded_field(x):
 		return do_eval_literal(x)
 
 	left, fields = access(x)
@@ -2696,15 +2705,14 @@ def do_eval_const(x):
 		y = locals_get(localname)
 		return y
 
-	if not is_global_context():
-		# Аргументы функуции это константы но у них поле value == None!
-		if x.init_value != None:
-			# константные массивы (даже дженерик)
-			# печатаются и их можео индексировать
-			if x.init_value.type.is_array():
-				rv = llvm_value_id(get_id_str(x), x.type)
-				rv['is_adr'] = True
-				return rv
+	# Хранимая константа (массив, запись) в функции берется по адресу, как
+	# глобальная переменная; то, что известно при компиляции (`tbl[2]`,
+	# `box.x`), semantic уже свернул.  В инициализаторе глобала нужно само
+	# значение
+	if not is_global_context() and is_stored_const(x):
+		rv = llvm_value_id(get_id_str(x), x.type)
+		rv['is_adr'] = True
+		return rv
 
 	return do_eval(x.init_value)
 
@@ -2871,7 +2879,7 @@ def do_eval(x):
 	elif x.is_access_record():
 		# поле константной записи semantic уже свернул (acc): берем литерал
 		# поля, а не адресуем поле у литерала всей записи
-		if x.is_immediate() and not x.left.type.is_pointer():
+		if is_folded_field(x) and not x.left.type.is_pointer():
 			y = do_eval_literal(x)
 		else:
 			y = do_eval_access(x)
@@ -4144,25 +4152,107 @@ def print_def_var(x, as_extern=False):
 
 
 
+# Глобальная константа хранится в объектнике своего модуля, если она
+# агрегат: массив (даже generic) или запись конкретного типа - к ним
+# бывает доступ во время исполнения (`tbl[i]`, `box.a[i]`, копия целиком).
+# Скаляр и generic-значение подставляются по месту и символа не имеют.
+# Константа `*StrX` хранится самой строкой, см. const_string
+# (docs/lang/def/const.md, "Storage")
+def is_stored_const(v):
+	if v.init_value == None:
+		return False
+	if v.init_value.type.is_array():
+		return True
+	return v.type.is_record() and v.type.is_concretic()
+
+
+# Строка, которой задана константа `*StrX`, или None.  Ее данные и есть
+# символ константы, как у `const char m_msg[]` в C:
+#   const msg: *Str8 = "hi"  ->  @m_msg = constant [3 x i8] [...]
+def const_string(v):
+	iv = v.init_value
+	if iv != None and hasattr(iv, 'strdata'):
+		return iv
+	return None
+
+
+# Строки внутри значения (поле `*Str8` записи, элемент массива).  У
+# литерала и у конструкции элементы лежат в asset (у конструкции - уже
+# приведенные, их и печатает do_eval_literal), у записи - инициализаторы
+def collect_strings(v, acc):
+	if hasattr(v, 'strdata'):
+		acc.append(v)
+		return acc
+
+	if isinstance(v.asset, list):
+		for item in v.asset:
+			if isinstance(item, Value):
+				collect_strings(item, acc)
+			elif isinstance(getattr(item, 'value', None), Value):
+				collect_strings(item.value, acc)
+
+	if v.is_cons() or v.is_subexpr() or v.is_access_module():
+		collect_strings(v.value, acc)
+	elif v.is_const() and v.init_value != None:
+		collect_strings(v.init_value, acc)
+	return acc
+
+
+# Строки внутри публичной константы - тоже ее данные: у них общее имя,
+# чтобы импортер, свернув `lib.items[1].name`, получил тот же адрес, что
+# и прочитав его из `@lib_items` (иначе сравнение указателей зависело бы
+# от уровня оптимизации).  Порядок обхода в модуле и в импортере один -
+# дерево значения то же самое:
+#   @lib_items.str1 = constant [4 x i8] c"one\00"
+def const_inner_strings(x):
+	return [(s, '%s.str%d' % (get_id_str(x.value), n + 1))
+		for n, s in enumerate(collect_strings(x.init_value, []))]
+
+
+# В своем модуле константа определена, а импортеру отдается вместе со
+# значением: available_externally не создает символа (ссылка уходит к
+# определению), но дает LLVM свернуть обращение, как в самом модуле:
+#   @m_tbl = available_externally constant [3 x i32] [...]   ; tbl[2] -> 9 (-O2)
+# С `external constant` (без значения) `tbl[2]` остался бы загрузкой
 def print_def_const(x, as_extern=False):
-	init_value = x.init_value
+	v = x.value
+	id_str = get_id_str(v)
 
-	# В LLVM мы не печатаем константы, но массивы - вынуждены
-	# тк доступ к ним может идти в рантайме по индексу;
-	# НО! В константной записи может быть массив! (хз как быть пока)
-	if init_value.type.is_array():
+	string = const_string(v)
+	if string != None:
 		if as_extern:
-			out("\n@%s = external constant " % get_id_str(x.value))
-			print_type(x.value.type)
+			linkage = 'available_externally'
 		else:
-			out("\n@%s = constant " % get_id_str(x.value))
-			llvm_print_type_value(do_eval(init_value))
+			linkage = get_linkage(x) or None
+		string.strid = id_str
+		print_string_as_array(id_str, string, string.type.to.of.width, linkage=linkage)
+		return
 
-	return
+	if not is_stored_const(v):
+		return
+
+	if as_extern:
+		for string, name in const_inner_strings(x):
+			string.strid = name
+			print_string_as_array(name, string, string.type.to.of.width, linkage='available_externally')
+
+	out("\n@%s = " % id_str)
+	if as_extern:
+		out("available_externally ")
+	else:
+		print_linkage(x)
+	out("constant ")
+
+	if x.init_value.type.is_array():
+		llvm_print_type_value(do_eval(x.init_value))
+	else:
+		print_type(v.type)
+		out(" ")
+		llvm_print_value(do_eval(x.init_value))
 
 
 
-# Публичные var и const-массив импортированного модуля определены в нем
+# Публичные var и const-агрегат импортированного модуля определены в нем
 # самом, здесь их надо только объявить: `@m_x = external global T`.
 # Один модуль может прийти сюда несколькими путями (напрямую и через
 # другой импорт), а повторное объявление глобала LLVM не примет
@@ -4205,13 +4295,16 @@ def code_to_char(cc):
 
 
 
-def print_string_as_array(strid, string, char_width):
+# linkage: None - общая строка (`@m_msg = constant`), по умолчанию -
+# анонимная, видная только в своем модуле
+def print_string_as_array(strid, string, char_width, linkage='private'):
 	slen = len(string.strdata)
 
 	if True: #string.hasAttribute3('zarray'):
 		slen = slen + 1
 
-	lo("@%s = private constant [%d x i%d] [" % (strid, slen, char_width))
+	prefix = '' if linkage == None else linkage + ' '
+	lo("@%s = %sconstant [%d x i%d] [" % (strid, prefix, slen, char_width))
 	i = 0
 	for char in string.strdata:
 		char_code = char.asset
@@ -4231,10 +4324,20 @@ def print_string_as_array(strid, string, char_width):
 
 
 
-def print_strings(strings):
+# const_names: id(строки) -> (имя, печатать ли здесь) для строк констант.
+# Строку, которой задана константа `*StrX`, печатает print_def_const;
+# строку внутри публичной константы - здесь, общей (const_inner_strings)
+def print_strings(strings, const_names={}):
 	out("\n; -- strings --")
 	strno = 0
 	for string in strings:
+		if id(string) in const_names:
+			name, print_here = const_names[id(string)]
+			string.strid = name
+			if print_here:
+				print_string_as_array(name, string, string.type.to.of.width, linkage=None)
+			continue
+
 		strid = None
 		if string.id:
 			# it is named constant
@@ -4393,7 +4496,16 @@ def print_module(m):
 		een(imp.defs)
 		out("\n\n")"""
 
-	print_strings(m.strings)
+	const_names = {}
+	for d in m.defs:
+		if not d.is_stmt_def_const():
+			continue
+		if const_string(d.value) != None:
+			const_names[id(const_string(d.value))] = (get_id_str(d.value), False)
+		elif is_stored_const(d.value) and not is_private(d):
+			for string, name in const_inner_strings(d):
+				const_names[id(string)] = (name, True)
+	print_strings(m.strings, const_names)
 
 	een(m.defs)
 

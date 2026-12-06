@@ -1,0 +1,36 @@
+// Module for stored_import.modest: public constants with a concrete type,
+// which the LLVM backend stores in this module's object file.
+
+include "libc/ctypes64"
+
+
+public type Item = @public {
+	name: *Str8
+	n: Int32
+}
+
+public type Box = @public {
+	tag: Int32
+	a: [3]Int32
+}
+
+public const primes: [4]Int32 = [2, 3, 5, 7]
+
+public const origin: Item = {name = "origin", n = 10}
+
+public const items: [2]Item = [{name = "one", n = 1}, {name = "two", n = 2}]
+
+public const box: Box = {tag = 5, a = [7, 8, 9]}
+
+public const greeting: *Str8 = "hello"
+
+const secret: [3]Int32 = [4, 5, 6]
+
+const hidden: Item = {name = "hidden", n = 7}
+
+
+// private constants are stored too, and read at run time here
+public func pick (i: Int32) -> Int32 {
+	return secret[i] + hidden.n
+}
+

@@ -1483,8 +1483,11 @@ def do_cvalue_access(x, ctx):
 	left = x.left
 
 	# поле константной записи semantic уже свернул (acc): выводим литерал
-	# поля, а не обращение к полю у литерала всей записи ({...}.f - не C)
-	if x.is_immediate() and not left.type.is_pointer():
+	# поля, а не обращение к полю у литерала всей записи ({...}.f - не C).
+	# Кроме строки: она известна только при линковке, числа (asset) у нее
+	# нет - ее поле берем у макроса записи, он compound literal:
+	#   ((Item){.name = "solo"}).name
+	if x.is_immediate() and x.asset != None and not left.type.is_pointer():
 		return do_cvalue_literal_with_type(x, x.type, ctx)
 
 	# если имеем дело c константной записью (глоб константа)

@@ -3,12 +3,20 @@
 include "libc/ctypes64"
 include "libc/stdio"
 
+type Point = {
+	x: Int32,
+	y: Int32
+}
+
+const p0 = Point { x = 0, y = 0 }
+const points: []Point = [
+	p0, Point { x = 1, y = 2 }, Point { x = 3, y = 4 }
+]
+
+public const k = Int32 5
 
 func main () -> Int32 {
-	var fk = Float64 0.3
-	let f = [1.5, 2, fk]
-	var f64: [3]Float64 = []
-	f64 = f
+	printf("k = %d\n", k)
 	return 0
 }
 

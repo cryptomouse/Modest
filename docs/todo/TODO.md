@@ -406,3 +406,15 @@ re-exports.
 
 Open: how tests reach package internals. One option is a `[test]` section
 in toml that gives test modules package-level visibility.
+
+## Annotations for the storage of a `const`
+
+Design intent (Alex, 2026-12-06): a `const` does not fix its storage, the
+compiler picks it (`docs/lang/def/const.md`, "Storage"); LLVM is the main
+backend, C11 an optional one. Annotations to choose the storage by hand
+(substitute only, store in the object file) come only when a need shows
+up.
+
+Also open: `unnamed_addr` on a stored constant. The language takes no
+address of a constant, so LLVM could merge equal ones, but C code linked
+against a public constant still may compare addresses.

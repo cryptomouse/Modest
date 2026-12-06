@@ -602,3 +602,23 @@ ZeroDivisionError: division by zero
   `src/backend/llvm.py`, is a bare `1/0`).
 - Coverage: none yet; `tests/lang/type/variant/named.modest` initializes
   every variable to stay clear of it.
+
+## BUG#150: C backend indexes a constant record's array field as a bare initializer
+
+```modest
+type Box = @public {a: [3]Int32}
+const box: Box = {a = [7, 8, 9]}
+
+printf("%d\n", box.a[i])    // C: {7, 8, 9}[i] - error: expected expression
+```
+
+- A global constant is a macro, `#define BOX ((Box){.a = {7, 8, 9}})`, but
+  the access does not go through it: the field is folded to its value and
+  printed as an initializer list, which is not an expression in C.  An
+  array constant gets a compound literal for the same access
+  (`((int32_t [4])TBL)[i]`); the array inside a record does not.
+- The same through an import (`lib.box.a[i]`).  A constant index folds
+  to a number and does not hit it.
+- The LLVM backend is fine: it reads the field from the stored record.
+- Coverage: `tests/lang/def/const/record_array_index.modest`
+  (`EXPECTED-FAIL(c11)`).

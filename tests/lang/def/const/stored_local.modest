@@ -1,0 +1,67 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: stored_local
+// EXPECT-CODE(llvm): @stored_local_item.str1 = constant
+// EXPECT-CODE(llvm): @stored_local_greeting = constant [6 x i8]
+// EXPECT-CODE(llvm): @stored_local_item = constant
+// EXPECT-CODE(llvm): @secret = internal constant
+// EXPECT-CODE(llvm): @hidden = internal constant
+//
+// An aggregate constant of a concrete type is stored in its module and
+// read from there at run time (docs/lang/def/const.md, "Storage"); a
+// private one gets `internal`, a `*Str8` constant is its string itself:
+//   const greeting: *Str8 = "hello"  ->  @m_greeting = constant [6 x i8] [...]
+// A string field of a constant record used to be folded into a number it
+// does not have, in both backends:
+//   item.name  ->  inttoptr (i64 None ...)  (LLVM), a crash on `1/0`  (C11)
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+include "libc/string"
+
+
+public type Item = @public {
+	name: *Str8
+	n: Int32
+}
+
+public const greeting: *Str8 = "hello"
+
+public const item: Item = {name = "solo", n = 5}
+
+const secret: [3]Int32 = [4, 5, 6]
+
+const hidden: Item = {name = "hidden", n = 7}
+
+
+@runtime
+func opaque (n: Int32) -> Int32 {
+	return n
+}
+
+
+func main () -> Int {
+	let i = opaque(2)
+
+	if secret[i] != 6 or hidden.n != 7 or item.n != 5 {
+		printf("secret[2] = %d, hidden.n = %d\n", secret[i], hidden.n)
+		return exitFailure
+	}
+
+	if strcmp(item.name, "solo") != 0 or strcmp(hidden.name, "hidden") != 0 {
+		printf("item.name = %s, hidden.name = %s\n", item.name, hidden.name)
+		return exitFailure
+	}
+
+	let copy = hidden
+	if copy.n != 7 or strcmp(greeting, "hello") != 0 {
+		printf("copy.n = %d, greeting = %s\n", copy.n, greeting)
+		return exitFailure
+	}
+
+	printf("passed: stored_local\n")
+	return exitSuccess
+}
+

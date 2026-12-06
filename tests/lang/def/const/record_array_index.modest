@@ -1,0 +1,41 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: record_array_index
+// EXPECTED-FAIL(c11): BUG#150 the field is printed as a bare initializer, {7, 8, 9}[i]
+//
+// An array field of a constant record, indexed at run time.  LLVM reads it
+// from the stored record:
+//   box.a[i]  ->  getelementptr %Box, %Box* @box, i32 0, i32 1, i32 %i
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type Box = @public {
+	tag: Int32
+	a: [3]Int32
+}
+
+const box: Box = {tag = 5, a = [7, 8, 9]}
+
+
+@runtime
+func opaque (n: Int32) -> Int32 {
+	return n
+}
+
+
+func main () -> Int {
+	let i = opaque(2)
+
+	if box.a[i] != 9 or box.a[0] != 7 {
+		printf("box.a[2] = %d, expected 9\n", box.a[i])
+		return exitFailure
+	}
+
+	printf("passed: record_array_index\n")
+	return exitSuccess
+}
+

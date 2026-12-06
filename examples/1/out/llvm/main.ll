@@ -131,28 +131,37 @@ declare void @perror(%ConstCharStr* %str)
 ; end from import "builtin"
 ; -- end print imports 'main' --
 ; -- strings --
+@.str1 = private constant [8 x i8] [i8 107, i8 32, i8 61, i8 32, i8 37, i8 100, i8 10, i8 0]
 ; -- endstrings --
+%main_Point = type {
+	%Int32,
+	%Int32
+};
+
+@p0 = internal constant %main_Point {
+	%Int32 0,
+	%Int32 0
+}
+@points = internal constant [3 x %main_Point] [
+	%main_Point {
+		%Int32 0,
+		%Int32 0
+	},
+	%main_Point {
+		%Int32 1,
+		%Int32 2
+	},
+	%main_Point {
+		%Int32 3,
+		%Int32 4
+	}
+]
 define %Int32 @main() {
 	br label %.temps
 .start:
-	store %Float64 0.3, %Float64* %fk
-	%1 = insertvalue [3 x %Float64] zeroinitializer, %Float64 1.5, 0
-	%2 = insertvalue [3 x %Float64] %1, %Float64 2.0, 1
-	%3 = load %Float64, %Float64* %fk
-	%4 = insertvalue [3 x %Float64] %2, %Float64 %3, 2
-	store [3 x %Float64] %4, [3 x %Float64]* %f
-	%5 = bitcast [3 x %Float64]* %f64 to i8*
-	call void (i8*, i8, i32, i1) @llvm.memset.p0.i32(i8* %5, i8 0, %Nat32 24, i1 0)
-; -- cons_composite_from_composite_by_adr --
-	%6 = bitcast [3 x %Float64]* %f to [3 x %Float64]*
-	%7 = load [3 x %Float64], [3 x %Float64]* %6
-; -- end cons_composite_from_composite_by_adr --
-	store [3 x %Float64] %7, [3 x %Float64]* %f64
+	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([8 x i8]* @.str1 to [0 x i8]*), %Int32 5)
 	ret %Int32 0
 .temps:
-	%fk = alloca %Float64, align 8
-	%f = alloca [3 x %Float64]
-	%f64 = alloca [3 x %Float64], align 8
 	br label %.start
 }
 
