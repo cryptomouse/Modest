@@ -60,9 +60,7 @@ Target-width aliases (resolved from target config): `Int`, `Nat`, `Word`,
 > bits rather than converting numerically, and `IntY`/`NatY` of any width
 > convert to and from `FloatX` explicitly ([cons](../value/cons.md)). A
 > literal outside the type's range is a compile-time error in both
-> backends, the way an integer one is. What does not hold yet is in
-> `docs/BUGS.md` (BUG#117), with marked reproducers in
-> `tests/lang/type/float/` next to the files that pass.
+> backends, the way an integer one is.
 
 ## Examples
 

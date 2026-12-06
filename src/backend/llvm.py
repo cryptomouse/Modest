@@ -2366,20 +2366,6 @@ def do_eval_float_bits(x):
 
 
 
-# Свертка идет в Fraction, а у него нуль без знака: -0.0 сворачивается
-# в тот же 0, что и 0.0. C11 печатает само выражение и знак не теряет,
-# а здесь печатается asset - поэтому знак нуля восстанавливаем по дереву:
-# нечетное число отрицаний над нулем дает -0.0
-def is_negated_zero(v):
-	neg = False
-	while True:
-		if v.is_neg():
-			neg = not neg
-		elif not (v.is_pos() or v.is_subexpr() or isinstance(v, ValueCons)):
-			return neg
-		v = v.value
-
-
 def do_eval_cons(x):
 	#info("do_eval_cons", x.ti)
 	value = x.value
@@ -2512,7 +2498,7 @@ def do_eval_cons(x):
 			# В случае Nat32 &x у нас занчение immediate
 			# но нет asset тк это поздний imm
 			if not type.is_pointer():
-				if type.is_float() and x.asset == 0 and is_negated_zero(value):
+				if type.is_float() and x.asset == 0 and value.is_negated_zero():
 					return llvm_value_num(type, -0.0)
 				return do_eval_literal(x)
 

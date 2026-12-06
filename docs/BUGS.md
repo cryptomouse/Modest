@@ -503,36 +503,6 @@ var a: [2][n]Int32 = [r, r]
   it falls back to the old path; it needs a VLA copy of its own, by the
   rules of QUESTION#7.
 
-## BUG#117: LLVM drops the sign of `-0.0` inside a local record or array literal
-
-```modest
-var p: Point = {x = -0.0, y = 1.0}
-var a: [2]Float64 = [-0.0, 1.0]
-1.0 / p.x     // c11: -inf    llvm: inf
-1.0 / a[0]    // c11: -inf    llvm: inf
-```
-
-- A local literal is built from `zeroinitializer` with `insertvalue` for
-  each item, and an item that is zero is skipped as already there
-  (`do_eval_record`, `src/backend/llvm.py:2453`; `do_eval_array_local`,
-  `:2421`).  `Value.is_zero()` (`src/hlir/types.py`) compares the asset
-  with `0`, and `-0.0 == 0` in Python, so `-0.0` counts as zero and the
-  field is left `+0.0`.
-- Only the local path loses it: a scalar `var s: Float64 = -0.0`, and a
-  global record or array literal, keep the sign.  The C backend is
-  unaffected — it prints the literal as written.
-- Visible wherever the sign of zero matters: division (`1.0 / x`),
-  `copysign`, and the bits a `Word64` construction reinterprets.  Record
-  and array `==` are not affected — they compare floats as floats, and
-  `-0.0 == 0.0` (BUG#26).
-- Fix, probably: an `is_zero()` that a floating `-0.0` fails — compare
-  the bits, or check the sign — or skip only values that are zero in
-  every bit.  `is_negated_zero` in the same file already recovers the
-  sign for a constructed value.
-- Coverage: `tests/lang/type/float/negative_zero_aggregate.modest`,
-  marked `EXPECTED-FAIL(llvm)`.  `tests/lang/value/binary/aggregate_fieldwise.modest`
-  builds its `-0.0` at run time (`-zero`) to stay clear of this.
-
 ## BUG#118: LLVM rejects a global union literal through any but its most aligned field
 
 ```modest

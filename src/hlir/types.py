@@ -2043,7 +2043,24 @@ class Value(Entity):
 		return v
 
 
+	# Свертка идет в Fraction, а у него нуль без знака: -0.0 сворачивается
+	# в тот же 0, что и 0.0 - поэтому знак нуля восстанавливаем по дереву:
+	# нечетное число отрицаний над нулем дает -0.0
+	def is_negated_zero(self):
+		v = self
+		neg = False
+		while True:
+			if v.is_neg():
+				neg = not neg
+			elif not (v.is_pos() or v.is_subexpr() or v.is_cons()):
+				return neg
+			v = v.value
+
+
 	# Only for immediate value (!)
+	# Нуль здесь - нуль во всех битах: по нему пропускают элементы и
+	# заменяют литерал на memset. Поэтому -0.0 - не нуль:
+	#   {x = -0.0} -> zeroinitializer  дал бы x = +0.0
 	def is_zero(self):
 		if self.is_runtime():
 			return False
@@ -2063,6 +2080,9 @@ class Value(Entity):
 				if not initializer.value.is_zero():
 					return False
 			return True
+
+		if self.type.is_fractional() and self.is_negated_zero():
+			return False
 
 		return self.asset == 0
 
