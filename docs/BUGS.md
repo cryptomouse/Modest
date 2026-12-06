@@ -486,19 +486,6 @@ twice(21)      // C: undeclared function 'twice'; LLVM: undefined symbol _twice
 - Coverage: `tests/lang/import/include_func_body.modest`, marked
   `EXPECTED-FAIL`.
 
-## BUG#107: `libc/errno` does not link on macOS
-
-```modest
-import "libc/errno"
-errno.get()    // Undefined symbols: ___errno_location
-```
-
-- `lib/libc/errno_abi.modest` binds `__errno_location`, which is glibc's
-  name; Darwin's libc has `__error` instead.  Both backends fail to link.
-- `lib/libc/stat.modest` is Darwin-only already (its `struct stat`
-  layout), so the library has no single target it works on as a whole.
-- `lib/fs.modest` binds `__error` itself until this is fixed.
-
 ## BUG#116: An array literal with a VLA value as a row is miscompiled
 
 ```modest

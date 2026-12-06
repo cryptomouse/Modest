@@ -11,9 +11,9 @@ import "errno_abi"
 public type Errno = Int32
 
 
-public func get () -> Int32 { return *errno_abi.__errno_location() }
+public func get () -> Int32 { return *errno_abi.__error() }
 
-public func set (value: Int32) -> Unit { *errno_abi.__errno_location() = value }
+public func set (value: Int32) -> Unit { *errno_abi.__error() = value }
 
 /*
  * Error codes

@@ -6,6 +6,7 @@
 pragma c_include "dirent.h"
 
 include "libc/ctypes64"
+include "libc/errno_abi"
 include "libc/stat"
 include "libc/stdio"
 include "libc/unistd"
@@ -30,10 +31,6 @@ public const pathMax = Nat32 1024
 // errno values (Darwin) that mean "there is nothing at the path"
 const errNoent = Int32 2    // ENOENT: no such file or directory
 const errNotdir = Int32 20  // ENOTDIR: a path component is not a directory
-
-// errno location on Darwin; libc/errno binds the glibc one (BUG#107)
-@extern("__error")
-func errnoLocation () -> *Int32
 
 // directory stream (Darwin, 64-bit inodes); lib/dirent has the glibc layout
 @extern("DIR")
@@ -61,7 +58,7 @@ func closedir (dir: *Dir) -> @unused Int
 // kind of what stat/lstat returned r for
 func kindOfStat (r: Int, st: *Stat) -> Kind {
 	if r != 0 {
-		let e = *errnoLocation()
+		let e = *__error()
 		if e == errNoent or e == errNotdir {
 			return kindNone
 		}

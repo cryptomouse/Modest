@@ -1,5 +1,11 @@
+// libc/errno_abi.modest
+
+pragma do_not_include
+pragma prefix ""
+pragma c_include "errno.h"
 
 
+// errno location: Darwin's name; glibc calls it __errno_location
 @extern
-public func __errno_location () -> *Int32
+public func __error () -> *Int32
 

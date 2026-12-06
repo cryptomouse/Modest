@@ -1,0 +1,63 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: errno set/get
+// EXPECT-OUT: passed: errno from libc
+// LINK: libc/errno.modest
+//
+// libc/errno links and reaches the errno libc itself writes: a failing
+// close(-1) leaves EBADF there.
+// Guards BUG#107 (fixed 2026-12-06).
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+include "libc/unistd"
+
+import "libc/errno"
+
+
+func testSetGet () -> Bool {
+	errno.set(errno.eRange)
+	if errno.get() != errno.eRange {
+		printf("get after set(eRange) = %d\n", errno.get())
+		return false
+	}
+
+	errno.set(0)
+	if errno.get() != 0 {
+		printf("get after set(0) = %d\n", errno.get())
+		return false
+	}
+
+	printf("passed: errno set/get\n")
+	return true
+}
+
+
+func testFromLibc () -> Bool {
+	errno.set(0)
+	if close(-1) != -1 {
+		printf("close(-1) did not fail\n")
+		return false
+	}
+
+	if errno.get() != errno.eBadf {
+		printf("errno after close(-1) = %d, expected %d\n", errno.get(), errno.eBadf)
+		return false
+	}
+
+	printf("passed: errno from libc\n")
+	return true
+}
+
+
+func main () -> Int {
+	var ok = testSetGet()
+	ok = testFromLibc() and ok
+	if not ok {
+		return exitFailure
+	}
+	return exitSuccess
+}
+
