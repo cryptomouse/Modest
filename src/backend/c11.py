@@ -1643,6 +1643,17 @@ def do_cvalue_const(x, ctx):
 		# cbyvalue говорит о том что следует печатать значение константы (а не ее id)
 		return do_cvalue(x.init_value, ctx=ctx)
 
+	if const_has_symbol(x):
+		if is_global_context():
+			# в инициализаторе глобала нужно константное выражение, а
+			# объект им в C не является:
+			#   static int32_t copy[4] = tbl;  // error: initializer is not constant
+			return const_macro_value(x.definition)
+		cv = CValueIdentifier(get_id_str(x))
+		if const_string_chars(x.definition) != None:
+			cv = CValueCast(do_ctype(x.type), cv)
+		return cv
+
 	id_str = get_id_str(x)
 	if x.is_global(): #and not x.id.hasAttribute('nodecorate'):
 		if x.id.c_alias == None and x.id.common == None:
@@ -2424,7 +2435,7 @@ def do_cstmt_var(x):
 	var_value = x.value
 	init_value = x.init_value
 
-	dynamic_init = init_value.type.is_array() and (init_value.is_runtime() or var_value.type.is_runtime_sized())
+	dynamic_init = init_value.type.is_array() and (init_value.is_runtime() or var_value.type.is_runtime_sized() or reads_const_symbol(init_value))
 
 	volumes = freeze_vla_volumes(var_value.type, get_id_str(var_value))
 
@@ -2467,7 +2478,8 @@ def as_stmts(x):
 
 def const_as_macro(v):
 	if v.is_global():
-		return True
+		# в функции константа с символом читается как глобальная var
+		return not (const_has_symbol(v) and not is_global_context())
 	if v.is_local():
 		return value_is_generic_immediate(v)
 	return False
@@ -2507,7 +2519,7 @@ def do_cstmt_const(x):
 
 	# литерал массива включающий в себя переменные печатаем отдельно;
 	# VLA, как и у `var`, C не дает инициализировать в объявлении
-	dynamic_init = init_value.type.is_array() and (init_value.is_runtime() or type.is_runtime_sized())
+	dynamic_init = init_value.type.is_array() and (init_value.is_runtime() or type.is_runtime_sized() or reads_const_symbol(init_value))
 
 	civ = None
 	if not dynamic_init:
@@ -2644,7 +2656,7 @@ def do_decl_func(x):
 	storage_class = ''
 	if x.hasAttribute('extern'):
 		storage_class = 'extern'
-	elif (x.access_level == HLIR_ACCESS_LEVEL_PRIVATE) or x.hasAttribute('static'):
+	elif is_c_static(x):
 		storage_class = 'static'
 
 	if x.hasAttribute('inline'):
@@ -2682,7 +2694,7 @@ def do_def_func(x):
 	storage_class = ''
 	if x.hasAttribute('extern'):
 		storage_class = 'extern'
-	elif not x.hasAttribute('nonstatic') and (x.access_level == HLIR_ACCESS_LEVEL_PRIVATE) or x.hasAttribute('static'):
+	elif is_c_static(x):
 		storage_class = 'static'
 
 	if x.hasAttribute('inline'):
@@ -2854,9 +2866,8 @@ def do_def_var(x, isdecl=False):
 	is_extern = is_extern or x.hasAttribute('extern')
 
 	storage_class = ''
-	if x.access_level == HLIR_ACCESS_LEVEL_PRIVATE:
-		if not (is_extern or x.hasAttribute('nonstatic')):
-			storage_class = "static"
+	if not is_extern and is_c_static(x):
+		storage_class = "static"
 
 	if is_extern:
 		storage_class = "extern"
@@ -2878,8 +2889,11 @@ def do_def_var(x, isdecl=False):
 	return (dv,)
 
 
-def do_def_const(x):
+def do_def_const(x, isdecl=False):
 	global defined
+
+	if x.needs_symbol():
+		return do_def_const_symbol(x, isdecl)
 
 	if x in defined:
 		return []
@@ -2889,6 +2903,15 @@ def do_def_const(x):
 
 	id_str = camel_to_upper_snake(get_id_str(x.value))
 
+	civ = const_macro_value(x)
+	macro = CMacroDefValue(id_str, civ)
+	module_undef_list.append(id_str)
+	defined.append(x)
+	return (macro,)
+
+
+# значение константы в том виде, в каком оно уходит в ее макрос
+def const_macro_value(x):
 	iv = x.init_value
 	civ = do_cvalue_initializer(x.value.type, iv, ctx=[], is_macro=True)
 
@@ -2900,10 +2923,69 @@ def do_def_const(x):
 #	if not isinstance(civ, CValueCast):
 #		if not iv.type.is_generic() and not iv.type.is_array():
 #			civ = CValueCast(do_ctype(x.value.type), civ)
-	macro = CMacroDefValue(id_str, civ)
-	module_undef_list.append(id_str)
-	defined.append(x)
-	return (macro,)
+	return civ
+
+
+# Константа, которой нужен символ (StmtDefConst.needs_symbol), - объект,
+# а не макрос: секции, выравниванию и `used` нужно определение.  Строка
+# `*StrX` хранится самими данными, как в LLVM:
+#   @used const banner: *Str8 = "hi"
+#   __attribute__((used)) static const char banner[3] = "hi";
+# Публичная в заголовке объявлена: `extern const uint32_t m_width;`
+def do_def_const_symbol(x, isdecl):
+	if isdecl:
+		if x in declared:
+			return []
+		declared.append(x)
+	else:
+		if x in defined:
+			return []
+		defined.append(x)
+
+	v = x.value
+	chars = const_string_chars(x)
+	if chars != None:
+		width = v.type.to.of.width
+		ct = CTypeArray(do_ctype(v.type.to.of), CValueInteger(len(chars) + 1))
+		civ = do_cvalue_literal_string(chars, width=width)
+	else:
+		ct = do_ctype(v.type)
+		civ = do_cvalue_initializer(v.type, x.init_value, ctx=[])
+	if 'const' not in ct.specifiers:
+		ct.specifiers = ['const'] + ct.specifiers
+
+	if isdecl:
+		return (CStmtDefVar(get_id_str(v), ct, storage_class='extern'),)
+
+	storage_class = 'static' if is_private(x) else ''
+	warn_alignment_below_natural(x)
+	return (CStmtDefVar(get_id_str(v), ct, initializer=civ, storage_class=storage_class, attributes=x.attributes),)
+
+
+# глобальная константа, которую C-бэкенд печатает объектом, а не макросом
+def const_has_symbol(v):
+	d = v.definition
+	return v.is_global() and isinstance(d, StmtDefConst) and d.needs_symbol()
+
+
+# символ константы, из которого значение надо копировать, как из var:
+#   var lc = tbl  ->  int32_t lc[4]; __builtin_memcpy(&lc, &tbl, ...)
+def reads_const_symbol(v):
+	while v.is_access_module():
+		v = v.value
+	return v.is_const() and const_as_macro(v) == False
+
+
+# символы строки, которой задана константа `*StrX`, или None
+def const_string_chars(x):
+	if not x.value.type.is_pointer_to_array_of_char():
+		return None
+	iv = x.init_value
+	while iv.is_cons():
+		iv = iv.value
+	if iv.is_literal() and iv.type.is_string():
+		return iv.asset
+	return None
 
 
 already_included = []
@@ -2983,6 +3065,19 @@ def is_private(x):
 	if isinstance(x, StmtDef):
 		return x.access_level == HLIR_ACCESS_LEVEL_PRIVATE
 	return False
+
+
+# Закрытое определение - static, кроме @nonstatic и @weak: слабое должно
+# быть видно линкеру, иначе сильному из другого модуля нечего заменять
+# (а clang и не примет: "weak declaration cannot have internal linkage").
+# Прототип и определение решают одинаково, иначе
+#   static void f(void); ... void f(void) {}  // non-static declaration follows static
+def is_c_static(x):
+	if x.hasAttribute('static'):
+		return True
+	if x.hasAttribute('nonstatic') or x.hasAttribute('weak'):
+		return False
+	return is_private(x)
 
 
 
@@ -3190,7 +3285,7 @@ def do_header(module, hname):
 			xdefs.extend(do_def_type(x))
 		elif x.is_stmt_def_const():
 			xdefs.extend(do_deps(x.deps))
-			xdefs.extend(do_def_const(x))
+			xdefs.extend(do_def_const(x, isdecl=True))
 		elif x.is_stmt_comment():
 			xdefs.extend(do_stmt_comment(x))
 
@@ -3427,7 +3522,7 @@ def do_cfile(module, hname):
 			#print_comment(x.comment)
 			pass
 
-		if x.is_stmt_def_const() and is_private(x):
+		if x.is_stmt_def_const() and (is_private(x) or x.needs_symbol()):
 			xdefs.extend(do_deps(x.deps))
 			xdefs.extend(do_def_const(x))
 

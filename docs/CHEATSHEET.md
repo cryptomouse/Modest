@@ -237,6 +237,12 @@ let local = 42               // immutable binding — only inside functions
 
 > A `public const` may stay generic too (`public const msInSecond = 1000`): importers adapt it at each use site; in the C header it is a macro with the bare value.
 
+> How a `const` is stored is the compiler's choice, unless `@section`,
+> `@alignment` or `@used` asks for a symbol — then it is one in both
+> backends, a scalar too, and needs a concrete type:
+> `@used @alias("fw_version") const version: Nat32 = 0x0102`
+> ([constant symbol](lang/def/const.md#symbol)).
+
 ### Type Definitions
 ```modest
 type Point = {x: Float64, y: Float64}
@@ -710,6 +716,8 @@ Unit value            // discard a value (suppress warnings)
 @alias("name", backend="c11")    // output name for one backend ("c11" or "llvm")
 @c_no_print                      // keep the definition out of C output (the C side already has it)
 @cbyvalue                        // on a const: print its literal value at each use (C backend only)
+@weak                            // weak symbol (global var, func): a strong one from another module replaces it
+@extern @weak                    // weak reference: may stay unresolved, its address is then nil
 ```
 
 > **`@extern` is for declarations, `@alias` for definitions.** A body —
@@ -751,12 +759,17 @@ Unit value            // discard a value (suppress warnings)
 > `@extern` applies to global definitions only — a local `var` cannot be
 > external.
 
+> `@weak` makes the symbol visible to the linker even when private (no
+> `static` / `internal`), and calls to a weak function are never folded.
+> Not on a `const` (its value is put in at each use site — use a
+> `@weak var`) and not on a local `var`.
+
 > To emit `#include` in C output use the **pragma** (module-level), not an annotation:
 > `pragma c_include "header.h"`
 
 ### Symbol lifetime & diagnostics
 ```modest
-@used    // keep symbol even if unreferenced (prevent dead-code elimination)
+@used    // keep symbol even if unreferenced (prevent dead-code elimination); on a global const it makes one
 @unused  // suppress unused warning (`-> @unused Int`, param `x: @unused Int`)
 ```
 
@@ -772,7 +785,7 @@ Unit value            // discard a value (suppress warnings)
 @volatile                      // volatile memory
 @restrict                      // restrict qualifier (pointers/arrays)
 @alignment(N)                  // set alignment to N bytes (C: __attribute__((aligned(N))), LLVM: align N)
-@section("segment,section")    // place symbol in a specific linker section (not on a local var)
+@section("segment,section")    // place symbol in a specific linker section (not on a local var or const)
 @section("name", alignment=N)  // same + alignment, a shorthand for @section("name") @alignment(N)
 @fraction(N)                   // in a type, before FixedX: N fractional bits — `x: @fraction(16) Fixed32`; limitations in BUG#25
 ```
@@ -816,6 +829,9 @@ var xdata: [16]Word8
 
 @section("__DATA,.dma", alignment=32)  // == @section("__DATA,.dma") @alignment(32)
 var dmaBuf: [64]Word8
+
+@section("__TEXT,.lut", alignment=64)  // on a global const: makes it a symbol
+const sinTable: [4]Int16 = [0, 23170, 32767, 23170]
 
 type Vec2 = @public {
 	x: Float32

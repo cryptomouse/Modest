@@ -1,0 +1,78 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// LINK: ./_fixture/strong.modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: weak
+// EXPECT-CODE(c11): __attribute__((weak))
+// EXPECT-CODE(c11): int32_t tick_handler(void) {
+// EXPECT-CODE(c11): __attribute__((weak))
+// EXPECT-CODE(c11): int32_t idleHandler(void) {
+// EXPECT-CODE(c11): __attribute__((weak))
+// EXPECT-CODE(c11): int32_t tick_count = 10;
+// EXPECT-CODE(c11): __attribute__((weak))
+// EXPECT-CODE(c11): extern int32_t board_hook(void);
+// EXPECT-CODE(c11): __attribute__((weak))
+// EXPECT-CODE(c11): extern int32_t missing_hook(void);
+// EXPECT-CODE(llvm): define weak %Int32 @tick_handler()
+// EXPECT-CODE(llvm): define weak %Int32 @idleHandler()
+// EXPECT-CODE(llvm): @tick_count = weak global %Int32 10
+// EXPECT-CODE(llvm): declare extern_weak %Int32 @board_hook()
+// EXPECT-CODE(llvm): declare extern_weak %Int32 @missing_hook()
+//
+// A weak definition gives way to a strong one of the same name from
+// another module; without one it is the definition.  It is visible to the
+// linker even when private, or there would be nothing to replace:
+//   @weak func idleHandler ...  ->  C: no `static`,  LLVM: weak, not internal
+// A call to it is never folded by its body, which may not be the one that
+// runs.  `@extern @weak` is a reference that may stay unresolved, its
+// address then nil.  Linking a program where it does is not checked here:
+// macOS needs `-Wl,-U,_missing_hook` for that, ELF does not.
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+// replaced by the strong one in strong.modest
+@weak @alias("tick_handler")
+func tickHandler () -> Int32 {
+	return 1
+}
+
+
+// nothing replaces it
+@weak
+func idleHandler () -> Int32 {
+	return 3
+}
+
+@weak @alias("tick_count")
+var tickCount: Int32 = 10
+
+@extern("board_hook") @weak
+func boardHook () -> Int32
+
+@extern("missing_hook") @weak
+func missingHook () -> Int32
+
+
+func main () -> Int {
+	if tickHandler() != 2 or tickCount != 20 {
+		printf("tickHandler() = %d, tickCount = %d, expected the strong 2 and 20\n", tickHandler(), tickCount)
+		return exitFailure
+	}
+
+	if idleHandler() != 3 {
+		printf("idleHandler() = %d, expected the weak 3\n", idleHandler())
+		return exitFailure
+	}
+
+	if &boardHook == nil or boardHook() != 7 {
+		printf("boardHook is not resolved to strong.modest\n")
+		return exitFailure
+	}
+
+	printf("passed: weak\n")
+	return exitSuccess
+}
+

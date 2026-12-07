@@ -145,18 +145,18 @@ declare void @perror(%ConstCharStr* %str)
 ; end from import "builtin"
 ; -- end print imports 'main' --
 ; -- strings --
-@.str1 = private constant [9 x i8] [i8 102, i8 105, i8 108, i8 101, i8 46, i8 98, i8 105, i8 110, i8 0]
-@.str2 = private constant [20 x i8] [i8 114, i8 117, i8 110, i8 32, i8 119, i8 114, i8 105, i8 116, i8 101, i8 69, i8 120, i8 97, i8 109, i8 112, i8 108, i8 101, i8 40, i8 41, i8 10, i8 0]
-@.str3 = private constant [3 x i8] [i8 119, i8 98, i8 0]
-@.str4 = private constant [31 x i8] [i8 101, i8 114, i8 114, i8 111, i8 114, i8 58, i8 32, i8 99, i8 97, i8 110, i8 110, i8 111, i8 116, i8 32, i8 99, i8 114, i8 101, i8 97, i8 116, i8 101, i8 32, i8 102, i8 105, i8 108, i8 101, i8 32, i8 39, i8 37, i8 115, i8 39, i8 0]
-@.str5 = private constant [19 x i8] [i8 114, i8 117, i8 110, i8 32, i8 114, i8 101, i8 97, i8 100, i8 69, i8 120, i8 97, i8 109, i8 112, i8 108, i8 101, i8 40, i8 41, i8 10, i8 0]
-@.str6 = private constant [3 x i8] [i8 114, i8 98, i8 0]
-@.str7 = private constant [29 x i8] [i8 101, i8 114, i8 114, i8 111, i8 114, i8 58, i8 32, i8 99, i8 97, i8 110, i8 110, i8 111, i8 116, i8 32, i8 111, i8 112, i8 101, i8 110, i8 32, i8 102, i8 105, i8 108, i8 101, i8 32, i8 39, i8 37, i8 115, i8 39, i8 0]
-@.str8 = private constant [21 x i8] [i8 102, i8 105, i8 108, i8 101, i8 32, i8 34, i8 37, i8 115, i8 34, i8 32, i8 99, i8 111, i8 110, i8 116, i8 97, i8 105, i8 110, i8 115, i8 58, i8 10, i8 0]
-@.str9 = private constant [16 x i8] [i8 99, i8 104, i8 117, i8 110, i8 107, i8 46, i8 105, i8 100, i8 58, i8 32, i8 34, i8 37, i8 115, i8 34, i8 10, i8 0]
-@.str10 = private constant [18 x i8] [i8 99, i8 104, i8 117, i8 110, i8 107, i8 46, i8 100, i8 97, i8 116, i8 97, i8 58, i8 32, i8 34, i8 37, i8 115, i8 34, i8 10, i8 0]
-@.str11 = private constant [21 x i8] [i8 98, i8 105, i8 110, i8 97, i8 114, i8 121, i8 32, i8 102, i8 105, i8 108, i8 101, i8 32, i8 101, i8 120, i8 97, i8 109, i8 112, i8 108, i8 101, i8 10, i8 0]
+@.str1 = private constant [20 x i8] [i8 114, i8 117, i8 110, i8 32, i8 119, i8 114, i8 105, i8 116, i8 101, i8 69, i8 120, i8 97, i8 109, i8 112, i8 108, i8 101, i8 40, i8 41, i8 10, i8 0]
+@.str2 = private constant [3 x i8] [i8 119, i8 98, i8 0]
+@.str3 = private constant [31 x i8] [i8 101, i8 114, i8 114, i8 111, i8 114, i8 58, i8 32, i8 99, i8 97, i8 110, i8 110, i8 111, i8 116, i8 32, i8 99, i8 114, i8 101, i8 97, i8 116, i8 101, i8 32, i8 102, i8 105, i8 108, i8 101, i8 32, i8 39, i8 37, i8 115, i8 39, i8 0]
+@.str4 = private constant [19 x i8] [i8 114, i8 117, i8 110, i8 32, i8 114, i8 101, i8 97, i8 100, i8 69, i8 120, i8 97, i8 109, i8 112, i8 108, i8 101, i8 40, i8 41, i8 10, i8 0]
+@.str5 = private constant [3 x i8] [i8 114, i8 98, i8 0]
+@.str6 = private constant [29 x i8] [i8 101, i8 114, i8 114, i8 111, i8 114, i8 58, i8 32, i8 99, i8 97, i8 110, i8 110, i8 111, i8 116, i8 32, i8 111, i8 112, i8 101, i8 110, i8 32, i8 102, i8 105, i8 108, i8 101, i8 32, i8 39, i8 37, i8 115, i8 39, i8 0]
+@.str7 = private constant [21 x i8] [i8 102, i8 105, i8 108, i8 101, i8 32, i8 34, i8 37, i8 115, i8 34, i8 32, i8 99, i8 111, i8 110, i8 116, i8 97, i8 105, i8 110, i8 115, i8 58, i8 10, i8 0]
+@.str8 = private constant [16 x i8] [i8 99, i8 104, i8 117, i8 110, i8 107, i8 46, i8 105, i8 100, i8 58, i8 32, i8 34, i8 37, i8 115, i8 34, i8 10, i8 0]
+@.str9 = private constant [18 x i8] [i8 99, i8 104, i8 117, i8 110, i8 107, i8 46, i8 100, i8 97, i8 116, i8 97, i8 58, i8 32, i8 34, i8 37, i8 115, i8 34, i8 10, i8 0]
+@.str10 = private constant [21 x i8] [i8 98, i8 105, i8 110, i8 97, i8 114, i8 121, i8 32, i8 102, i8 105, i8 108, i8 101, i8 32, i8 101, i8 120, i8 97, i8 109, i8 112, i8 108, i8 101, i8 10, i8 0]
 ; -- endstrings --
+@filename = internal constant [9 x i8] [i8 102, i8 105, i8 108, i8 101, i8 46, i8 98, i8 105, i8 110, i8 0]
 %main_Chunk = type {
 	[100 x %Char],
 	[1024 x %Char]
@@ -165,13 +165,13 @@ declare void @perror(%ConstCharStr* %str)
 define internal void @writeExample() {
 	br label %.temps
 .start:
-	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([20 x i8]* @.str2 to [0 x i8]*))
-	%2 = call %FILE* @fopen(%Str8* bitcast ([9 x i8]* @.str1 to [0 x i8]*), %ConstCharStr* bitcast ([3 x i8]* @.str3 to [0 x i8]*))
+	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([20 x i8]* @.str1 to [0 x i8]*))
+	%2 = call %FILE* @fopen(%Str8* bitcast ([9 x i8]* @filename to [0 x i8]*), %ConstCharStr* bitcast ([3 x i8]* @.str2 to [0 x i8]*))
 ; if_0
 	%3 = icmp eq %FILE* %2, null
 	br %Bool %3 , label %then_0, label %endif_0
 then_0:
-	%4 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([31 x i8]* @.str4 to [0 x i8]*), %Str8* bitcast ([9 x i8]* @.str1 to [0 x i8]*))
+	%4 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([31 x i8]* @.str3 to [0 x i8]*), %Str8* bitcast ([9 x i8]* @filename to [0 x i8]*))
 	ret void
 	br label %endif_0
 endif_0:
@@ -207,13 +207,13 @@ endif_0:
 define internal void @readExample() {
 	br label %.temps
 .start:
-	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([19 x i8]* @.str5 to [0 x i8]*))
-	%2 = call %FILE* @fopen(%Str8* bitcast ([9 x i8]* @.str1 to [0 x i8]*), %ConstCharStr* bitcast ([3 x i8]* @.str6 to [0 x i8]*))
+	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([19 x i8]* @.str4 to [0 x i8]*))
+	%2 = call %FILE* @fopen(%Str8* bitcast ([9 x i8]* @filename to [0 x i8]*), %ConstCharStr* bitcast ([3 x i8]* @.str5 to [0 x i8]*))
 ; if_0
 	%3 = icmp eq %FILE* %2, null
 	br %Bool %3 , label %then_0, label %endif_0
 then_0:
-	%4 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([29 x i8]* @.str7 to [0 x i8]*), %Str8* bitcast ([9 x i8]* @.str1 to [0 x i8]*))
+	%4 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([29 x i8]* @.str6 to [0 x i8]*), %Str8* bitcast ([9 x i8]* @filename to [0 x i8]*))
 	ret void
 	br label %endif_0
 endif_0:
@@ -221,11 +221,11 @@ endif_0:
 	call void (i8*, i8, i32, i1) @llvm.memset.p0.i32(i8* %6, i8 0, %Nat32 1124, i1 0)
 	%7 = bitcast %main_Chunk* %chunk to i8*
 	%8 = call %SizeT @fread(i8* %7, %SizeT 1124, %SizeT 1, %FILE* %2)
-	%9 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([21 x i8]* @.str8 to [0 x i8]*), %Str8* bitcast ([9 x i8]* @.str1 to [0 x i8]*))
+	%9 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([21 x i8]* @.str7 to [0 x i8]*), %Str8* bitcast ([9 x i8]* @filename to [0 x i8]*))
 	%10 = getelementptr %main_Chunk, %main_Chunk* %chunk, %Int32 0, %Int32 0
-	%11 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([16 x i8]* @.str9 to [0 x i8]*), [100 x %Char]* %10)
+	%11 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([16 x i8]* @.str8 to [0 x i8]*), [100 x %Char]* %10)
 	%12 = getelementptr %main_Chunk, %main_Chunk* %chunk, %Int32 0, %Int32 1
-	%13 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([18 x i8]* @.str10 to [0 x i8]*), [1024 x %Char]* %12)
+	%13 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([18 x i8]* @.str9 to [0 x i8]*), [1024 x %Char]* %12)
 	%14 = call %Int @fclose(%FILE* %2)
 	ret void
 .temps:
@@ -236,7 +236,7 @@ endif_0:
 define %Int @main() {
 	br label %.temps
 .start:
-	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([21 x i8]* @.str11 to [0 x i8]*))
+	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([21 x i8]* @.str10 to [0 x i8]*))
 	call void @writeExample()
 	call void @readExample()
 	ret %Int 0

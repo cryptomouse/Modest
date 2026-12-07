@@ -1,0 +1,25 @@
+// Module for symbol_import.modest: public constants that must be symbols
+// of this module — placed in a section, aligned or kept with @used.
+
+include "libc/ctypes64"
+
+
+public type Point = @public {x: Int32, y: Int32}
+
+@section("__DATA,.lut")
+public const lut: [4]Int32 = [10, 20, 30, 40]
+
+@used
+public const origin: Point = {x = 1, y = 2}
+
+@alignment(8)
+public const width: Nat32 = 640
+
+@used
+public const banner: *Str8 = "hey"
+
+
+public func at (i: Int32) -> Int32 {
+	return lut[i]
+}
+

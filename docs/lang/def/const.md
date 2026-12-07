@@ -56,6 +56,46 @@ what code in another language can link against. That is up to the backend:
   importer and C code through the module's header. The C backend is not
   bound to match the LLVM one beyond what the program can see.
 
+### Symbol
+
+The program still cannot see the storage, but sometimes the outside world
+needs it: a table placed in flash, an aligned block, a value that C code,
+the linker or a debugger looks up by name. `@section`, `@alignment` and
+`@used` on a global constant make it a symbol of its module in both
+backends, a scalar too. The constant still has no address in Modest.
+
+```modest
+@section("__TEXT,.lut", alignment=64)
+const sinTable: [4]Int16 = [0, 23170, 32767, 23170]
+
+@used @alias("fw_version")
+const version: Nat32 = 0x0102
+```
+
+| | C11 | LLVM |
+| :-- | :-- | :-- |
+| Private | `static const int16_t sinTable[4] = {...};` | `@sinTable = internal constant [...]` |
+| Public | `const` object, `extern const` in the header | a symbol of its module |
+| `*StrX` | the characters: `static const char msg[3] = "hi";` | the string itself |
+
+- Such a constant needs a concrete type: a generic one gets its type only
+  at the use site, so `@section(...) const k = 4` is an error.
+- `@alias` names the symbol but does not make one: on a plain constant it
+  only names its C macro.
+- Inside a function the symbol is read like a global `var`: `sinTable[i]`
+  indexes the placed table, not a copy. In the initializer of a global the
+  value is used, because C needs a constant expression there. LLVM, as
+  before, uses a scalar's value at each use site.
+- A local constant has no symbol: `@section` and `@alignment` on a `let` or
+  on a `const` inside a function are errors, as on a local `var`.
+
+> Notes:
+>
+> - Without `@used` a private symbol nobody refers to may still be dropped
+>   by the optimizer, as a private `var` would be.
+> - `box.a[i]` on a record constant still fails in C (BUG#150), with or
+>   without a symbol.
+
 ## Examples
 
 ```modest

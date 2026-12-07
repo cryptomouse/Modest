@@ -3826,13 +3826,21 @@ def is_private(x):
 
 #['private', 'internal', 'weak', 'external'] # etc..
 def get_linkage(x, is_decl=False):
+	# Слабая ссылка: символа может не оказаться вовсе, тогда его адрес - null
+	#   @extern @weak func hook () -> Unit  ->  declare extern_weak void @hook()
 	if x.hasAttribute('extern'):
+		if x.hasAttribute('weak'):
+			return "extern_weak"
 		return "external"
 	# a declaration has no body/initializer, so it can never be 'internal'
 	# — that linkage requires a definition in this module, which LLVM
 	# rejects otherwise
 	if is_decl:
 		return ""
+	# Слабое определение видно снаружи, даже закрытое: его смысл в том,
+	# что сильное из другого модуля его заменит (internal не заменить)
+	if x.hasAttribute('weak'):
+		return "weak"
 	if is_private(x):
 		if not x.hasAttribute('nonstatic'):
 			return "internal"
@@ -4139,6 +4147,11 @@ def print_def_var(x, as_extern=False):
 		else:
 			out(" zeroinitializer")
 
+	print_placement(x, as_extern)
+
+
+# `, section "..."` и `, align N` после значения глобала (var или const)
+def print_placement(x, as_extern):
 	# секция - свойство определения, а не ссылки на чужой символ
 	if x.hasAttribute('section') and not as_extern:
 		section = x.getAttribute('section')
@@ -4224,11 +4237,15 @@ def print_def_const(x, as_extern=False):
 			linkage = 'available_externally'
 		else:
 			linkage = get_linkage(x) or None
+		width = string.type.to.of.width
 		string.strid = id_str
-		print_string_as_array(id_str, string, string.type.to.of.width, linkage=linkage)
+		print_string_as_array(id_str, string, width, linkage=linkage)
+		print_placement(x, as_extern)
+		if not as_extern:
+			note_used(x, "[%d x i%d]" % (len(string.strdata) + 1, width), id_str)
 		return
 
-	if not is_stored_const(v):
+	if not (is_stored_const(v) or x.needs_symbol()):
 		return
 
 	if as_extern:
@@ -4249,6 +4266,10 @@ def print_def_const(x, as_extern=False):
 		print_type(v.type)
 		out(" ")
 		llvm_print_value(do_eval(x.init_value))
+
+	print_placement(x, as_extern)
+	if not as_extern:
+		note_used(x, str_type(v.type), id_str)
 
 
 

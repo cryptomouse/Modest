@@ -2471,7 +2471,7 @@ def do_stmt_var(x, ast_annos):
 	# Секция - свойство символа в объектном файле, у локальной переменной
 	# его нет (clang: "'section' attribute only applies to functions,
 	# global variables...")
-	ast_annos_not_allowed(ast_annos, ('section',), 'local variable')
+	ast_annos_not_allowed(ast_annos, ('section', 'weak'), 'local variable')
 
 	df = def_var_common(x, ast_annos=ast_annos)
 
@@ -3075,15 +3075,24 @@ def check_public_interface(t, ti):
 
 
 # common method for global & local consts
-def def_const_common(x, ast_annos):
+def def_const_common(x, ast_annos, is_global=False):
 	global cmodule
 	global cdef
 	global csymtab
 
 	ctx = None
 
-	# адрес константы не взять, так что ее размещение ничего не меняет
-	ast_annos_not_allowed(ast_annos, ('alignment', 'section'), 'constant')
+	# Размещение делает глобальную константу символом модуля (см.
+	# StmtDefConst.needs_symbol); у локальной символа нет, как и у
+	# локальной var с @section
+	if not is_global:
+		ast_annos_not_allowed(ast_annos, ('alignment', 'section'), 'local constant')
+
+	# Значение константы известно на месте использования и подставляется
+	# там, так что определение из другого модуля до этих мест не дойдет:
+	#   @weak const level: Int32 = 1   // level - всегда 1
+	# Переопределяемое значение - это `@weak var`
+	ast_annos_not_allowed(ast_annos, ('weak',), 'constant, its value is known at the use site; use a var')
 
 	id = do_id(x['id'])
 	definition = StmtDefConst(id, const_value=None, init_value=None, ti=x['ti'])
@@ -3125,6 +3134,11 @@ def def_const_common(x, ast_annos):
 	definition.value = const_value
 	definition.init_value = init_value
 	const_value.definition = definition
+
+	if is_global:
+		# пока cdef - сама константа: N из @alignment(N) может быть
+		# другой константой, и она становится зависимостью (как у var)
+		def_set_placement(definition, ast_annos)
 
 	cdef = prev_cdef
 	return definition
@@ -3194,7 +3208,7 @@ def def_var_common(x, ast_annos):
 
 	cdef = prev_cdef
 
-	ast_annos_to_attributes(definition, ast_annos, ('nonstatic',))
+	ast_annos_to_attributes(definition, ast_annos, ('nonstatic', 'weak'))
 
 	#nonstatic_anno = pop_anno(ast_annos, 'nonstatic')
 	#if nonstatic_anno != None:
@@ -3213,7 +3227,7 @@ def def_const_global(x, ast_annos):
 	if id_already_used(x['id']['str']):
 		error("redefinition of '%s'" % x['id']['str'], x['id']['ti'])
 
-	df = def_const_common(x, ast_annos)
+	df = def_const_common(x, ast_annos, is_global=True)
 	if df.is_stmt_bad():
 		return df
 
@@ -3223,6 +3237,16 @@ def def_const_global(x, ast_annos):
 	if not iv.is_undefined():
 		if iv.is_runtime():
 			error("expected immediate value", iv.ti)
+
+	# у символа должен быть тип, а generic-константа его обретает только
+	# на месте использования:
+	#   @section(".rodata") const k = 4         // Int32? Nat8?
+	#   @section(".rodata") const k: Int32 = 4
+	if df.value.type.is_generic():
+		for a in x.get('annos') or []:
+			if a['kind'] in CONST_SYMBOL_ANNOTATIONS:
+				error("@%s needs a constant of a concrete type, like `const k: Int32 = 4`" % a['kind'], a['ti'])
+				break
 
 	ast_annos_to_attributes(df.value, ast_annos, ('cbyvalue',))
 	deprecated_ast_annos_to_attribute(df.value, ast_annos)
@@ -3337,7 +3361,7 @@ def def_func2(x, ast_annos):
 	allowed_annos = (
 		# @runtime: функция не считается чистой, и ее вызов никогда не
 		# сворачивается на этапе компиляции (см. func_is_pure, ct_call)
-		'noinline', 'inlinehint', 'inline', 'nonstatic', 'runtime'
+		'noinline', 'inlinehint', 'inline', 'nonstatic', 'runtime', 'weak'
 	)
 	ast_annos_to_attributes(df, ast_annos, allowed_annos)	
 
@@ -3399,7 +3423,10 @@ def def_func2(x, ast_annos):
 				stmts.append(StmtReturn(retval, ti=stmt.ti))
 
 	df.stmt = stmt
-	fn.is_pure = func_is_pure(fn, stmt) and not df.hasAttribute('runtime')
+	# тело слабой функции может заменить определение из другого модуля,
+	# так что ее вызов нельзя сворачивать по этому телу:
+	#   @weak func level () -> Int32 { return 1 }   // level() != 1, если есть сильная
+	fn.is_pure = func_is_pure(fn, stmt) and not (df.hasAttribute('runtime') or df.hasAttribute('weak'))
 	if fn.is_pure:
 		fn.pure_retval = func_pure_retval(stmt)
 
@@ -3976,6 +4003,15 @@ OUTPUT_NAME_BACKENDS = ['c11', 'llvm']
 # пока не проверяется)
 def def_set_placement(df, ast_annos):
 	alignment = None
+
+	# снимаем все копии, иначе лишняя дойдет до общей проверки:
+	#   @section(".a") @section(".b")  ->  "annotation 'section' not defined"
+	for kind in ('section', 'alignment'):
+		annos = [a for a in ast_annos if a['kind'] == kind]
+		if len(annos) > 1:
+			error("duplicate @%s" % kind, annos[1]['ti'])
+			for a in annos[1:]:
+				ast_annos.remove(a)
 
 	section_anno = pop_anno(ast_annos, 'section')
 	if section_anno != None:

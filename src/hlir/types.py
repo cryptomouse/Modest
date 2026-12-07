@@ -431,6 +431,21 @@ class StmtDefConst(StmtDef):
 		#   var a: []Int32 = [1, 2]    // value.type is [2]Int32
 		self.written_type = None
 
+	# A constant has no address, so how it is stored is up to the backend;
+	# what makes it a symbol of its module anyway is a demand from outside
+	# the program: a section, an alignment, a symbol kept for C or a
+	# debugger.  A scalar gets one too:
+	#   @used const version: Nat32 = 0x0102  ->  @version = internal constant i32 258
+	# An @extern constant is a symbol already, of another module
+	def needs_symbol(self):
+		if self.hasAttribute('extern'):
+			return False
+		return any(self.hasAttribute(a) for a in CONST_SYMBOL_ANNOTATIONS)
+
+
+# annotations that make a global constant a symbol (StmtDefConst.needs_symbol)
+CONST_SYMBOL_ANNOTATIONS = ('section', 'alignment', 'used')
+
 
 class StmtDefFunc(StmtDef):
 	def __init__(self, id, funcValue, stmt, ti=None, nl=1):

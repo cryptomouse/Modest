@@ -1,0 +1,26 @@
+// TEST: reject
+// BACKENDS: c11, llvm
+// EXPECT-ERROR: @weak is not allowed on a constant
+// EXPECT-ERROR: @weak is not allowed on a local variable
+// EXPECT-ERROR-COUNT: 2
+//
+// A constant's value is known and put in at each use site, so a strong
+// definition from another module would never reach those uses — an
+// overridable value is a `@weak var`:
+//   @weak const level: Int32 = 1   // level would stay 1 everywhere
+// A local variable has no symbol for the linker to replace.
+
+include "libc/ctypes64"
+
+
+@weak
+const level: Int32 = 1
+
+
+func main () -> Int {
+	@weak
+	var n: Int32 = 2
+
+	return level + n
+}
+

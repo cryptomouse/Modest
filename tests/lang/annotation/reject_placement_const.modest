@@ -1,25 +1,32 @@
 // TEST: reject
 // BACKENDS: c11, llvm
-// EXPECT-ERROR: @alignment is not allowed on a constant
-// EXPECT-ERROR: @section is not allowed on a constant
-// EXPECT-ERROR: @section is not allowed on a constant
-// EXPECT-ERROR: @alignment is not allowed on a constant
-// EXPECT-ERROR: @section is not allowed on a constant
-// EXPECT-ERROR-COUNT: 5
+// EXPECT-ERROR: @section needs a constant of a concrete type
+// EXPECT-ERROR: @used needs a constant of a concrete type
+// EXPECT-ERROR: @alignment needs a constant of a concrete type
+// EXPECT-ERROR: duplicate @section
+// EXPECT-ERROR: @alignment is not allowed on a local constant
+// EXPECT-ERROR: @section is not allowed on a local constant
+// EXPECT-ERROR-COUNT: 6
 //
-// The address of a constant cannot be taken, so where it is placed would
-// change nothing the program can see; a global `const` and a local `let`
-// alike.  A repeated annotation gives one error, not a second
-// "annotation not defined" for the copy left behind.
+// @section, @alignment and @used make a global constant a symbol, and a
+// symbol needs a type; a generic constant has none until its use site:
+//   @section(".rodata") const k = 4         // Int32? Nat8?
+//   @section(".rodata") const k: Int32 = 4  // fine
+// A local constant has no symbol at all, like a local var.  A repeated
+// annotation gives one error, not a second "annotation not defined" for
+// the copy left behind.
 
 include "libc/ctypes64"
 
 
-@alignment(16)
-const k: Int32 = 4
+@section("__DATA,.k")
+const k = 4
 
-@section("__DATA,.m")
-const m: Int32 = 5
+@used
+const table = [1, 2, 3]
+
+@alignment(16)
+const ratio = 0.5
 
 @section("__DATA,.p") @section("__DATA,.q")
 const p: Int32 = 7
@@ -30,8 +37,8 @@ func main () -> Int {
 	let table: [4]Int32 = [1, 2, 3, 4]
 
 	@section("__DATA,.n")
-	let n: Int32 = 6
+	const n: Int32 = 6
 
-	return table[0] + k + m + n + p
+	return table[0] + k + n + p
 }
 

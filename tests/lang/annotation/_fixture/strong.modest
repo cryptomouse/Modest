@@ -1,0 +1,19 @@
+// Module for weak.modest: strong definitions under the names weak.modest
+// defines weakly, and one its @extern @weak declaration links to.
+
+include "libc/ctypes64"
+
+
+@alias("tick_handler")
+public func tickHandler () -> Int32 {
+	return 2
+}
+
+@alias("tick_count")
+public var tickCount: Int32 = 20
+
+@alias("board_hook")
+public func boardHook () -> Int32 {
+	return 7
+}
+

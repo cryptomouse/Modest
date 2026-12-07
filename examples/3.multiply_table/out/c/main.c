@@ -14,10 +14,10 @@ static void mtab(uint32_t n) {
 }
 
 int main(void) {
-	#define n 4
-	printf("multiply table for %d\n", (int32_t)n);
-	mtab(n);
+	#define n__ 4
+	printf("multiply table for %d\n", (int32_t)n__);
+	mtab(n__);
 	return 0;
-	#undef n
+	#undef n__
 }
 

@@ -1,0 +1,61 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// LINK: ./_fixture/placed.modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: symbol_import
+// EXPECT-CODE(c11): return placed_lut[i];
+// EXPECT-CODE(c11): __builtin_memcpy(&local, &placed_lut, sizeof(int32_t [4]));
+// EXPECT-CODE(llvm): @placed_lut = available_externally constant [4 x %Int32] [
+// EXPECT-CODE(llvm): @placed_width = available_externally constant %Nat32 640, align 8
+// EXPECT-CODE(llvm): @placed_banner = available_externally constant [4 x i8]
+//
+// A public constant that is a symbol (docs/lang/def/const.md, "Symbol")
+// is defined once, in its module, and an importer reads that one at run
+// time.  The C header declares it:
+//   extern const int32_t placed_lut[4];
+// LLVM gets it with its value, as any stored constant, and links to the
+// definition what it does not fold.
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+import "./_fixture/placed"
+
+
+var lutCopy: [4]Int32 = placed.lut
+
+
+@runtime
+func opaque (n: Int32) -> Int32 {
+	return n
+}
+
+
+func at (i: Int32) -> Int32 {
+	return placed.lut[i]
+}
+
+
+func main () -> Int {
+	if at(opaque(1)) + placed.at(opaque(2)) != 50 {
+		printf("lut[1] + lut[2] = %d, expected 50\n", at(opaque(1)) + placed.at(opaque(2)))
+		return exitFailure
+	}
+
+	var local = placed.lut
+	local[0] = 5
+	if local[0] + lutCopy[0] + placed.lut[0] != 25 {
+		printf("a copy of lut is not a copy\n")
+		return exitFailure
+	}
+
+	let p: placed.Point = placed.origin
+	if p.y != 2 or placed.width != 640 or placed.banner[opaque(2)] != "y" {
+		printf("origin.y = %d, width = %u, banner = %s\n", p.y, placed.width, placed.banner)
+		return exitFailure
+	}
+
+	printf("passed: symbol_import\n")
+	return exitSuccess
+}
+
