@@ -1,0 +1,35 @@
+// examples/dylib/src/geom.modest — the library: built into libgeom.dylib
+
+include "libc/stdio"
+
+
+public type Vec2 = @public {
+	x: Float64
+	y: Float64
+}
+
+// counts calls across the whole process: one copy lives in the dylib
+var calls: Nat32 = 0
+
+
+public func add (a: Vec2, b: Vec2) -> Vec2 {
+	calls += 1
+	return {x = a.x + b.x, y = a.y + b.y}
+}
+
+
+public func dot (a: Vec2, b: Vec2) -> Float64 {
+	calls += 1
+	return a.x * b.x + a.y * b.y
+}
+
+
+public func callCount () -> Nat32 {
+	return calls
+}
+
+
+public func hello () -> Unit {
+	printf("hello from libgeom.dylib\n")
+}
+

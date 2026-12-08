@@ -1,0 +1,20 @@
+// examples/dylib/src/main.modest — a Modest client of libgeom.dylib
+
+include "libc/ctypes64"
+include "libc/stdio"
+
+import "geom"
+
+
+func main () -> Int {
+	geom.hello()
+
+	let a = geom.Vec2 {x = 1.0, y = 2.0}
+	let b = geom.Vec2 {x = 3.0, y = 4.0}
+	let s = geom.add(a, b)
+	printf("add = (%g, %g)\n", s.x, s.y)
+	printf("dot = %g\n", geom.dot(a, b))
+	printf("calls = %u\n", geom.callCount())
+	return 0
+}
+

@@ -1,0 +1,51 @@
+// TEST: run
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: extern_record_by_value
+// EXPECTED-FAIL(llvm): BUG#151 a record by value is not lowered to the C ABI
+//
+// A C function that returns a small record by value.  C on AArch64 packs
+// div_t into one register; LLVM, handed the bare aggregate, reads two:
+//   clang:  define i64 @div(i32, i32)       ; quot | rem << 32 in x0
+//   modest: declare {i32, i32} @div(...)    ; quot in w0, rem in w1
+// ldiv_t, two Int64, comes back the same either way and is the control.
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+@alias("div_t") @c_no_print
+type DivT = {
+	quot: Int32
+	rem: Int32
+}
+
+@alias("ldiv_t") @c_no_print
+type LdivT = {
+	quot: Int64
+	rem: Int64
+}
+
+@extern("div") @c_no_print
+func cDiv (num: Int32, denom: Int32) -> DivT
+@extern("ldiv") @c_no_print
+func cLdiv (num: Int64, denom: Int64) -> LdivT
+
+
+func main () -> Int {
+	let l = cLdiv(7, 2)
+	if l.quot != 3 or l.rem != 1 {
+		printf("ldiv(7, 2) != {3, 1}\n")
+		return exitFailure
+	}
+
+	let d = cDiv(7, 2)
+	if d.quot != 3 or d.rem != 1 {
+		printf("div(7, 2) = {%d, %d}, expected {3, 1}\n", d.quot, d.rem)
+		return exitFailure
+	}
+
+	printf("passed: extern_record_by_value\n")
+	return exitSuccess
+}
+

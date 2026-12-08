@@ -622,3 +622,52 @@ printf("%d\n", box.a[i])    // C: {7, 8, 9}[i] - error: expected expression
 - The LLVM backend is fine: it reads the field from the stored record.
 - Coverage: `tests/lang/def/const/record_array_index.modest`
   (`EXPECTED-FAIL(c11)`).
+
+
+## BUG#151: LLVM backend passes and returns records by value against the C ABI
+
+```modest
+type I3 = {a: Int32, b: Int32, c: Int32}
+
+@extern("c_ret_i3")
+func cRetI3 () -> I3        // C returns {1, 2, 3}, Modest reads {1, 3, garbage}
+```
+
+- A record goes in and out of a function as the bare LLVM aggregate, and
+  LLVM lays it out field by field.  The C ABI is not LLVM's to apply —
+  clang rewrites the signature before the IR (arm64 shown):
+
+  ```llvm
+  ; clang                                ; modest
+  define [2 x i64] @f()                  define %I3 @f()             ; {i32, i32, i32}
+  define i32 @g(i64 %0)                  define %Int32 @g(%B2 %__v)  ; B2 = {Int8, Int8}
+  define void @h(ptr sret(%Big) %0)      define void @h(%Big* %0)    ; Big = 3 x Int64
+  ```
+
+- What that breaks, measured on arm64 with a C caller and an LLVM-built
+  callee (and the other way round through `@extern`):
+  - a record of up to 16 bytes, unless all of it is `Int64`s or one float
+    type, comes back or arrives wrong, silently: `{Int32 x3}`, `{Int8,
+    Int8}`, libc `div()`.  `{Int64, Int64}` and `{Float64, Float64}` happen
+    to match.
+  - a record over 16 bytes as a result crashes: C hands the result buffer
+    over in `x8`, which LLVM uses only for a parameter marked `sret`; the
+    attribute is commented out in `str_func_params` since the first commit.
+  - over 16 bytes as a parameter it works on arm64 — a pointer to a copy
+    is what C does too (`param_by_pointer`).  x86-64 SysV wants
+    `byval(%T)` there instead; not run, read from clang's IR.
+- Modest calling Modest is fine: both sides break the ABI the same way.
+  The C backend is fine: clang lowers its structs.  So it shows only at a
+  C boundary — a dylib, a C library, a callback — or when objects from the
+  two backends are linked together.
+- The fix is a per-target classification of a record, as clang does it,
+  used by every place that now asks `need_sret` / `param_by_pointer`: the
+  signature, the call, `return`, and the parameter's holder on entry.
+  AArch64: an HFA (up to 4 of one float type) as it is, the rest up to 16
+  bytes coerced to `i64` / `[2 x i64]`, bigger by pointer / `sret`.
+  x86-64: eightbytes classed INTEGER or SSE, bigger by `byval` / `sret`.
+  Restoring `sret` alone stops the crash on both targets.
+- Coverage: `tests/lang/annotation/extern_record_by_value.modest`
+  (`EXPECTED-FAIL(llvm)`) — libc `div()`, the only case a test can reach
+  without a C source of its own.  The runner's `LINK` takes Modest
+  sources only, so a parameter and a big result are not covered yet.
