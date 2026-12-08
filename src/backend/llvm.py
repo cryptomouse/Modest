@@ -13,7 +13,7 @@ from backend.llshape import *
 
 
 VOID = LTypeVoid()
-PTR8 = LTypePtr()  # i8*
+PTR8 = LTypePtr()  # бывший i8*
 I1 = LTypeInt(1)
 I8 = LTypeInt(8)
 I32 = LTypeInt(32)
@@ -449,23 +449,21 @@ def extractvalue(x, t, pos):
 
 
 
-#"%16 = bitcast i8** %3 to i8*"
-#"call void @llvm.va_start(i8* %16)"
+#"call void @llvm.va_start(ptr %3)"
 def llvm_va_start(x):
 	y = llvm_cast('bitcast', x, typeFreePointer)
 	emit(LCall(None, VOID, LSym('llvm.va_start'), [lop(y)]))
 	return llvm_value_zero(typeUnit)
 
 
-#%44 = va_arg i8** %3, i32
+#%44 = va_arg ptr %3, i32
 def llvm_va_arg(va_list, typ):
 	rv = reg_new(typ)
 	emit(LVaArg(rv['reg'], lop(va_list), ltype(typ)))
 	return rv
 
 
-#"%96 = bitcast i8** %3 to i8*"
-#"call void @llvm.va_end(i8* %96)"
+#"call void @llvm.va_end(ptr %3)"
 def llvm_va_end(x):
 	y = llvm_cast('bitcast', x, typeFreePointer)
 	emit(LCall(None, VOID, LSym('llvm.va_end'), [lop(y)]))
@@ -797,7 +795,7 @@ def do_assign_arrays(dst, src):
 
 # получает два указателя, и размер
 def llvm_memcpy_immsize(dst, src, size, volatile=False):
-	#"@llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)"
+	#"@llvm.memcpy.p0.p0.i32(ptr, ptr, i32, i1)"
 	dst2 = llvm_cast('bitcast', dst, typeFreePointer)
 	src2 = llvm_cast('bitcast', src, typeFreePointer)
 	emit(LCall(None, LTypeFunc(VOID, [PTR8, PTR8, I32, I1]), LSym('llvm.memcpy.p0.p0.i32'),
@@ -806,7 +804,7 @@ def llvm_memcpy_immsize(dst, src, size, volatile=False):
 
 # получает два указателя, и размер
 def llvm_memcpy(dst, src, size, volatile=False):
-	#"@llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)"
+	#"@llvm.memcpy.p0.p0.i32(ptr, ptr, i32, i1)"
 	dst2 = llvm_cast('bitcast', dst, typeFreePointer)
 	src2 = llvm_cast('bitcast', src, typeFreePointer)
 	emit(LCall(None, LTypeFunc(VOID, [PTR8, PTR8, I32, I1]), LSym('llvm.memcpy.p0.p0.i32'),
@@ -823,7 +821,7 @@ def llvm_memmove(dst, src, size, volatile=False):
 
 #declare void @llvm.memset.p0.i32(ptr <dest>, i8 <val>, i32 <len>, i1 <isvolatile>)
 def llvm_memzero(dst, size, volatile=False):
-	#"@llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)"
+	#"@llvm.memcpy.p0.p0.i32(ptr, ptr, i32, i1)"
 	dst2 = llvm_cast('bitcast', dst, typeFreePointer)
 	emit(LCall(None, LTypeFunc(VOID, [PTR8, I8, I32, I1]), LSym('llvm.memset.p0.i32'),
 		[lop(dst2), LOp(I8, LInt(0)), LOp(I32, LInt(size)), LOp(I1, LInt(int(volatile)))]))
@@ -839,7 +837,7 @@ def trim(int_value, width):
 
 
 def llvm_memzero(dst, size, volatile=False):
-	#"@llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)"
+	#"@llvm.memcpy.p0.p0.i32(ptr, ptr, i32, i1)"
 	dst2 = llvm_cast('bitcast', dst, typeFreePointer)
 	emit(LCall(None, LTypeFunc(VOID, [PTR8, I8, I32, I1]), LSym('llvm.memset.p0.i32'),
 		[lop(dst2), LOp(I8, LInt(0)), lop(size), LOp(I1, LInt(int(volatile)))]))
@@ -884,8 +882,8 @@ def llvm_memcmp(op, p0, p1, size):
 #
 # На каждый такой тип - своя функция, одна на модуль, и `==` ее вызывает.
 # Функции два вида:
-#   rec - запись:            i1 (i8* a, i8* b)
-#   arr - массив элементов:  i1 (i8* a, i8* b, i64 n), n - число элементов
+#   rec - запись:            i1 (ptr a, ptr b)
+#   arr - массив элементов:  i1 (ptr a, ptr b, i64 n), n - число элементов
 # Массив любой вложенности сравнивается функцией своего корневого элемента:
 # у [m][n]T между строками дыр нет, и он лежит в памяти ровно как [m*n]T;
 # у VLA n просто считается при выполнении.
@@ -957,7 +955,7 @@ def llvm_eq_gep(p, et, indexes, result_type):
 	return rv
 
 
-# i8* %name -> адрес значения типа t
+# ptr %name -> адрес значения типа t
 def llvm_eq_param(name, t):
 	rv = llvm_value_reg(name, t)
 	rv['is_adr'] = True
@@ -4268,7 +4266,7 @@ def run(module, outname):
 	declare(VOID, "llvm.stackrestore", [PTR8])
 	module_add(LBlank())
 
-	#lo("declare i32 @memcmp(i8* %ptr1, i8* %ptr2, i64 %len)\n")
+	#lo("declare i32 @memcmp(ptr %ptr1, ptr %ptr2, i64 %len)\n")
 	if 'use_memcmp' in module.helpers:
 		out(memeq_impl)
 

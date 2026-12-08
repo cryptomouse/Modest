@@ -97,18 +97,27 @@ find tests -path '*/out/llvm/*' -name '*.ll'   # их и сравнивать (d
 Разделение закончено: LLVM-бэкенд строит дерево `llshape` и печатает его
 одним `render()`.
 
-## Узлы (цель)
+## Узлы
 
-- типы: `LTypeInt(w)`, `LTypeFloat`, `LTypeVoid`, `LTypePtr(to)`,
-  `LTypeNamed`, `LTypeArray(n, of)`, `LTypeStruct(fields, packed)`,
-  `LTypeFunc(ret, params, variadic)`;
-- операнды (у каждого `type`): `LReg`, `LGlobal`, `LInt`, `LFloat`, `LZero`,
-  `LUndef`, `LConstArray`, `LConstStruct`, `LConstString`, константные
-  выражения `LConstCast`, `LConstGEP`;
-- инструкции: `Alloca`, `Load`, `Store`, `GEP`, `Bin`, `Cmp`, `Cast`,
-  `Select`, `ExtractValue`, `InsertValue`, `Call`, `Asm`, `VaArg`, `Br`,
-  `CondBr`, `Ret`, `LComment`;
-- структура: `LBlock`, `LFunction`, `FuncDecl`, `Global`, `TypeDef`, `Module`.
+Все — в `src/backend/llshape.py`.
+
+- типы (`LType`): `LTypeInt(width)`, `LTypeFloat(kind)`, `LTypeVoid`,
+  `LTypeOpaque`, `LTypePtr(to)` (печатается `ptr`, `to` — для понижения),
+  `LTypeNamed`, `LTypeArray(size, of)`, `LTypeStruct(fields, packed)`,
+  `LTypeFunc(ret, params, variadic)`, `LTypeBad` (заглушка ошибки);
+- операнд: `LOp(type, value)`;
+- значения (`LValue`): `LReg` (без имени — номер при рендере), `LSym`
+  (`@name`), `LInt`, `LFloat`, `LNull`, `LZero`, `LUndef`, `LBadValue`,
+  `LConstArray`, `LConstStruct`, константные выражения `LConstCast`,
+  `LConstGEP`. Строки — `LConstArray` из `i8`, отдельного узла нет;
+- инструкции (`LInstr`, с результатом — `LInstrReg`): `LAlloca`, `LLoad`,
+  `LStore`, `LGEP`, `LBin` (и `icmp`/`fcmp`), `LCast`, `LSelect`,
+  `LExtractValue`, `LInsertValue`, `LVaArg`, `LFNeg`, `LPhi`, `LCall`,
+  `LAsm`, `LBr`, `LCondBr`, `LRet`, `LComment`;
+- структура: `LBlock`, `LFunction` (+ `LSignature`), `LDeclare`, `LGlobal`,
+  `LTypeDef`, `LBlank`, `LModule`;
+- `LRaw` — готовый текст: хелперы `memeq_impl`, `fixed_helpers_impl`,
+  `memfill_impl` и заглушки ошибок `<??>` / `<stmt ...>`.
 
 `is_adr` у значений — понятие понижения, а не IR: в `llshape` его нет.
 Узел добавляется, когда его требует переводимый помощник, а не заранее.

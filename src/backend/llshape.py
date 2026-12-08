@@ -129,7 +129,7 @@ class LTypeStruct(LType):
 		return s
 
 
-#   LTypeFunc(LTypeVoid(), [LTypePtr()], variadic=True)  ->  void (i8*, ...)
+#   LTypeFunc(LTypeVoid(), [LTypePtr()], variadic=True)  ->  void (ptr, ...)
 class LTypeFunc(LType):
 	def __init__(self, ret, params, variadic=False):
 		self.ret = ret
@@ -469,7 +469,7 @@ class LPhi(LInstrReg):
 
 # res None - результат не нужен (void или sret)
 # ret - тип результата; у variadic и интринсиков с ним идет сигнатура:
-#   call void (i8*, i8*, i32, i1) @llvm.memcpy.p0.p0.i32(...)
+#   call void (ptr, ptr, i32, i1) @llvm.memcpy.p0.p0.i32(...)
 class LCall(LInstr):
 	def __init__(self, res, ret, callee, args):
 		self.res = res
@@ -529,7 +529,7 @@ class LComment:
 #
 
 # define [linkage] <signature> [attrs] {
-#   LFunction: linkage 'internal', signature 'i1 @eq(i8* %a)', attrs ['noinline']
+#   LFunction: linkage 'internal', signature 'i1 @eq(ptr %a)', attrs ['noinline']
 class LFunction:
 	def __init__(self):
 		self.linkage = ''
@@ -652,7 +652,7 @@ class LModule:
 
 
 # <ret> @name(<params>); params: [(LType, имя без '%', LReg или None)]
-#   LSignature(LTypeInt(1), 'eq', [(LTypePtr(), 'a')])  ->  i1 @eq(i8* %a)
+#   LSignature(LTypeInt(1), 'eq', [(LTypePtr(), 'a')])  ->  i1 @eq(ptr %a)
 class LSignature:
 	def __init__(self, ret, name, params, variadic=False):
 		self.ret = ret
