@@ -1,7 +1,5 @@
-
 target datalayout = "e-m:o-i64:64-i128:128-n32:64-S128"
 target triple = "arm64-apple-macosx27.0.0"
-
 
 %Unit = type i1
 %Bool = type i1
@@ -34,53 +32,51 @@ target triple = "arm64-apple-macosx27.0.0"
 %Str16 = type [0 x %Char16]
 %Str32 = type [0 x %Char32]
 %__VA_List = type i8*
+
 declare void @llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)
 declare void @llvm.memmove.p0.p0.i32(i8*, i8*, i32, i1)
 declare void @llvm.memset.p0.i32(i8*, i8, i32, i1)
-
 declare i8* @llvm.stacksave()
-
 declare void @llvm.stackrestore(i8*)
-
 
 ; MODULE: main
 
 ; -- print includes --
 ; from included ctypes64
-%Str = type %Str8;
-%Char = type %Char8;
-%ConstChar = type %Char;
-%SignedChar = type %Int8;
-%UnsignedChar = type %Nat8;
-%Short = type %Int16;
-%UnsignedShort = type %Nat16;
-%Int = type %Int32;
-%UnsignedInt = type %Nat32;
-%LongInt = type %Int64;
-%UnsignedLongInt = type %Nat64;
-%Long = type %Int64;
-%UnsignedLong = type %Nat64;
-%LongLong = type %Int64;
-%UnsignedLongLong = type %Nat64;
-%LongLongInt = type %Int64;
-%UnsignedLongLongInt = type %Nat64;
-%Float = type %Float32;
-%Double = type %Float64;
-%LongDouble = type %Float64;
-%SizeT = type %UnsignedLongInt;
-%SSizeT = type %LongInt;
-%IntPtrT = type %Nat64;
-%PtrDiffT = type %Int64;
-%OffT = type %Int64;
-%USecondsT = type %Nat32;
-%PIDT = type %Int32;
-%UIDT = type %Nat32;
-%GIDT = type %Nat32;
+%Str = type %Str8
+%Char = type %Char8
+%ConstChar = type %Char
+%SignedChar = type %Int8
+%UnsignedChar = type %Nat8
+%Short = type %Int16
+%UnsignedShort = type %Nat16
+%Int = type %Int32
+%UnsignedInt = type %Nat32
+%LongInt = type %Int64
+%UnsignedLongInt = type %Nat64
+%Long = type %Int64
+%UnsignedLong = type %Nat64
+%LongLong = type %Int64
+%UnsignedLongLong = type %Nat64
+%LongLongInt = type %Int64
+%UnsignedLongLongInt = type %Nat64
+%Float = type %Float32
+%Double = type %Float64
+%LongDouble = type %Float64
+%SizeT = type %UnsignedLongInt
+%SSizeT = type %LongInt
+%IntPtrT = type %Nat64
+%PtrDiffT = type %Int64
+%OffT = type %Int64
+%USecondsT = type %Nat32
+%PIDT = type %Int32
+%UIDT = type %Nat32
+%GIDT = type %Nat32
 ; from included stdio
-%FILE = type opaque;
-%FposT = type %Nat8;
-%CharStr = type %Str;
-%ConstCharStr = type %CharStr;
+%FILE = type opaque
+%FposT = type %Nat8
+%CharStr = type %Str
+%ConstCharStr = type %CharStr
 declare %Int @fclose(%FILE* %f)
 declare %Int @feof(%FILE* %f)
 declare %Int @ferror(%FILE* %f)
@@ -134,14 +130,14 @@ declare void @perror(%ConstCharStr* %str)
 @.str1 = private constant [5 x i8] [i8 104, i8 105, i8 33, i8 10, i8 0]
 @.str2 = private constant [21 x i8] [i8 65, i8 110, i8 110, i8 111, i8 116, i8 97, i8 116, i8 105, i8 111, i8 110, i8 115, i8 32, i8 101, i8 120, i8 97, i8 109, i8 112, i8 108, i8 101, i8 10, i8 0]
 ; -- endstrings --
-%main_MyInt32 = type %Int32;
-%main_MyInt32_2 = type %main_MyInt32;
-%main_MyInt32_3 = type %main_MyInt32;
+%main_MyInt32 = type %Int32
+%main_MyInt32_2 = type %main_MyInt32
+%main_MyInt32_3 = type %main_MyInt32
 @vvb = internal global %Int32 1
 %main_ProtocolHeader = type <{
 	%Word16,
 	%Nat16
-}>;
+}>
 
 @name2 = external global %Bool
 @name22 = external global %Bool
@@ -183,7 +179,7 @@ define internal %Int32 @staticInlineHintFunc(%Int32 %x) inlinehint {
 %main_Point2D = type {
 	%Float64,
 	%Float64
-};
+}
 
 define internal void @hello() {
 	br label %.temps
@@ -208,7 +204,5 @@ define %Int32 @main() {
 	%staticCounter = alloca %Nat32, align 4
 	br label %.start
 }
-
-
 
 @llvm.used = appending global [1 x i8*] [i8* bitcast (%Word64* @u to i8*)], section "llvm.metadata"

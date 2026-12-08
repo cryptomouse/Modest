@@ -1,7 +1,5 @@
-
 target datalayout = "e-m:o-i64:64-i128:128-n32:64-S128"
 target triple = "arm64-apple-macosx27.0.0"
-
 
 %Unit = type i1
 %Bool = type i1
@@ -34,15 +32,12 @@ target triple = "arm64-apple-macosx27.0.0"
 %Str16 = type [0 x %Char16]
 %Str32 = type [0 x %Char32]
 %__VA_List = type i8*
+
 declare void @llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)
 declare void @llvm.memmove.p0.p0.i32(i8*, i8*, i32, i1)
 declare void @llvm.memset.p0.i32(i8*, i8, i32, i1)
-
 declare i8* @llvm.stacksave()
-
 declare void @llvm.stackrestore(i8*)
-
-
 
 %CPU.Word = type i64
 define weak i1 @memeq(i8* %mem0, i8* %mem1, i64 %len) {
@@ -108,46 +103,47 @@ break_2:
 	ret i1 1
 }
 
+
 ; MODULE: fsm
 
 ; -- print includes --
 ; from included assert
 declare void @assert(%Bool %cond)
 ; from included ctypes64
-%Str = type %Str8;
-%Char = type %Char8;
-%ConstChar = type %Char;
-%SignedChar = type %Int8;
-%UnsignedChar = type %Nat8;
-%Short = type %Int16;
-%UnsignedShort = type %Nat16;
-%Int = type %Int32;
-%UnsignedInt = type %Nat32;
-%LongInt = type %Int64;
-%UnsignedLongInt = type %Nat64;
-%Long = type %Int64;
-%UnsignedLong = type %Nat64;
-%LongLong = type %Int64;
-%UnsignedLongLong = type %Nat64;
-%LongLongInt = type %Int64;
-%UnsignedLongLongInt = type %Nat64;
-%Float = type %Float32;
-%Double = type %Float64;
-%LongDouble = type %Float64;
-%SizeT = type %UnsignedLongInt;
-%SSizeT = type %LongInt;
-%IntPtrT = type %Nat64;
-%PtrDiffT = type %Int64;
-%OffT = type %Int64;
-%USecondsT = type %Nat32;
-%PIDT = type %Int32;
-%UIDT = type %Nat32;
-%GIDT = type %Nat32;
+%Str = type %Str8
+%Char = type %Char8
+%ConstChar = type %Char
+%SignedChar = type %Int8
+%UnsignedChar = type %Nat8
+%Short = type %Int16
+%UnsignedShort = type %Nat16
+%Int = type %Int32
+%UnsignedInt = type %Nat32
+%LongInt = type %Int64
+%UnsignedLongInt = type %Nat64
+%Long = type %Int64
+%UnsignedLong = type %Nat64
+%LongLong = type %Int64
+%UnsignedLongLong = type %Nat64
+%LongLongInt = type %Int64
+%UnsignedLongLongInt = type %Nat64
+%Float = type %Float32
+%Double = type %Float64
+%LongDouble = type %Float64
+%SizeT = type %UnsignedLongInt
+%SSizeT = type %LongInt
+%IntPtrT = type %Nat64
+%PtrDiffT = type %Int64
+%OffT = type %Int64
+%USecondsT = type %Nat32
+%PIDT = type %Int32
+%UIDT = type %Nat32
+%GIDT = type %Nat32
 ; from included stdio
-%FILE = type opaque;
-%FposT = type %Nat8;
-%CharStr = type %Str;
-%ConstCharStr = type %CharStr;
+%FILE = type opaque
+%FposT = type %Nat8
+%CharStr = type %Str
+%ConstCharStr = type %CharStr
 declare %Int @fclose(%FILE* %f)
 declare %Int @feof(%FILE* %f)
 declare %Int @ferror(%FILE* %f)
@@ -202,18 +198,18 @@ declare void @perror(%ConstCharStr* %str)
 @.str2 = private constant [23 x i8] [i8 91, i8 37, i8 115, i8 93, i8 32, i8 35, i8 37, i8 115, i8 95, i8 37, i8 117, i8 32, i8 45, i8 62, i8 32, i8 35, i8 37, i8 115, i8 95, i8 37, i8 117, i8 10, i8 0]
 @.str3 = private constant [7 x i8] [i8 60, i8 110, i8 117, i8 108, i8 108, i8 62, i8 0]
 ; -- endstrings --
-%fsm_StageId = type %Word16;
+%fsm_StageId = type %Word16
 %fsm_ComplexState = type {
 	%fsm_StateDesc*,
 	%fsm_StageId
-};
+}
 
-%fsm_StateServiceRoutine = type %fsm_ComplexState (%fsm_ComplexState, i8*);
+%fsm_StateServiceRoutine = type %fsm_ComplexState (%fsm_ComplexState, i8*)
 %fsm_StateDesc = type {
 	%Str8*,
 	%Nat16,
 	%fsm_StateServiceRoutine*
-};
+}
 
 %fsm_FSM = type {
 	%Str8*,
@@ -222,7 +218,7 @@ declare void @perror(%ConstCharStr* %str)
 	i8*,
 	%Nat32,
 	%Bool
-};
+}
 
 define void @fsm_init(%fsm_FSM* %self, %Str8* %id, %fsm_StateDesc* %initState, i8* %payload) {
 	br label %.temps
@@ -512,8 +508,6 @@ endif_0:
 .temps:
 	br label %.start
 }
-
-
 
 define internal i1 @__eq.rec.0(i8* %a, i8* %b) {
 entry:

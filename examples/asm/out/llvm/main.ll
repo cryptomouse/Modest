@@ -1,7 +1,5 @@
-
 target datalayout = "e-m:o-i64:64-i128:128-n32:64-S128"
 target triple = "arm64-apple-macosx27.0.0"
-
 
 %Unit = type i1
 %Bool = type i1
@@ -34,53 +32,51 @@ target triple = "arm64-apple-macosx27.0.0"
 %Str16 = type [0 x %Char16]
 %Str32 = type [0 x %Char32]
 %__VA_List = type i8*
+
 declare void @llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)
 declare void @llvm.memmove.p0.p0.i32(i8*, i8*, i32, i1)
 declare void @llvm.memset.p0.i32(i8*, i8, i32, i1)
-
 declare i8* @llvm.stacksave()
-
 declare void @llvm.stackrestore(i8*)
-
 
 ; MODULE: main
 
 ; -- print includes --
 ; from included ctypes64
-%Str = type %Str8;
-%Char = type %Char8;
-%ConstChar = type %Char;
-%SignedChar = type %Int8;
-%UnsignedChar = type %Nat8;
-%Short = type %Int16;
-%UnsignedShort = type %Nat16;
-%Int = type %Int32;
-%UnsignedInt = type %Nat32;
-%LongInt = type %Int64;
-%UnsignedLongInt = type %Nat64;
-%Long = type %Int64;
-%UnsignedLong = type %Nat64;
-%LongLong = type %Int64;
-%UnsignedLongLong = type %Nat64;
-%LongLongInt = type %Int64;
-%UnsignedLongLongInt = type %Nat64;
-%Float = type %Float32;
-%Double = type %Float64;
-%LongDouble = type %Float64;
-%SizeT = type %UnsignedLongInt;
-%SSizeT = type %LongInt;
-%IntPtrT = type %Nat64;
-%PtrDiffT = type %Int64;
-%OffT = type %Int64;
-%USecondsT = type %Nat32;
-%PIDT = type %Int32;
-%UIDT = type %Nat32;
-%GIDT = type %Nat32;
+%Str = type %Str8
+%Char = type %Char8
+%ConstChar = type %Char
+%SignedChar = type %Int8
+%UnsignedChar = type %Nat8
+%Short = type %Int16
+%UnsignedShort = type %Nat16
+%Int = type %Int32
+%UnsignedInt = type %Nat32
+%LongInt = type %Int64
+%UnsignedLongInt = type %Nat64
+%Long = type %Int64
+%UnsignedLong = type %Nat64
+%LongLong = type %Int64
+%UnsignedLongLong = type %Nat64
+%LongLongInt = type %Int64
+%UnsignedLongLongInt = type %Nat64
+%Float = type %Float32
+%Double = type %Float64
+%LongDouble = type %Float64
+%SizeT = type %UnsignedLongInt
+%SSizeT = type %LongInt
+%IntPtrT = type %Nat64
+%PtrDiffT = type %Int64
+%OffT = type %Int64
+%USecondsT = type %Nat32
+%PIDT = type %Int32
+%UIDT = type %Nat32
+%GIDT = type %Nat32
 ; from included stdio
-%FILE = type opaque;
-%FposT = type %Nat8;
-%CharStr = type %Str;
-%ConstCharStr = type %CharStr;
+%FILE = type opaque
+%FposT = type %Nat8
+%CharStr = type %Str
+%ConstCharStr = type %CharStr
 declare %Int @fclose(%FILE* %f)
 declare %Int @feof(%FILE* %f)
 declare %Int @ferror(%FILE* %f)
@@ -177,10 +173,10 @@ define internal void @sumsub64(%Int64 %a, %Int64 %b) {
 .start:
 	store %Int64 0, %Int64* %sum
 	store %Int64 0, %Int64* %sub
-	%1 = call {%Int64,%Int64} asm sideeffect "add $0, $2, $3\0Asub $1, $2, $3\0A", "=&r,=&r,r,r,~{cc}" (%Int64 %a, %Int64 %b)
-	%2 = extractvalue {%Int64,%Int64} %1, 0
+	%1 = call {%Int64, %Int64} asm sideeffect "add $0, $2, $3\0Asub $1, $2, $3\0A", "=&r,=&r,r,r,~{cc}" (%Int64 %a, %Int64 %b)
+	%2 = extractvalue {%Int64, %Int64} %1, 0
 	store %Int64 %2, %Int64* %sum
-	%3 = extractvalue {%Int64,%Int64} %1, 1
+	%3 = extractvalue {%Int64, %Int64} %1, 1
 	store %Int64 %3, %Int64* %sub
 	%4 = load %Int64, %Int64* %sum
 	%5 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([21 x i8]* @.str1 to [0 x i8]*), %Int64 %4)
@@ -221,7 +217,5 @@ define %Int @main() {
 	%b = alloca %Int64, align 8
 	br label %.start
 }
-
-
 
 @llvm.used = appending global [1 x i8*] [i8* bitcast (void ()* @memoryBarrier to i8*)], section "llvm.metadata"

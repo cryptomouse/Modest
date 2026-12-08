@@ -1,7 +1,5 @@
-
 target datalayout = "e-m:o-i64:64-i128:128-n32:64-S128"
 target triple = "arm64-apple-macosx27.0.0"
-
 
 %Unit = type i1
 %Bool = type i1
@@ -34,14 +32,12 @@ target triple = "arm64-apple-macosx27.0.0"
 %Str16 = type [0 x %Char16]
 %Str32 = type [0 x %Char32]
 %__VA_List = type i8*
+
 declare void @llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)
 declare void @llvm.memmove.p0.p0.i32(i8*, i8*, i32, i1)
 declare void @llvm.memset.p0.i32(i8*, i8, i32, i1)
-
 declare i8* @llvm.stacksave()
-
 declare void @llvm.stackrestore(i8*)
-
 
 ; MODULE: queueWord8
 
@@ -59,7 +55,7 @@ declare void @llvm.stackrestore(i8*)
 	%Nat32,
 	%Nat32,
 	%Nat32
-};
+}
 
 declare %Bool @queue_init(%queue_Queue* %q, %Nat32 %capacity)
 declare void @queue_deinit(%queue_Queue* %q)
@@ -78,7 +74,7 @@ declare %Nat32 @queue_getGetPosition(%queue_Queue* %q)
 %queueWord8_QueueWord8 = type {
 	%queue_Queue,
 	[0 x %Word8]*
-};
+}
 
 define %Bool @queueWord8_init(%queueWord8_QueueWord8* %q, [0 x %Word8]* %buf, %Nat32 %capacity) {
 	br label %.temps
@@ -312,5 +308,3 @@ define void @queueWord8_clear(%queueWord8_QueueWord8* %q) {
 .temps:
 	br label %.start
 }
-
-

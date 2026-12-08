@@ -1,7 +1,5 @@
-
 target datalayout = "e-m:o-i64:64-i128:128-n32:64-S128"
 target triple = "arm64-apple-macosx27.0.0"
-
 
 %Unit = type i1
 %Bool = type i1
@@ -34,48 +32,46 @@ target triple = "arm64-apple-macosx27.0.0"
 %Str16 = type [0 x %Char16]
 %Str32 = type [0 x %Char32]
 %__VA_List = type i8*
+
 declare void @llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)
 declare void @llvm.memmove.p0.p0.i32(i8*, i8*, i32, i1)
 declare void @llvm.memset.p0.i32(i8*, i8, i32, i1)
-
 declare i8* @llvm.stacksave()
-
 declare void @llvm.stackrestore(i8*)
-
 
 ; MODULE: main
 
 ; -- print includes --
 ; from included ctypes64
-%Str = type %Str8;
-%Char = type %Char8;
-%ConstChar = type %Char;
-%SignedChar = type %Int8;
-%UnsignedChar = type %Nat8;
-%Short = type %Int16;
-%UnsignedShort = type %Nat16;
-%Int = type %Int32;
-%UnsignedInt = type %Nat32;
-%LongInt = type %Int64;
-%UnsignedLongInt = type %Nat64;
-%Long = type %Int64;
-%UnsignedLong = type %Nat64;
-%LongLong = type %Int64;
-%UnsignedLongLong = type %Nat64;
-%LongLongInt = type %Int64;
-%UnsignedLongLongInt = type %Nat64;
-%Float = type %Float32;
-%Double = type %Float64;
-%LongDouble = type %Float64;
-%SizeT = type %UnsignedLongInt;
-%SSizeT = type %LongInt;
-%IntPtrT = type %Nat64;
-%PtrDiffT = type %Int64;
-%OffT = type %Int64;
-%USecondsT = type %Nat32;
-%PIDT = type %Int32;
-%UIDT = type %Nat32;
-%GIDT = type %Nat32;
+%Str = type %Str8
+%Char = type %Char8
+%ConstChar = type %Char
+%SignedChar = type %Int8
+%UnsignedChar = type %Nat8
+%Short = type %Int16
+%UnsignedShort = type %Nat16
+%Int = type %Int32
+%UnsignedInt = type %Nat32
+%LongInt = type %Int64
+%UnsignedLongInt = type %Nat64
+%Long = type %Int64
+%UnsignedLong = type %Nat64
+%LongLong = type %Int64
+%UnsignedLongLong = type %Nat64
+%LongLongInt = type %Int64
+%UnsignedLongLongInt = type %Nat64
+%Float = type %Float32
+%Double = type %Float64
+%LongDouble = type %Float64
+%SizeT = type %UnsignedLongInt
+%SSizeT = type %LongInt
+%IntPtrT = type %Nat64
+%PtrDiffT = type %Int64
+%OffT = type %Int64
+%USecondsT = type %Nat32
+%PIDT = type %Int32
+%UIDT = type %Nat32
+%GIDT = type %Nat32
 ; from included math
 declare %Double @acos(%Double %x)
 declare %Double @asin(%Double %x)
@@ -157,10 +153,10 @@ declare %LongDouble @fmaxl(%LongDouble %a, %LongDouble %b)
 declare %LongDouble @fminl(%LongDouble %a, %LongDouble %b)
 declare %LongDouble @fmal(%LongDouble %a, %LongDouble %b, %LongDouble %c)
 ; from included stdio
-%FILE = type opaque;
-%FposT = type %Nat8;
-%CharStr = type %Str;
-%ConstCharStr = type %CharStr;
+%FILE = type opaque
+%FposT = type %Nat8
+%CharStr = type %Str
+%ConstCharStr = type %CharStr
 declare %Int @fclose(%FILE* %f)
 declare %Int @feof(%FILE* %f)
 declare %Int @ferror(%FILE* %f)
@@ -216,7 +212,7 @@ declare void @perror(%ConstCharStr* %str)
 	%Nat32,
 	%Nat32,
 	%Nat32
-};
+}
 
 declare %Bool @queue_init(%queue_Queue* %q, %Nat32 %capacity)
 declare void @queue_deinit(%queue_Queue* %q)
@@ -234,7 +230,7 @@ declare %Nat32 @queue_getGetPosition(%queue_Queue* %q)
 %queueWord8_QueueWord8 = type {
 	%queue_Queue,
 	[0 x %Word8]*
-};
+}
 
 declare %Bool @queueWord8_init(%queueWord8_QueueWord8* %q, [0 x %Word8]* %buf, %Nat32 %capacity)
 declare void @queueWord8_deinit(%queueWord8_QueueWord8* %q)
@@ -254,7 +250,7 @@ declare void @queueWord8_clear(%queueWord8_QueueWord8* %q)
 %ringWord8_RingWord8 = type {
 	%queue_Queue,
 	[0 x %Word8]*
-};
+}
 
 declare %Bool @ringWord8_init(%ringWord8_RingWord8* %q, [0 x %Word8]* %buf, %Nat32 %capacity)
 declare void @ringWord8_deinit(%ringWord8_RingWord8* %q)
@@ -380,5 +376,3 @@ endif_0:
 .temps:
 	br label %.start
 }
-
-

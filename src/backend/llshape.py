@@ -97,24 +97,22 @@ class LTypeArray(LType):
 		return '[%d x %s]' % (self.size, self.of.render())
 
 
-# multiline - поле на строку (так печатаются типы на уровне модуля):
+#   {%Int32, %Int8}
+# multiline - поле на строку (так печатается тело в LTypeDef):
 #   {
 #   	%Int32,
 #   	%Int8
 #   }
-# sep - разделитель полей в одну строку: у записи ',', у union ', '
 class LTypeStruct(LType):
-	def __init__(self, fields, packed=False, multiline=False, sep=','):
+	def __init__(self, fields, packed=False):
 		self.fields = fields
 		self.packed = packed
-		self.multiline = multiline
-		self.sep = sep
 
-	def render(self):
-		if self.multiline:
+	def render(self, multiline=False):
+		if multiline:
 			s = '{' + ','.join('\n' + INDENT + f.render() for f in self.fields) + '\n}'
 		else:
-			s = '{' + self.sep.join(f.render() for f in self.fields) + '}'
+			s = '{' + ', '.join(f.render() for f in self.fields) + '}'
 		if self.packed:
 			s = '<' + s + '>'
 		return s
@@ -553,15 +551,21 @@ class LDeclare:
 		return s + self.signature.render()
 
 
-# tail - текст после тела: ';' у типов модуля, ';\n' у записей (уйдет в 4c)
+# тело-запись - поле на строку и пустая строка после
 class LTypeDef:
-	def __init__(self, name, type, tail=''):
+	def __init__(self, name, type):
 		self.name = name
 		self.type = type
-		self.tail = tail
 
 	def render(self):
-		return '\n%%%s = type %s%s' % (self.name, self.type.render(), self.tail)
+		if isinstance(self.type, LTypeStruct):
+			return '\n%%%s = type %s\n' % (self.name, self.type.render(multiline=True))
+		return '\n%%%s = type %s' % (self.name, self.type.render())
+
+
+class LBlank:
+	def render(self):
+		return '\n'
 
 
 # @name = [linkage] global|constant <type> [init][, section "s"][, align n]
@@ -599,10 +603,12 @@ class LModule:
 	def add(self, item):
 		self.items.append(item)
 
+	# файл кончается одним переводом строки
 	def render(self):
-		s = '\ntarget datalayout = "%s"' % self.datalayout
-		s = s + '\ntarget triple = "%s"\n\n' % self.triple
-		return s + ''.join(x.render() for x in self.items)
+		s = 'target datalayout = "%s"' % self.datalayout
+		s = s + '\ntarget triple = "%s"\n' % self.triple
+		s = s + ''.join(x.render() for x in self.items)
+		return s.rstrip('\n') + '\n'
 
 
 # <ret> @name(<params>); params: [(LType, имя без '%' или None)]

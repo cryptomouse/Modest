@@ -1110,7 +1110,7 @@ def ltype_union(t):
 	pad = union_pad(t)
 	if pad > 0:
 		fields.append(LTypeArray(pad, LTypeInt(8)))
-	return LTypeStruct(fields, sep=', ')
+	return LTypeStruct(fields)
 
 
 # адрес поля union - адрес самого union, но с типом поля
@@ -1132,7 +1132,7 @@ def ltype_record(t):
 
 	packed = t.layout == TYPE_RECORD_LAYOUT_PACKED
 	fields = [ltype(field.type) for field in t.fields]
-	return LTypeStruct(fields, packed=packed, multiline=is_global_context())
+	return LTypeStruct(fields, packed=packed)
 
 
 def ltype_array(t):
@@ -3560,7 +3560,6 @@ def print_llvm_used():
 		items.append(LOp(PTR8, LConstCast('bitcast', sym, PTR8)))
 	t = LTypeArray(len(items), PTR8)
 	module_add(LGlobal("llvm.used", "appending", "global", t, LConstArray(items), "llvm.metadata"))
-	module_add(LRaw("\n"))
 
 def collect_defined_funcs(m):
 	for x in m.defs:
@@ -3784,8 +3783,7 @@ def print_def_type(x):
 		lt = ltype_record(xtype)
 	else:
 		lt = ltype(xtype)
-	tail = ";\n" if xtype.is_record() else ";"
-	typedef = LTypeDef(id_str, lt, tail)
+	typedef = LTypeDef(id_str, lt)
 
 	tt = typedef.render()
 	if printed_types.get(id_str) == tt:
@@ -4148,7 +4146,7 @@ def print_module(m):
 	#if m['source_info']['path'] in printed_modules:
 	#	return
 
-	comment("; MODULE: %s\n" % m.id)
+	comment("\n; MODULE: %s\n" % m.id)
 
 #	out("\n; -- print lldeps --")
 #	for d in cmodule.lldeps:
@@ -4185,9 +4183,6 @@ def print_module(m):
 	print_strings(m.strings, const_names)
 
 	een(m.defs)
-
-	out("\n\n")
-	return
 
 
 
@@ -4245,6 +4240,7 @@ def run(module, outname):
 	module_add(LTypeDef("Size", LTypeInt(SIZE_WIDTH)))
 	for name, t in BUILTIN_STR_TYPES:
 		module_add(LTypeDef(name, t))
+	module_add(LBlank())
 
 	def declare(ret, name, params):
 		module_add(LDeclare('', LSignature(ret, name, [(t, None) for t in params])))
@@ -4260,13 +4256,9 @@ def run(module, outname):
 	declare(VOID, "llvm.memcpy.p0.p0.i32", [PTR8, PTR8, I32, I1])
 	declare(VOID, "llvm.memmove.p0.p0.i32", [PTR8, PTR8, I32, I1])
 	declare(VOID, "llvm.memset.p0.i32", [PTR8, I8, I32, I1])
-	out("\n")
-
 	declare(PTR8, "llvm.stacksave", [])
-	out("\n")
 	declare(VOID, "llvm.stackrestore", [PTR8])
-	out("\n")
-	out("\n\n")
+	module_add(LBlank())
 
 	#lo("declare i32 @memcmp(i8* %ptr1, i8* %ptr2, i64 %len)\n")
 	if 'use_memcmp' in module.helpers:
