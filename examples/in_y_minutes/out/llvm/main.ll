@@ -41,66 +41,50 @@ declare void @llvm.stackrestore(ptr)
 
 %CPU.Word = type i64
 define weak i1 @memeq(ptr %mem0, ptr %mem1, i64 %len) {
-	%1 = udiv i64 %len, 8
-	%2 = bitcast ptr %mem0 to ptr
-	%3 = bitcast ptr %mem1 to ptr
-	%4 = alloca i64
-	store i64 0, ptr %4
+	%words = udiv i64 %len, 8
+	%i = alloca i64
+	store i64 0, ptr %i
 	br label %again_1
 again_1:
-	%5 = load i64, ptr %4
-	%6 = icmp ult i64 %5, %1
-	br i1 %6, label %body_1, label %break_1
+	%w = load i64, ptr %i
+	%w.more = icmp ult i64 %w, %words
+	br i1 %w.more, label %body_1, label %break_1
 body_1:
-	%7 = load i64, ptr %4
-	%8 = getelementptr inbounds [0 x %CPU.Word], ptr %2, i32 0, i64 %7
-	%9 = load %CPU.Word, ptr %8
-	%10 = load i64, ptr %4
-	%11 = getelementptr inbounds [0 x %CPU.Word], ptr %3, i32 0, i64 %10
-	%12 = load %CPU.Word, ptr %11
-	%13 = icmp ne %CPU.Word %9, %12
-	br i1 %13, label %then_0, label %endif_0
-then_0:
-	ret i1 0
-	br label %endif_0
-endif_0:
-	%15 = load i64, ptr %4
-	%16 = add i64 %15, 1
-	store i64 %16, ptr %4
+	%w.pa = getelementptr inbounds [0 x %CPU.Word], ptr %mem0, i32 0, i64 %w
+	%w.a = load %CPU.Word, ptr %w.pa
+	%w.pb = getelementptr inbounds [0 x %CPU.Word], ptr %mem1, i32 0, i64 %w
+	%w.b = load %CPU.Word, ptr %w.pb
+	%w.ne = icmp ne %CPU.Word %w.a, %w.b
+	br i1 %w.ne, label %ne, label %next_1
+next_1:
+	%w.next = add i64 %w, 1
+	store i64 %w.next, ptr %i
 	br label %again_1
 break_1:
-	%17 = urem i64 %len, 8
-	%18 = load i64, ptr %4
-	%19 = getelementptr inbounds [0 x %CPU.Word], ptr %2, i32 0, i64 %18
-	%20 = bitcast ptr %19 to ptr
-	%21 = load i64, ptr %4
-	%22 = getelementptr inbounds [0 x %CPU.Word], ptr %3, i32 0, i64 %21
-	%23 = bitcast ptr %22 to ptr
-	store i64 0, ptr %4
+	%rest = urem i64 %len, 8
+	%tail0 = getelementptr inbounds [0 x %CPU.Word], ptr %mem0, i32 0, i64 %words
+	%tail1 = getelementptr inbounds [0 x %CPU.Word], ptr %mem1, i32 0, i64 %words
+	store i64 0, ptr %i
 	br label %again_2
 again_2:
-	%24 = load i64, ptr %4
-	%25 = icmp ult i64 %24, %17
-	br i1 %25, label %body_2, label %break_2
+	%j = load i64, ptr %i
+	%j.more = icmp ult i64 %j, %rest
+	br i1 %j.more, label %body_2, label %eq
 body_2:
-	%26 = load i64, ptr %4
-	%27 = getelementptr inbounds [0 x i8], ptr %20, i32 0, i64 %26
-	%28 = load i8, ptr %27
-	%29 = load i64, ptr %4
-	%30 = getelementptr inbounds [0 x i8], ptr %23, i32 0, i64 %29
-	%31 = load i8, ptr %30
-	%32 = icmp ne i8 %28, %31
-	br i1 %32, label %then_1, label %endif_1
-then_1:
-	ret i1 0
-	br label %endif_1
-endif_1:
-	%34 = load i64, ptr %4
-	%35 = add i64 %34, 1
-	store i64 %35, ptr %4
+	%j.pa = getelementptr inbounds [0 x i8], ptr %tail0, i32 0, i64 %j
+	%j.a = load i8, ptr %j.pa
+	%j.pb = getelementptr inbounds [0 x i8], ptr %tail1, i32 0, i64 %j
+	%j.b = load i8, ptr %j.pb
+	%j.ne = icmp ne i8 %j.a, %j.b
+	br i1 %j.ne, label %ne, label %next_2
+next_2:
+	%j.next = add i64 %j, 1
+	store i64 %j.next, ptr %i
 	br label %again_2
-break_2:
+eq:
 	ret i1 1
+ne:
+	ret i1 0
 }
 
 
