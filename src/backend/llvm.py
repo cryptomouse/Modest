@@ -553,11 +553,9 @@ def lval_num(x, level):
 	return LInt(num)
 
 
-# bitcast ([6 x i8]* @.str1 to [0 x i8]*)
+# адрес строки - сам ее символ: @.str1
 def lval_str(x):
-	char = LTypeInt(x['type'].to.of.width)
-	sym = LOp(LTypePtr(LTypeArray(x['len'], char)), LSym(x['id']))
-	return LConstCast('bitcast', sym, LTypePtr(LTypeArray(0, char)))
+	return LSym(x['id'])
 
 
 def lval_array(x, level):
@@ -600,8 +598,7 @@ def lval_inline_cast(x, level):
 	if x['is_adr']:
 		if v['kind'] == 'num' and v['asset'] == 0:
 			return LNull()
-		opcode = 'inttoptr' if not v['type'].is_pointer() else 'bitcast'
-		return LConstCast(opcode, lop(v, level), LTypePtr(ltype(t)))
+		return const_cast('inttoptr' if not v['type'].is_pointer() else 'bitcast', lop(v, level), LTypePtr(ltype(t)))
 
 	if v['kind'] in ['num']:
 		if t.is_pointer():
@@ -613,8 +610,14 @@ def lval_inline_cast(x, level):
 			return LFloat(str_rational(v))
 		return LInt(int(v['asset']))
 
-	opcode = select_cast_operator(v['type'], t)
-	return LConstCast(opcode, lop(v, level), ltype(t))
+	return const_cast(select_cast_operator(v['type'], t), lop(v, level), ltype(t))
+
+
+def const_cast(op, operand, to):
+	if op == 'bitcast' and is_ptr_cast(operand.type, to):
+		# теперь везде ptr значит указатели больше приводить не надо
+		return operand.value
+	return LConstCast(op, operand, to)
 
 
 # getelementptr (%Int32*, [5 x %Int32*]* @a1, %Int32 0)
@@ -699,9 +702,24 @@ def llvm_extractvalue(x, result_type, indexes):
 
 
 def llvm_cast(kind, value, to_type):
+	operand = lop(value)
+	lt = ltype(to_type)
+	if kind == 'bitcast' and is_ptr_cast(operand.type, lt):
+		# указатели непрозрачные: то же значение, только тип другой
+		rv = dict(value)
+		rv.pop('volatile', None)
+		rv['type'] = to_type
+		rv['is_adr'] = False
+		return rv
 	rv = reg_new(to_type)
-	emit(LCast(rv['reg'], kind, lop(value), ltype(to_type)))
+	emit(LCast(rv['reg'], kind, operand, lt))
 	return rv
+
+
+# bitcast указателя в указатель ничего не делает:
+#   bitcast ptr %x to ptr  ->  %x
+def is_ptr_cast(from_ltype, to_ltype):
+	return isinstance(from_ltype, LTypePtr) and isinstance(to_ltype, LTypePtr)
 
 
 # def llvm_2cast(kind, from_type, to_type, value):
@@ -938,8 +956,8 @@ def llvm_eq_gep(p, et, indexes, result_type):
 
 # i8* %name -> адрес значения типа t
 def llvm_eq_param(name, t):
-	rv = reg_new(t, is_adr=True)
-	emit(LCast(rv['reg'], 'bitcast', LOp(PTR8, LReg(name)), LTypePtr(ltype(t))))
+	rv = llvm_value_reg(name, t)
+	rv['is_adr'] = True
 	return rv
 
 
@@ -2924,7 +2942,7 @@ def llvm_memfill(p, size, count):
 
 
 memfill_impl = """
-define internal void @__memfill(i8* %dst, i32 %size, i32 %count) {
+define internal void @__memfill(ptr %dst, i32 %size, i32 %count) {
 entry:
 	%total = mul i32 %size, %count
 	%start = icmp ult i32 %size, %total
@@ -2934,8 +2952,8 @@ loop:
 	%rest = sub i32 %total, %filled
 	%less = icmp ult i32 %filled, %rest
 	%n = select i1 %less, i32 %filled, i32 %rest
-	%to = getelementptr i8, i8* %dst, i32 %filled
-	call void @llvm.memcpy.p0.p0.i32(i8* %to, i8* %dst, i32 %n, i1 0)
+	%to = getelementptr i8, ptr %dst, i32 %filled
+	call void @llvm.memcpy.p0.p0.i32(ptr %to, ptr %dst, i32 %n, i1 0)
 	%next = add i32 %filled, %n
 	%more = icmp ult i32 %next, %total
 	br i1 %more, label %loop, label %done
@@ -3539,20 +3557,19 @@ declared_funcs = set()
 # с указателями на все такие символы. Определить его можно только один
 # раз, поэтому символы копятся здесь по ходу печати, а сам массив
 # печатает print_llvm_used в конце модуля.
-# Элемент - (LType символа, его имя); тип нужен для bitcast в i8*
+# Элемент - имя символа
 used_symbols = []
 
-def note_used(x, symtype, idStr):
+def note_used(x, idStr):
 	if x.hasAttribute('used') and not x.hasAttribute('extern'):
-		used_symbols.append((symtype, idStr))
+		used_symbols.append(idStr)
 
 def print_llvm_used():
 	if used_symbols == []:
 		return
 	items = []
-	for t, name in used_symbols:
-		sym = LOp(LTypePtr(t), LSym(name))
-		items.append(LOp(PTR8, LConstCast('bitcast', sym, PTR8)))
+	for name in used_symbols:
+		items.append(LOp(PTR8, LSym(name)))
 	t = LTypeArray(len(items), PTR8)
 	module_add(LGlobal("llvm.used", "appending", "global", t, LConstArray(items), "llvm.metadata"))
 
@@ -3580,7 +3597,7 @@ def print_def_func(x):
 	if x.stmt == None:
 		return print_decl_func(x)
 
-	note_used(x, ltype_func(ftype), get_id_str(fn))
+	note_used(x, get_id_str(fn))
 
 	# print local typedefs
 	# Они печатаются на уровне модуля как %<func>.<name>, и одноименные
@@ -3790,7 +3807,7 @@ def print_def_var(x, as_extern=False):
 
 	var = x.value
 	if not is_extern:
-		note_used(x, ltype(var.type), get_id_str(var))
+		note_used(x, get_id_str(var))
 	if as_extern:
 		# у глобала без инициализатора линковка обязательно 'external':
 		# `@x = global T` без значения LLVM не принимает
@@ -3903,7 +3920,7 @@ def print_def_const(x, as_extern=False):
 		section, alignment = placement(x, as_extern)
 		print_string_as_array(id_str, string, width, linkage, section, alignment)
 		if not as_extern:
-			note_used(x, LTypeArray(len(string.strdata) + 1, LTypeInt(width)), id_str)
+			note_used(x, id_str)
 		return
 
 	if not (is_stored_const(v) or x.needs_symbol()):
@@ -3928,7 +3945,7 @@ def print_def_const(x, as_extern=False):
 	section, alignment = placement(x, as_extern)
 	module_add(LGlobal(id_str, linkage, "constant", t, lval(init), section, alignment))
 	if not as_extern:
-		note_used(x, ltype(v.type), id_str)
+		note_used(x, id_str)
 
 
 
@@ -4343,64 +4360,64 @@ def get_bin_opcode(op, t):
 
 memeq_impl = """
 %CPU.Word = type i64
-define weak i1 @memeq(i8* %mem0, i8* %mem1, i64 %len) {
+define weak i1 @memeq(ptr %mem0, ptr %mem1, i64 %len) {
 	%1 = udiv i64 %len, 8
-	%2 = bitcast i8* %mem0 to [0 x %CPU.Word]*
-	%3 = bitcast i8* %mem1 to [0 x %CPU.Word]*
+	%2 = bitcast ptr %mem0 to ptr
+	%3 = bitcast ptr %mem1 to ptr
 	%4 = alloca i64
-	store i64 0, i64* %4
+	store i64 0, ptr %4
 	br label %again_1
 again_1:
-	%5 = load i64, i64* %4
+	%5 = load i64, ptr %4
 	%6 = icmp ult i64 %5, %1
 	br i1 %6, label %body_1, label %break_1
 body_1:
-	%7 = load i64, i64* %4
-	%8 = getelementptr inbounds [0 x %CPU.Word], [0 x %CPU.Word]* %2, i32 0, i64 %7
-	%9 = load %CPU.Word, %CPU.Word* %8
-	%10 = load i64, i64* %4
-	%11 = getelementptr inbounds [0 x %CPU.Word], [0 x %CPU.Word]* %3, i32 0, i64 %10
-	%12 = load %CPU.Word, %CPU.Word* %11
+	%7 = load i64, ptr %4
+	%8 = getelementptr inbounds [0 x %CPU.Word], ptr %2, i32 0, i64 %7
+	%9 = load %CPU.Word, ptr %8
+	%10 = load i64, ptr %4
+	%11 = getelementptr inbounds [0 x %CPU.Word], ptr %3, i32 0, i64 %10
+	%12 = load %CPU.Word, ptr %11
 	%13 = icmp ne %CPU.Word %9, %12
 	br i1 %13, label %then_0, label %endif_0
 then_0:
 	ret i1 0
 	br label %endif_0
 endif_0:
-	%15 = load i64, i64* %4
+	%15 = load i64, ptr %4
 	%16 = add i64 %15, 1
-	store i64 %16, i64* %4
+	store i64 %16, ptr %4
 	br label %again_1
 break_1:
 	%17 = urem i64 %len, 8
-	%18 = load i64, i64* %4
-	%19 = getelementptr inbounds [0 x %CPU.Word], [0 x %CPU.Word]* %2, i32 0, i64 %18
-	%20 = bitcast %CPU.Word* %19 to [0 x i8]*
-	%21 = load i64, i64* %4
-	%22 = getelementptr inbounds [0 x %CPU.Word], [0 x %CPU.Word]* %3, i32 0, i64 %21
-	%23 = bitcast %CPU.Word* %22 to [0 x i8]*
-	store i64 0, i64* %4
+	%18 = load i64, ptr %4
+	%19 = getelementptr inbounds [0 x %CPU.Word], ptr %2, i32 0, i64 %18
+	%20 = bitcast ptr %19 to ptr
+	%21 = load i64, ptr %4
+	%22 = getelementptr inbounds [0 x %CPU.Word], ptr %3, i32 0, i64 %21
+	%23 = bitcast ptr %22 to ptr
+	store i64 0, ptr %4
 	br label %again_2
 again_2:
-	%24 = load i64, i64* %4
+	%24 = load i64, ptr %4
 	%25 = icmp ult i64 %24, %17
 	br i1 %25, label %body_2, label %break_2
 body_2:
-	%26 = load i64, i64* %4
-	%27 = getelementptr inbounds [0 x i8], [0 x i8]* %20, i32 0, i64 %26
-	%28 = load i8, i8* %27
-	%29 = load i64, i64* %4
-	%30 = getelementptr inbounds [0 x i8], [0 x i8]* %23, i32 0, i64 %29
-	%31 = load i8, i8* %30
+	%26 = load i64, ptr %4
+	%27 = getelementptr inbounds [0 x i8], ptr %20, i32 0, i64 %26
+	%28 = load i8, ptr %27
+	%29 = load i64, ptr %4
+	%30 = getelementptr inbounds [0 x i8], ptr %23, i32 0, i64 %29
+	%31 = load i8, ptr %30
 	%32 = icmp ne i8 %28, %31
 	br i1 %32, label %then_1, label %endif_1
 then_1:
 	ret i1 0
 	br label %endif_1
 endif_1:
-	%34 = load i64, i64* %4
+	%34 = load i64, ptr %4
 	%35 = add i64 %34, 1
-	store i64 %35, i64* %4
+	store i64 %35, ptr %4
 	br label %again_2
 break_2:
 	ret i1 1

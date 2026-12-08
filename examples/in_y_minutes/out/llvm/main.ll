@@ -31,73 +31,73 @@ target triple = "arm64-apple-macosx27.0.0"
 %Str8 = type [0 x %Char8]
 %Str16 = type [0 x %Char16]
 %Str32 = type [0 x %Char32]
-%__VA_List = type i8*
+%__VA_List = type ptr
 
-declare void @llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)
-declare void @llvm.memmove.p0.p0.i32(i8*, i8*, i32, i1)
-declare void @llvm.memset.p0.i32(i8*, i8, i32, i1)
-declare i8* @llvm.stacksave()
-declare void @llvm.stackrestore(i8*)
+declare void @llvm.memcpy.p0.p0.i32(ptr, ptr, i32, i1)
+declare void @llvm.memmove.p0.p0.i32(ptr, ptr, i32, i1)
+declare void @llvm.memset.p0.i32(ptr, i8, i32, i1)
+declare ptr @llvm.stacksave()
+declare void @llvm.stackrestore(ptr)
 
 %CPU.Word = type i64
-define weak i1 @memeq(i8* %mem0, i8* %mem1, i64 %len) {
+define weak i1 @memeq(ptr %mem0, ptr %mem1, i64 %len) {
 	%1 = udiv i64 %len, 8
-	%2 = bitcast i8* %mem0 to [0 x %CPU.Word]*
-	%3 = bitcast i8* %mem1 to [0 x %CPU.Word]*
+	%2 = bitcast ptr %mem0 to ptr
+	%3 = bitcast ptr %mem1 to ptr
 	%4 = alloca i64
-	store i64 0, i64* %4
+	store i64 0, ptr %4
 	br label %again_1
 again_1:
-	%5 = load i64, i64* %4
+	%5 = load i64, ptr %4
 	%6 = icmp ult i64 %5, %1
 	br i1 %6, label %body_1, label %break_1
 body_1:
-	%7 = load i64, i64* %4
-	%8 = getelementptr inbounds [0 x %CPU.Word], [0 x %CPU.Word]* %2, i32 0, i64 %7
-	%9 = load %CPU.Word, %CPU.Word* %8
-	%10 = load i64, i64* %4
-	%11 = getelementptr inbounds [0 x %CPU.Word], [0 x %CPU.Word]* %3, i32 0, i64 %10
-	%12 = load %CPU.Word, %CPU.Word* %11
+	%7 = load i64, ptr %4
+	%8 = getelementptr inbounds [0 x %CPU.Word], ptr %2, i32 0, i64 %7
+	%9 = load %CPU.Word, ptr %8
+	%10 = load i64, ptr %4
+	%11 = getelementptr inbounds [0 x %CPU.Word], ptr %3, i32 0, i64 %10
+	%12 = load %CPU.Word, ptr %11
 	%13 = icmp ne %CPU.Word %9, %12
 	br i1 %13, label %then_0, label %endif_0
 then_0:
 	ret i1 0
 	br label %endif_0
 endif_0:
-	%15 = load i64, i64* %4
+	%15 = load i64, ptr %4
 	%16 = add i64 %15, 1
-	store i64 %16, i64* %4
+	store i64 %16, ptr %4
 	br label %again_1
 break_1:
 	%17 = urem i64 %len, 8
-	%18 = load i64, i64* %4
-	%19 = getelementptr inbounds [0 x %CPU.Word], [0 x %CPU.Word]* %2, i32 0, i64 %18
-	%20 = bitcast %CPU.Word* %19 to [0 x i8]*
-	%21 = load i64, i64* %4
-	%22 = getelementptr inbounds [0 x %CPU.Word], [0 x %CPU.Word]* %3, i32 0, i64 %21
-	%23 = bitcast %CPU.Word* %22 to [0 x i8]*
-	store i64 0, i64* %4
+	%18 = load i64, ptr %4
+	%19 = getelementptr inbounds [0 x %CPU.Word], ptr %2, i32 0, i64 %18
+	%20 = bitcast ptr %19 to ptr
+	%21 = load i64, ptr %4
+	%22 = getelementptr inbounds [0 x %CPU.Word], ptr %3, i32 0, i64 %21
+	%23 = bitcast ptr %22 to ptr
+	store i64 0, ptr %4
 	br label %again_2
 again_2:
-	%24 = load i64, i64* %4
+	%24 = load i64, ptr %4
 	%25 = icmp ult i64 %24, %17
 	br i1 %25, label %body_2, label %break_2
 body_2:
-	%26 = load i64, i64* %4
-	%27 = getelementptr inbounds [0 x i8], [0 x i8]* %20, i32 0, i64 %26
-	%28 = load i8, i8* %27
-	%29 = load i64, i64* %4
-	%30 = getelementptr inbounds [0 x i8], [0 x i8]* %23, i32 0, i64 %29
-	%31 = load i8, i8* %30
+	%26 = load i64, ptr %4
+	%27 = getelementptr inbounds [0 x i8], ptr %20, i32 0, i64 %26
+	%28 = load i8, ptr %27
+	%29 = load i64, ptr %4
+	%30 = getelementptr inbounds [0 x i8], ptr %23, i32 0, i64 %29
+	%31 = load i8, ptr %30
 	%32 = icmp ne i8 %28, %31
 	br i1 %32, label %then_1, label %endif_1
 then_1:
 	ret i1 0
 	br label %endif_1
 endif_1:
-	%34 = load i64, i64* %4
+	%34 = load i64, ptr %4
 	%35 = add i64 %34, 1
-	store i64 %35, i64* %4
+	store i64 %35, ptr %4
 	br label %again_2
 break_2:
 	ret i1 1
@@ -142,48 +142,48 @@ break_2:
 %FposT = type %Nat8
 %CharStr = type %Str
 %ConstCharStr = type %CharStr
-declare %Int @fclose(%FILE* %f)
-declare %Int @feof(%FILE* %f)
-declare %Int @ferror(%FILE* %f)
-declare %Int @fflush(%FILE* %f)
-declare %Int @fgetpos(%FILE* %f, %FposT* %pos)
-declare %FILE* @fopen(%ConstCharStr* %fname, %ConstCharStr* %mode)
-declare %SizeT @fread(i8* %buf, %SizeT %size, %SizeT %count, %FILE* %f)
-declare %SizeT @fwrite(i8* %buf, %SizeT %size, %SizeT %count, %FILE* %f)
-declare %FILE* @freopen(%ConstCharStr* %fname, %ConstCharStr* %mode, %FILE* %f)
-declare %Int @fseek(%FILE* %f, %LongInt %offset, %Int %whence)
-declare %Int @fsetpos(%FILE* %f, %FposT* %pos)
-declare %LongInt @ftell(%FILE* %f)
-declare %Int @remove(%ConstCharStr* %fname)
-declare %Int @rename(%ConstCharStr* %old_filename, %ConstCharStr* %new_filename)
-declare void @rewind(%FILE* %f)
-declare void @setbuf(%FILE* %f, %CharStr* %buf)
-declare %Int @setvbuf(%FILE* %f, %CharStr* %buf, %Int %mode, %SizeT %size)
-declare %FILE* @tmpfile()
-declare %CharStr* @tmpnam(%CharStr* %str)
-declare %Int @printf(%ConstCharStr* %str, ...)
-declare %Int @scanf(%ConstCharStr* %str, ...)
-declare %Int @fprintf(%FILE* %f, %Str* %format, ...)
-declare %Int @fscanf(%FILE* %f, %ConstCharStr* %format, ...)
-declare %Int @sscanf(%ConstCharStr* %buf, %ConstCharStr* %format, ...)
-declare %Int @sprintf(%CharStr* %buf, %ConstCharStr* %format, ...)
-declare %Int @snprintf(%CharStr* %buf, %SizeT %size, %ConstCharStr* %format, ...)
-declare %Int @vfprintf(%FILE* %f, %ConstCharStr* %format, %__VA_List %args)
-declare %Int @vprintf(%ConstCharStr* %format, %__VA_List %args)
-declare %Int @vsprintf(%CharStr* %str, %ConstCharStr* %format, %__VA_List %args)
-declare %Int @vsnprintf(%CharStr* %str, %SizeT %n, %ConstCharStr* %format, %__VA_List %args)
-declare %Int @__vsnprintf_chk(%CharStr* %dest, %SizeT %len, %Int %flags, %SizeT %dstlen, %ConstCharStr* %format, %__VA_List %arg)
-declare %Int @fgetc(%FILE* %f)
-declare %Int @fputc(%Int %char, %FILE* %f)
-declare %CharStr* @fgets(%CharStr* %str, %Int %n, %FILE* %f)
-declare %Int @fputs(%ConstCharStr* %str, %FILE* %f)
-declare %Int @getc(%FILE* %f)
+declare %Int @fclose(ptr %f)
+declare %Int @feof(ptr %f)
+declare %Int @ferror(ptr %f)
+declare %Int @fflush(ptr %f)
+declare %Int @fgetpos(ptr %f, ptr %pos)
+declare ptr @fopen(ptr %fname, ptr %mode)
+declare %SizeT @fread(ptr %buf, %SizeT %size, %SizeT %count, ptr %f)
+declare %SizeT @fwrite(ptr %buf, %SizeT %size, %SizeT %count, ptr %f)
+declare ptr @freopen(ptr %fname, ptr %mode, ptr %f)
+declare %Int @fseek(ptr %f, %LongInt %offset, %Int %whence)
+declare %Int @fsetpos(ptr %f, ptr %pos)
+declare %LongInt @ftell(ptr %f)
+declare %Int @remove(ptr %fname)
+declare %Int @rename(ptr %old_filename, ptr %new_filename)
+declare void @rewind(ptr %f)
+declare void @setbuf(ptr %f, ptr %buf)
+declare %Int @setvbuf(ptr %f, ptr %buf, %Int %mode, %SizeT %size)
+declare ptr @tmpfile()
+declare ptr @tmpnam(ptr %str)
+declare %Int @printf(ptr %str, ...)
+declare %Int @scanf(ptr %str, ...)
+declare %Int @fprintf(ptr %f, ptr %format, ...)
+declare %Int @fscanf(ptr %f, ptr %format, ...)
+declare %Int @sscanf(ptr %buf, ptr %format, ...)
+declare %Int @sprintf(ptr %buf, ptr %format, ...)
+declare %Int @snprintf(ptr %buf, %SizeT %size, ptr %format, ...)
+declare %Int @vfprintf(ptr %f, ptr %format, %__VA_List %args)
+declare %Int @vprintf(ptr %format, %__VA_List %args)
+declare %Int @vsprintf(ptr %str, ptr %format, %__VA_List %args)
+declare %Int @vsnprintf(ptr %str, %SizeT %n, ptr %format, %__VA_List %args)
+declare %Int @__vsnprintf_chk(ptr %dest, %SizeT %len, %Int %flags, %SizeT %dstlen, ptr %format, %__VA_List %arg)
+declare %Int @fgetc(ptr %f)
+declare %Int @fputc(%Int %char, ptr %f)
+declare ptr @fgets(ptr %str, %Int %n, ptr %f)
+declare %Int @fputs(ptr %str, ptr %f)
+declare %Int @getc(ptr %f)
 declare %Int @getchar()
-declare %Int @putc(%Int %char, %FILE* %f)
+declare %Int @putc(%Int %char, ptr %f)
 declare %Int @putchar(%Int %char)
-declare %Int @puts(%ConstCharStr* %str)
-declare %Int @ungetc(%Int %char, %FILE* %f)
-declare void @perror(%ConstCharStr* %str)
+declare %Int @puts(ptr %str)
+declare %Int @ungetc(%Int %char, ptr %f)
+declare void @perror(ptr %str)
 ; from included math
 declare %Double @acos(%Double %x)
 declare %Double @asin(%Double %x)
@@ -196,11 +196,11 @@ declare %Double @cosh(%Double %x)
 declare %Double @sinh(%Double %x)
 declare %Double @tanh(%Double %x)
 declare %Double @exp(%Double %x)
-declare %Double @frexp(%Double %a, %Int* %i)
+declare %Double @frexp(%Double %a, ptr %i)
 declare %Double @ldexp(%Double %a, %Int %i)
 declare %Double @log(%Double %x)
 declare %Double @log10(%Double %x)
-declare %Double @modf(%Double %a, %Double* %b)
+declare %Double @modf(%Double %a, ptr %b)
 declare %Double @pow(%Double %a, %Double %b)
 declare %Double @sqrt(%Double %x)
 declare %Double @ceil(%Double %x)
@@ -223,7 +223,7 @@ declare %LongDouble @tanhl(%LongDouble %x)
 declare %LongDouble @expl(%LongDouble %x)
 declare %LongDouble @exp2l(%LongDouble %x)
 declare %LongDouble @expm1l(%LongDouble %x)
-declare %LongDouble @frexpl(%LongDouble %a, %Int* %i)
+declare %LongDouble @frexpl(%LongDouble %a, ptr %i)
 declare %Int @ilogbl(%LongDouble %x)
 declare %LongDouble @ldexpl(%LongDouble %a, %Int %i)
 declare %LongDouble @logl(%LongDouble %x)
@@ -231,7 +231,7 @@ declare %LongDouble @log10l(%LongDouble %x)
 declare %LongDouble @log1pl(%LongDouble %x)
 declare %LongDouble @log2l(%LongDouble %x)
 declare %LongDouble @logbl(%LongDouble %x)
-declare %LongDouble @modfl(%LongDouble %a, %LongDouble* %b)
+declare %LongDouble @modfl(%LongDouble %a, ptr %b)
 declare %LongDouble @scalbnl(%LongDouble %a, %Int %i)
 declare %LongDouble @scalblnl(%LongDouble %a, %LongInt %i)
 declare %LongDouble @cbrtl(%LongDouble %x)
@@ -255,9 +255,9 @@ declare %LongLongInt @llroundl(%LongDouble %x)
 declare %LongDouble @truncl(%LongDouble %x)
 declare %LongDouble @fmodl(%LongDouble %a, %LongDouble %b)
 declare %LongDouble @remainderl(%LongDouble %a, %LongDouble %b)
-declare %LongDouble @remquol(%LongDouble %a, %LongDouble %b, %Int* %i)
+declare %LongDouble @remquol(%LongDouble %a, %LongDouble %b, ptr %i)
 declare %LongDouble @copysignl(%LongDouble %a, %LongDouble %b)
-declare %LongDouble @nanl(%ConstChar* %x)
+declare %LongDouble @nanl(ptr %x)
 declare %LongDouble @nextafterl(%LongDouble %a, %LongDouble %b)
 declare %LongDouble @nexttowardl(%LongDouble %a, %LongDouble %b)
 declare %LongDouble @fdiml(%LongDouble %a, %LongDouble %b)
@@ -325,18 +325,18 @@ declare %LongDouble @fmal(%LongDouble %a, %LongDouble %b, %LongDouble %c)
 ; --- Functions --------------------------------------------------------------
 define internal %Float64 @distance(%main_Point %__a, %main_Point %__b) alwaysinline {
 	%a = alloca %main_Point
-	store %main_Point %__a, %main_Point* %a
+	store %main_Point %__a, ptr %a
 	%b = alloca %main_Point
-	store %main_Point %__b, %main_Point* %b
-	%1 = getelementptr %main_Point, %main_Point* %a, %Int32 0, %Int32 0
-	%2 = getelementptr %main_Point, %main_Point* %b, %Int32 0, %Int32 0
-	%3 = load %Float64, %Float64* %1
-	%4 = load %Float64, %Float64* %2
+	store %main_Point %__b, ptr %b
+	%1 = getelementptr %main_Point, ptr %a, %Int32 0, %Int32 0
+	%2 = getelementptr %main_Point, ptr %b, %Int32 0, %Int32 0
+	%3 = load %Float64, ptr %1
+	%4 = load %Float64, ptr %2
 	%5 = fsub %Float64 %3, %4
-	%6 = getelementptr %main_Point, %main_Point* %a, %Int32 0, %Int32 1
-	%7 = getelementptr %main_Point, %main_Point* %b, %Int32 0, %Int32 1
-	%8 = load %Float64, %Float64* %6
-	%9 = load %Float64, %Float64* %7
+	%6 = getelementptr %main_Point, ptr %a, %Int32 0, %Int32 1
+	%7 = getelementptr %main_Point, ptr %b, %Int32 0, %Int32 1
+	%8 = load %Float64, ptr %6
+	%9 = load %Float64, ptr %7
 	%10 = fsub %Float64 %8, %9
 	%11 = fmul %Float64 %5, %5
 	%12 = fmul %Float64 %10, %10
@@ -348,34 +348,34 @@ define internal %Float64 @distance(%main_Point %__a, %main_Point %__b) alwaysinl
 define internal %Int32 @sum(%Int32 %n) {
 	%total = alloca %Int32, align 4
 	%i = alloca %Int32, align 4
-	store %Int32 0, %Int32* %total
-	store %Int32 0, %Int32* %i
+	store %Int32 0, ptr %total
+	store %Int32 0, ptr %i
 ; while_1
 	br label %again_1
 again_1:
-	%1 = load %Int32, %Int32* %i
+	%1 = load %Int32, ptr %i
 	%2 = icmp slt %Int32 %1, %n
 	br %Bool %2, label %body_1, label %break_1
 body_1:
-	%3 = load %Int32, %Int32* %total
-	%4 = load %Int32, %Int32* %i
+	%3 = load %Int32, ptr %total
+	%4 = load %Int32, ptr %i
 	%5 = add %Int32 %3, %4
-	store %Int32 %5, %Int32* %total
-	%6 = load %Int32, %Int32* %i
+	store %Int32 %5, ptr %total
+	%6 = load %Int32, ptr %i
 	%7 = add %Int32 %6, 1
-	store %Int32 %7, %Int32* %i
+	store %Int32 %7, ptr %i
 	br label %again_1
 break_1:
-	%8 = load %Int32, %Int32* %total
+	%8 = load %Int32, ptr %total
 	ret %Int32 %8
 }
 
 define internal void @announce() {
-	%1 = load %Nat32, %Nat32* @callCount
+	%1 = load %Nat32, ptr @callCount
 	%2 = add %Nat32 %1, 1
-	store %Nat32 %2, %Nat32* @callCount
-	%3 = load %Nat32, %Nat32* @callCount
-	%4 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([27 x i8]* @.str1 to [0 x i8]*), %Nat32 %3)
+	store %Nat32 %2, ptr @callCount
+	%3 = load %Nat32, ptr @callCount
+	%4 = call %Int (ptr, ...) @printf(ptr @.str1, %Nat32 %3)
 	ret void
 }
 
@@ -383,22 +383,22 @@ define internal void @tourValues() {
 	%i32 = alloca %Int32, align 4
 	%f64 = alloca %Float64, align 8
 	%counter = alloca %Int32, align 4
-	store %Int32 42, %Int32* %i32
-	store %Float64 3.14159, %Float64* %f64
-	%1 = load %Int32, %Int32* %i32
-	%2 = load %Float64, %Float64* %f64
-	%3 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([20 x i8]* @.str2 to [0 x i8]*), %Int32 %1, %Float64 %2)
-	store %Int32 10, %Int32* %counter
-	store %Int32 20, %Int32* %counter	; let: immutable
-	%4 = load %Int32, %Int32* %counter
+	store %Int32 42, ptr %i32
+	store %Float64 3.14159, ptr %f64
+	%1 = load %Int32, ptr %i32
+	%2 = load %Float64, ptr %f64
+	%3 = call %Int (ptr, ...) @printf(ptr @.str2, %Int32 %1, %Float64 %2)
+	store %Int32 10, ptr %counter
+	store %Int32 20, ptr %counter	; let: immutable
+	%4 = load %Int32, ptr %counter
 	%5 = add %Int32 %4, 30
-	%6 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([22 x i8]* @.str3 to [0 x i8]*), %Int32 %5)
-	%7 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([10 x i8]* @.str4 to [0 x i8]*), %Int64 3)
-	%8 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([13 x i8]* @.str5 to [0 x i8]*), %Float64 1.8)
+	%6 = call %Int (ptr, ...) @printf(ptr @.str3, %Int32 %5)
+	%7 = call %Int (ptr, ...) @printf(ptr @.str4, %Int64 3)
+	%8 = call %Int (ptr, ...) @printf(ptr @.str5, %Float64 1.8)
 	%9 = zext %Nat8 200 to %Int32
-	%10 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([12 x i8]* @.str6 to [0 x i8]*), %Int32 %9)
+	%10 = call %Int (ptr, ...) @printf(ptr @.str6, %Int32 %9)
 	%11 = zext %Char8 77 to %Int32
-	%12 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([21 x i8]* @.str8 to [0 x i8]*), %Str8* bitcast ([15 x i8]* @.str7 to [0 x i8]*), %Int32 %11)
+	%12 = call %Int (ptr, ...) @printf(ptr @.str8, ptr @.str7, %Int32 %11)
 	ret void
 }
 
@@ -409,24 +409,24 @@ define internal void @tourBits() {
 	%full = alloca %Word32, align 4
 	%w = alloca %Word64, align 8
 	%asInt = alloca %Int64, align 8
-	store %Word32 15, %Word32* %u
-	store %Word32 51, %Word32* %v
-	%1 = load %Word32, %Word32* %u
-	%2 = load %Word32, %Word32* %v
+	store %Word32 15, ptr %u
+	store %Word32 51, ptr %v
+	%1 = load %Word32, ptr %u
+	%2 = load %Word32, ptr %v
 	%3 = or %Word32 %1, %2
-	%4 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([12 x i8]* @.str9 to [0 x i8]*), %Word32 %3)
-	store %Word32 240, %Word32* %narrow
-	store %Word32 4294967280, %Word32* %full
-	%5 = load %Word32, %Word32* %narrow
-	%6 = load %Word32, %Word32* %full
-	%7 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([30 x i8]* @.str10 to [0 x i8]*), %Word32 %5, %Word32 %6)
-	store %Word64 9223372036854775808, %Word64* %w
-	%8 = load %Word64, %Word64* %w
+	%4 = call %Int (ptr, ...) @printf(ptr @.str9, %Word32 %3)
+	store %Word32 240, ptr %narrow
+	store %Word32 4294967280, ptr %full
+	%5 = load %Word32, ptr %narrow
+	%6 = load %Word32, ptr %full
+	%7 = call %Int (ptr, ...) @printf(ptr @.str10, %Word32 %5, %Word32 %6)
+	store %Word64 9223372036854775808, ptr %w
+	%8 = load %Word64, ptr %w
 	%9 = bitcast %Word64 %8 to %Int64
-	store %Int64 %9, %Int64* %asInt
-	%10 = load %Word64, %Word64* %w
-	%11 = load %Int64, %Int64* %asInt
-	%12 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([26 x i8]* @.str11 to [0 x i8]*), %Word64 %10, %Int64 %11)
+	store %Int64 %9, ptr %asInt
+	%10 = load %Word64, ptr %w
+	%11 = load %Int64, ptr %asInt
+	%12 = call %Int (ptr, ...) @printf(ptr @.str11, %Word64 %10, %Int64 %11)
 	ret void
 }
 
@@ -437,129 +437,123 @@ define internal void @tourData() {
 	%origin = alloca %main_Point
 	%corner = alloca %main_Point
 	%p = alloca %main_Point, align 8
-	%pp = alloca %main_Point*, align 8
-	%none = alloca %main_Point*, align 8
-	%1 = getelementptr [5 x %Int32], [5 x %Int32]* %arr, %Int32 0, %Int32 0
-	store %Int32 1, %Int32* %1
-	%2 = getelementptr [5 x %Int32], [5 x %Int32]* %arr, %Int32 0, %Int32 1
-	store %Int32 2, %Int32* %2
-	%3 = getelementptr [5 x %Int32], [5 x %Int32]* %arr, %Int32 0, %Int32 2
-	store %Int32 3, %Int32* %3
-	%4 = getelementptr [5 x %Int32], [5 x %Int32]* %arr, %Int32 0, %Int32 3
-	store %Int32 4, %Int32* %4
-	%5 = getelementptr [5 x %Int32], [5 x %Int32]* %arr, %Int32 0, %Int32 4
-	store %Int32 5, %Int32* %5
-	%6 = bitcast [5 x %Int32]* %copy to i8*
-	%7 = bitcast [5 x %Int32]* %arr to i8*
-	call void (i8*, i8*, i32, i1) @llvm.memcpy.p0.p0.i32(i8* %6, i8* %7, %Nat32 20, i1 0)
-	%8 = getelementptr [5 x %Int32], [5 x %Int32]* %copy, %Int32 0, %Int32 0
-	store %Int32 100, %Int32* %8
-	%9 = getelementptr [5 x %Int32], [5 x %Int32]* %arr, %Int32 0, %Int32 0
-	%10 = load %Int32, %Int32* %9
-	%11 = getelementptr [5 x %Int32], [5 x %Int32]* %copy, %Int32 0, %Int32 0
-	%12 = load %Int32, %Int32* %11
-	%13 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([27 x i8]* @.str12 to [0 x i8]*), %Int32 %10, %Int32 %12)	; 1, 100
-	store %Nat32 0, %Nat32* %i
+	%pp = alloca ptr, align 8
+	%none = alloca ptr, align 8
+	%1 = getelementptr [5 x %Int32], ptr %arr, %Int32 0, %Int32 0
+	store %Int32 1, ptr %1
+	%2 = getelementptr [5 x %Int32], ptr %arr, %Int32 0, %Int32 1
+	store %Int32 2, ptr %2
+	%3 = getelementptr [5 x %Int32], ptr %arr, %Int32 0, %Int32 2
+	store %Int32 3, ptr %3
+	%4 = getelementptr [5 x %Int32], ptr %arr, %Int32 0, %Int32 3
+	store %Int32 4, ptr %4
+	%5 = getelementptr [5 x %Int32], ptr %arr, %Int32 0, %Int32 4
+	store %Int32 5, ptr %5
+	call void (ptr, ptr, i32, i1) @llvm.memcpy.p0.p0.i32(ptr %copy, ptr %arr, %Nat32 20, i1 0)
+	%6 = getelementptr [5 x %Int32], ptr %copy, %Int32 0, %Int32 0
+	store %Int32 100, ptr %6
+	%7 = getelementptr [5 x %Int32], ptr %arr, %Int32 0, %Int32 0
+	%8 = load %Int32, ptr %7
+	%9 = getelementptr [5 x %Int32], ptr %copy, %Int32 0, %Int32 0
+	%10 = load %Int32, ptr %9
+	%11 = call %Int (ptr, ...) @printf(ptr @.str12, %Int32 %8, %Int32 %10)	; 1, 100
+	store %Nat32 0, ptr %i
 ; while_1
 	br label %again_1
 again_1:
-	%14 = load %Nat32, %Nat32* %i
-	%15 = icmp ult %Nat32 %14, 5
-	br %Bool %15, label %body_1, label %break_1
+	%12 = load %Nat32, ptr %i
+	%13 = icmp ult %Nat32 %12, 5
+	br %Bool %13, label %body_1, label %break_1
 body_1:
-	%16 = load %Nat32, %Nat32* %i
-	%17 = bitcast %Nat32 %16 to %Nat32
-	%18 = getelementptr [5 x %Int32], [5 x %Int32]* %arr, %Int32 0, %Nat32 %17
-	%19 = load %Int32, %Int32* %18
-	%20 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([4 x i8]* @.str13 to [0 x i8]*), %Int32 %19)
-	%21 = load %Nat32, %Nat32* %i
-	%22 = add %Nat32 %21, 1
-	store %Nat32 %22, %Nat32* %i
+	%14 = load %Nat32, ptr %i
+	%15 = bitcast %Nat32 %14 to %Nat32
+	%16 = getelementptr [5 x %Int32], ptr %arr, %Int32 0, %Nat32 %15
+	%17 = load %Int32, ptr %16
+	%18 = call %Int (ptr, ...) @printf(ptr @.str13, %Int32 %17)
+	%19 = load %Nat32, ptr %i
+	%20 = add %Nat32 %19, 1
+	store %Nat32 %20, ptr %i
 	br label %again_1
 break_1:
-	%23 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([2 x i8]* @.str14 to [0 x i8]*))
-	%24 = bitcast %main_Point* %origin to i8*
-	call void (i8*, i8, i32, i1) @llvm.memset.p0.i32(i8* %24, i8 0, %Nat32 16, i1 0)
-	%25 = getelementptr %main_Point, %main_Point* %corner, %Int32 0, %Int32 0
-	store %Float64 3.0, %Float64* %25
-	%26 = getelementptr %main_Point, %main_Point* %corner, %Int32 0, %Int32 1
-	store %Float64 4.0, %Float64* %26
+	%21 = call %Int (ptr, ...) @printf(ptr @.str14)
+	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %origin, i8 0, %Nat32 16, i1 0)
+	%22 = getelementptr %main_Point, ptr %corner, %Int32 0, %Int32 0
+	store %Float64 3.0, ptr %22
+	%23 = getelementptr %main_Point, ptr %corner, %Int32 0, %Int32 1
+	store %Float64 4.0, ptr %23
 ; if_0
 	br %Bool 1, label %then_0, label %endif_0
 then_0:
-	%27 = load %main_Point, %main_Point* %origin
-	%28 = load %main_Point, %main_Point* %corner
-	%29 = call %Float64 @distance(%main_Point %27, %main_Point %28)
-	%30 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([15 x i8]* @.str15 to [0 x i8]*), %Float64 %29)
+	%24 = load %main_Point, ptr %origin
+	%25 = load %main_Point, ptr %corner
+	%26 = call %Float64 @distance(%main_Point %24, %main_Point %25)
+	%27 = call %Int (ptr, ...) @printf(ptr @.str15, %Float64 %26)
 	br label %endif_0
 endif_0:
-	%31 = bitcast %main_Point* %p to i8*
-	%32 = bitcast %main_Point* %corner to i8*
-	call void (i8*, i8*, i32, i1) @llvm.memcpy.p0.p0.i32(i8* %31, i8* %32, %Nat32 16, i1 0)
-	store %main_Point* %p, %main_Point** %pp
-	%33 = load %main_Point*, %main_Point** %pp
-	%34 = getelementptr %main_Point, %main_Point* %33, %Int32 0, %Int32 0
-	store %Float64 99.0, %Float64* %34
-	%35 = load %main_Point*, %main_Point** %pp
-	%36 = getelementptr %main_Point, %main_Point* %35, %Int32 0, %Int32 0
-	store %Float64 1.0, %Float64* %36
-	%37 = getelementptr %main_Point, %main_Point* %35, %Int32 0, %Int32 1
-	store %Float64 2.0, %Float64* %37
-	%38 = getelementptr %main_Point, %main_Point* %p, %Int32 0, %Int32 0
-	%39 = load %Float64, %Float64* %38
-	%40 = getelementptr %main_Point, %main_Point* %p, %Int32 0, %Int32 1
-	%41 = load %Float64, %Float64* %40
-	%42 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([14 x i8]* @.str16 to [0 x i8]*), %Float64 %39, %Float64 %41)
-	store %main_Point* null, %main_Point** %none
+	call void (ptr, ptr, i32, i1) @llvm.memcpy.p0.p0.i32(ptr %p, ptr %corner, %Nat32 16, i1 0)
+	store ptr %p, ptr %pp
+	%28 = load ptr, ptr %pp
+	%29 = getelementptr %main_Point, ptr %28, %Int32 0, %Int32 0
+	store %Float64 99.0, ptr %29
+	%30 = load ptr, ptr %pp
+	%31 = getelementptr %main_Point, ptr %30, %Int32 0, %Int32 0
+	store %Float64 1.0, ptr %31
+	%32 = getelementptr %main_Point, ptr %30, %Int32 0, %Int32 1
+	store %Float64 2.0, ptr %32
+	%33 = getelementptr %main_Point, ptr %p, %Int32 0, %Int32 0
+	%34 = load %Float64, ptr %33
+	%35 = getelementptr %main_Point, ptr %p, %Int32 0, %Int32 1
+	%36 = load %Float64, ptr %35
+	%37 = call %Int (ptr, ...) @printf(ptr @.str16, %Float64 %34, %Float64 %36)
+	store ptr null, ptr %none
 ; if_1
-	%43 = load %main_Point*, %main_Point** %none
-	%44 = icmp eq %main_Point* %43, null
-	br %Bool %44, label %then_1, label %endif_1
+	%38 = load ptr, ptr %none
+	%39 = icmp eq ptr %38, null
+	br %Bool %39, label %then_1, label %endif_1
 then_1:
-	%45 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([13 x i8]* @.str17 to [0 x i8]*))
+	%40 = call %Int (ptr, ...) @printf(ptr @.str17)
 	br label %endif_1
 endif_1:
-	%46 = bitcast [5 x %Int32]* %arr to [0 x %Int32]*
-	%47 = getelementptr [0 x %Int32], [0 x %Int32]* %46, %Int32 0, %Int32 1
-	%48 = load %Int32, %Int32* %47
-	%49 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([12 x i8]* @.str18 to [0 x i8]*), %Int32 %48)
+	%41 = getelementptr [0 x %Int32], ptr %arr, %Int32 0, %Int32 1
+	%42 = load %Int32, ptr %41
+	%43 = call %Int (ptr, ...) @printf(ptr @.str18, %Int32 %42)
 	ret void
 }
 
 define internal void @tourControl() {
 	%k = alloca %Int32, align 4
 	%j = alloca %Int32, align 4
-	%cb = alloca %main_Action*, align 8
+	%cb = alloca ptr, align 8
 ; if_0
 	br %Bool 0, label %then_0, label %else_0
 then_0:
-	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([5 x i8]* @.str19 to [0 x i8]*))
+	%1 = call %Int (ptr, ...) @printf(ptr @.str19)
 	br label %endif_0
 else_0:
 ; if_1
 	br %Bool 1, label %then_1, label %else_1
 then_1:
-	%2 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([7 x i8]* @.str20 to [0 x i8]*))
+	%2 = call %Int (ptr, ...) @printf(ptr @.str20)
 	br label %endif_1
 else_1:
-	%3 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([6 x i8]* @.str21 to [0 x i8]*))
+	%3 = call %Int (ptr, ...) @printf(ptr @.str21)
 	br label %endif_1
 endif_1:
 	br label %endif_0
 endif_0:
-	store %Int32 0, %Int32* %k
+	store %Int32 0, ptr %k
 ; while_1
 	br label %again_1
 again_1:
-	%4 = load %Int32, %Int32* %k
+	%4 = load %Int32, ptr %k
 	%5 = icmp slt %Int32 %4, 5
 	br %Bool %5, label %body_1, label %break_1
 body_1:
-	%6 = load %Int32, %Int32* %k
+	%6 = load %Int32, ptr %k
 	%7 = add %Int32 %6, 1
-	store %Int32 %7, %Int32* %k
+	store %Int32 %7, ptr %k
 ; if_2
-	%8 = load %Int32, %Int32* %k
+	%8 = load %Int32, ptr %k
 	%9 = icmp eq %Int32 %8, 3
 	br %Bool %9, label %then_2, label %endif_2
 then_2:
@@ -567,18 +561,18 @@ then_2:
 10:
 	br label %endif_2
 endif_2:
-	%11 = load %Int32, %Int32* %k
-	%12 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([8 x i8]* @.str22 to [0 x i8]*), %Int32 %11)
+	%11 = load %Int32, ptr %k
+	%12 = call %Int (ptr, ...) @printf(ptr @.str22, %Int32 %11)
 	br label %again_1
 break_1:
-	store %Int32 0, %Int32* %j
+	store %Int32 0, ptr %j
 ; while_2
 	br label %again_2
 again_2:
 	br %Bool 1, label %body_2, label %break_2
 body_2:
 ; if_3
-	%13 = load %Int32, %Int32* %j
+	%13 = load %Int32, ptr %j
 	%14 = icmp eq %Int32 %13, 2
 	br %Bool %14, label %then_3, label %endif_3
 then_3:
@@ -586,29 +580,29 @@ then_3:
 15:
 	br label %endif_3
 endif_3:
-	%16 = load %Int32, %Int32* %j
-	%17 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([8 x i8]* @.str23 to [0 x i8]*), %Int32 %16)
-	%18 = load %Int32, %Int32* %j
+	%16 = load %Int32, ptr %j
+	%17 = call %Int (ptr, ...) @printf(ptr @.str23, %Int32 %16)
+	%18 = load %Int32, ptr %j
 	%19 = add %Int32 %18, 1
-	store %Int32 %19, %Int32* %j
+	store %Int32 %19, ptr %j
 	br label %again_2
 break_2:
 ; if_4
-	%20 = load %Int32, %Int32* %j
+	%20 = load %Int32, ptr %j
 	%21 = icmp sgt %Int32 %20, 0
-	%22 = load %Int32, %Int32* %k
+	%22 = load %Int32, ptr %k
 	%23 = icmp slt %Int32 %22, 0
 	%24 = xor %Bool %23, 1
 	%25 = and %Bool %21, %24
 	br %Bool %25, label %then_4, label %endif_4
 then_4:
-	%26 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([13 x i8]* @.str24 to [0 x i8]*))
+	%26 = call %Int (ptr, ...) @printf(ptr @.str24)
 	br label %endif_4
 endif_4:
-	store %main_Action* @announce, %main_Action** %cb
-	%27 = load %main_Action*, %main_Action** %cb
+	store ptr @announce, ptr %cb
+	%27 = load ptr, ptr %cb
 	call void %27()
-	%28 = load %main_Action*, %main_Action** %cb
+	%28 = load ptr, ptr %cb
 	call void %28()
 	ret void
 }
@@ -618,8 +612,8 @@ define %Int @main() {
 	call void @tourBits()
 	call void @tourData()
 	call void @tourControl()
-	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([21 x i8]* @.str25 to [0 x i8]*), %Size 16)
+	%1 = call %Int (ptr, ...) @printf(ptr @.str25, %Size 16)
 	%2 = call %Int32 @sum(%Int32 5)
-	%3 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([16 x i8]* @.str26 to [0 x i8]*), %Int32 %2)
+	%3 = call %Int (ptr, ...) @printf(ptr @.str26, %Int32 %2)
 	ret %Int 0
 }

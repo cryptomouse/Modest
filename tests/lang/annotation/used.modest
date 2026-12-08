@@ -8,7 +8,7 @@
 // EXPECT-CODE(c11): static int32_t readInput(void)
 // EXPECT-CODE(llvm): @lastInput = internal global %Int32
 // EXPECT-CODE(llvm): define internal %Int32 @readInput()
-// EXPECT-CODE(llvm): @llvm.used = appending global [2 x i8*] [i8* bitcast (%Int32* @lastInput to i8*), i8* bitcast (%Int32 ()* @readInput to i8*)], section "llvm.metadata"
+// EXPECT-CODE(llvm): @llvm.used = appending global [2 x ptr] [ptr @lastInput, ptr @readInput], section "llvm.metadata"
 //
 // `@used` keeps a definition nobody refers to.  A running program cannot
 // see that, so the output is checked instead (EXPECT-CODE).  C marks each

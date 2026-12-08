@@ -31,13 +31,13 @@ target triple = "arm64-apple-macosx27.0.0"
 %Str8 = type [0 x %Char8]
 %Str16 = type [0 x %Char16]
 %Str32 = type [0 x %Char32]
-%__VA_List = type i8*
+%__VA_List = type ptr
 
-declare void @llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)
-declare void @llvm.memmove.p0.p0.i32(i8*, i8*, i32, i1)
-declare void @llvm.memset.p0.i32(i8*, i8, i32, i1)
-declare i8* @llvm.stacksave()
-declare void @llvm.stackrestore(i8*)
+declare void @llvm.memcpy.p0.p0.i32(ptr, ptr, i32, i1)
+declare void @llvm.memmove.p0.p0.i32(ptr, ptr, i32, i1)
+declare void @llvm.memset.p0.i32(ptr, i8, i32, i1)
+declare ptr @llvm.stacksave()
+declare void @llvm.stackrestore(ptr)
 
 ; MODULE: main
 
@@ -84,11 +84,11 @@ declare %Double @cosh(%Double %x)
 declare %Double @sinh(%Double %x)
 declare %Double @tanh(%Double %x)
 declare %Double @exp(%Double %x)
-declare %Double @frexp(%Double %a, %Int* %i)
+declare %Double @frexp(%Double %a, ptr %i)
 declare %Double @ldexp(%Double %a, %Int %i)
 declare %Double @log(%Double %x)
 declare %Double @log10(%Double %x)
-declare %Double @modf(%Double %a, %Double* %b)
+declare %Double @modf(%Double %a, ptr %b)
 declare %Double @pow(%Double %a, %Double %b)
 declare %Double @sqrt(%Double %x)
 declare %Double @ceil(%Double %x)
@@ -111,7 +111,7 @@ declare %LongDouble @tanhl(%LongDouble %x)
 declare %LongDouble @expl(%LongDouble %x)
 declare %LongDouble @exp2l(%LongDouble %x)
 declare %LongDouble @expm1l(%LongDouble %x)
-declare %LongDouble @frexpl(%LongDouble %a, %Int* %i)
+declare %LongDouble @frexpl(%LongDouble %a, ptr %i)
 declare %Int @ilogbl(%LongDouble %x)
 declare %LongDouble @ldexpl(%LongDouble %a, %Int %i)
 declare %LongDouble @logl(%LongDouble %x)
@@ -119,7 +119,7 @@ declare %LongDouble @log10l(%LongDouble %x)
 declare %LongDouble @log1pl(%LongDouble %x)
 declare %LongDouble @log2l(%LongDouble %x)
 declare %LongDouble @logbl(%LongDouble %x)
-declare %LongDouble @modfl(%LongDouble %a, %LongDouble* %b)
+declare %LongDouble @modfl(%LongDouble %a, ptr %b)
 declare %LongDouble @scalbnl(%LongDouble %a, %Int %i)
 declare %LongDouble @scalblnl(%LongDouble %a, %LongInt %i)
 declare %LongDouble @cbrtl(%LongDouble %x)
@@ -143,9 +143,9 @@ declare %LongLongInt @llroundl(%LongDouble %x)
 declare %LongDouble @truncl(%LongDouble %x)
 declare %LongDouble @fmodl(%LongDouble %a, %LongDouble %b)
 declare %LongDouble @remainderl(%LongDouble %a, %LongDouble %b)
-declare %LongDouble @remquol(%LongDouble %a, %LongDouble %b, %Int* %i)
+declare %LongDouble @remquol(%LongDouble %a, %LongDouble %b, ptr %i)
 declare %LongDouble @copysignl(%LongDouble %a, %LongDouble %b)
-declare %LongDouble @nanl(%ConstChar* %x)
+declare %LongDouble @nanl(ptr %x)
 declare %LongDouble @nextafterl(%LongDouble %a, %LongDouble %b)
 declare %LongDouble @nexttowardl(%LongDouble %a, %LongDouble %b)
 declare %LongDouble @fdiml(%LongDouble %a, %LongDouble %b)
@@ -155,65 +155,65 @@ declare %LongDouble @fmal(%LongDouble %a, %LongDouble %b, %LongDouble %c)
 ; from included stdlib
 declare void @abort()
 declare %Int @abs(%Int %x)
-declare %Int @atexit(void ()* %x)
-declare %Double @atof([0 x %ConstChar]* %nptr)
-declare %Int @atoi([0 x %ConstChar]* %nptr)
-declare %LongInt @atol([0 x %ConstChar]* %nptr)
-declare i8* @calloc(%SizeT %num, %SizeT %size)
+declare %Int @atexit(ptr %x)
+declare %Double @atof(ptr %nptr)
+declare %Int @atoi(ptr %nptr)
+declare %LongInt @atol(ptr %nptr)
+declare ptr @calloc(%SizeT %num, %SizeT %size)
 declare void @exit(%Int %x)
-declare void @free(i8* %ptr)
-declare %Str* @getenv(%Str* %name)
+declare void @free(ptr %ptr)
+declare ptr @getenv(ptr %name)
 declare %LongInt @labs(%LongInt %x)
-declare %Str* @secure_getenv(%Str* %name)
-declare i8* @malloc(%SizeT %size)
-declare %Int @system([0 x %ConstChar]* %string)
+declare ptr @secure_getenv(ptr %name)
+declare ptr @malloc(%SizeT %size)
+declare %Int @system(ptr %string)
 ; from included stdio
 %FILE = type opaque
 %FposT = type %Nat8
 %CharStr = type %Str
 %ConstCharStr = type %CharStr
-declare %Int @fclose(%FILE* %f)
-declare %Int @feof(%FILE* %f)
-declare %Int @ferror(%FILE* %f)
-declare %Int @fflush(%FILE* %f)
-declare %Int @fgetpos(%FILE* %f, %FposT* %pos)
-declare %FILE* @fopen(%ConstCharStr* %fname, %ConstCharStr* %mode)
-declare %SizeT @fread(i8* %buf, %SizeT %size, %SizeT %count, %FILE* %f)
-declare %SizeT @fwrite(i8* %buf, %SizeT %size, %SizeT %count, %FILE* %f)
-declare %FILE* @freopen(%ConstCharStr* %fname, %ConstCharStr* %mode, %FILE* %f)
-declare %Int @fseek(%FILE* %f, %LongInt %offset, %Int %whence)
-declare %Int @fsetpos(%FILE* %f, %FposT* %pos)
-declare %LongInt @ftell(%FILE* %f)
-declare %Int @remove(%ConstCharStr* %fname)
-declare %Int @rename(%ConstCharStr* %old_filename, %ConstCharStr* %new_filename)
-declare void @rewind(%FILE* %f)
-declare void @setbuf(%FILE* %f, %CharStr* %buf)
-declare %Int @setvbuf(%FILE* %f, %CharStr* %buf, %Int %mode, %SizeT %size)
-declare %FILE* @tmpfile()
-declare %CharStr* @tmpnam(%CharStr* %str)
-declare %Int @printf(%ConstCharStr* %str, ...)
-declare %Int @scanf(%ConstCharStr* %str, ...)
-declare %Int @fprintf(%FILE* %f, %Str* %format, ...)
-declare %Int @fscanf(%FILE* %f, %ConstCharStr* %format, ...)
-declare %Int @sscanf(%ConstCharStr* %buf, %ConstCharStr* %format, ...)
-declare %Int @sprintf(%CharStr* %buf, %ConstCharStr* %format, ...)
-declare %Int @snprintf(%CharStr* %buf, %SizeT %size, %ConstCharStr* %format, ...)
-declare %Int @vfprintf(%FILE* %f, %ConstCharStr* %format, %__VA_List %args)
-declare %Int @vprintf(%ConstCharStr* %format, %__VA_List %args)
-declare %Int @vsprintf(%CharStr* %str, %ConstCharStr* %format, %__VA_List %args)
-declare %Int @vsnprintf(%CharStr* %str, %SizeT %n, %ConstCharStr* %format, %__VA_List %args)
-declare %Int @__vsnprintf_chk(%CharStr* %dest, %SizeT %len, %Int %flags, %SizeT %dstlen, %ConstCharStr* %format, %__VA_List %arg)
-declare %Int @fgetc(%FILE* %f)
-declare %Int @fputc(%Int %char, %FILE* %f)
-declare %CharStr* @fgets(%CharStr* %str, %Int %n, %FILE* %f)
-declare %Int @fputs(%ConstCharStr* %str, %FILE* %f)
-declare %Int @getc(%FILE* %f)
+declare %Int @fclose(ptr %f)
+declare %Int @feof(ptr %f)
+declare %Int @ferror(ptr %f)
+declare %Int @fflush(ptr %f)
+declare %Int @fgetpos(ptr %f, ptr %pos)
+declare ptr @fopen(ptr %fname, ptr %mode)
+declare %SizeT @fread(ptr %buf, %SizeT %size, %SizeT %count, ptr %f)
+declare %SizeT @fwrite(ptr %buf, %SizeT %size, %SizeT %count, ptr %f)
+declare ptr @freopen(ptr %fname, ptr %mode, ptr %f)
+declare %Int @fseek(ptr %f, %LongInt %offset, %Int %whence)
+declare %Int @fsetpos(ptr %f, ptr %pos)
+declare %LongInt @ftell(ptr %f)
+declare %Int @remove(ptr %fname)
+declare %Int @rename(ptr %old_filename, ptr %new_filename)
+declare void @rewind(ptr %f)
+declare void @setbuf(ptr %f, ptr %buf)
+declare %Int @setvbuf(ptr %f, ptr %buf, %Int %mode, %SizeT %size)
+declare ptr @tmpfile()
+declare ptr @tmpnam(ptr %str)
+declare %Int @printf(ptr %str, ...)
+declare %Int @scanf(ptr %str, ...)
+declare %Int @fprintf(ptr %f, ptr %format, ...)
+declare %Int @fscanf(ptr %f, ptr %format, ...)
+declare %Int @sscanf(ptr %buf, ptr %format, ...)
+declare %Int @sprintf(ptr %buf, ptr %format, ...)
+declare %Int @snprintf(ptr %buf, %SizeT %size, ptr %format, ...)
+declare %Int @vfprintf(ptr %f, ptr %format, %__VA_List %args)
+declare %Int @vprintf(ptr %format, %__VA_List %args)
+declare %Int @vsprintf(ptr %str, ptr %format, %__VA_List %args)
+declare %Int @vsnprintf(ptr %str, %SizeT %n, ptr %format, %__VA_List %args)
+declare %Int @__vsnprintf_chk(ptr %dest, %SizeT %len, %Int %flags, %SizeT %dstlen, ptr %format, %__VA_List %arg)
+declare %Int @fgetc(ptr %f)
+declare %Int @fputc(%Int %char, ptr %f)
+declare ptr @fgets(ptr %str, %Int %n, ptr %f)
+declare %Int @fputs(ptr %str, ptr %f)
+declare %Int @getc(ptr %f)
 declare %Int @getchar()
-declare %Int @putc(%Int %char, %FILE* %f)
+declare %Int @putc(%Int %char, ptr %f)
 declare %Int @putchar(%Int %char)
-declare %Int @puts(%ConstCharStr* %str)
-declare %Int @ungetc(%Int %char, %FILE* %f)
-declare void @perror(%ConstCharStr* %str)
+declare %Int @puts(ptr %str)
+declare %Int @ungetc(%Int %char, ptr %f)
+declare void @perror(ptr %str)
 ; -- end print includes --
 ; -- print imports 'main' --
 
@@ -271,29 +271,29 @@ endif_0:
 
 define internal %Double @distance(%main_Point %__a, %main_Point %__b) {
 	%a = alloca %main_Point
-	store %main_Point %__a, %main_Point* %a
+	store %main_Point %__a, ptr %a
 	%b = alloca %main_Point
-	store %main_Point %__b, %main_Point* %b
-	%1 = getelementptr %main_Point, %main_Point* %a, %Int32 0, %Int32 0
-	%2 = load %Double, %Double* %1
-	%3 = getelementptr %main_Point, %main_Point* %b, %Int32 0, %Int32 0
-	%4 = load %Double, %Double* %3
+	store %main_Point %__b, ptr %b
+	%1 = getelementptr %main_Point, ptr %a, %Int32 0, %Int32 0
+	%2 = load %Double, ptr %1
+	%3 = getelementptr %main_Point, ptr %b, %Int32 0, %Int32 0
+	%4 = load %Double, ptr %3
 	%5 = call %Double @max(%Double %2, %Double %4)
-	%6 = getelementptr %main_Point, %main_Point* %a, %Int32 0, %Int32 0
-	%7 = load %Double, %Double* %6
-	%8 = getelementptr %main_Point, %main_Point* %b, %Int32 0, %Int32 0
-	%9 = load %Double, %Double* %8
+	%6 = getelementptr %main_Point, ptr %a, %Int32 0, %Int32 0
+	%7 = load %Double, ptr %6
+	%8 = getelementptr %main_Point, ptr %b, %Int32 0, %Int32 0
+	%9 = load %Double, ptr %8
 	%10 = call %Double @min(%Double %7, %Double %9)
 	%11 = fsub %Double %5, %10
-	%12 = getelementptr %main_Point, %main_Point* %a, %Int32 0, %Int32 1
-	%13 = load %Double, %Double* %12
-	%14 = getelementptr %main_Point, %main_Point* %b, %Int32 0, %Int32 1
-	%15 = load %Double, %Double* %14
+	%12 = getelementptr %main_Point, ptr %a, %Int32 0, %Int32 1
+	%13 = load %Double, ptr %12
+	%14 = getelementptr %main_Point, ptr %b, %Int32 0, %Int32 1
+	%15 = load %Double, ptr %14
 	%16 = call %Double @max(%Double %13, %Double %15)
-	%17 = getelementptr %main_Point, %main_Point* %a, %Int32 0, %Int32 1
-	%18 = load %Double, %Double* %17
-	%19 = getelementptr %main_Point, %main_Point* %b, %Int32 0, %Int32 1
-	%20 = load %Double, %Double* %19
+	%17 = getelementptr %main_Point, ptr %a, %Int32 0, %Int32 1
+	%18 = load %Double, ptr %17
+	%19 = getelementptr %main_Point, ptr %b, %Int32 0, %Int32 1
+	%20 = load %Double, ptr %19
 	%21 = call %Double @min(%Double %18, %Double %20)
 	%22 = fsub %Double %16, %21
 	%23 = call %Double @pow(%Double %11, %Double 2.0)
@@ -303,38 +303,34 @@ define internal %Double @distance(%main_Point %__a, %main_Point %__b) {
 	ret %Double %26
 }
 
-define internal %Double @lineLength(%main_Line* %__line) {
+define internal %Double @lineLength(ptr %__line) {
 	%line = alloca %main_Line
-	%1 = bitcast %main_Line* %line to i8*
-	%2 = bitcast %main_Line* %__line to i8*
-	call void (i8*, i8*, i32, i1) @llvm.memcpy.p0.p0.i32(i8* %1, i8* %2, %Nat32 32, i1 0)
-	%3 = getelementptr %main_Line, %main_Line* %line, %Int32 0, %Int32 0
-	%4 = load %main_Point, %main_Point* %3
-	%5 = getelementptr %main_Line, %main_Line* %line, %Int32 0, %Int32 1
-	%6 = load %main_Point, %main_Point* %5
-	%7 = call %Double @distance(%main_Point %4, %main_Point %6)
-	ret %Double %7
+	call void (ptr, ptr, i32, i1) @llvm.memcpy.p0.p0.i32(ptr %line, ptr %__line, %Nat32 32, i1 0)
+	%1 = getelementptr %main_Line, ptr %line, %Int32 0, %Int32 0
+	%2 = load %main_Point, ptr %1
+	%3 = getelementptr %main_Line, ptr %line, %Int32 0, %Int32 1
+	%4 = load %main_Point, ptr %3
+	%5 = call %Double @distance(%main_Point %2, %main_Point %4)
+	ret %Double %5
 }
 
 define internal void @ptr_example() {
-	%1 = call i8* @malloc(%SizeT 16)
-	%2 = bitcast i8* %1 to %main_Point*
-	%3 = getelementptr %main_Point, %main_Point* %2, %Int32 0, %Int32 0
-	store %Double 1.0e+01, %Double* %3
-	%4 = getelementptr %main_Point, %main_Point* %2, %Int32 0, %Int32 1
-	store %Double 2.0e+01, %Double* %4
-	%5 = getelementptr %main_Point, %main_Point* %2, %Int32 0, %Int32 0
-	%6 = load %Double, %Double* %5
-	%7 = getelementptr %main_Point, %main_Point* %2, %Int32 0, %Int32 1
-	%8 = load %Double, %Double* %7
-	%9 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([15 x i8]* @.str1 to [0 x i8]*), %Double %6, %Double %8)
+	%1 = call ptr @malloc(%SizeT 16)
+	%2 = getelementptr %main_Point, ptr %1, %Int32 0, %Int32 0
+	store %Double 1.0e+01, ptr %2
+	%3 = getelementptr %main_Point, ptr %1, %Int32 0, %Int32 1
+	store %Double 2.0e+01, ptr %3
+	%4 = getelementptr %main_Point, ptr %1, %Int32 0, %Int32 0
+	%5 = load %Double, ptr %4
+	%6 = getelementptr %main_Point, ptr %1, %Int32 0, %Int32 1
+	%7 = load %Double, ptr %6
+	%8 = call %Int (ptr, ...) @printf(ptr @.str1, %Double %5, %Double %7)
 	ret void
 }
 
 define %Int @main() {
-	%1 = bitcast %main_Line* @line to %main_Line*
-	%2 = call %Double @lineLength(%main_Line* %1)
-	%3 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([18 x i8]* @.str2 to [0 x i8]*), %Double %2)
+	%1 = call %Double @lineLength(ptr @line)
+	%2 = call %Int (ptr, ...) @printf(ptr @.str2, %Double %1)
 	call void @ptr_example()
 	ret %Int 0
 }

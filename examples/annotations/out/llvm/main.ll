@@ -31,13 +31,13 @@ target triple = "arm64-apple-macosx27.0.0"
 %Str8 = type [0 x %Char8]
 %Str16 = type [0 x %Char16]
 %Str32 = type [0 x %Char32]
-%__VA_List = type i8*
+%__VA_List = type ptr
 
-declare void @llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)
-declare void @llvm.memmove.p0.p0.i32(i8*, i8*, i32, i1)
-declare void @llvm.memset.p0.i32(i8*, i8, i32, i1)
-declare i8* @llvm.stacksave()
-declare void @llvm.stackrestore(i8*)
+declare void @llvm.memcpy.p0.p0.i32(ptr, ptr, i32, i1)
+declare void @llvm.memmove.p0.p0.i32(ptr, ptr, i32, i1)
+declare void @llvm.memset.p0.i32(ptr, i8, i32, i1)
+declare ptr @llvm.stacksave()
+declare void @llvm.stackrestore(ptr)
 
 ; MODULE: main
 
@@ -77,48 +77,48 @@ declare void @llvm.stackrestore(i8*)
 %FposT = type %Nat8
 %CharStr = type %Str
 %ConstCharStr = type %CharStr
-declare %Int @fclose(%FILE* %f)
-declare %Int @feof(%FILE* %f)
-declare %Int @ferror(%FILE* %f)
-declare %Int @fflush(%FILE* %f)
-declare %Int @fgetpos(%FILE* %f, %FposT* %pos)
-declare %FILE* @fopen(%ConstCharStr* %fname, %ConstCharStr* %mode)
-declare %SizeT @fread(i8* %buf, %SizeT %size, %SizeT %count, %FILE* %f)
-declare %SizeT @fwrite(i8* %buf, %SizeT %size, %SizeT %count, %FILE* %f)
-declare %FILE* @freopen(%ConstCharStr* %fname, %ConstCharStr* %mode, %FILE* %f)
-declare %Int @fseek(%FILE* %f, %LongInt %offset, %Int %whence)
-declare %Int @fsetpos(%FILE* %f, %FposT* %pos)
-declare %LongInt @ftell(%FILE* %f)
-declare %Int @remove(%ConstCharStr* %fname)
-declare %Int @rename(%ConstCharStr* %old_filename, %ConstCharStr* %new_filename)
-declare void @rewind(%FILE* %f)
-declare void @setbuf(%FILE* %f, %CharStr* %buf)
-declare %Int @setvbuf(%FILE* %f, %CharStr* %buf, %Int %mode, %SizeT %size)
-declare %FILE* @tmpfile()
-declare %CharStr* @tmpnam(%CharStr* %str)
-declare %Int @printf(%ConstCharStr* %str, ...)
-declare %Int @scanf(%ConstCharStr* %str, ...)
-declare %Int @fprintf(%FILE* %f, %Str* %format, ...)
-declare %Int @fscanf(%FILE* %f, %ConstCharStr* %format, ...)
-declare %Int @sscanf(%ConstCharStr* %buf, %ConstCharStr* %format, ...)
-declare %Int @sprintf(%CharStr* %buf, %ConstCharStr* %format, ...)
-declare %Int @snprintf(%CharStr* %buf, %SizeT %size, %ConstCharStr* %format, ...)
-declare %Int @vfprintf(%FILE* %f, %ConstCharStr* %format, %__VA_List %args)
-declare %Int @vprintf(%ConstCharStr* %format, %__VA_List %args)
-declare %Int @vsprintf(%CharStr* %str, %ConstCharStr* %format, %__VA_List %args)
-declare %Int @vsnprintf(%CharStr* %str, %SizeT %n, %ConstCharStr* %format, %__VA_List %args)
-declare %Int @__vsnprintf_chk(%CharStr* %dest, %SizeT %len, %Int %flags, %SizeT %dstlen, %ConstCharStr* %format, %__VA_List %arg)
-declare %Int @fgetc(%FILE* %f)
-declare %Int @fputc(%Int %char, %FILE* %f)
-declare %CharStr* @fgets(%CharStr* %str, %Int %n, %FILE* %f)
-declare %Int @fputs(%ConstCharStr* %str, %FILE* %f)
-declare %Int @getc(%FILE* %f)
+declare %Int @fclose(ptr %f)
+declare %Int @feof(ptr %f)
+declare %Int @ferror(ptr %f)
+declare %Int @fflush(ptr %f)
+declare %Int @fgetpos(ptr %f, ptr %pos)
+declare ptr @fopen(ptr %fname, ptr %mode)
+declare %SizeT @fread(ptr %buf, %SizeT %size, %SizeT %count, ptr %f)
+declare %SizeT @fwrite(ptr %buf, %SizeT %size, %SizeT %count, ptr %f)
+declare ptr @freopen(ptr %fname, ptr %mode, ptr %f)
+declare %Int @fseek(ptr %f, %LongInt %offset, %Int %whence)
+declare %Int @fsetpos(ptr %f, ptr %pos)
+declare %LongInt @ftell(ptr %f)
+declare %Int @remove(ptr %fname)
+declare %Int @rename(ptr %old_filename, ptr %new_filename)
+declare void @rewind(ptr %f)
+declare void @setbuf(ptr %f, ptr %buf)
+declare %Int @setvbuf(ptr %f, ptr %buf, %Int %mode, %SizeT %size)
+declare ptr @tmpfile()
+declare ptr @tmpnam(ptr %str)
+declare %Int @printf(ptr %str, ...)
+declare %Int @scanf(ptr %str, ...)
+declare %Int @fprintf(ptr %f, ptr %format, ...)
+declare %Int @fscanf(ptr %f, ptr %format, ...)
+declare %Int @sscanf(ptr %buf, ptr %format, ...)
+declare %Int @sprintf(ptr %buf, ptr %format, ...)
+declare %Int @snprintf(ptr %buf, %SizeT %size, ptr %format, ...)
+declare %Int @vfprintf(ptr %f, ptr %format, %__VA_List %args)
+declare %Int @vprintf(ptr %format, %__VA_List %args)
+declare %Int @vsprintf(ptr %str, ptr %format, %__VA_List %args)
+declare %Int @vsnprintf(ptr %str, %SizeT %n, ptr %format, %__VA_List %args)
+declare %Int @__vsnprintf_chk(ptr %dest, %SizeT %len, %Int %flags, %SizeT %dstlen, ptr %format, %__VA_List %arg)
+declare %Int @fgetc(ptr %f)
+declare %Int @fputc(%Int %char, ptr %f)
+declare ptr @fgets(ptr %str, %Int %n, ptr %f)
+declare %Int @fputs(ptr %str, ptr %f)
+declare %Int @getc(ptr %f)
 declare %Int @getchar()
-declare %Int @putc(%Int %char, %FILE* %f)
+declare %Int @putc(%Int %char, ptr %f)
 declare %Int @putchar(%Int %char)
-declare %Int @puts(%ConstCharStr* %str)
-declare %Int @ungetc(%Int %char, %FILE* %f)
-declare void @perror(%ConstCharStr* %str)
+declare %Int @puts(ptr %str)
+declare %Int @ungetc(%Int %char, ptr %f)
+declare void @perror(ptr %str)
 ; -- end print includes --
 ; -- print imports 'main' --
 
@@ -147,7 +147,7 @@ declare void @perror(%ConstCharStr* %str)
 @s = global %Nat16 0
 @u = internal global %Word64 0
 @u2 = internal global %Word64 0
-@rp = internal global %Word32* null
+@rp = internal global ptr null
 @vb = internal global [32 x %Bool] zeroinitializer
 define internal %Int32 @staticInlineFunc(%Int32 %x) alwaysinline {
 	%1 = add %Int32 %x, 1
@@ -170,19 +170,19 @@ define internal %Int32 @staticInlineHintFunc(%Int32 %x) inlinehint {
 }
 
 define internal void @hello() {
-	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([5 x i8]* @.str1 to [0 x i8]*))
+	%1 = call %Int (ptr, ...) @printf(ptr @.str1)
 	ret void
 }
 
 define %Int32 @main() {
 	%staticCounter = alloca %Nat32, align 4
-	store %Nat32 0, %Nat32* %staticCounter
+	store %Nat32 0, ptr %staticCounter
 	call void @hello()
-	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([21 x i8]* @.str2 to [0 x i8]*))
+	%1 = call %Int (ptr, ...) @printf(ptr @.str2)
 	%2 = call %Int32 @staticInlineFunc(%Int32 0)
 	%3 = call %Int32 @staticNoinlineFunc(%Int32 0)
 	%4 = call %Int32 @staticInlineHintFunc(%Int32 0)
 	ret %Int32 0
 }
 
-@llvm.used = appending global [1 x i8*] [i8* bitcast (%Word64* @u to i8*)], section "llvm.metadata"
+@llvm.used = appending global [1 x ptr] [ptr @u], section "llvm.metadata"

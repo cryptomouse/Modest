@@ -20,8 +20,8 @@
 // EXPECT-CODE(llvm): }, section "__DATA,.org"
 // EXPECT-CODE(llvm): @banner = internal constant [3 x i8] [i8 104, i8 105, i8 0]
 // EXPECT-CODE(llvm): @symbol_width = constant %Nat32 640, align 8
-// EXPECT-CODE(llvm): getelementptr [4 x %Int32], [4 x %Int32]* @lut
-// EXPECT-CODE(llvm): @llvm.used = appending global [2 x i8*] [i8* bitcast (%Nat32* @fw_version to i8*), i8* bitcast ([3 x i8]* @banner to i8*)]
+// EXPECT-CODE(llvm): getelementptr [4 x %Int32], ptr @lut
+// EXPECT-CODE(llvm): @llvm.used = appending global [2 x ptr] [ptr @fw_version, ptr @banner]
 //
 // A constant has no address, and how it is stored is the backend's
 // business — except when something outside the program needs a symbol:

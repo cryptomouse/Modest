@@ -2,13 +2,13 @@
 // BACKENDS: c11, llvm, modest
 // EXPECT-EXIT: 0
 // EXPECT-OUT: passed: deref pointer constant
-// EXPECT-CODE(llvm): store volatile %Word32 1, %Word32* inttoptr (%Word32 1611239424 to %Word32*)
-// EXPECT-CODE(llvm): load volatile %Word32, %Word32* inttoptr (%Word32 1611239424 to %Word32*)
-// EXPECT-CODE(llvm): load %Word32*, %Word32** inttoptr (%Word32 1611239680 to %Word32**)
-// EXPECT-CODE(llvm): store volatile %Word32 3, %Word32* inttoptr (%Word32 1611239424 to %Word32*)
-// EXPECT-CODE(llvm): store %Word32 4, %Word32* null
-// EXPECT-CODE(llvm): store volatile %Word8 90, %Word8* inttoptr (%Word32 1611239424 to %Word8*)
-// EXPECT-CODE(llvm): load volatile %Word8, %Word8* inttoptr (%Word32 1611239424 to %Word8*)
+// EXPECT-CODE(llvm): store volatile %Word32 1, ptr inttoptr (%Word32 1611239424 to ptr)
+// EXPECT-CODE(llvm): load volatile %Word32, ptr inttoptr (%Word32 1611239424 to ptr)
+// EXPECT-CODE(llvm): load ptr, ptr inttoptr (%Word32 1611239680 to ptr)
+// EXPECT-CODE(llvm): store volatile %Word32 3, ptr inttoptr (%Word32 1611239424 to ptr)
+// EXPECT-CODE(llvm): store %Word32 4, ptr null
+// EXPECT-CODE(llvm): store volatile %Word8 90, ptr inttoptr (%Word32 1611239424 to ptr)
+// EXPECT-CODE(llvm): load volatile %Word8, ptr inttoptr (%Word32 1611239424 to ptr)
 //
 // `*p` of a pointer constant made from an integer — a memory-mapped
 // register.  The addresses do not exist on the host, so `poke` is only

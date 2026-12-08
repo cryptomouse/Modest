@@ -4,11 +4,11 @@
 // EXPECT-OUT: passed: volatile
 // EXPECT-CODE(llvm): store volatile %Word8 17
 // EXPECT-CODE(llvm): load volatile %Word8
-// EXPECT-CODE(llvm): load volatile %volatile_GPIO*, %volatile_GPIO** @through
+// EXPECT-CODE(llvm): load volatile ptr, ptr @through
 // EXPECT-CODE(llvm): store %Word8 34
 // EXPECT-CODE(llvm): store volatile %Word8 51
 // EXPECT-CODE(llvm): store volatile %Word8 68
-// EXPECT-CODE(llvm): load volatile %Nat32, %Nat32* @counter
+// EXPECT-CODE(llvm): load volatile %Nat32, ptr @counter
 // EXPECT-CODE(llvm): store volatile %Nat32
 // EXPECT-CODE(llvm): store %Word8 85
 //

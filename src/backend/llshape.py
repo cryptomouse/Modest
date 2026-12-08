@@ -89,15 +89,14 @@ class LTypeOpaque(LType):
 		return 'opaque'
 
 
-# to None - нетипизированный указатель i8*
+# Указатели в LLVM непрозрачные - все пишутся `ptr`. to - тип объекта
+# (None - нетипизированный указатель), в выводе его нет
 class LTypePtr(LType):
 	def __init__(self, to=None):
 		self.to = to
 
 	def render(self):
-		if self.to == None:
-			return 'i8*'
-		return self.to.render() + '*'
+		return 'ptr'
 
 
 class LTypeArray(LType):

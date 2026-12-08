@@ -31,13 +31,13 @@ target triple = "arm64-apple-macosx27.0.0"
 %Str8 = type [0 x %Char8]
 %Str16 = type [0 x %Char16]
 %Str32 = type [0 x %Char32]
-%__VA_List = type i8*
+%__VA_List = type ptr
 
-declare void @llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)
-declare void @llvm.memmove.p0.p0.i32(i8*, i8*, i32, i1)
-declare void @llvm.memset.p0.i32(i8*, i8, i32, i1)
-declare i8* @llvm.stacksave()
-declare void @llvm.stackrestore(i8*)
+declare void @llvm.memcpy.p0.p0.i32(ptr, ptr, i32, i1)
+declare void @llvm.memmove.p0.p0.i32(ptr, ptr, i32, i1)
+declare void @llvm.memset.p0.i32(ptr, i8, i32, i1)
+declare ptr @llvm.stacksave()
+declare void @llvm.stackrestore(ptr)
 
 ; MODULE: main
 
@@ -73,66 +73,66 @@ declare void @llvm.stackrestore(i8*)
 %UIDT = type %Nat32
 %GIDT = type %Nat32
 ; from included string
-declare i8* @memset(i8* %mem, %Int %c, %SizeT %n)
-declare i8* @memcpy(i8* %dst, i8* %src, %SizeT %len)
-declare i8* @memmove(i8* %dst, i8* %src, %SizeT %n)
-declare %Int @memcmp(i8* %p0, i8* %p1, %SizeT %num)
-declare %SizeT @strlen([0 x %ConstChar]* %s)
-declare %Int @strcmp([0 x %ConstChar]* %s1, [0 x %ConstChar]* %s2)
-declare %Int @strncmp([0 x %ConstChar]* %s1, [0 x %ConstChar]* %s2, %SizeT %n)
-declare [0 x %Char]* @strcpy([0 x %Char]* %dst, [0 x %ConstChar]* %src)
-declare [0 x %Char]* @strncpy([0 x %Char]* %dst, [0 x %ConstChar]* %src, %SizeT %n)
-declare [0 x %Char]* @strcat([0 x %Char]* %s1, [0 x %ConstChar]* %s2)
-declare [0 x %Char]* @strncat([0 x %Char]* %s1, [0 x %ConstChar]* %s2, %SizeT %n)
-declare [0 x %Char]* @strerror(%Int %error)
-declare %SizeT @strcspn(%Str8* %str1, %Str8* %str2)
+declare ptr @memset(ptr %mem, %Int %c, %SizeT %n)
+declare ptr @memcpy(ptr %dst, ptr %src, %SizeT %len)
+declare ptr @memmove(ptr %dst, ptr %src, %SizeT %n)
+declare %Int @memcmp(ptr %p0, ptr %p1, %SizeT %num)
+declare %SizeT @strlen(ptr %s)
+declare %Int @strcmp(ptr %s1, ptr %s2)
+declare %Int @strncmp(ptr %s1, ptr %s2, %SizeT %n)
+declare ptr @strcpy(ptr %dst, ptr %src)
+declare ptr @strncpy(ptr %dst, ptr %src, %SizeT %n)
+declare ptr @strcat(ptr %s1, ptr %s2)
+declare ptr @strncat(ptr %s1, ptr %s2, %SizeT %n)
+declare ptr @strerror(%Int %error)
+declare %SizeT @strcspn(ptr %str1, ptr %str2)
 ; from included stdio
 %FILE = type opaque
 %FposT = type %Nat8
 %CharStr = type %Str
 %ConstCharStr = type %CharStr
-declare %Int @fclose(%FILE* %f)
-declare %Int @feof(%FILE* %f)
-declare %Int @ferror(%FILE* %f)
-declare %Int @fflush(%FILE* %f)
-declare %Int @fgetpos(%FILE* %f, %FposT* %pos)
-declare %FILE* @fopen(%ConstCharStr* %fname, %ConstCharStr* %mode)
-declare %SizeT @fread(i8* %buf, %SizeT %size, %SizeT %count, %FILE* %f)
-declare %SizeT @fwrite(i8* %buf, %SizeT %size, %SizeT %count, %FILE* %f)
-declare %FILE* @freopen(%ConstCharStr* %fname, %ConstCharStr* %mode, %FILE* %f)
-declare %Int @fseek(%FILE* %f, %LongInt %offset, %Int %whence)
-declare %Int @fsetpos(%FILE* %f, %FposT* %pos)
-declare %LongInt @ftell(%FILE* %f)
-declare %Int @remove(%ConstCharStr* %fname)
-declare %Int @rename(%ConstCharStr* %old_filename, %ConstCharStr* %new_filename)
-declare void @rewind(%FILE* %f)
-declare void @setbuf(%FILE* %f, %CharStr* %buf)
-declare %Int @setvbuf(%FILE* %f, %CharStr* %buf, %Int %mode, %SizeT %size)
-declare %FILE* @tmpfile()
-declare %CharStr* @tmpnam(%CharStr* %str)
-declare %Int @printf(%ConstCharStr* %str, ...)
-declare %Int @scanf(%ConstCharStr* %str, ...)
-declare %Int @fprintf(%FILE* %f, %Str* %format, ...)
-declare %Int @fscanf(%FILE* %f, %ConstCharStr* %format, ...)
-declare %Int @sscanf(%ConstCharStr* %buf, %ConstCharStr* %format, ...)
-declare %Int @sprintf(%CharStr* %buf, %ConstCharStr* %format, ...)
-declare %Int @snprintf(%CharStr* %buf, %SizeT %size, %ConstCharStr* %format, ...)
-declare %Int @vfprintf(%FILE* %f, %ConstCharStr* %format, %__VA_List %args)
-declare %Int @vprintf(%ConstCharStr* %format, %__VA_List %args)
-declare %Int @vsprintf(%CharStr* %str, %ConstCharStr* %format, %__VA_List %args)
-declare %Int @vsnprintf(%CharStr* %str, %SizeT %n, %ConstCharStr* %format, %__VA_List %args)
-declare %Int @__vsnprintf_chk(%CharStr* %dest, %SizeT %len, %Int %flags, %SizeT %dstlen, %ConstCharStr* %format, %__VA_List %arg)
-declare %Int @fgetc(%FILE* %f)
-declare %Int @fputc(%Int %char, %FILE* %f)
-declare %CharStr* @fgets(%CharStr* %str, %Int %n, %FILE* %f)
-declare %Int @fputs(%ConstCharStr* %str, %FILE* %f)
-declare %Int @getc(%FILE* %f)
+declare %Int @fclose(ptr %f)
+declare %Int @feof(ptr %f)
+declare %Int @ferror(ptr %f)
+declare %Int @fflush(ptr %f)
+declare %Int @fgetpos(ptr %f, ptr %pos)
+declare ptr @fopen(ptr %fname, ptr %mode)
+declare %SizeT @fread(ptr %buf, %SizeT %size, %SizeT %count, ptr %f)
+declare %SizeT @fwrite(ptr %buf, %SizeT %size, %SizeT %count, ptr %f)
+declare ptr @freopen(ptr %fname, ptr %mode, ptr %f)
+declare %Int @fseek(ptr %f, %LongInt %offset, %Int %whence)
+declare %Int @fsetpos(ptr %f, ptr %pos)
+declare %LongInt @ftell(ptr %f)
+declare %Int @remove(ptr %fname)
+declare %Int @rename(ptr %old_filename, ptr %new_filename)
+declare void @rewind(ptr %f)
+declare void @setbuf(ptr %f, ptr %buf)
+declare %Int @setvbuf(ptr %f, ptr %buf, %Int %mode, %SizeT %size)
+declare ptr @tmpfile()
+declare ptr @tmpnam(ptr %str)
+declare %Int @printf(ptr %str, ...)
+declare %Int @scanf(ptr %str, ...)
+declare %Int @fprintf(ptr %f, ptr %format, ...)
+declare %Int @fscanf(ptr %f, ptr %format, ...)
+declare %Int @sscanf(ptr %buf, ptr %format, ...)
+declare %Int @sprintf(ptr %buf, ptr %format, ...)
+declare %Int @snprintf(ptr %buf, %SizeT %size, ptr %format, ...)
+declare %Int @vfprintf(ptr %f, ptr %format, %__VA_List %args)
+declare %Int @vprintf(ptr %format, %__VA_List %args)
+declare %Int @vsprintf(ptr %str, ptr %format, %__VA_List %args)
+declare %Int @vsnprintf(ptr %str, %SizeT %n, ptr %format, %__VA_List %args)
+declare %Int @__vsnprintf_chk(ptr %dest, %SizeT %len, %Int %flags, %SizeT %dstlen, ptr %format, %__VA_List %arg)
+declare %Int @fgetc(ptr %f)
+declare %Int @fputc(%Int %char, ptr %f)
+declare ptr @fgets(ptr %str, %Int %n, ptr %f)
+declare %Int @fputs(ptr %str, ptr %f)
+declare %Int @getc(ptr %f)
 declare %Int @getchar()
-declare %Int @putc(%Int %char, %FILE* %f)
+declare %Int @putc(%Int %char, ptr %f)
 declare %Int @putchar(%Int %char)
-declare %Int @puts(%ConstCharStr* %str)
-declare %Int @ungetc(%Int %char, %FILE* %f)
-declare void @perror(%ConstCharStr* %str)
+declare %Int @puts(ptr %str)
+declare %Int @ungetc(%Int %char, ptr %f)
+declare void @perror(ptr %str)
 ; -- end print includes --
 ; -- print imports 'main' --
 
@@ -160,71 +160,67 @@ declare void @perror(%ConstCharStr* %str)
 
 define internal void @writeExample() {
 	%chunk = alloca %main_Chunk, align 1
-	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([20 x i8]* @.str1 to [0 x i8]*))
-	%2 = call %FILE* @fopen(%Str8* bitcast ([9 x i8]* @filename to [0 x i8]*), %ConstCharStr* bitcast ([3 x i8]* @.str2 to [0 x i8]*))
+	%1 = call %Int (ptr, ...) @printf(ptr @.str1)
+	%2 = call ptr @fopen(ptr @filename, ptr @.str2)
 ; if_0
-	%3 = icmp eq %FILE* %2, null
+	%3 = icmp eq ptr %2, null
 	br %Bool %3, label %then_0, label %endif_0
 then_0:
-	%4 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([31 x i8]* @.str3 to [0 x i8]*), %Str8* bitcast ([9 x i8]* @filename to [0 x i8]*))
+	%4 = call %Int (ptr, ...) @printf(ptr @.str3, ptr @filename)
 	ret void
 5:
 	br label %endif_0
 endif_0:
-	%6 = bitcast %main_Chunk* %chunk to i8*
-	call void (i8*, i8, i32, i1) @llvm.memset.p0.i32(i8* %6, i8 0, %Nat32 1124, i1 0)
-	%7 = getelementptr %main_Chunk, %main_Chunk* %chunk, %Int32 0, %Int32 0
-	%8 = getelementptr [100 x %Char], [100 x %Char]* %7, %Int32 0, %Int32 0
-	store %Char 105, %Char* %8
-	%9 = getelementptr %main_Chunk, %main_Chunk* %chunk, %Int32 0, %Int32 0
-	%10 = getelementptr [100 x %Char], [100 x %Char]* %9, %Int32 0, %Int32 1
-	store %Char 100, %Char* %10
-	%11 = getelementptr %main_Chunk, %main_Chunk* %chunk, %Int32 0, %Int32 1
-	%12 = getelementptr [1024 x %Char], [1024 x %Char]* %11, %Int32 0, %Int32 0
-	store %Char 100, %Char* %12
-	%13 = getelementptr %main_Chunk, %main_Chunk* %chunk, %Int32 0, %Int32 1
-	%14 = getelementptr [1024 x %Char], [1024 x %Char]* %13, %Int32 0, %Int32 1
-	store %Char 97, %Char* %14
-	%15 = getelementptr %main_Chunk, %main_Chunk* %chunk, %Int32 0, %Int32 1
-	%16 = getelementptr [1024 x %Char], [1024 x %Char]* %15, %Int32 0, %Int32 2
-	store %Char 116, %Char* %16
-	%17 = getelementptr %main_Chunk, %main_Chunk* %chunk, %Int32 0, %Int32 1
-	%18 = getelementptr [1024 x %Char], [1024 x %Char]* %17, %Int32 0, %Int32 3
-	store %Char 97, %Char* %18
-	%19 = bitcast %main_Chunk* %chunk to i8*
-	%20 = call %SizeT @fwrite(i8* %19, %SizeT 1124, %SizeT 1, %FILE* %2)
-	%21 = call %Int @fclose(%FILE* %2)
+	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %chunk, i8 0, %Nat32 1124, i1 0)
+	%6 = getelementptr %main_Chunk, ptr %chunk, %Int32 0, %Int32 0
+	%7 = getelementptr [100 x %Char], ptr %6, %Int32 0, %Int32 0
+	store %Char 105, ptr %7
+	%8 = getelementptr %main_Chunk, ptr %chunk, %Int32 0, %Int32 0
+	%9 = getelementptr [100 x %Char], ptr %8, %Int32 0, %Int32 1
+	store %Char 100, ptr %9
+	%10 = getelementptr %main_Chunk, ptr %chunk, %Int32 0, %Int32 1
+	%11 = getelementptr [1024 x %Char], ptr %10, %Int32 0, %Int32 0
+	store %Char 100, ptr %11
+	%12 = getelementptr %main_Chunk, ptr %chunk, %Int32 0, %Int32 1
+	%13 = getelementptr [1024 x %Char], ptr %12, %Int32 0, %Int32 1
+	store %Char 97, ptr %13
+	%14 = getelementptr %main_Chunk, ptr %chunk, %Int32 0, %Int32 1
+	%15 = getelementptr [1024 x %Char], ptr %14, %Int32 0, %Int32 2
+	store %Char 116, ptr %15
+	%16 = getelementptr %main_Chunk, ptr %chunk, %Int32 0, %Int32 1
+	%17 = getelementptr [1024 x %Char], ptr %16, %Int32 0, %Int32 3
+	store %Char 97, ptr %17
+	%18 = call %SizeT @fwrite(ptr %chunk, %SizeT 1124, %SizeT 1, ptr %2)
+	%19 = call %Int @fclose(ptr %2)
 	ret void
 }
 
 define internal void @readExample() {
 	%chunk = alloca %main_Chunk, align 1
-	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([19 x i8]* @.str4 to [0 x i8]*))
-	%2 = call %FILE* @fopen(%Str8* bitcast ([9 x i8]* @filename to [0 x i8]*), %ConstCharStr* bitcast ([3 x i8]* @.str5 to [0 x i8]*))
+	%1 = call %Int (ptr, ...) @printf(ptr @.str4)
+	%2 = call ptr @fopen(ptr @filename, ptr @.str5)
 ; if_0
-	%3 = icmp eq %FILE* %2, null
+	%3 = icmp eq ptr %2, null
 	br %Bool %3, label %then_0, label %endif_0
 then_0:
-	%4 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([29 x i8]* @.str6 to [0 x i8]*), %Str8* bitcast ([9 x i8]* @filename to [0 x i8]*))
+	%4 = call %Int (ptr, ...) @printf(ptr @.str6, ptr @filename)
 	ret void
 5:
 	br label %endif_0
 endif_0:
-	%6 = bitcast %main_Chunk* %chunk to i8*
-	call void (i8*, i8, i32, i1) @llvm.memset.p0.i32(i8* %6, i8 0, %Nat32 1124, i1 0)
-	%7 = bitcast %main_Chunk* %chunk to i8*
-	%8 = call %SizeT @fread(i8* %7, %SizeT 1124, %SizeT 1, %FILE* %2)
-	%9 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([21 x i8]* @.str7 to [0 x i8]*), %Str8* bitcast ([9 x i8]* @filename to [0 x i8]*))
-	%10 = getelementptr %main_Chunk, %main_Chunk* %chunk, %Int32 0, %Int32 0
-	%11 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([16 x i8]* @.str8 to [0 x i8]*), [100 x %Char]* %10)
-	%12 = getelementptr %main_Chunk, %main_Chunk* %chunk, %Int32 0, %Int32 1
-	%13 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([18 x i8]* @.str9 to [0 x i8]*), [1024 x %Char]* %12)
-	%14 = call %Int @fclose(%FILE* %2)
+	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %chunk, i8 0, %Nat32 1124, i1 0)
+	%6 = call %SizeT @fread(ptr %chunk, %SizeT 1124, %SizeT 1, ptr %2)
+	%7 = call %Int (ptr, ...) @printf(ptr @.str7, ptr @filename)
+	%8 = getelementptr %main_Chunk, ptr %chunk, %Int32 0, %Int32 0
+	%9 = call %Int (ptr, ...) @printf(ptr @.str8, ptr %8)
+	%10 = getelementptr %main_Chunk, ptr %chunk, %Int32 0, %Int32 1
+	%11 = call %Int (ptr, ...) @printf(ptr @.str9, ptr %10)
+	%12 = call %Int @fclose(ptr %2)
 	ret void
 }
 
 define %Int @main() {
-	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([21 x i8]* @.str10 to [0 x i8]*))
+	%1 = call %Int (ptr, ...) @printf(ptr @.str10)
 	call void @writeExample()
 	call void @readExample()
 	ret %Int 0

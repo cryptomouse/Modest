@@ -31,13 +31,13 @@ target triple = "arm64-apple-macosx27.0.0"
 %Str8 = type [0 x %Char8]
 %Str16 = type [0 x %Char16]
 %Str32 = type [0 x %Char32]
-%__VA_List = type i8*
+%__VA_List = type ptr
 
-declare void @llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)
-declare void @llvm.memmove.p0.p0.i32(i8*, i8*, i32, i1)
-declare void @llvm.memset.p0.i32(i8*, i8, i32, i1)
-declare i8* @llvm.stacksave()
-declare void @llvm.stackrestore(i8*)
+declare void @llvm.memcpy.p0.p0.i32(ptr, ptr, i32, i1)
+declare void @llvm.memmove.p0.p0.i32(ptr, ptr, i32, i1)
+declare void @llvm.memset.p0.i32(ptr, i8, i32, i1)
+declare ptr @llvm.stacksave()
+declare void @llvm.stackrestore(ptr)
 
 ; MODULE: main
 
@@ -84,11 +84,11 @@ declare %Double @cosh(%Double %x)
 declare %Double @sinh(%Double %x)
 declare %Double @tanh(%Double %x)
 declare %Double @exp(%Double %x)
-declare %Double @frexp(%Double %a, %Int* %i)
+declare %Double @frexp(%Double %a, ptr %i)
 declare %Double @ldexp(%Double %a, %Int %i)
 declare %Double @log(%Double %x)
 declare %Double @log10(%Double %x)
-declare %Double @modf(%Double %a, %Double* %b)
+declare %Double @modf(%Double %a, ptr %b)
 declare %Double @pow(%Double %a, %Double %b)
 declare %Double @sqrt(%Double %x)
 declare %Double @ceil(%Double %x)
@@ -111,7 +111,7 @@ declare %LongDouble @tanhl(%LongDouble %x)
 declare %LongDouble @expl(%LongDouble %x)
 declare %LongDouble @exp2l(%LongDouble %x)
 declare %LongDouble @expm1l(%LongDouble %x)
-declare %LongDouble @frexpl(%LongDouble %a, %Int* %i)
+declare %LongDouble @frexpl(%LongDouble %a, ptr %i)
 declare %Int @ilogbl(%LongDouble %x)
 declare %LongDouble @ldexpl(%LongDouble %a, %Int %i)
 declare %LongDouble @logl(%LongDouble %x)
@@ -119,7 +119,7 @@ declare %LongDouble @log10l(%LongDouble %x)
 declare %LongDouble @log1pl(%LongDouble %x)
 declare %LongDouble @log2l(%LongDouble %x)
 declare %LongDouble @logbl(%LongDouble %x)
-declare %LongDouble @modfl(%LongDouble %a, %LongDouble* %b)
+declare %LongDouble @modfl(%LongDouble %a, ptr %b)
 declare %LongDouble @scalbnl(%LongDouble %a, %Int %i)
 declare %LongDouble @scalblnl(%LongDouble %a, %LongInt %i)
 declare %LongDouble @cbrtl(%LongDouble %x)
@@ -143,9 +143,9 @@ declare %LongLongInt @llroundl(%LongDouble %x)
 declare %LongDouble @truncl(%LongDouble %x)
 declare %LongDouble @fmodl(%LongDouble %a, %LongDouble %b)
 declare %LongDouble @remainderl(%LongDouble %a, %LongDouble %b)
-declare %LongDouble @remquol(%LongDouble %a, %LongDouble %b, %Int* %i)
+declare %LongDouble @remquol(%LongDouble %a, %LongDouble %b, ptr %i)
 declare %LongDouble @copysignl(%LongDouble %a, %LongDouble %b)
-declare %LongDouble @nanl(%ConstChar* %x)
+declare %LongDouble @nanl(ptr %x)
 declare %LongDouble @nextafterl(%LongDouble %a, %LongDouble %b)
 declare %LongDouble @nexttowardl(%LongDouble %a, %LongDouble %b)
 declare %LongDouble @fdiml(%LongDouble %a, %LongDouble %b)
@@ -157,48 +157,48 @@ declare %LongDouble @fmal(%LongDouble %a, %LongDouble %b, %LongDouble %c)
 %FposT = type %Nat8
 %CharStr = type %Str
 %ConstCharStr = type %CharStr
-declare %Int @fclose(%FILE* %f)
-declare %Int @feof(%FILE* %f)
-declare %Int @ferror(%FILE* %f)
-declare %Int @fflush(%FILE* %f)
-declare %Int @fgetpos(%FILE* %f, %FposT* %pos)
-declare %FILE* @fopen(%ConstCharStr* %fname, %ConstCharStr* %mode)
-declare %SizeT @fread(i8* %buf, %SizeT %size, %SizeT %count, %FILE* %f)
-declare %SizeT @fwrite(i8* %buf, %SizeT %size, %SizeT %count, %FILE* %f)
-declare %FILE* @freopen(%ConstCharStr* %fname, %ConstCharStr* %mode, %FILE* %f)
-declare %Int @fseek(%FILE* %f, %LongInt %offset, %Int %whence)
-declare %Int @fsetpos(%FILE* %f, %FposT* %pos)
-declare %LongInt @ftell(%FILE* %f)
-declare %Int @remove(%ConstCharStr* %fname)
-declare %Int @rename(%ConstCharStr* %old_filename, %ConstCharStr* %new_filename)
-declare void @rewind(%FILE* %f)
-declare void @setbuf(%FILE* %f, %CharStr* %buf)
-declare %Int @setvbuf(%FILE* %f, %CharStr* %buf, %Int %mode, %SizeT %size)
-declare %FILE* @tmpfile()
-declare %CharStr* @tmpnam(%CharStr* %str)
-declare %Int @printf(%ConstCharStr* %str, ...)
-declare %Int @scanf(%ConstCharStr* %str, ...)
-declare %Int @fprintf(%FILE* %f, %Str* %format, ...)
-declare %Int @fscanf(%FILE* %f, %ConstCharStr* %format, ...)
-declare %Int @sscanf(%ConstCharStr* %buf, %ConstCharStr* %format, ...)
-declare %Int @sprintf(%CharStr* %buf, %ConstCharStr* %format, ...)
-declare %Int @snprintf(%CharStr* %buf, %SizeT %size, %ConstCharStr* %format, ...)
-declare %Int @vfprintf(%FILE* %f, %ConstCharStr* %format, %__VA_List %args)
-declare %Int @vprintf(%ConstCharStr* %format, %__VA_List %args)
-declare %Int @vsprintf(%CharStr* %str, %ConstCharStr* %format, %__VA_List %args)
-declare %Int @vsnprintf(%CharStr* %str, %SizeT %n, %ConstCharStr* %format, %__VA_List %args)
-declare %Int @__vsnprintf_chk(%CharStr* %dest, %SizeT %len, %Int %flags, %SizeT %dstlen, %ConstCharStr* %format, %__VA_List %arg)
-declare %Int @fgetc(%FILE* %f)
-declare %Int @fputc(%Int %char, %FILE* %f)
-declare %CharStr* @fgets(%CharStr* %str, %Int %n, %FILE* %f)
-declare %Int @fputs(%ConstCharStr* %str, %FILE* %f)
-declare %Int @getc(%FILE* %f)
+declare %Int @fclose(ptr %f)
+declare %Int @feof(ptr %f)
+declare %Int @ferror(ptr %f)
+declare %Int @fflush(ptr %f)
+declare %Int @fgetpos(ptr %f, ptr %pos)
+declare ptr @fopen(ptr %fname, ptr %mode)
+declare %SizeT @fread(ptr %buf, %SizeT %size, %SizeT %count, ptr %f)
+declare %SizeT @fwrite(ptr %buf, %SizeT %size, %SizeT %count, ptr %f)
+declare ptr @freopen(ptr %fname, ptr %mode, ptr %f)
+declare %Int @fseek(ptr %f, %LongInt %offset, %Int %whence)
+declare %Int @fsetpos(ptr %f, ptr %pos)
+declare %LongInt @ftell(ptr %f)
+declare %Int @remove(ptr %fname)
+declare %Int @rename(ptr %old_filename, ptr %new_filename)
+declare void @rewind(ptr %f)
+declare void @setbuf(ptr %f, ptr %buf)
+declare %Int @setvbuf(ptr %f, ptr %buf, %Int %mode, %SizeT %size)
+declare ptr @tmpfile()
+declare ptr @tmpnam(ptr %str)
+declare %Int @printf(ptr %str, ...)
+declare %Int @scanf(ptr %str, ...)
+declare %Int @fprintf(ptr %f, ptr %format, ...)
+declare %Int @fscanf(ptr %f, ptr %format, ...)
+declare %Int @sscanf(ptr %buf, ptr %format, ...)
+declare %Int @sprintf(ptr %buf, ptr %format, ...)
+declare %Int @snprintf(ptr %buf, %SizeT %size, ptr %format, ...)
+declare %Int @vfprintf(ptr %f, ptr %format, %__VA_List %args)
+declare %Int @vprintf(ptr %format, %__VA_List %args)
+declare %Int @vsprintf(ptr %str, ptr %format, %__VA_List %args)
+declare %Int @vsnprintf(ptr %str, %SizeT %n, ptr %format, %__VA_List %args)
+declare %Int @__vsnprintf_chk(ptr %dest, %SizeT %len, %Int %flags, %SizeT %dstlen, ptr %format, %__VA_List %arg)
+declare %Int @fgetc(ptr %f)
+declare %Int @fputc(%Int %char, ptr %f)
+declare ptr @fgets(ptr %str, %Int %n, ptr %f)
+declare %Int @fputs(ptr %str, ptr %f)
+declare %Int @getc(ptr %f)
 declare %Int @getchar()
-declare %Int @putc(%Int %char, %FILE* %f)
+declare %Int @putc(%Int %char, ptr %f)
 declare %Int @putchar(%Int %char)
-declare %Int @puts(%ConstCharStr* %str)
-declare %Int @ungetc(%Int %char, %FILE* %f)
-declare void @perror(%ConstCharStr* %str)
+declare %Int @puts(ptr %str)
+declare %Int @ungetc(%Int %char, ptr %f)
+declare void @perror(ptr %str)
 ; -- end print includes --
 ; -- print imports 'main' --
 
@@ -214,53 +214,53 @@ declare void @perror(%ConstCharStr* %str)
 	%Nat32
 }
 
-declare %Bool @queue_init(%queue_Queue* %q, %Nat32 %capacity)
-declare void @queue_deinit(%queue_Queue* %q)
-declare void @queue_clear(%queue_Queue* %q)
-declare %Nat32 @queue_capacity(%queue_Queue* %q)
-declare %Nat32 @queue_size(%queue_Queue* %q)
-declare %Bool @queue_isEmpty(%queue_Queue* %q)
-declare %Bool @queue_isFull(%queue_Queue* %q)
-declare %Nat32 @queue_getPutPosition(%queue_Queue* %q)
-declare %Nat32 @queue_getGetPosition(%queue_Queue* %q)
+declare %Bool @queue_init(ptr %q, %Nat32 %capacity)
+declare void @queue_deinit(ptr %q)
+declare void @queue_clear(ptr %q)
+declare %Nat32 @queue_capacity(ptr %q)
+declare %Nat32 @queue_size(ptr %q)
+declare %Bool @queue_isEmpty(ptr %q)
+declare %Bool @queue_isFull(ptr %q)
+declare %Nat32 @queue_getPutPosition(ptr %q)
+declare %Nat32 @queue_getGetPosition(ptr %q)
 
 ; end from import "queue"
 
 ; from import "bq"
 %queueWord8_QueueWord8 = type {
 	%queue_Queue,
-	[0 x %Word8]*
+	ptr
 }
 
-declare %Bool @queueWord8_init(%queueWord8_QueueWord8* %q, [0 x %Word8]* %buf, %Nat32 %capacity)
-declare void @queueWord8_deinit(%queueWord8_QueueWord8* %q)
-declare %Nat32 @queueWord8_capacity(%queueWord8_QueueWord8* %q)
-declare %Nat32 @queueWord8_size(%queueWord8_QueueWord8* %q)
-declare %Bool @queueWord8_isFull(%queueWord8_QueueWord8* %q)
-declare %Bool @queueWord8_isEmpty(%queueWord8_QueueWord8* %q)
-declare %Bool @queueWord8_put(%queueWord8_QueueWord8* %q, %Word8 %b)
-declare %Bool @queueWord8_get(%queueWord8_QueueWord8* %q, %Word8* %b)
-declare %Nat32 @queueWord8_read(%queueWord8_QueueWord8* %q, [0 x %Word8]* %data, %Nat32 %len)
-declare %Nat32 @queueWord8_write(%queueWord8_QueueWord8* %q, [0 x %Word8]* %data, %Nat32 %len)
-declare void @queueWord8_clear(%queueWord8_QueueWord8* %q)
+declare %Bool @queueWord8_init(ptr %q, ptr %buf, %Nat32 %capacity)
+declare void @queueWord8_deinit(ptr %q)
+declare %Nat32 @queueWord8_capacity(ptr %q)
+declare %Nat32 @queueWord8_size(ptr %q)
+declare %Bool @queueWord8_isFull(ptr %q)
+declare %Bool @queueWord8_isEmpty(ptr %q)
+declare %Bool @queueWord8_put(ptr %q, %Word8 %b)
+declare %Bool @queueWord8_get(ptr %q, ptr %b)
+declare %Nat32 @queueWord8_read(ptr %q, ptr %data, %Nat32 %len)
+declare %Nat32 @queueWord8_write(ptr %q, ptr %data, %Nat32 %len)
+declare void @queueWord8_clear(ptr %q)
 
 ; end from import "bq"
 
 ; from import "br"
 %ringWord8_RingWord8 = type {
 	%queue_Queue,
-	[0 x %Word8]*
+	ptr
 }
 
-declare %Bool @ringWord8_init(%ringWord8_RingWord8* %q, [0 x %Word8]* %buf, %Nat32 %capacity)
-declare void @ringWord8_deinit(%ringWord8_RingWord8* %q)
-declare void @ringWord8_clear(%ringWord8_RingWord8* %q)
-declare %Nat32 @ringWord8_capacity(%ringWord8_RingWord8* %q)
-declare %Nat32 @ringWord8_size(%ringWord8_RingWord8* %q)
-declare %Bool @ringWord8_isFull(%ringWord8_RingWord8* %q)
-declare %Bool @ringWord8_isEmpty(%ringWord8_RingWord8* %q)
-declare %Bool @ringWord8_put(%ringWord8_RingWord8* %q, %Word8 %b)
-declare %Bool @ringWord8_get(%ringWord8_RingWord8* %q, %Word8* %b)
+declare %Bool @ringWord8_init(ptr %q, ptr %buf, %Nat32 %capacity)
+declare void @ringWord8_deinit(ptr %q)
+declare void @ringWord8_clear(ptr %q)
+declare %Nat32 @ringWord8_capacity(ptr %q)
+declare %Nat32 @ringWord8_size(ptr %q)
+declare %Bool @ringWord8_isFull(ptr %q)
+declare %Bool @ringWord8_isEmpty(ptr %q)
+declare %Bool @ringWord8_put(ptr %q, %Word8 %b)
+declare %Bool @ringWord8_get(ptr %q, ptr %b)
 
 ; end from import "br"
 ; -- end print imports 'main' --
@@ -276,34 +276,34 @@ declare %Bool @ringWord8_get(%ringWord8_RingWord8* %q, %Word8* %b)
 @ii = internal global %Int32 0
 define internal void @fill(%Nat32 %n) {
 	%i = alloca %Nat32, align 4
-	store %Nat32 0, %Nat32* %i
+	store %Nat32 0, ptr %i
 ; while_1
 	br label %again_1
 again_1:
-	%1 = load %Nat32, %Nat32* %i
+	%1 = load %Nat32, ptr %i
 	%2 = icmp ult %Nat32 %1, %n
 	br %Bool %2, label %body_1, label %break_1
 body_1:
 ; if_0
-	%3 = call %Bool @queueWord8_isFull(%queueWord8_QueueWord8* @bq0)
+	%3 = call %Bool @queueWord8_isFull(ptr @bq0)
 	br %Bool %3, label %then_0, label %endif_0
 then_0:
-	%4 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([17 x i8]* @.str1 to [0 x i8]*))
+	%4 = call %Int (ptr, ...) @printf(ptr @.str1)
 	br label %break_1
 5:
 	br label %endif_0
 endif_0:
-	%6 = load %Int32, %Int32* @ii
-	%7 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([12 x i8]* @.str2 to [0 x i8]*), %Int32 %6)
-	%8 = load %Int32, %Int32* @ii
+	%6 = load %Int32, ptr @ii
+	%7 = call %Int (ptr, ...) @printf(ptr @.str2, %Int32 %6)
+	%8 = load %Int32, ptr @ii
 	%9 = trunc %Int32 %8 to %Word8
-	%10 = call %Bool @queueWord8_put(%queueWord8_QueueWord8* @bq0, %Word8 %9)
-	%11 = load %Nat32, %Nat32* %i
+	%10 = call %Bool @queueWord8_put(ptr @bq0, %Word8 %9)
+	%11 = load %Nat32, ptr %i
 	%12 = add %Nat32 %11, 1
-	store %Nat32 %12, %Nat32* %i
-	%13 = load %Int32, %Int32* @ii
+	store %Nat32 %12, ptr %i
+	%13 = load %Int32, ptr @ii
 	%14 = add %Int32 %13, 1
-	store %Int32 %14, %Int32* @ii
+	store %Int32 %14, ptr @ii
 	br label %again_1
 break_1:
 	ret void
@@ -312,34 +312,34 @@ break_1:
 define internal void @fetch(%Nat32 %n) {
 	%i = alloca %Nat32, align 4
 	%x = alloca %Word8, align 1
-	store %Nat32 0, %Nat32* %i
+	store %Nat32 0, ptr %i
 ; while_1
 	br label %again_1
 again_1:
-	%1 = load %Nat32, %Nat32* %i
+	%1 = load %Nat32, ptr %i
 	%2 = icmp ult %Nat32 %1, %n
 	br %Bool %2, label %body_1, label %break_1
 body_1:
 ; if_0
-	%3 = call %Bool @queueWord8_isEmpty(%queueWord8_QueueWord8* @bq0)
+	%3 = call %Bool @queueWord8_isEmpty(ptr @bq0)
 	br %Bool %3, label %then_0, label %endif_0
 then_0:
-	%4 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([18 x i8]* @.str3 to [0 x i8]*))
+	%4 = call %Int (ptr, ...) @printf(ptr @.str3)
 	br label %break_1
 5:
 	br label %endif_0
 endif_0:
-	store %Word8 0, %Word8* %x
-	%6 = call %Bool @queueWord8_get(%queueWord8_QueueWord8* @bq0, %Word8* %x)
-	%7 = load %Word8, %Word8* %x
+	store %Word8 0, ptr %x
+	%6 = call %Bool @queueWord8_get(ptr @bq0, ptr %x)
+	%7 = load %Word8, ptr %x
 	%8 = zext %Word8 %7 to %Int
 	%9 = zext %Bool %6 to %Word8
 	%10 = zext %Word8 %9 to %Word32
 	%11 = bitcast %Word32 %10 to %Int
-	%12 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([23 x i8]* @.str4 to [0 x i8]*), %Int %8, %Int %11)
-	%13 = load %Nat32, %Nat32* %i
+	%12 = call %Int (ptr, ...) @printf(ptr @.str4, %Int %8, %Int %11)
+	%13 = load %Nat32, ptr %i
 	%14 = add %Nat32 %13, 1
-	store %Nat32 %14, %Nat32* %i
+	store %Nat32 %14, ptr %i
 	br label %again_1
 break_1:
 	ret void
@@ -348,14 +348,13 @@ break_1:
 @qbuf = internal global [10 x %Word8] zeroinitializer
 define %Int @main() {
 ; if_0
-	%1 = bitcast [10 x %Word8]* @qbuf to [0 x %Word8]*
-	%2 = call %Bool @queueWord8_init(%queueWord8_QueueWord8* @bq0, [0 x %Word8]* %1, %Nat32 10)
-	%3 = xor %Bool %2, 1
-	br %Bool %3, label %then_0, label %endif_0
+	%1 = call %Bool @queueWord8_init(ptr @bq0, ptr @qbuf, %Nat32 10)
+	%2 = xor %Bool %1, 1
+	br %Bool %2, label %then_0, label %endif_0
 then_0:
-	%4 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([16 x i8]* @.str5 to [0 x i8]*))
+	%3 = call %Int (ptr, ...) @printf(ptr @.str5)
 	ret %Int 1
-5:
+4:
 	br label %endif_0
 endif_0:
 	call void @fill(%Nat32 3)
@@ -364,6 +363,6 @@ endif_0:
 	call void @fetch(%Nat32 7)
 	call void @fill(%Nat32 3)
 	call void @fetch(%Nat32 7)
-	call void @queueWord8_deinit(%queueWord8_QueueWord8* @bq0)
+	call void @queueWord8_deinit(ptr @bq0)
 	ret %Int 0
 }

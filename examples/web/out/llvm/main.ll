@@ -31,13 +31,13 @@ target triple = "arm64-apple-macosx27.0.0"
 %Str8 = type [0 x %Char8]
 %Str16 = type [0 x %Char16]
 %Str32 = type [0 x %Char32]
-%__VA_List = type i8*
+%__VA_List = type ptr
 
-declare void @llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)
-declare void @llvm.memmove.p0.p0.i32(i8*, i8*, i32, i1)
-declare void @llvm.memset.p0.i32(i8*, i8, i32, i1)
-declare i8* @llvm.stacksave()
-declare void @llvm.stackrestore(i8*)
+declare void @llvm.memcpy.p0.p0.i32(ptr, ptr, i32, i1)
+declare void @llvm.memmove.p0.p0.i32(ptr, ptr, i32, i1)
+declare void @llvm.memset.p0.i32(ptr, i8, i32, i1)
+declare ptr @llvm.stacksave()
+declare void @llvm.stackrestore(ptr)
 
 ; MODULE: main
 
@@ -78,98 +78,98 @@ declare void @llvm.stackrestore(i8*)
 %FposT = type %Nat8
 %CharStr = type %Str
 %ConstCharStr = type %CharStr
-declare %Int @fclose(%FILE* %f)
-declare %Int @feof(%FILE* %f)
-declare %Int @ferror(%FILE* %f)
-declare %Int @fflush(%FILE* %f)
-declare %Int @fgetpos(%FILE* %f, %FposT* %pos)
-declare %FILE* @fopen(%ConstCharStr* %fname, %ConstCharStr* %mode)
-declare %SizeT @fread(i8* %buf, %SizeT %size, %SizeT %count, %FILE* %f)
-declare %SizeT @fwrite(i8* %buf, %SizeT %size, %SizeT %count, %FILE* %f)
-declare %FILE* @freopen(%ConstCharStr* %fname, %ConstCharStr* %mode, %FILE* %f)
-declare %Int @fseek(%FILE* %f, %LongInt %offset, %Int %whence)
-declare %Int @fsetpos(%FILE* %f, %FposT* %pos)
-declare %LongInt @ftell(%FILE* %f)
-declare %Int @remove(%ConstCharStr* %fname)
-declare %Int @rename(%ConstCharStr* %old_filename, %ConstCharStr* %new_filename)
-declare void @rewind(%FILE* %f)
-declare void @setbuf(%FILE* %f, %CharStr* %buf)
-declare %Int @setvbuf(%FILE* %f, %CharStr* %buf, %Int %mode, %SizeT %size)
-declare %FILE* @tmpfile()
-declare %CharStr* @tmpnam(%CharStr* %str)
-declare %Int @printf(%ConstCharStr* %str, ...)
-declare %Int @scanf(%ConstCharStr* %str, ...)
-declare %Int @fprintf(%FILE* %f, %Str* %format, ...)
-declare %Int @fscanf(%FILE* %f, %ConstCharStr* %format, ...)
-declare %Int @sscanf(%ConstCharStr* %buf, %ConstCharStr* %format, ...)
-declare %Int @sprintf(%CharStr* %buf, %ConstCharStr* %format, ...)
-declare %Int @snprintf(%CharStr* %buf, %SizeT %size, %ConstCharStr* %format, ...)
-declare %Int @vfprintf(%FILE* %f, %ConstCharStr* %format, %__VA_List %args)
-declare %Int @vprintf(%ConstCharStr* %format, %__VA_List %args)
-declare %Int @vsprintf(%CharStr* %str, %ConstCharStr* %format, %__VA_List %args)
-declare %Int @vsnprintf(%CharStr* %str, %SizeT %n, %ConstCharStr* %format, %__VA_List %args)
-declare %Int @__vsnprintf_chk(%CharStr* %dest, %SizeT %len, %Int %flags, %SizeT %dstlen, %ConstCharStr* %format, %__VA_List %arg)
-declare %Int @fgetc(%FILE* %f)
-declare %Int @fputc(%Int %char, %FILE* %f)
-declare %CharStr* @fgets(%CharStr* %str, %Int %n, %FILE* %f)
-declare %Int @fputs(%ConstCharStr* %str, %FILE* %f)
-declare %Int @getc(%FILE* %f)
+declare %Int @fclose(ptr %f)
+declare %Int @feof(ptr %f)
+declare %Int @ferror(ptr %f)
+declare %Int @fflush(ptr %f)
+declare %Int @fgetpos(ptr %f, ptr %pos)
+declare ptr @fopen(ptr %fname, ptr %mode)
+declare %SizeT @fread(ptr %buf, %SizeT %size, %SizeT %count, ptr %f)
+declare %SizeT @fwrite(ptr %buf, %SizeT %size, %SizeT %count, ptr %f)
+declare ptr @freopen(ptr %fname, ptr %mode, ptr %f)
+declare %Int @fseek(ptr %f, %LongInt %offset, %Int %whence)
+declare %Int @fsetpos(ptr %f, ptr %pos)
+declare %LongInt @ftell(ptr %f)
+declare %Int @remove(ptr %fname)
+declare %Int @rename(ptr %old_filename, ptr %new_filename)
+declare void @rewind(ptr %f)
+declare void @setbuf(ptr %f, ptr %buf)
+declare %Int @setvbuf(ptr %f, ptr %buf, %Int %mode, %SizeT %size)
+declare ptr @tmpfile()
+declare ptr @tmpnam(ptr %str)
+declare %Int @printf(ptr %str, ...)
+declare %Int @scanf(ptr %str, ...)
+declare %Int @fprintf(ptr %f, ptr %format, ...)
+declare %Int @fscanf(ptr %f, ptr %format, ...)
+declare %Int @sscanf(ptr %buf, ptr %format, ...)
+declare %Int @sprintf(ptr %buf, ptr %format, ...)
+declare %Int @snprintf(ptr %buf, %SizeT %size, ptr %format, ...)
+declare %Int @vfprintf(ptr %f, ptr %format, %__VA_List %args)
+declare %Int @vprintf(ptr %format, %__VA_List %args)
+declare %Int @vsprintf(ptr %str, ptr %format, %__VA_List %args)
+declare %Int @vsnprintf(ptr %str, %SizeT %n, ptr %format, %__VA_List %args)
+declare %Int @__vsnprintf_chk(ptr %dest, %SizeT %len, %Int %flags, %SizeT %dstlen, ptr %format, %__VA_List %arg)
+declare %Int @fgetc(ptr %f)
+declare %Int @fputc(%Int %char, ptr %f)
+declare ptr @fgets(ptr %str, %Int %n, ptr %f)
+declare %Int @fputs(ptr %str, ptr %f)
+declare %Int @getc(ptr %f)
 declare %Int @getchar()
-declare %Int @putc(%Int %char, %FILE* %f)
+declare %Int @putc(%Int %char, ptr %f)
 declare %Int @putchar(%Int %char)
-declare %Int @puts(%ConstCharStr* %str)
-declare %Int @ungetc(%Int %char, %FILE* %f)
-declare void @perror(%ConstCharStr* %str)
+declare %Int @puts(ptr %str)
+declare %Int @ungetc(%Int %char, ptr %f)
+declare void @perror(ptr %str)
 ; from included stdlib
 declare void @abort()
 declare %Int @abs(%Int %x)
-declare %Int @atexit(void ()* %x)
-declare %Double @atof([0 x %ConstChar]* %nptr)
-declare %Int @atoi([0 x %ConstChar]* %nptr)
-declare %LongInt @atol([0 x %ConstChar]* %nptr)
-declare i8* @calloc(%SizeT %num, %SizeT %size)
+declare %Int @atexit(ptr %x)
+declare %Double @atof(ptr %nptr)
+declare %Int @atoi(ptr %nptr)
+declare %LongInt @atol(ptr %nptr)
+declare ptr @calloc(%SizeT %num, %SizeT %size)
 declare void @exit(%Int %x)
-declare void @free(i8* %ptr)
-declare %Str* @getenv(%Str* %name)
+declare void @free(ptr %ptr)
+declare ptr @getenv(ptr %name)
 declare %LongInt @labs(%LongInt %x)
-declare %Str* @secure_getenv(%Str* %name)
-declare i8* @malloc(%SizeT %size)
-declare %Int @system([0 x %ConstChar]* %string)
+declare ptr @secure_getenv(ptr %name)
+declare ptr @malloc(%SizeT %size)
+declare %Int @system(ptr %string)
 ; from included string
-declare i8* @memset(i8* %mem, %Int %c, %SizeT %n)
-declare i8* @memcpy(i8* %dst, i8* %src, %SizeT %len)
-declare i8* @memmove(i8* %dst, i8* %src, %SizeT %n)
-declare %Int @memcmp(i8* %p0, i8* %p1, %SizeT %num)
-declare %SizeT @strlen([0 x %ConstChar]* %s)
-declare %Int @strcmp([0 x %ConstChar]* %s1, [0 x %ConstChar]* %s2)
-declare %Int @strncmp([0 x %ConstChar]* %s1, [0 x %ConstChar]* %s2, %SizeT %n)
-declare [0 x %Char]* @strcpy([0 x %Char]* %dst, [0 x %ConstChar]* %src)
-declare [0 x %Char]* @strncpy([0 x %Char]* %dst, [0 x %ConstChar]* %src, %SizeT %n)
-declare [0 x %Char]* @strcat([0 x %Char]* %s1, [0 x %ConstChar]* %s2)
-declare [0 x %Char]* @strncat([0 x %Char]* %s1, [0 x %ConstChar]* %s2, %SizeT %n)
-declare [0 x %Char]* @strerror(%Int %error)
-declare %SizeT @strcspn(%Str8* %str1, %Str8* %str2)
+declare ptr @memset(ptr %mem, %Int %c, %SizeT %n)
+declare ptr @memcpy(ptr %dst, ptr %src, %SizeT %len)
+declare ptr @memmove(ptr %dst, ptr %src, %SizeT %n)
+declare %Int @memcmp(ptr %p0, ptr %p1, %SizeT %num)
+declare %SizeT @strlen(ptr %s)
+declare %Int @strcmp(ptr %s1, ptr %s2)
+declare %Int @strncmp(ptr %s1, ptr %s2, %SizeT %n)
+declare ptr @strcpy(ptr %dst, ptr %src)
+declare ptr @strncpy(ptr %dst, ptr %src, %SizeT %n)
+declare ptr @strcat(ptr %s1, ptr %s2)
+declare ptr @strncat(ptr %s1, ptr %s2, %SizeT %n)
+declare ptr @strerror(%Int %error)
+declare %SizeT @strcspn(ptr %str1, ptr %str2)
 ; from included unistd
-declare %Int @access([0 x %ConstChar]* %path, %Int %amode)
+declare %Int @access(ptr %path, %Int %amode)
 declare %UnsignedInt @alarm(%UnsignedInt %seconds)
-declare %Int @brk(i8* %end_data_segment)
-declare %Int @chdir([0 x %ConstChar]* %path)
-declare %Int @chroot([0 x %ConstChar]* %path)
-declare %Int @chown([0 x %ConstChar]* %pathname, %UIDT %owner, %GIDT %group)
+declare %Int @brk(ptr %end_data_segment)
+declare %Int @chdir(ptr %path)
+declare %Int @chroot(ptr %path)
+declare %Int @chown(ptr %pathname, %UIDT %owner, %GIDT %group)
 declare %Int @close(%Int %fildes)
-declare %SizeT @confstr(%Int %name, [0 x %Char]* %buf, %SizeT %len)
-declare [0 x %Char]* @crypt([0 x %ConstChar]* %key, [0 x %ConstChar]* %salt)
-declare [0 x %Char]* @ctermid([0 x %Char]* %s)
-declare [0 x %Char]* @cuserid([0 x %Char]* %s)
+declare %SizeT @confstr(%Int %name, ptr %buf, %SizeT %len)
+declare ptr @crypt(ptr %key, ptr %salt)
+declare ptr @ctermid(ptr %s)
+declare ptr @cuserid(ptr %s)
 declare %Int @dup(%Int %fildes)
 declare %Int @dup2(%Int %fildes, %Int %fildes2)
-declare void @encrypt([64 x %Char]* %block, %Int %edflag)
-declare %Int @execl([0 x %ConstChar]* %path, [0 x %ConstChar]* %arg0, ...)
-declare %Int @execle([0 x %ConstChar]* %path, [0 x %ConstChar]* %arg0, ...)
-declare %Int @execlp([0 x %ConstChar]* %file, [0 x %ConstChar]* %arg0, ...)
-declare %Int @execv([0 x %ConstChar]* %path, [0 x [0 x %ConstChar]*]* %argv)
-declare %Int @execve([0 x %ConstChar]* %path, [0 x [0 x %ConstChar]*]* %argv, [0 x %ConstChar]* %envp)
-declare %Int @execvp([0 x %ConstChar]* %file, [0 x [0 x %ConstChar]*]* %argv)
+declare void @encrypt(ptr %block, %Int %edflag)
+declare %Int @execl(ptr %path, ptr %arg0, ...)
+declare %Int @execle(ptr %path, ptr %arg0, ...)
+declare %Int @execlp(ptr %file, ptr %arg0, ...)
+declare %Int @execv(ptr %path, ptr %argv)
+declare %Int @execve(ptr %path, ptr %argv, ptr %envp)
+declare %Int @execvp(ptr %file, ptr %argv)
 declare void @_exit(%Int %status)
 declare %Int @fchown(%Int %fildes, %UIDT %owner, %GIDT %group)
 declare %Int @fchdir(%Int %fildes)
@@ -178,40 +178,40 @@ declare %PIDT @fork()
 declare %LongInt @fpathconf(%Int %fildes, %Int %name)
 declare %Int @fsync(%Int %fildes)
 declare %Int @ftruncate(%Int %fildes, %OffT %length)
-declare [0 x %Char]* @getcwd([0 x %Char]* %buf, %SizeT %size)
+declare ptr @getcwd(ptr %buf, %SizeT %size)
 declare %Int @getdtablesize()
 declare %GIDT @getegid()
 declare %UIDT @geteuid()
 declare %GIDT @getgid()
-declare %Int @getgroups(%Int %gidsetsize, [0 x %GIDT]* %grouplist)
+declare %Int @getgroups(%Int %gidsetsize, ptr %grouplist)
 declare %Long @gethostid()
-declare [0 x %Char]* @getlogin()
-declare %Int @getlogin_r([0 x %Char]* %name, %SizeT %namesize)
-declare %Int @getopt(%Int %argc, [0 x %ConstChar]* %argv, [0 x %ConstChar]* %optstring)
+declare ptr @getlogin()
+declare %Int @getlogin_r(ptr %name, %SizeT %namesize)
+declare %Int @getopt(%Int %argc, ptr %argv, ptr %optstring)
 declare %Int @getpagesize()
-declare [0 x %Char]* @getpass([0 x %ConstChar]* %prompt)
+declare ptr @getpass(ptr %prompt)
 declare %PIDT @getpgid(%PIDT %pid)
 declare %PIDT @getpgrp()
 declare %PIDT @getpid()
 declare %PIDT @getppid()
 declare %PIDT @getsid(%PIDT %pid)
 declare %UIDT @getuid()
-declare [0 x %Char]* @getwd([0 x %Char]* %path_name)
+declare ptr @getwd(ptr %path_name)
 declare %Int @isatty(%Int %fildes)
-declare %Int @lchown([0 x %ConstChar]* %path, %UIDT %owner, %GIDT %group)
-declare %Int @link([0 x %ConstChar]* %path1, [0 x %ConstChar]* %path2)
+declare %Int @lchown(ptr %path, %UIDT %owner, %GIDT %group)
+declare %Int @link(ptr %path1, ptr %path2)
 declare %Int @lockf(%Int %fildes, %Int %function, %OffT %size)
 declare %OffT @lseek(%Int %fildes, %OffT %offset, %Int %whence)
 declare %Int @nice(%Int %incr)
-declare %LongInt @pathconf([0 x %ConstChar]* %path, %Int %name)
+declare %LongInt @pathconf(ptr %path, %Int %name)
 declare %Int @pause()
-declare %Int @pipe([2 x %Int]* %fildes)
-declare %SSizeT @pread(%Int %fildes, i8* %buf, %SizeT %nbyte, %OffT %offset)
-declare %SSizeT @pwrite(%Int %fildes, i8* %buf, %SizeT %nbyte, %OffT %offset)
-declare %SSizeT @read(%Int %fildes, i8* %buf, %SizeT %nbyte)
-declare %Int @readlink([0 x %ConstChar]* %path, [0 x %Char]* %buf, %SizeT %bufsize)
-declare %Int @rmdir([0 x %ConstChar]* %path)
-declare i8* @sbrk(%IntPtrT %incr)
+declare %Int @pipe(ptr %fildes)
+declare %SSizeT @pread(%Int %fildes, ptr %buf, %SizeT %nbyte, %OffT %offset)
+declare %SSizeT @pwrite(%Int %fildes, ptr %buf, %SizeT %nbyte, %OffT %offset)
+declare %SSizeT @read(%Int %fildes, ptr %buf, %SizeT %nbyte)
+declare %Int @readlink(ptr %path, ptr %buf, %SizeT %bufsize)
+declare %Int @rmdir(ptr %path)
+declare ptr @sbrk(%IntPtrT %incr)
 declare %Int @setgid(%GIDT %gid)
 declare %Int @setpgid(%PIDT %pid, %PIDT %pgid)
 declare %PIDT @setpgrp()
@@ -220,20 +220,20 @@ declare %Int @setreuid(%UIDT %ruid, %UIDT %euid)
 declare %PIDT @setsid()
 declare %Int @setuid(%UIDT %uid)
 declare %UnsignedInt @sleep(%UnsignedInt %seconds)
-declare void @swab(i8* %src, i8* %dst, %SSizeT %nbytes)
-declare %Int @symlink([0 x %ConstChar]* %path1, [0 x %ConstChar]* %path2)
+declare void @swab(ptr %src, ptr %dst, %SSizeT %nbytes)
+declare %Int @symlink(ptr %path1, ptr %path2)
 declare void @sync()
 declare %LongInt @sysconf(%Int %name)
 declare %PIDT @tcgetpgrp(%Int %fildes)
 declare %Int @tcsetpgrp(%Int %fildes, %PIDT %pgid_id)
-declare %Int @truncate([0 x %ConstChar]* %path, %OffT %length)
-declare [0 x %Char]* @ttyname(%Int %fildes)
-declare %Int @ttyname_r(%Int %fildes, [0 x %Char]* %name, %SizeT %namesize)
+declare %Int @truncate(ptr %path, %OffT %length)
+declare ptr @ttyname(%Int %fildes)
+declare %Int @ttyname_r(%Int %fildes, ptr %name, %SizeT %namesize)
 declare %USecondsT @ualarm(%USecondsT %useconds, %USecondsT %interval)
-declare %Int @unlink([0 x %ConstChar]* %path)
+declare %Int @unlink(ptr %path)
 declare %Int @usleep(%USecondsT %useconds)
 declare %PIDT @vfork()
-declare %SSizeT @write(%Int %fildes, i8* %buf, %SizeT %nbyte)
+declare %SSizeT @write(%Int %fildes, ptr %buf, %SizeT %nbyte)
 ; from included socket
 %InAddrT = type %Nat32
 %InPortT = type %Nat16
@@ -255,16 +255,16 @@ declare %SSizeT @write(%Int %fildes, i8* %buf, %SizeT %nbyte)
 	[8 x %Nat8]
 }
 
-declare %Int @setsockopt(%Int %socket, %Int %level, %Int %option_name, i8* %option_value, %SocklenT %option_len)
+declare %Int @setsockopt(%Int %socket, %Int %level, %Int %option_name, ptr %option_value, %SocklenT %option_len)
 %AddressFamily = type %Nat8
-declare %InAddrT @inet_addr([0 x %ConstChar]* %cp)
+declare %InAddrT @inet_addr(ptr %cp)
 declare %Int @socket(%AddressFamily %domain, %Int %_type, %Int %protocol)
-declare %Int @bind(%Int %socket, %SockAddr* %addr, %SocklenT %addrlen)
+declare %Int @bind(%Int %socket, ptr %addr, %SocklenT %addrlen)
 declare %Int @listen(%Int %socket, %Int %backlog)
-declare %Int @connect(%Int %socket, %SockAddr* %addr, %SocklenT %addrlen)
-declare %SSizeT @send(%Int %socket, i8* %buf, %SizeT %len, %Int %flags)
-declare %SSizeT @recv(%Int %socket, i8* %buf, %SizeT %len, %Int %flags)
-declare %Int @accept(%Int %socket, %SockAddr* %addr, %SocklenT* %addrlen)
+declare %Int @connect(%Int %socket, ptr %addr, %SocklenT %addrlen)
+declare %SSizeT @send(%Int %socket, ptr %buf, %SizeT %len, %Int %flags)
+declare %SSizeT @recv(%Int %socket, ptr %buf, %SizeT %len, %Int %flags)
+declare %Int @accept(%Int %socket, ptr %addr, ptr %addrlen)
 ; from included inet
 declare %Word32 @htonl(%Word32 %host32)
 declare %Word32 @ntohl(%Word32 %net32)
@@ -299,35 +299,28 @@ declare %Word16 @htons(%Word16 %x)
 define internal void @handleRequest(%Int32 %clientSocket) {
 	%buffer = alloca [1024 x %Word8], align 1
 	%response = alloca [1024 x %Char8], align 1
-	%1 = bitcast [1024 x %Word8]* %buffer to i8*
-	call void (i8*, i8, i32, i1) @llvm.memset.p0.i32(i8* %1, i8 0, %Nat32 1024, i1 0)
-	%2 = bitcast [1024 x %Word8]* %buffer to i8*
-	%3 = call %SSizeT @read(%Int32 %clientSocket, i8* %2, %SizeT 1023)
+	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %buffer, i8 0, %Nat32 1024, i1 0)
+	%1 = call %SSizeT @read(%Int32 %clientSocket, ptr %buffer, %SizeT 1023)
 ; if_0
-	%4 = icmp slt %SSizeT %3, 0
-	br %Bool %4, label %then_0, label %endif_0
+	%2 = icmp slt %SSizeT %1, 0
+	br %Bool %2, label %then_0, label %endif_0
 then_0:
-	call void @perror(%ConstCharStr* bitcast ([19 x i8]* @.str1 to [0 x i8]*))
-	%5 = call %Int @close(%Int32 %clientSocket)
+	call void @perror(ptr @.str1)
+	%3 = call %Int @close(%Int32 %clientSocket)
 	ret void
-6:
+4:
 	br label %endif_0
 endif_0:
-	%7 = trunc %SSizeT %3 to %Nat32
-	%8 = getelementptr [1024 x %Word8], [1024 x %Word8]* %buffer, %Int32 0, %Nat32 %7
-	store %Word8 0, %Word8* %8
-	%9 = bitcast [1024 x %Word8]* %buffer to %Str8*
-	%10 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([22 x i8]* @.str2 to [0 x i8]*), %Str8* %9)
-	%11 = bitcast [1024 x %Char8]* %response to i8*
-	call void (i8*, i8, i32, i1) @llvm.memset.p0.i32(i8* %11, i8 0, %Nat32 1024, i1 0)
-	%12 = bitcast [1024 x %Char8]* %response to %CharStr*
-	%13 = load %Nat32, %Nat32* @pageCounter
-	%14 = call %Int (%CharStr*, %ConstCharStr*, ...) @sprintf(%CharStr* %12, %ConstCharStr* bitcast ([56 x i8]* @.str3 to [0 x i8]*), %Str8* bitcast ([64 x i8]* @httpHeader to [0 x i8]*), %Nat32 %13)
-	%15 = bitcast [1024 x %Char8]* %response to i8*
-	%16 = bitcast [1024 x %Char8]* %response to [0 x %ConstChar]*
-	%17 = call %SizeT @strlen([0 x %ConstChar]* %16)
-	%18 = call %SSizeT @write(%Int32 %clientSocket, i8* %15, %SizeT %17)
-	%19 = call %Int @close(%Int32 %clientSocket)
+	%5 = trunc %SSizeT %1 to %Nat32
+	%6 = getelementptr [1024 x %Word8], ptr %buffer, %Int32 0, %Nat32 %5
+	store %Word8 0, ptr %6
+	%7 = call %Int (ptr, ...) @printf(ptr @.str2, ptr %buffer)
+	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %response, i8 0, %Nat32 1024, i1 0)
+	%8 = load %Nat32, ptr @pageCounter
+	%9 = call %Int (ptr, ptr, ...) @sprintf(ptr %response, ptr @.str3, ptr @httpHeader, %Nat32 %8)
+	%10 = call %SizeT @strlen(ptr %response)
+	%11 = call %SSizeT @write(%Int32 %clientSocket, ptr %response, %SizeT %10)
+	%12 = call %Int @close(%Int32 %clientSocket)
 	ret void
 }
 
@@ -341,67 +334,63 @@ define %Int32 @main() {
 	%2 = icmp slt %Int %1, 0
 	br %Bool %2, label %then_0, label %endif_0
 then_0:
-	call void @perror(%ConstCharStr* bitcast ([21 x i8]* @.str4 to [0 x i8]*))
+	call void @perror(ptr @.str4)
 	call void @exit(%Int 1)
 	br label %endif_0
 endif_0:
-	%3 = bitcast %SockAddrIn* %serverAddr to i8*
-	call void (i8*, i8, i32, i1) @llvm.memset.p0.i32(i8* %3, i8 0, %Nat32 16, i1 0)
-	%4 = getelementptr %SockAddrIn, %SockAddrIn* %serverAddr, %Int32 0, %Int32 1
-	store %AddressFamily 2, %Nat8* %4
-	%5 = getelementptr %SockAddrIn, %SockAddrIn* %serverAddr, %Int32 0, %Int32 2
-	store %UnsignedShort 36895, %UnsignedShort* %5
-	%6 = bitcast %SockAddrIn* %serverAddr to %SockAddr*
-	%7 = call %Int @bind(%Int %1, %SockAddr* %6, %SocklenT 16)
-	store %Int %7, %Int* %rc
+	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %serverAddr, i8 0, %Nat32 16, i1 0)
+	%3 = getelementptr %SockAddrIn, ptr %serverAddr, %Int32 0, %Int32 1
+	store %AddressFamily 2, ptr %3
+	%4 = getelementptr %SockAddrIn, ptr %serverAddr, %Int32 0, %Int32 2
+	store %UnsignedShort 36895, ptr %4
+	%5 = call %Int @bind(%Int %1, ptr %serverAddr, %SocklenT 16)
+	store %Int %5, ptr %rc
 ; if_1
-	%8 = load %Int, %Int* %rc
-	%9 = icmp slt %Int %8, 0
-	br %Bool %9, label %then_1, label %endif_1
+	%6 = load %Int, ptr %rc
+	%7 = icmp slt %Int %6, 0
+	br %Bool %7, label %then_1, label %endif_1
 then_1:
-	call void @perror(%ConstCharStr* bitcast ([19 x i8]* @.str5 to [0 x i8]*))
-	%10 = call %Int @close(%Int %1)
+	call void @perror(ptr @.str5)
+	%8 = call %Int @close(%Int %1)
 	call void @exit(%Int 1)
 	br label %endif_1
 endif_1:
-	%11 = call %Int @listen(%Int %1, %Int 5)
-	store %Int %11, %Int* %rc
+	%9 = call %Int @listen(%Int %1, %Int 5)
+	store %Int %9, ptr %rc
 ; if_2
-	%12 = load %Int, %Int* %rc
-	%13 = icmp slt %Int %12, 0
-	br %Bool %13, label %then_2, label %endif_2
+	%10 = load %Int, ptr %rc
+	%11 = icmp slt %Int %10, 0
+	br %Bool %11, label %then_2, label %endif_2
 then_2:
-	call void @perror(%ConstCharStr* bitcast ([21 x i8]* @.str6 to [0 x i8]*))
-	%14 = call %Int @close(%Int %1)
+	call void @perror(ptr @.str6)
+	%12 = call %Int @close(%Int %1)
 	call void @exit(%Int 1)
 	br label %endif_2
 endif_2:
-	%15 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([32 x i8]* @.str7 to [0 x i8]*), %Nat32 8080)
+	%13 = call %Int (ptr, ...) @printf(ptr @.str7, %Nat32 8080)
 ; while_1
 	br label %again_1
 again_1:
 	br %Bool 1, label %body_1, label %break_1
 body_1:
-	%16 = bitcast %SockAddrIn* %clientAddr to i8*
-	call void (i8*, i8, i32, i1) @llvm.memset.p0.i32(i8* %16, i8 0, %Nat32 16, i1 0)
-	%17 = bitcast %SockAddrIn* %clientAddr to %SockAddr*
-	store %SocklenT 16, %SocklenT* %clientAdrLen
-	%18 = call %Int @accept(%Int %1, %SockAddr* %17, %SocklenT* %clientAdrLen)
+	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %clientAddr, i8 0, %Nat32 16, i1 0)
+	store %SocklenT 16, ptr %clientAdrLen
+	%14 = call %Int @accept(%Int %1, ptr %clientAddr, ptr %clientAdrLen)
 ; if_3
-	%19 = icmp slt %Int %18, 0
-	br %Bool %19, label %then_3, label %endif_3
+	%15 = icmp slt %Int %14, 0
+	br %Bool %15, label %then_3, label %endif_3
 then_3:
-	call void @perror(%ConstCharStr* bitcast ([25 x i8]* @.str8 to [0 x i8]*))
+	call void @perror(ptr @.str8)
 	br label %again_1
-20:
+16:
 	br label %endif_3
 endif_3:
-	call void @handleRequest(%Int %18)
-	%21 = load %Nat32, %Nat32* @pageCounter
-	%22 = add %Nat32 %21, 1
-	store %Nat32 %22, %Nat32* @pageCounter
+	call void @handleRequest(%Int %14)
+	%17 = load %Nat32, ptr @pageCounter
+	%18 = add %Nat32 %17, 1
+	store %Nat32 %18, ptr @pageCounter
 	br label %again_1
 break_1:
-	%23 = call %Int @close(%Int %1)
+	%19 = call %Int @close(%Int %1)
 	ret %Int32 0
 }

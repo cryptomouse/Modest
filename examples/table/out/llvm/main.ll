@@ -31,13 +31,13 @@ target triple = "arm64-apple-macosx27.0.0"
 %Str8 = type [0 x %Char8]
 %Str16 = type [0 x %Char16]
 %Str32 = type [0 x %Char32]
-%__VA_List = type i8*
+%__VA_List = type ptr
 
-declare void @llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)
-declare void @llvm.memmove.p0.p0.i32(i8*, i8*, i32, i1)
-declare void @llvm.memset.p0.i32(i8*, i8, i32, i1)
-declare i8* @llvm.stacksave()
-declare void @llvm.stackrestore(i8*)
+declare void @llvm.memcpy.p0.p0.i32(ptr, ptr, i32, i1)
+declare void @llvm.memmove.p0.p0.i32(ptr, ptr, i32, i1)
+declare void @llvm.memset.p0.i32(ptr, i8, i32, i1)
+declare ptr @llvm.stacksave()
+declare void @llvm.stackrestore(ptr)
 
 ; MODULE: main
 
@@ -77,77 +77,77 @@ declare void @llvm.stackrestore(i8*)
 %FposT = type %Nat8
 %CharStr = type %Str
 %ConstCharStr = type %CharStr
-declare %Int @fclose(%FILE* %f)
-declare %Int @feof(%FILE* %f)
-declare %Int @ferror(%FILE* %f)
-declare %Int @fflush(%FILE* %f)
-declare %Int @fgetpos(%FILE* %f, %FposT* %pos)
-declare %FILE* @fopen(%ConstCharStr* %fname, %ConstCharStr* %mode)
-declare %SizeT @fread(i8* %buf, %SizeT %size, %SizeT %count, %FILE* %f)
-declare %SizeT @fwrite(i8* %buf, %SizeT %size, %SizeT %count, %FILE* %f)
-declare %FILE* @freopen(%ConstCharStr* %fname, %ConstCharStr* %mode, %FILE* %f)
-declare %Int @fseek(%FILE* %f, %LongInt %offset, %Int %whence)
-declare %Int @fsetpos(%FILE* %f, %FposT* %pos)
-declare %LongInt @ftell(%FILE* %f)
-declare %Int @remove(%ConstCharStr* %fname)
-declare %Int @rename(%ConstCharStr* %old_filename, %ConstCharStr* %new_filename)
-declare void @rewind(%FILE* %f)
-declare void @setbuf(%FILE* %f, %CharStr* %buf)
-declare %Int @setvbuf(%FILE* %f, %CharStr* %buf, %Int %mode, %SizeT %size)
-declare %FILE* @tmpfile()
-declare %CharStr* @tmpnam(%CharStr* %str)
-declare %Int @printf(%ConstCharStr* %str, ...)
-declare %Int @scanf(%ConstCharStr* %str, ...)
-declare %Int @fprintf(%FILE* %f, %Str* %format, ...)
-declare %Int @fscanf(%FILE* %f, %ConstCharStr* %format, ...)
-declare %Int @sscanf(%ConstCharStr* %buf, %ConstCharStr* %format, ...)
-declare %Int @sprintf(%CharStr* %buf, %ConstCharStr* %format, ...)
-declare %Int @snprintf(%CharStr* %buf, %SizeT %size, %ConstCharStr* %format, ...)
-declare %Int @vfprintf(%FILE* %f, %ConstCharStr* %format, %__VA_List %args)
-declare %Int @vprintf(%ConstCharStr* %format, %__VA_List %args)
-declare %Int @vsprintf(%CharStr* %str, %ConstCharStr* %format, %__VA_List %args)
-declare %Int @vsnprintf(%CharStr* %str, %SizeT %n, %ConstCharStr* %format, %__VA_List %args)
-declare %Int @__vsnprintf_chk(%CharStr* %dest, %SizeT %len, %Int %flags, %SizeT %dstlen, %ConstCharStr* %format, %__VA_List %arg)
-declare %Int @fgetc(%FILE* %f)
-declare %Int @fputc(%Int %char, %FILE* %f)
-declare %CharStr* @fgets(%CharStr* %str, %Int %n, %FILE* %f)
-declare %Int @fputs(%ConstCharStr* %str, %FILE* %f)
-declare %Int @getc(%FILE* %f)
+declare %Int @fclose(ptr %f)
+declare %Int @feof(ptr %f)
+declare %Int @ferror(ptr %f)
+declare %Int @fflush(ptr %f)
+declare %Int @fgetpos(ptr %f, ptr %pos)
+declare ptr @fopen(ptr %fname, ptr %mode)
+declare %SizeT @fread(ptr %buf, %SizeT %size, %SizeT %count, ptr %f)
+declare %SizeT @fwrite(ptr %buf, %SizeT %size, %SizeT %count, ptr %f)
+declare ptr @freopen(ptr %fname, ptr %mode, ptr %f)
+declare %Int @fseek(ptr %f, %LongInt %offset, %Int %whence)
+declare %Int @fsetpos(ptr %f, ptr %pos)
+declare %LongInt @ftell(ptr %f)
+declare %Int @remove(ptr %fname)
+declare %Int @rename(ptr %old_filename, ptr %new_filename)
+declare void @rewind(ptr %f)
+declare void @setbuf(ptr %f, ptr %buf)
+declare %Int @setvbuf(ptr %f, ptr %buf, %Int %mode, %SizeT %size)
+declare ptr @tmpfile()
+declare ptr @tmpnam(ptr %str)
+declare %Int @printf(ptr %str, ...)
+declare %Int @scanf(ptr %str, ...)
+declare %Int @fprintf(ptr %f, ptr %format, ...)
+declare %Int @fscanf(ptr %f, ptr %format, ...)
+declare %Int @sscanf(ptr %buf, ptr %format, ...)
+declare %Int @sprintf(ptr %buf, ptr %format, ...)
+declare %Int @snprintf(ptr %buf, %SizeT %size, ptr %format, ...)
+declare %Int @vfprintf(ptr %f, ptr %format, %__VA_List %args)
+declare %Int @vprintf(ptr %format, %__VA_List %args)
+declare %Int @vsprintf(ptr %str, ptr %format, %__VA_List %args)
+declare %Int @vsnprintf(ptr %str, %SizeT %n, ptr %format, %__VA_List %args)
+declare %Int @__vsnprintf_chk(ptr %dest, %SizeT %len, %Int %flags, %SizeT %dstlen, ptr %format, %__VA_List %arg)
+declare %Int @fgetc(ptr %f)
+declare %Int @fputc(%Int %char, ptr %f)
+declare ptr @fgets(ptr %str, %Int %n, ptr %f)
+declare %Int @fputs(ptr %str, ptr %f)
+declare %Int @getc(ptr %f)
 declare %Int @getchar()
-declare %Int @putc(%Int %char, %FILE* %f)
+declare %Int @putc(%Int %char, ptr %f)
 declare %Int @putchar(%Int %char)
-declare %Int @puts(%ConstCharStr* %str)
-declare %Int @ungetc(%Int %char, %FILE* %f)
-declare void @perror(%ConstCharStr* %str)
+declare %Int @puts(ptr %str)
+declare %Int @ungetc(%Int %char, ptr %f)
+declare void @perror(ptr %str)
 ; from included stdlib
 declare void @abort()
 declare %Int @abs(%Int %x)
-declare %Int @atexit(void ()* %x)
-declare %Double @atof([0 x %ConstChar]* %nptr)
-declare %Int @atoi([0 x %ConstChar]* %nptr)
-declare %LongInt @atol([0 x %ConstChar]* %nptr)
-declare i8* @calloc(%SizeT %num, %SizeT %size)
+declare %Int @atexit(ptr %x)
+declare %Double @atof(ptr %nptr)
+declare %Int @atoi(ptr %nptr)
+declare %LongInt @atol(ptr %nptr)
+declare ptr @calloc(%SizeT %num, %SizeT %size)
 declare void @exit(%Int %x)
-declare void @free(i8* %ptr)
-declare %Str* @getenv(%Str* %name)
+declare void @free(ptr %ptr)
+declare ptr @getenv(ptr %name)
 declare %LongInt @labs(%LongInt %x)
-declare %Str* @secure_getenv(%Str* %name)
-declare i8* @malloc(%SizeT %size)
-declare %Int @system([0 x %ConstChar]* %string)
+declare ptr @secure_getenv(ptr %name)
+declare ptr @malloc(%SizeT %size)
+declare %Int @system(ptr %string)
 ; from included string
-declare i8* @memset(i8* %mem, %Int %c, %SizeT %n)
-declare i8* @memcpy(i8* %dst, i8* %src, %SizeT %len)
-declare i8* @memmove(i8* %dst, i8* %src, %SizeT %n)
-declare %Int @memcmp(i8* %p0, i8* %p1, %SizeT %num)
-declare %SizeT @strlen([0 x %ConstChar]* %s)
-declare %Int @strcmp([0 x %ConstChar]* %s1, [0 x %ConstChar]* %s2)
-declare %Int @strncmp([0 x %ConstChar]* %s1, [0 x %ConstChar]* %s2, %SizeT %n)
-declare [0 x %Char]* @strcpy([0 x %Char]* %dst, [0 x %ConstChar]* %src)
-declare [0 x %Char]* @strncpy([0 x %Char]* %dst, [0 x %ConstChar]* %src, %SizeT %n)
-declare [0 x %Char]* @strcat([0 x %Char]* %s1, [0 x %ConstChar]* %s2)
-declare [0 x %Char]* @strncat([0 x %Char]* %s1, [0 x %ConstChar]* %s2, %SizeT %n)
-declare [0 x %Char]* @strerror(%Int %error)
-declare %SizeT @strcspn(%Str8* %str1, %Str8* %str2)
+declare ptr @memset(ptr %mem, %Int %c, %SizeT %n)
+declare ptr @memcpy(ptr %dst, ptr %src, %SizeT %len)
+declare ptr @memmove(ptr %dst, ptr %src, %SizeT %n)
+declare %Int @memcmp(ptr %p0, ptr %p1, %SizeT %num)
+declare %SizeT @strlen(ptr %s)
+declare %Int @strcmp(ptr %s1, ptr %s2)
+declare %Int @strncmp(ptr %s1, ptr %s2, %SizeT %n)
+declare ptr @strcpy(ptr %dst, ptr %src)
+declare ptr @strncpy(ptr %dst, ptr %src, %SizeT %n)
+declare ptr @strcat(ptr %s1, ptr %s2)
+declare ptr @strncat(ptr %s1, ptr %s2, %SizeT %n)
+declare ptr @strerror(%Int %error)
+declare %SizeT @strcspn(ptr %str1, ptr %str2)
 ; -- end print includes --
 ; -- print imports 'main' --
 
@@ -156,16 +156,16 @@ declare %SizeT @strcspn(%Str8* %str1, %Str8* %str2)
 ; end from import "builtin"
 
 ; from import "table"
-%table_Row = type [0 x %Str8*]
+%table_Row = type [0 x ptr]
 %table_Table = type {
-	%table_Row*,
-	[0 x %table_Row]*,
+	ptr,
+	ptr,
 	%Nat32,
 	%Nat32,
 	%Bool
 }
 
-declare void @table_print(%table_Table* %table)
+declare void @table_print(ptr %table)
 
 ; end from import "table"
 ; -- end print imports 'main' --
@@ -208,105 +208,105 @@ declare void @table_print(%table_Table* %table)
 @.str36 = private constant [2 x i8] [i8 10, i8 0]
 @.str37 = private constant [2 x i8] [i8 10, i8 0]
 ; -- endstrings --
-@table_header0 = internal global [3 x %Str8*] [
-	%Str8* bitcast ([2 x i8]* @.str1 to [0 x i8]*),
-	%Str8* bitcast ([8 x i8]* @.str2 to [0 x i8]*),
-	%Str8* bitcast ([8 x i8]* @.str3 to [0 x i8]*)
+@table_header0 = internal global [3 x ptr] [
+	ptr @.str1,
+	ptr @.str2,
+	ptr @.str3
 ]
-@tableData0 = internal global [3 x [3 x %Str8*]] [
-	[3 x %Str8*] [
-		%Str8* bitcast ([2 x i8]* @.str4 to [0 x i8]*),
-		%Str8* bitcast ([5 x i8]* @.str5 to [0 x i8]*),
-		%Str8* bitcast ([6 x i8]* @.str6 to [0 x i8]*)
+@tableData0 = internal global [3 x [3 x ptr]] [
+	[3 x ptr] [
+		ptr @.str4,
+		ptr @.str5,
+		ptr @.str6
 	],
-	[3 x %Str8*] [
-		%Str8* bitcast ([2 x i8]* @.str7 to [0 x i8]*),
-		%Str8* bitcast ([6 x i8]* @.str8 to [0 x i8]*),
-		%Str8* bitcast ([6 x i8]* @.str9 to [0 x i8]*)
+	[3 x ptr] [
+		ptr @.str7,
+		ptr @.str8,
+		ptr @.str9
 	],
-	[3 x %Str8*] [
-		%Str8* bitcast ([2 x i8]* @.str10 to [0 x i8]*),
-		%Str8* bitcast ([6 x i8]* @.str11 to [0 x i8]*),
-		%Str8* bitcast ([6 x i8]* @.str12 to [0 x i8]*)
+	[3 x ptr] [
+		ptr @.str10,
+		ptr @.str11,
+		ptr @.str12
 	]
 ]
-@table_header1 = internal global [4 x %Str8*] [
-	%Str8* bitcast ([2 x i8]* @.str13 to [0 x i8]*),
-	%Str8* bitcast ([8 x i8]* @.str14 to [0 x i8]*),
-	%Str8* bitcast ([8 x i8]* @.str15 to [0 x i8]*),
-	%Str8* bitcast ([8 x i8]* @.str16 to [0 x i8]*)
+@table_header1 = internal global [4 x ptr] [
+	ptr @.str13,
+	ptr @.str14,
+	ptr @.str15,
+	ptr @.str16
 ]
-@tableData1 = internal global [4 x [4 x %Str8*]] [
-	[4 x %Str8*] [
-		%Str8* bitcast ([2 x i8]* @.str17 to [0 x i8]*),
-		%Str8* bitcast ([5 x i8]* @.str18 to [0 x i8]*),
-		%Str8* bitcast ([6 x i8]* @.str19 to [0 x i8]*),
-		%Str8* bitcast ([6 x i8]* @.str20 to [0 x i8]*)
+@tableData1 = internal global [4 x [4 x ptr]] [
+	[4 x ptr] [
+		ptr @.str17,
+		ptr @.str18,
+		ptr @.str19,
+		ptr @.str20
 	],
-	[4 x %Str8*] [
-		%Str8* bitcast ([2 x i8]* @.str21 to [0 x i8]*),
-		%Str8* bitcast ([6 x i8]* @.str22 to [0 x i8]*),
-		%Str8* bitcast ([5 x i8]* @.str23 to [0 x i8]*),
-		%Str8* bitcast ([5 x i8]* @.str24 to [0 x i8]*)
+	[4 x ptr] [
+		ptr @.str21,
+		ptr @.str22,
+		ptr @.str23,
+		ptr @.str24
 	],
-	[4 x %Str8*] [
-		%Str8* bitcast ([2 x i8]* @.str25 to [0 x i8]*),
-		%Str8* bitcast ([4 x i8]* @.str26 to [0 x i8]*),
-		%Str8* bitcast ([6 x i8]* @.str27 to [0 x i8]*),
-		%Str8* bitcast ([8 x i8]* @.str28 to [0 x i8]*)
+	[4 x ptr] [
+		ptr @.str25,
+		ptr @.str26,
+		ptr @.str27,
+		ptr @.str28
 	],
-	[4 x %Str8*] [
-		%Str8* bitcast ([2 x i8]* @.str29 to [0 x i8]*),
-		%Str8* bitcast ([6 x i8]* @.str30 to [0 x i8]*),
-		%Str8* bitcast ([6 x i8]* @.str31 to [0 x i8]*),
-		%Str8* bitcast ([5 x i8]* @.str32 to [0 x i8]*)
+	[4 x ptr] [
+		ptr @.str29,
+		ptr @.str30,
+		ptr @.str31,
+		ptr @.str32
 	]
 ]
 @table00 = internal global %table_Table {
-	%table_Row* null,
-	[0 x %table_Row]* @tableData0,
+	ptr null,
+	ptr @tableData0,
 	%Nat32 3,
 	%Nat32 3,
 	%Bool 0
 }
 @table01 = internal global %table_Table {
-	%table_Row* @table_header0,
-	[0 x %table_Row]* @tableData0,
+	ptr @table_header0,
+	ptr @tableData0,
 	%Nat32 3,
 	%Nat32 3,
 	%Bool 0
 }
 @table02 = internal global %table_Table {
-	%table_Row* null,
-	[0 x %table_Row]* @tableData0,
+	ptr null,
+	ptr @tableData0,
 	%Nat32 3,
 	%Nat32 3,
 	%Bool 1
 }
 @table03 = internal global %table_Table {
-	%table_Row* @table_header0,
-	[0 x %table_Row]* @tableData0,
+	ptr @table_header0,
+	ptr @tableData0,
 	%Nat32 3,
 	%Nat32 3,
 	%Bool 1
 }
 @table10 = internal global %table_Table {
-	%table_Row* @table_header1,
-	[0 x %table_Row]* @tableData1,
+	ptr @table_header1,
+	ptr @tableData1,
 	%Nat32 4,
 	%Nat32 4,
 	%Bool 1
 }
 define %Int32 @main() {
-	call void @table_print(%table_Table* @table00)
-	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([2 x i8]* @.str33 to [0 x i8]*))
-	call void @table_print(%table_Table* @table01)
-	%2 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([2 x i8]* @.str34 to [0 x i8]*))
-	call void @table_print(%table_Table* @table02)
-	%3 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([2 x i8]* @.str35 to [0 x i8]*))
-	call void @table_print(%table_Table* @table03)
-	%4 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([2 x i8]* @.str36 to [0 x i8]*))
-	call void @table_print(%table_Table* @table10)
-	%5 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([2 x i8]* @.str37 to [0 x i8]*))
+	call void @table_print(ptr @table00)
+	%1 = call %Int (ptr, ...) @printf(ptr @.str33)
+	call void @table_print(ptr @table01)
+	%2 = call %Int (ptr, ...) @printf(ptr @.str34)
+	call void @table_print(ptr @table02)
+	%3 = call %Int (ptr, ...) @printf(ptr @.str35)
+	call void @table_print(ptr @table03)
+	%4 = call %Int (ptr, ...) @printf(ptr @.str36)
+	call void @table_print(ptr @table10)
+	%5 = call %Int (ptr, ...) @printf(ptr @.str37)
 	ret %Int32 0
 }

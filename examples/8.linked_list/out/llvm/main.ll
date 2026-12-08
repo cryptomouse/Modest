@@ -31,13 +31,13 @@ target triple = "arm64-apple-macosx27.0.0"
 %Str8 = type [0 x %Char8]
 %Str16 = type [0 x %Char16]
 %Str32 = type [0 x %Char32]
-%__VA_List = type i8*
+%__VA_List = type ptr
 
-declare void @llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)
-declare void @llvm.memmove.p0.p0.i32(i8*, i8*, i32, i1)
-declare void @llvm.memset.p0.i32(i8*, i8, i32, i1)
-declare i8* @llvm.stacksave()
-declare void @llvm.stackrestore(i8*)
+declare void @llvm.memcpy.p0.p0.i32(ptr, ptr, i32, i1)
+declare void @llvm.memmove.p0.p0.i32(ptr, ptr, i32, i1)
+declare void @llvm.memset.p0.i32(ptr, i8, i32, i1)
+declare ptr @llvm.stacksave()
+declare void @llvm.stackrestore(ptr)
 
 ; MODULE: main
 
@@ -75,65 +75,65 @@ declare void @llvm.stackrestore(i8*)
 ; from included stdlib
 declare void @abort()
 declare %Int @abs(%Int %x)
-declare %Int @atexit(void ()* %x)
-declare %Double @atof([0 x %ConstChar]* %nptr)
-declare %Int @atoi([0 x %ConstChar]* %nptr)
-declare %LongInt @atol([0 x %ConstChar]* %nptr)
-declare i8* @calloc(%SizeT %num, %SizeT %size)
+declare %Int @atexit(ptr %x)
+declare %Double @atof(ptr %nptr)
+declare %Int @atoi(ptr %nptr)
+declare %LongInt @atol(ptr %nptr)
+declare ptr @calloc(%SizeT %num, %SizeT %size)
 declare void @exit(%Int %x)
-declare void @free(i8* %ptr)
-declare %Str* @getenv(%Str* %name)
+declare void @free(ptr %ptr)
+declare ptr @getenv(ptr %name)
 declare %LongInt @labs(%LongInt %x)
-declare %Str* @secure_getenv(%Str* %name)
-declare i8* @malloc(%SizeT %size)
-declare %Int @system([0 x %ConstChar]* %string)
+declare ptr @secure_getenv(ptr %name)
+declare ptr @malloc(%SizeT %size)
+declare %Int @system(ptr %string)
 ; from included stdio
 %FILE = type opaque
 %FposT = type %Nat8
 %CharStr = type %Str
 %ConstCharStr = type %CharStr
-declare %Int @fclose(%FILE* %f)
-declare %Int @feof(%FILE* %f)
-declare %Int @ferror(%FILE* %f)
-declare %Int @fflush(%FILE* %f)
-declare %Int @fgetpos(%FILE* %f, %FposT* %pos)
-declare %FILE* @fopen(%ConstCharStr* %fname, %ConstCharStr* %mode)
-declare %SizeT @fread(i8* %buf, %SizeT %size, %SizeT %count, %FILE* %f)
-declare %SizeT @fwrite(i8* %buf, %SizeT %size, %SizeT %count, %FILE* %f)
-declare %FILE* @freopen(%ConstCharStr* %fname, %ConstCharStr* %mode, %FILE* %f)
-declare %Int @fseek(%FILE* %f, %LongInt %offset, %Int %whence)
-declare %Int @fsetpos(%FILE* %f, %FposT* %pos)
-declare %LongInt @ftell(%FILE* %f)
-declare %Int @remove(%ConstCharStr* %fname)
-declare %Int @rename(%ConstCharStr* %old_filename, %ConstCharStr* %new_filename)
-declare void @rewind(%FILE* %f)
-declare void @setbuf(%FILE* %f, %CharStr* %buf)
-declare %Int @setvbuf(%FILE* %f, %CharStr* %buf, %Int %mode, %SizeT %size)
-declare %FILE* @tmpfile()
-declare %CharStr* @tmpnam(%CharStr* %str)
-declare %Int @printf(%ConstCharStr* %str, ...)
-declare %Int @scanf(%ConstCharStr* %str, ...)
-declare %Int @fprintf(%FILE* %f, %Str* %format, ...)
-declare %Int @fscanf(%FILE* %f, %ConstCharStr* %format, ...)
-declare %Int @sscanf(%ConstCharStr* %buf, %ConstCharStr* %format, ...)
-declare %Int @sprintf(%CharStr* %buf, %ConstCharStr* %format, ...)
-declare %Int @snprintf(%CharStr* %buf, %SizeT %size, %ConstCharStr* %format, ...)
-declare %Int @vfprintf(%FILE* %f, %ConstCharStr* %format, %__VA_List %args)
-declare %Int @vprintf(%ConstCharStr* %format, %__VA_List %args)
-declare %Int @vsprintf(%CharStr* %str, %ConstCharStr* %format, %__VA_List %args)
-declare %Int @vsnprintf(%CharStr* %str, %SizeT %n, %ConstCharStr* %format, %__VA_List %args)
-declare %Int @__vsnprintf_chk(%CharStr* %dest, %SizeT %len, %Int %flags, %SizeT %dstlen, %ConstCharStr* %format, %__VA_List %arg)
-declare %Int @fgetc(%FILE* %f)
-declare %Int @fputc(%Int %char, %FILE* %f)
-declare %CharStr* @fgets(%CharStr* %str, %Int %n, %FILE* %f)
-declare %Int @fputs(%ConstCharStr* %str, %FILE* %f)
-declare %Int @getc(%FILE* %f)
+declare %Int @fclose(ptr %f)
+declare %Int @feof(ptr %f)
+declare %Int @ferror(ptr %f)
+declare %Int @fflush(ptr %f)
+declare %Int @fgetpos(ptr %f, ptr %pos)
+declare ptr @fopen(ptr %fname, ptr %mode)
+declare %SizeT @fread(ptr %buf, %SizeT %size, %SizeT %count, ptr %f)
+declare %SizeT @fwrite(ptr %buf, %SizeT %size, %SizeT %count, ptr %f)
+declare ptr @freopen(ptr %fname, ptr %mode, ptr %f)
+declare %Int @fseek(ptr %f, %LongInt %offset, %Int %whence)
+declare %Int @fsetpos(ptr %f, ptr %pos)
+declare %LongInt @ftell(ptr %f)
+declare %Int @remove(ptr %fname)
+declare %Int @rename(ptr %old_filename, ptr %new_filename)
+declare void @rewind(ptr %f)
+declare void @setbuf(ptr %f, ptr %buf)
+declare %Int @setvbuf(ptr %f, ptr %buf, %Int %mode, %SizeT %size)
+declare ptr @tmpfile()
+declare ptr @tmpnam(ptr %str)
+declare %Int @printf(ptr %str, ...)
+declare %Int @scanf(ptr %str, ...)
+declare %Int @fprintf(ptr %f, ptr %format, ...)
+declare %Int @fscanf(ptr %f, ptr %format, ...)
+declare %Int @sscanf(ptr %buf, ptr %format, ...)
+declare %Int @sprintf(ptr %buf, ptr %format, ...)
+declare %Int @snprintf(ptr %buf, %SizeT %size, ptr %format, ...)
+declare %Int @vfprintf(ptr %f, ptr %format, %__VA_List %args)
+declare %Int @vprintf(ptr %format, %__VA_List %args)
+declare %Int @vsprintf(ptr %str, ptr %format, %__VA_List %args)
+declare %Int @vsnprintf(ptr %str, %SizeT %n, ptr %format, %__VA_List %args)
+declare %Int @__vsnprintf_chk(ptr %dest, %SizeT %len, %Int %flags, %SizeT %dstlen, ptr %format, %__VA_List %arg)
+declare %Int @fgetc(ptr %f)
+declare %Int @fputc(%Int %char, ptr %f)
+declare ptr @fgets(ptr %str, %Int %n, ptr %f)
+declare %Int @fputs(ptr %str, ptr %f)
+declare %Int @getc(ptr %f)
 declare %Int @getchar()
-declare %Int @putc(%Int %char, %FILE* %f)
+declare %Int @putc(%Int %char, ptr %f)
 declare %Int @putchar(%Int %char)
-declare %Int @puts(%ConstCharStr* %str)
-declare %Int @ungetc(%Int %char, %FILE* %f)
-declare void @perror(%ConstCharStr* %str)
+declare %Int @puts(ptr %str)
+declare %Int @ungetc(%Int %char, ptr %f)
+declare void @perror(ptr %str)
 ; -- end print includes --
 ; -- print imports 'main' --
 
@@ -143,32 +143,32 @@ declare void @perror(%ConstCharStr* %str)
 
 ; from import "list"
 %list_Node = type {
-	%list_Node*,
-	%list_Node*,
-	i8*
+	ptr,
+	ptr,
+	ptr
 }
 
 %list_List = type {
-	%list_Node*,
-	%list_Node*,
+	ptr,
+	ptr,
 	%Nat32
 }
 
-declare %list_List* @list_create()
-declare %Nat32 @list_size_get(%list_List* %list)
-declare %list_Node* @list_first_node_get(%list_List* %list)
-declare %list_Node* @list_last_node_get(%list_List* %list)
-declare %list_Node* @list_node_first(%list_List* %list, %list_Node* %new_node)
-declare %list_Node* @list_node_create()
-declare %list_Node* @list_node_next_get(%list_Node* %node)
-declare %list_Node* @list_node_prev_get(%list_Node* %node)
-declare i8* @list_node_data_get(%list_Node* %node)
-declare void @list_node_insert_right(%list_Node* %left, %list_Node* %new_right)
-declare %list_Node* @list_node_get(%list_List* %list, %Int32 %pos)
-declare %list_Node* @list_node_insert(%list_List* %list, %Int32 %pos, %list_Node* %new_node)
-declare %list_Node* @list_node_append(%list_List* %list, %list_Node* %new_node)
-declare %list_Node* @list_insert(%list_List* %list, %Int32 %pos, i8* %data)
-declare %list_Node* @list_append(%list_List* %list, i8* %data)
+declare ptr @list_create()
+declare %Nat32 @list_size_get(ptr %list)
+declare ptr @list_first_node_get(ptr %list)
+declare ptr @list_last_node_get(ptr %list)
+declare ptr @list_node_first(ptr %list, ptr %new_node)
+declare ptr @list_node_create()
+declare ptr @list_node_next_get(ptr %node)
+declare ptr @list_node_prev_get(ptr %node)
+declare ptr @list_node_data_get(ptr %node)
+declare void @list_node_insert_right(ptr %left, ptr %new_right)
+declare ptr @list_node_get(ptr %list, %Int32 %pos)
+declare ptr @list_node_insert(ptr %list, %Int32 %pos, ptr %new_node)
+declare ptr @list_node_append(ptr %list, ptr %new_node)
+declare ptr @list_insert(ptr %list, %Int32 %pos, ptr %data)
+declare ptr @list_append(ptr %list, ptr %data)
 
 ; end from import "list"
 ; -- end print imports 'main' --
@@ -188,60 +188,56 @@ declare %list_Node* @list_append(%list_List* %list, i8* %data)
 @.str13 = private constant [15 x i8] [i8 108, i8 105, i8 115, i8 116, i8 40, i8 37, i8 105, i8 41, i8 32, i8 61, i8 32, i8 37, i8 105, i8 10, i8 0]
 @.str14 = private constant [43 x i8] [i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 10, i8 0]
 ; -- endstrings --
-define internal void @nat32_list_insert(%list_List* %lst, %Nat32 %x) {
-	%1 = call i8* @malloc(%SizeT 4)
-	%2 = bitcast i8* %1 to %Nat32*
-	store %Nat32 %x, %Nat32* %2
-	%3 = bitcast %Nat32* %2 to i8*
-	%4 = call %list_Node* @list_append(%list_List* %lst, i8* %3)
+define internal void @nat32_list_insert(ptr %lst, %Nat32 %x) {
+	%1 = call ptr @malloc(%SizeT 4)
+	store %Nat32 %x, ptr %1
+	%2 = call ptr @list_append(ptr %lst, ptr %1)
 	ret void
 }
 
-define internal void @list_print_forward(%list_List* %lst) {
-	%pn = alloca %list_Node*, align 8
-	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([21 x i8]* @.str1 to [0 x i8]*))
-	%2 = call %list_Node* @list_first_node_get(%list_List* %lst)
-	store %list_Node* %2, %list_Node** %pn
+define internal void @list_print_forward(ptr %lst) {
+	%pn = alloca ptr, align 8
+	%1 = call %Int (ptr, ...) @printf(ptr @.str1)
+	%2 = call ptr @list_first_node_get(ptr %lst)
+	store ptr %2, ptr %pn
 ; while_1
 	br label %again_1
 again_1:
-	%3 = load %list_Node*, %list_Node** %pn
-	%4 = icmp ne %list_Node* %3, null
+	%3 = load ptr, ptr %pn
+	%4 = icmp ne ptr %3, null
 	br %Bool %4, label %body_1, label %break_1
 body_1:
-	%5 = load %list_Node*, %list_Node** %pn
-	%6 = call i8* @list_node_data_get(%list_Node* %5)
-	%7 = bitcast i8* %6 to %Nat32*
-	%8 = load %Nat32, %Nat32* %7
-	%9 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([8 x i8]* @.str2 to [0 x i8]*), %Nat32 %8)
-	%10 = load %list_Node*, %list_Node** %pn
-	%11 = call %list_Node* @list_node_next_get(%list_Node* %10)
-	store %list_Node* %11, %list_Node** %pn
+	%5 = load ptr, ptr %pn
+	%6 = call ptr @list_node_data_get(ptr %5)
+	%7 = load %Nat32, ptr %6
+	%8 = call %Int (ptr, ...) @printf(ptr @.str2, %Nat32 %7)
+	%9 = load ptr, ptr %pn
+	%10 = call ptr @list_node_next_get(ptr %9)
+	store ptr %10, ptr %pn
 	br label %again_1
 break_1:
 	ret void
 }
 
-define internal void @list_print_backward(%list_List* %lst) {
-	%pn = alloca %list_Node*, align 8
-	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([22 x i8]* @.str3 to [0 x i8]*))
-	%2 = call %list_Node* @list_last_node_get(%list_List* %lst)
-	store %list_Node* %2, %list_Node** %pn
+define internal void @list_print_backward(ptr %lst) {
+	%pn = alloca ptr, align 8
+	%1 = call %Int (ptr, ...) @printf(ptr @.str3)
+	%2 = call ptr @list_last_node_get(ptr %lst)
+	store ptr %2, ptr %pn
 ; while_1
 	br label %again_1
 again_1:
-	%3 = load %list_Node*, %list_Node** %pn
-	%4 = icmp ne %list_Node* %3, null
+	%3 = load ptr, ptr %pn
+	%4 = icmp ne ptr %3, null
 	br %Bool %4, label %body_1, label %break_1
 body_1:
-	%5 = load %list_Node*, %list_Node** %pn
-	%6 = call i8* @list_node_data_get(%list_Node* %5)
-	%7 = bitcast i8* %6 to %Nat32*
-	%8 = load %Nat32, %Nat32* %7
-	%9 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([8 x i8]* @.str4 to [0 x i8]*), %Nat32 %8)
-	%10 = load %list_Node*, %list_Node** %pn
-	%11 = call %list_Node* @list_node_prev_get(%list_Node* %10)
-	store %list_Node* %11, %list_Node** %pn
+	%5 = load ptr, ptr %pn
+	%6 = call ptr @list_node_data_get(ptr %5)
+	%7 = load %Nat32, ptr %6
+	%8 = call %Int (ptr, ...) @printf(ptr @.str4, %Nat32 %7)
+	%9 = load ptr, ptr %pn
+	%10 = call ptr @list_node_prev_get(ptr %9)
+	store ptr %10, ptr %pn
 	br label %again_1
 break_1:
 	ret void
@@ -249,108 +245,104 @@ break_1:
 
 define %Int @main() {
 	%i = alloca %Int32, align 4
-	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([21 x i8]* @.str5 to [0 x i8]*))
-	%2 = call %list_List* @list_create()
+	%1 = call %Int (ptr, ...) @printf(ptr @.str5)
+	%2 = call ptr @list_create()
 
 	;list0.size  // access to private field of record
 ; if_0
-	%3 = icmp eq %list_List* %2, null
+	%3 = icmp eq ptr %2, null
 	br %Bool %3, label %then_0, label %endif_0
 then_0:
-	%4 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([26 x i8]* @.str6 to [0 x i8]*))
+	%4 = call %Int (ptr, ...) @printf(ptr @.str6)
 	ret %Int 1
 5:
 	br label %endif_0
 endif_0:
-	call void @nat32_list_insert(%list_List* %2, %Nat32 0)
-	call void @nat32_list_insert(%list_List* %2, %Nat32 10)
-	call void @nat32_list_insert(%list_List* %2, %Nat32 20)
-	call void @nat32_list_insert(%list_List* %2, %Nat32 30)
-	call void @nat32_list_insert(%list_List* %2, %Nat32 40)
-	call void @nat32_list_insert(%list_List* %2, %Nat32 50)
-	call void @nat32_list_insert(%list_List* %2, %Nat32 60)
-	call void @nat32_list_insert(%list_List* %2, %Nat32 70)
-	call void @nat32_list_insert(%list_List* %2, %Nat32 80)
-	call void @nat32_list_insert(%list_List* %2, %Nat32 90)
-	call void @nat32_list_insert(%list_List* %2, %Nat32 100)
-	%6 = call %Nat32 @list_size_get(%list_List* %2)
-	%7 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([22 x i8]* @.str7 to [0 x i8]*), %Nat32 %6)
-	call void @list_print_forward(%list_List* %2)
-	call void @list_print_backward(%list_List* %2)
-	%8 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([30 x i8]* @.str8 to [0 x i8]*))
-	store %Int32 0, %Int32* %i
+	call void @nat32_list_insert(ptr %2, %Nat32 0)
+	call void @nat32_list_insert(ptr %2, %Nat32 10)
+	call void @nat32_list_insert(ptr %2, %Nat32 20)
+	call void @nat32_list_insert(ptr %2, %Nat32 30)
+	call void @nat32_list_insert(ptr %2, %Nat32 40)
+	call void @nat32_list_insert(ptr %2, %Nat32 50)
+	call void @nat32_list_insert(ptr %2, %Nat32 60)
+	call void @nat32_list_insert(ptr %2, %Nat32 70)
+	call void @nat32_list_insert(ptr %2, %Nat32 80)
+	call void @nat32_list_insert(ptr %2, %Nat32 90)
+	call void @nat32_list_insert(ptr %2, %Nat32 100)
+	%6 = call %Nat32 @list_size_get(ptr %2)
+	%7 = call %Int (ptr, ...) @printf(ptr @.str7, %Nat32 %6)
+	call void @list_print_forward(ptr %2)
+	call void @list_print_backward(ptr %2)
+	%8 = call %Int (ptr, ...) @printf(ptr @.str8)
+	store %Int32 0, ptr %i
 ; while_1
 	br label %again_1
 again_1:
-	%9 = load %Int32, %Int32* %i
+	%9 = load %Int32, ptr %i
 	%10 = icmp sge %Int32 %9, -12
 	br %Bool %10, label %body_1, label %break_1
 body_1:
-	%11 = load %Int32, %Int32* %i
-	%12 = call %list_Node* @list_node_get(%list_List* %2, %Int32 %11)
+	%11 = load %Int32, ptr %i
+	%12 = call ptr @list_node_get(ptr %2, %Int32 %11)
 ; if_1
-	%13 = icmp eq %list_Node* %12, null
+	%13 = icmp eq ptr %12, null
 	br %Bool %13, label %then_1, label %endif_1
 then_1:
-	%14 = load %Int32, %Int32* %i
-	%15 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([19 x i8]* @.str9 to [0 x i8]*), %Int32 %14)
-	%16 = load %Int32, %Int32* %i
+	%14 = load %Int32, ptr %i
+	%15 = call %Int (ptr, ...) @printf(ptr @.str9, %Int32 %14)
+	%16 = load %Int32, ptr %i
 	%17 = sub %Int32 %16, 1
-	store %Int32 %17, %Int32* %i
+	store %Int32 %17, ptr %i
 	br label %again_1
 18:
 	br label %endif_1
 endif_1:
-	%19 = call i8* @list_node_data_get(%list_Node* %12)
-	%20 = bitcast i8* %19 to %Nat32*
-	%21 = load %Int32, %Int32* %i
-	%22 = load %Nat32, %Nat32* %20
-	%23 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([15 x i8]* @.str10 to [0 x i8]*), %Int32 %21, %Nat32 %22)
-	%24 = load %Int32, %Int32* %i
-	%25 = sub %Int32 %24, 1
-	store %Int32 %25, %Int32* %i
+	%19 = call ptr @list_node_data_get(ptr %12)
+	%20 = load %Int32, ptr %i
+	%21 = load %Nat32, ptr %19
+	%22 = call %Int (ptr, ...) @printf(ptr @.str10, %Int32 %20, %Nat32 %21)
+	%23 = load %Int32, ptr %i
+	%24 = sub %Int32 %23, 1
+	store %Int32 %24, ptr %i
 	br label %again_1
 break_1:
-	%26 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([43 x i8]* @.str11 to [0 x i8]*))
-	store %Int32 0, %Int32* %i
+	%25 = call %Int (ptr, ...) @printf(ptr @.str11)
+	store %Int32 0, ptr %i
 ; while_2
 	br label %again_2
 again_2:
-	%27 = load %Int32, %Int32* %i
-	%28 = icmp sle %Int32 %27, 12
-	br %Bool %28, label %body_2, label %break_2
+	%26 = load %Int32, ptr %i
+	%27 = icmp sle %Int32 %26, 12
+	br %Bool %27, label %body_2, label %break_2
 body_2:
-	%29 = load %Int32, %Int32* %i
-	%30 = call %list_Node* @list_node_get(%list_List* %2, %Int32 %29)
+	%28 = load %Int32, ptr %i
+	%29 = call ptr @list_node_get(ptr %2, %Int32 %28)
 ; if_2
-	%31 = icmp eq %list_Node* %30, null
-	br %Bool %31, label %then_2, label %endif_2
+	%30 = icmp eq ptr %29, null
+	br %Bool %30, label %then_2, label %endif_2
 then_2:
-	%32 = load %Int32, %Int32* %i
-	%33 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([19 x i8]* @.str12 to [0 x i8]*), %Int32 %32)
-	%34 = load %Int32, %Int32* %i
-	%35 = add %Int32 %34, 1
-	store %Int32 %35, %Int32* %i
+	%31 = load %Int32, ptr %i
+	%32 = call %Int (ptr, ...) @printf(ptr @.str12, %Int32 %31)
+	%33 = load %Int32, ptr %i
+	%34 = add %Int32 %33, 1
+	store %Int32 %34, ptr %i
 	br label %again_2
-36:
+35:
 	br label %endif_2
 endif_2:
-	%37 = call i8* @list_node_data_get(%list_Node* %30)
-	%38 = bitcast i8* %37 to %Nat32*
-	%39 = load %Int32, %Int32* %i
-	%40 = load %Nat32, %Nat32* %38
-	%41 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([15 x i8]* @.str13 to [0 x i8]*), %Int32 %39, %Nat32 %40)
-	%42 = load %Int32, %Int32* %i
-	%43 = add %Int32 %42, 1
-	store %Int32 %43, %Int32* %i
+	%36 = call ptr @list_node_data_get(ptr %29)
+	%37 = load %Int32, ptr %i
+	%38 = load %Nat32, ptr %36
+	%39 = call %Int (ptr, ...) @printf(ptr @.str13, %Int32 %37, %Nat32 %38)
+	%40 = load %Int32, ptr %i
+	%41 = add %Int32 %40, 1
+	store %Int32 %41, ptr %i
 	br label %again_2
 break_2:
-	%44 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([43 x i8]* @.str14 to [0 x i8]*))
-	%45 = call i8* @malloc(%SizeT 4)
-	%46 = bitcast i8* %45 to %Nat32*
-	store %Nat32 1234, %Nat32* %46
-	%47 = bitcast %Nat32* %46 to i8*
-	%48 = call %list_Node* @list_insert(%list_List* %2, %Int32 4, i8* %47)
-	call void @list_print_forward(%list_List* %2)
+	%42 = call %Int (ptr, ...) @printf(ptr @.str14)
+	%43 = call ptr @malloc(%SizeT 4)
+	store %Nat32 1234, ptr %43
+	%44 = call ptr @list_insert(ptr %2, %Int32 4, ptr %43)
+	call void @list_print_forward(ptr %2)
 	ret %Int 0
 }

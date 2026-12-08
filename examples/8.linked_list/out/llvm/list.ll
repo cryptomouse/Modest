@@ -31,13 +31,13 @@ target triple = "arm64-apple-macosx27.0.0"
 %Str8 = type [0 x %Char8]
 %Str16 = type [0 x %Char16]
 %Str32 = type [0 x %Char32]
-%__VA_List = type i8*
+%__VA_List = type ptr
 
-declare void @llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)
-declare void @llvm.memmove.p0.p0.i32(i8*, i8*, i32, i1)
-declare void @llvm.memset.p0.i32(i8*, i8, i32, i1)
-declare i8* @llvm.stacksave()
-declare void @llvm.stackrestore(i8*)
+declare void @llvm.memcpy.p0.p0.i32(ptr, ptr, i32, i1)
+declare void @llvm.memmove.p0.p0.i32(ptr, ptr, i32, i1)
+declare void @llvm.memset.p0.i32(ptr, i8, i32, i1)
+declare ptr @llvm.stacksave()
+declare void @llvm.stackrestore(ptr)
 
 ; MODULE: list
 
@@ -75,65 +75,65 @@ declare void @llvm.stackrestore(i8*)
 ; from included stdlib
 declare void @abort()
 declare %Int @abs(%Int %x)
-declare %Int @atexit(void ()* %x)
-declare %Double @atof([0 x %ConstChar]* %nptr)
-declare %Int @atoi([0 x %ConstChar]* %nptr)
-declare %LongInt @atol([0 x %ConstChar]* %nptr)
-declare i8* @calloc(%SizeT %num, %SizeT %size)
+declare %Int @atexit(ptr %x)
+declare %Double @atof(ptr %nptr)
+declare %Int @atoi(ptr %nptr)
+declare %LongInt @atol(ptr %nptr)
+declare ptr @calloc(%SizeT %num, %SizeT %size)
 declare void @exit(%Int %x)
-declare void @free(i8* %ptr)
-declare %Str* @getenv(%Str* %name)
+declare void @free(ptr %ptr)
+declare ptr @getenv(ptr %name)
 declare %LongInt @labs(%LongInt %x)
-declare %Str* @secure_getenv(%Str* %name)
-declare i8* @malloc(%SizeT %size)
-declare %Int @system([0 x %ConstChar]* %string)
+declare ptr @secure_getenv(ptr %name)
+declare ptr @malloc(%SizeT %size)
+declare %Int @system(ptr %string)
 ; from included stdio
 %FILE = type opaque
 %FposT = type %Nat8
 %CharStr = type %Str
 %ConstCharStr = type %CharStr
-declare %Int @fclose(%FILE* %f)
-declare %Int @feof(%FILE* %f)
-declare %Int @ferror(%FILE* %f)
-declare %Int @fflush(%FILE* %f)
-declare %Int @fgetpos(%FILE* %f, %FposT* %pos)
-declare %FILE* @fopen(%ConstCharStr* %fname, %ConstCharStr* %mode)
-declare %SizeT @fread(i8* %buf, %SizeT %size, %SizeT %count, %FILE* %f)
-declare %SizeT @fwrite(i8* %buf, %SizeT %size, %SizeT %count, %FILE* %f)
-declare %FILE* @freopen(%ConstCharStr* %fname, %ConstCharStr* %mode, %FILE* %f)
-declare %Int @fseek(%FILE* %f, %LongInt %offset, %Int %whence)
-declare %Int @fsetpos(%FILE* %f, %FposT* %pos)
-declare %LongInt @ftell(%FILE* %f)
-declare %Int @remove(%ConstCharStr* %fname)
-declare %Int @rename(%ConstCharStr* %old_filename, %ConstCharStr* %new_filename)
-declare void @rewind(%FILE* %f)
-declare void @setbuf(%FILE* %f, %CharStr* %buf)
-declare %Int @setvbuf(%FILE* %f, %CharStr* %buf, %Int %mode, %SizeT %size)
-declare %FILE* @tmpfile()
-declare %CharStr* @tmpnam(%CharStr* %str)
-declare %Int @printf(%ConstCharStr* %str, ...)
-declare %Int @scanf(%ConstCharStr* %str, ...)
-declare %Int @fprintf(%FILE* %f, %Str* %format, ...)
-declare %Int @fscanf(%FILE* %f, %ConstCharStr* %format, ...)
-declare %Int @sscanf(%ConstCharStr* %buf, %ConstCharStr* %format, ...)
-declare %Int @sprintf(%CharStr* %buf, %ConstCharStr* %format, ...)
-declare %Int @snprintf(%CharStr* %buf, %SizeT %size, %ConstCharStr* %format, ...)
-declare %Int @vfprintf(%FILE* %f, %ConstCharStr* %format, %__VA_List %args)
-declare %Int @vprintf(%ConstCharStr* %format, %__VA_List %args)
-declare %Int @vsprintf(%CharStr* %str, %ConstCharStr* %format, %__VA_List %args)
-declare %Int @vsnprintf(%CharStr* %str, %SizeT %n, %ConstCharStr* %format, %__VA_List %args)
-declare %Int @__vsnprintf_chk(%CharStr* %dest, %SizeT %len, %Int %flags, %SizeT %dstlen, %ConstCharStr* %format, %__VA_List %arg)
-declare %Int @fgetc(%FILE* %f)
-declare %Int @fputc(%Int %char, %FILE* %f)
-declare %CharStr* @fgets(%CharStr* %str, %Int %n, %FILE* %f)
-declare %Int @fputs(%ConstCharStr* %str, %FILE* %f)
-declare %Int @getc(%FILE* %f)
+declare %Int @fclose(ptr %f)
+declare %Int @feof(ptr %f)
+declare %Int @ferror(ptr %f)
+declare %Int @fflush(ptr %f)
+declare %Int @fgetpos(ptr %f, ptr %pos)
+declare ptr @fopen(ptr %fname, ptr %mode)
+declare %SizeT @fread(ptr %buf, %SizeT %size, %SizeT %count, ptr %f)
+declare %SizeT @fwrite(ptr %buf, %SizeT %size, %SizeT %count, ptr %f)
+declare ptr @freopen(ptr %fname, ptr %mode, ptr %f)
+declare %Int @fseek(ptr %f, %LongInt %offset, %Int %whence)
+declare %Int @fsetpos(ptr %f, ptr %pos)
+declare %LongInt @ftell(ptr %f)
+declare %Int @remove(ptr %fname)
+declare %Int @rename(ptr %old_filename, ptr %new_filename)
+declare void @rewind(ptr %f)
+declare void @setbuf(ptr %f, ptr %buf)
+declare %Int @setvbuf(ptr %f, ptr %buf, %Int %mode, %SizeT %size)
+declare ptr @tmpfile()
+declare ptr @tmpnam(ptr %str)
+declare %Int @printf(ptr %str, ...)
+declare %Int @scanf(ptr %str, ...)
+declare %Int @fprintf(ptr %f, ptr %format, ...)
+declare %Int @fscanf(ptr %f, ptr %format, ...)
+declare %Int @sscanf(ptr %buf, ptr %format, ...)
+declare %Int @sprintf(ptr %buf, ptr %format, ...)
+declare %Int @snprintf(ptr %buf, %SizeT %size, ptr %format, ...)
+declare %Int @vfprintf(ptr %f, ptr %format, %__VA_List %args)
+declare %Int @vprintf(ptr %format, %__VA_List %args)
+declare %Int @vsprintf(ptr %str, ptr %format, %__VA_List %args)
+declare %Int @vsnprintf(ptr %str, %SizeT %n, ptr %format, %__VA_List %args)
+declare %Int @__vsnprintf_chk(ptr %dest, %SizeT %len, %Int %flags, %SizeT %dstlen, ptr %format, %__VA_List %arg)
+declare %Int @fgetc(ptr %f)
+declare %Int @fputc(%Int %char, ptr %f)
+declare ptr @fgets(ptr %str, %Int %n, ptr %f)
+declare %Int @fputs(ptr %str, ptr %f)
+declare %Int @getc(ptr %f)
 declare %Int @getchar()
-declare %Int @putc(%Int %char, %FILE* %f)
+declare %Int @putc(%Int %char, ptr %f)
 declare %Int @putchar(%Int %char)
-declare %Int @puts(%ConstCharStr* %str)
-declare %Int @ungetc(%Int %char, %FILE* %f)
-declare void @perror(%ConstCharStr* %str)
+declare %Int @puts(ptr %str)
+declare %Int @ungetc(%Int %char, ptr %f)
+declare void @perror(ptr %str)
 ; -- end print includes --
 ; -- print imports 'list' --
 
@@ -146,237 +146,233 @@ declare void @perror(%ConstCharStr* %str)
 @.str2 = private constant [17 x i8] [i8 110, i8 111, i8 100, i8 101, i8 95, i8 105, i8 110, i8 115, i8 101, i8 114, i8 116, i8 40, i8 37, i8 100, i8 41, i8 10, i8 0]
 ; -- endstrings --
 %list_Node = type {
-	%list_Node*,
-	%list_Node*,
-	i8*
+	ptr,
+	ptr,
+	ptr
 }
 
 %list_List = type {
-	%list_Node*,
-	%list_Node*,
+	ptr,
+	ptr,
 	%Nat32
 }
 
-define %list_List* @list_create() {
-	%1 = call i8* @malloc(%SizeT 24)
-	%2 = bitcast i8* %1 to %list_List*
+define ptr @list_create() {
+	%1 = call ptr @malloc(%SizeT 24)
 ; if_0
-	%3 = icmp eq %list_List* %2, null
-	br %Bool %3, label %then_0, label %endif_0
+	%2 = icmp eq ptr %1, null
+	br %Bool %2, label %then_0, label %endif_0
 then_0:
-	ret %list_List* null
-4:
+	ret ptr null
+3:
 	br label %endif_0
 endif_0:
-	%5 = bitcast %list_List* %2 to i8*
-	call void (i8*, i8, i32, i1) @llvm.memset.p0.i32(i8* %5, i8 0, %Nat32 24, i1 0)
-	ret %list_List* %2
+	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %1, i8 0, %Nat32 24, i1 0)
+	ret ptr %1
 }
 
-define %Nat32 @list_size_get(%list_List* %list) {
+define %Nat32 @list_size_get(ptr %list) {
 ; if_0
-	%1 = icmp eq %list_List* %list, null
+	%1 = icmp eq ptr %list, null
 	br %Bool %1, label %then_0, label %endif_0
 then_0:
 	ret %Nat32 0
 2:
 	br label %endif_0
 endif_0:
-	%3 = getelementptr %list_List, %list_List* %list, %Int32 0, %Int32 2
-	%4 = load %Nat32, %Nat32* %3
+	%3 = getelementptr %list_List, ptr %list, %Int32 0, %Int32 2
+	%4 = load %Nat32, ptr %3
 	ret %Nat32 %4
 }
 
-define %list_Node* @list_first_node_get(%list_List* %list) {
+define ptr @list_first_node_get(ptr %list) {
 ; if_0
-	%1 = icmp eq %list_List* %list, null
+	%1 = icmp eq ptr %list, null
 	br %Bool %1, label %then_0, label %endif_0
 then_0:
-	ret %list_Node* null
+	ret ptr null
 2:
 	br label %endif_0
 endif_0:
-	%3 = getelementptr %list_List, %list_List* %list, %Int32 0, %Int32 0
-	%4 = load %list_Node*, %list_Node** %3
-	ret %list_Node* %4
+	%3 = getelementptr %list_List, ptr %list, %Int32 0, %Int32 0
+	%4 = load ptr, ptr %3
+	ret ptr %4
 }
 
-define %list_Node* @list_last_node_get(%list_List* %list) {
+define ptr @list_last_node_get(ptr %list) {
 ; if_0
-	%1 = icmp eq %list_List* %list, null
+	%1 = icmp eq ptr %list, null
 	br %Bool %1, label %then_0, label %endif_0
 then_0:
-	ret %list_Node* null
+	ret ptr null
 2:
 	br label %endif_0
 endif_0:
-	%3 = getelementptr %list_List, %list_List* %list, %Int32 0, %Int32 1
-	%4 = load %list_Node*, %list_Node** %3
-	ret %list_Node* %4
+	%3 = getelementptr %list_List, ptr %list, %Int32 0, %Int32 1
+	%4 = load ptr, ptr %3
+	ret ptr %4
 }
 
-define %list_Node* @list_node_first(%list_List* %list, %list_Node* %new_node) {
+define ptr @list_node_first(ptr %list, ptr %new_node) {
 ; if_0
-	%1 = icmp eq %list_List* %list, null
-	%2 = icmp eq %list_Node* %new_node, null
+	%1 = icmp eq ptr %list, null
+	%2 = icmp eq ptr %new_node, null
 	%3 = or %Bool %1, %2
 	br %Bool %3, label %then_0, label %endif_0
 then_0:
-	ret %list_Node* null
+	ret ptr null
 4:
 	br label %endif_0
 endif_0:
-	%5 = getelementptr %list_List, %list_List* %list, %Int32 0, %Int32 0
-	store %list_Node* %new_node, %list_Node** %5
-	%6 = getelementptr %list_List, %list_List* %list, %Int32 0, %Int32 1
-	store %list_Node* %new_node, %list_Node** %6
-	%7 = getelementptr %list_List, %list_List* %list, %Int32 0, %Int32 2
-	%8 = load %Nat32, %Nat32* %7
+	%5 = getelementptr %list_List, ptr %list, %Int32 0, %Int32 0
+	store ptr %new_node, ptr %5
+	%6 = getelementptr %list_List, ptr %list, %Int32 0, %Int32 1
+	store ptr %new_node, ptr %6
+	%7 = getelementptr %list_List, ptr %list, %Int32 0, %Int32 2
+	%8 = load %Nat32, ptr %7
 	%9 = add %Nat32 %8, 1
-	store %Nat32 %9, %Nat32* %7
-	ret %list_Node* %new_node
+	store %Nat32 %9, ptr %7
+	ret ptr %new_node
 }
 
-define %list_Node* @list_node_create() {
-	%1 = call i8* @malloc(%SizeT 24)
-	%2 = bitcast i8* %1 to %list_Node*
+define ptr @list_node_create() {
+	%1 = call ptr @malloc(%SizeT 24)
 ; if_0
-	%3 = icmp eq %list_Node* %2, null
-	br %Bool %3, label %then_0, label %endif_0
+	%2 = icmp eq ptr %1, null
+	br %Bool %2, label %then_0, label %endif_0
 then_0:
-	ret %list_Node* null
-4:
+	ret ptr null
+3:
 	br label %endif_0
 endif_0:
-	%5 = bitcast %list_Node* %2 to i8*
-	call void (i8*, i8, i32, i1) @llvm.memset.p0.i32(i8* %5, i8 0, %Nat32 24, i1 0)
-	ret %list_Node* %2
+	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %1, i8 0, %Nat32 24, i1 0)
+	ret ptr %1
 }
 
-define %list_Node* @list_node_next_get(%list_Node* %node) {
+define ptr @list_node_next_get(ptr %node) {
 ; if_0
-	%1 = icmp eq %list_Node* %node, null
+	%1 = icmp eq ptr %node, null
 	br %Bool %1, label %then_0, label %endif_0
 then_0:
-	ret %list_Node* null
+	ret ptr null
 2:
 	br label %endif_0
 endif_0:
-	%3 = getelementptr %list_Node, %list_Node* %node, %Int32 0, %Int32 0
-	%4 = load %list_Node*, %list_Node** %3
-	ret %list_Node* %4
+	%3 = getelementptr %list_Node, ptr %node, %Int32 0, %Int32 0
+	%4 = load ptr, ptr %3
+	ret ptr %4
 }
 
-define %list_Node* @list_node_prev_get(%list_Node* %node) {
+define ptr @list_node_prev_get(ptr %node) {
 ; if_0
-	%1 = icmp eq %list_Node* %node, null
+	%1 = icmp eq ptr %node, null
 	br %Bool %1, label %then_0, label %endif_0
 then_0:
-	ret %list_Node* null
+	ret ptr null
 2:
 	br label %endif_0
 endif_0:
-	%3 = getelementptr %list_Node, %list_Node* %node, %Int32 0, %Int32 1
-	%4 = load %list_Node*, %list_Node** %3
-	ret %list_Node* %4
+	%3 = getelementptr %list_Node, ptr %node, %Int32 0, %Int32 1
+	%4 = load ptr, ptr %3
+	ret ptr %4
 }
 
-define i8* @list_node_data_get(%list_Node* %node) {
+define ptr @list_node_data_get(ptr %node) {
 ; if_0
-	%1 = icmp eq %list_Node* %node, null
+	%1 = icmp eq ptr %node, null
 	br %Bool %1, label %then_0, label %endif_0
 then_0:
-	ret i8* null
+	ret ptr null
 2:
 	br label %endif_0
 endif_0:
-	%3 = getelementptr %list_Node, %list_Node* %node, %Int32 0, %Int32 2
-	%4 = load i8*, i8** %3
-	ret i8* %4
+	%3 = getelementptr %list_Node, ptr %node, %Int32 0, %Int32 2
+	%4 = load ptr, ptr %3
+	ret ptr %4
 }
 
-define void @list_node_insert_right(%list_Node* %left, %list_Node* %new_right) {
+define void @list_node_insert_right(ptr %left, ptr %new_right) {
 	;printf("node_insert_right\n")
-	%1 = getelementptr %list_Node, %list_Node* %left, %Int32 0, %Int32 0
-	%2 = load %list_Node*, %list_Node** %1
-	%3 = getelementptr %list_Node, %list_Node* %left, %Int32 0, %Int32 0
-	store %list_Node* %new_right, %list_Node** %3
+	%1 = getelementptr %list_Node, ptr %left, %Int32 0, %Int32 0
+	%2 = load ptr, ptr %1
+	%3 = getelementptr %list_Node, ptr %left, %Int32 0, %Int32 0
+	store ptr %new_right, ptr %3
 ; if_0
-	%4 = icmp ne %list_Node* %2, null
+	%4 = icmp ne ptr %2, null
 	br %Bool %4, label %then_0, label %endif_0
 then_0:
-	%5 = getelementptr %list_Node, %list_Node* %2, %Int32 0, %Int32 1
-	store %list_Node* %new_right, %list_Node** %5
+	%5 = getelementptr %list_Node, ptr %2, %Int32 0, %Int32 1
+	store ptr %new_right, ptr %5
 	br label %endif_0
 endif_0:
-	%6 = getelementptr %list_Node, %list_Node* %new_right, %Int32 0, %Int32 0
-	store %list_Node* %2, %list_Node** %6
-	%7 = getelementptr %list_Node, %list_Node* %new_right, %Int32 0, %Int32 1
-	store %list_Node* %left, %list_Node** %7
+	%6 = getelementptr %list_Node, ptr %new_right, %Int32 0, %Int32 0
+	store ptr %2, ptr %6
+	%7 = getelementptr %list_Node, ptr %new_right, %Int32 0, %Int32 1
+	store ptr %left, ptr %7
 	ret void
 }
 
-define %list_Node* @list_node_get(%list_List* %list, %Int32 %pos) {
-	%node = alloca %list_Node*, align 8
+define ptr @list_node_get(ptr %list, %Int32 %pos) {
+	%node = alloca ptr, align 8
 	%i = alloca %Nat32, align 4
 	%i.2 = alloca %Nat32, align 4
 ; if_0
-	%1 = icmp eq %list_List* %list, null
-	%2 = getelementptr %list_List, %list_List* %list, %Int32 0, %Int32 2
-	%3 = load %Nat32, %Nat32* %2
+	%1 = icmp eq ptr %list, null
+	%2 = getelementptr %list_List, ptr %list, %Int32 0, %Int32 2
+	%3 = load %Nat32, ptr %2
 	%4 = icmp eq %Nat32 %3, 0
 	%5 = or %Bool %1, %4
 	br %Bool %5, label %then_0, label %endif_0
 then_0:
-	ret %list_Node* null
+	ret ptr null
 6:
 	br label %endif_0
 endif_0:
-	%7 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([14 x i8]* @.str1 to [0 x i8]*), %Int32 %pos)
-	store %list_Node* null, %list_Node** %node
+	%7 = call %Int (ptr, ...) @printf(ptr @.str1, %Int32 %pos)
+	store ptr null, ptr %node
 ; if_1
 	%8 = icmp sge %Int32 %pos, 0
 	br %Bool %8, label %then_1, label %else_1
 then_1:
-	%9 = getelementptr %list_List, %list_List* %list, %Int32 0, %Int32 0
-	%10 = load %list_Node*, %list_Node** %9
-	store %list_Node* %10, %list_Node** %node
+	%9 = getelementptr %list_List, ptr %list, %Int32 0, %Int32 0
+	%10 = load ptr, ptr %9
+	store ptr %10, ptr %node
 	%11 = icmp slt %Int32 %pos, 0
 	%12 = sub %Int32 0, %pos
 	%13 = select %Bool %11, %Int32 %12, %Int32 %pos
 	%14 = bitcast %Int32 %13 to %Nat32
 ; if_2
-	%15 = getelementptr %list_List, %list_List* %list, %Int32 0, %Int32 2
-	%16 = load %Nat32, %Nat32* %15
+	%15 = getelementptr %list_List, ptr %list, %Int32 0, %Int32 2
+	%16 = load %Nat32, ptr %15
 	%17 = icmp ugt %Nat32 %14, %16
 	br %Bool %17, label %then_2, label %endif_2
 then_2:
-	ret %list_Node* null
+	ret ptr null
 18:
 	br label %endif_2
 endif_2:
-	store %Nat32 0, %Nat32* %i
+	store %Nat32 0, ptr %i
 ; while_1
 	br label %again_1
 again_1:
-	%19 = load %Nat32, %Nat32* %i
+	%19 = load %Nat32, ptr %i
 	%20 = icmp ult %Nat32 %19, %14
 	br %Bool %20, label %body_1, label %break_1
 body_1:
-	%21 = load %list_Node*, %list_Node** %node
-	%22 = getelementptr %list_Node, %list_Node* %21, %Int32 0, %Int32 0
-	%23 = load %list_Node*, %list_Node** %22
-	store %list_Node* %23, %list_Node** %node
-	%24 = load %Nat32, %Nat32* %i
+	%21 = load ptr, ptr %node
+	%22 = getelementptr %list_Node, ptr %21, %Int32 0, %Int32 0
+	%23 = load ptr, ptr %22
+	store ptr %23, ptr %node
+	%24 = load %Nat32, ptr %i
 	%25 = add %Nat32 %24, 1
-	store %Nat32 %25, %Nat32* %i
+	store %Nat32 %25, ptr %i
 	br label %again_1
 break_1:
 	br label %endif_1
 else_1:
-	%26 = getelementptr %list_List, %list_List* %list, %Int32 0, %Int32 1
-	%27 = load %list_Node*, %list_Node** %26
-	store %list_Node* %27, %list_Node** %node
+	%26 = getelementptr %list_List, ptr %list, %Int32 0, %Int32 1
+	%27 = load ptr, ptr %26
+	store ptr %27, ptr %node
 	%28 = sub %Int32 0, %pos
 	%29 = icmp slt %Int32 %28, 0
 	%30 = sub %Int32 0, %28
@@ -384,157 +380,156 @@ else_1:
 	%32 = bitcast %Int32 %31 to %Nat32
 	%33 = sub %Nat32 %32, 1
 ; if_3
-	%34 = getelementptr %list_List, %list_List* %list, %Int32 0, %Int32 2
-	%35 = load %Nat32, %Nat32* %34
+	%34 = getelementptr %list_List, ptr %list, %Int32 0, %Int32 2
+	%35 = load %Nat32, ptr %34
 	%36 = icmp ugt %Nat32 %33, %35
 	br %Bool %36, label %then_3, label %endif_3
 then_3:
-	ret %list_Node* null
+	ret ptr null
 37:
 	br label %endif_3
 endif_3:
-	store %Nat32 0, %Nat32* %i.2
+	store %Nat32 0, ptr %i.2
 ; while_2
 	br label %again_2
 again_2:
-	%38 = load %Nat32, %Nat32* %i.2
+	%38 = load %Nat32, ptr %i.2
 	%39 = icmp ult %Nat32 %38, %33
 	br %Bool %39, label %body_2, label %break_2
 body_2:
-	%40 = load %list_Node*, %list_Node** %node
-	%41 = getelementptr %list_Node, %list_Node* %40, %Int32 0, %Int32 1
-	%42 = load %list_Node*, %list_Node** %41
-	store %list_Node* %42, %list_Node** %node
-	%43 = load %Nat32, %Nat32* %i.2
+	%40 = load ptr, ptr %node
+	%41 = getelementptr %list_Node, ptr %40, %Int32 0, %Int32 1
+	%42 = load ptr, ptr %41
+	store ptr %42, ptr %node
+	%43 = load %Nat32, ptr %i.2
 	%44 = add %Nat32 %43, 1
-	store %Nat32 %44, %Nat32* %i.2
+	store %Nat32 %44, ptr %i.2
 	br label %again_2
 break_2:
 	br label %endif_1
 endif_1:
-	%45 = load %list_Node*, %list_Node** %node
-	ret %list_Node* %45
+	%45 = load ptr, ptr %node
+	ret ptr %45
 }
 
-define %list_Node* @list_node_insert(%list_List* %list, %Int32 %pos, %list_Node* %new_node) {
+define ptr @list_node_insert(ptr %list, %Int32 %pos, ptr %new_node) {
 ; if_0
-	%1 = icmp eq %list_List* %list, null
-	%2 = icmp eq %list_Node* %new_node, null
+	%1 = icmp eq ptr %list, null
+	%2 = icmp eq ptr %new_node, null
 	%3 = or %Bool %1, %2
 	br %Bool %3, label %then_0, label %endif_0
 then_0:
-	ret %list_Node* null
+	ret ptr null
 4:
 	br label %endif_0
 endif_0:
-	%5 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([17 x i8]* @.str2 to [0 x i8]*), %Int32 %pos)
-	%6 = call %list_Node* @list_node_get(%list_List* %list, %Int32 %pos)
+	%5 = call %Int (ptr, ...) @printf(ptr @.str2, %Int32 %pos)
+	%6 = call ptr @list_node_get(ptr %list, %Int32 %pos)
 ; if_1
-	%7 = icmp eq %list_Node* %6, null
+	%7 = icmp eq ptr %6, null
 	br %Bool %7, label %then_1, label %endif_1
 then_1:
-	ret %list_Node* null
+	ret ptr null
 8:
 	br label %endif_1
 endif_1:
-	%9 = call %list_Node* @list_node_prev_get(%list_Node* %6)
+	%9 = call ptr @list_node_prev_get(ptr %6)
 ; if_2
-	%10 = icmp eq %list_Node* %9, null
+	%10 = icmp eq ptr %9, null
 	br %Bool %10, label %then_2, label %endif_2
 then_2:
-	ret %list_Node* null
+	ret ptr null
 11:
 	br label %endif_2
 endif_2:
-	call void @list_node_insert_right(%list_Node* %9, %list_Node* %new_node)
-	%12 = getelementptr %list_List, %list_List* %list, %Int32 0, %Int32 2
-	%13 = load %Nat32, %Nat32* %12
+	call void @list_node_insert_right(ptr %9, ptr %new_node)
+	%12 = getelementptr %list_List, ptr %list, %Int32 0, %Int32 2
+	%13 = load %Nat32, ptr %12
 	%14 = add %Nat32 %13, 1
-	store %Nat32 %14, %Nat32* %12
-	ret %list_Node* %new_node
+	store %Nat32 %14, ptr %12
+	ret ptr %new_node
 }
 
-define %list_Node* @list_node_append(%list_List* %list, %list_Node* %new_node) {
+define ptr @list_node_append(ptr %list, ptr %new_node) {
 ; if_0
-	%1 = icmp eq %list_List* %list, null
-	%2 = icmp eq %list_Node* %new_node, null
+	%1 = icmp eq ptr %list, null
+	%2 = icmp eq ptr %new_node, null
 	%3 = or %Bool %1, %2
 	br %Bool %3, label %then_0, label %endif_0
 then_0:
-	ret %list_Node* null
+	ret ptr null
 4:
 	br label %endif_0
 endif_0:
 ; if_1
-	%5 = getelementptr %list_List, %list_List* %list, %Int32 0, %Int32 1
-	%6 = load %list_Node*, %list_Node** %5
-	%7 = icmp eq %list_Node* %6, null
+	%5 = getelementptr %list_List, ptr %list, %Int32 0, %Int32 1
+	%6 = load ptr, ptr %5
+	%7 = icmp eq ptr %6, null
 	br %Bool %7, label %then_1, label %else_1
 then_1:
-	%8 = getelementptr %list_List, %list_List* %list, %Int32 0, %Int32 0
-	store %list_Node* %new_node, %list_Node** %8
+	%8 = getelementptr %list_List, ptr %list, %Int32 0, %Int32 0
+	store ptr %new_node, ptr %8
 	br label %endif_1
 else_1:
-	%9 = getelementptr %list_List, %list_List* %list, %Int32 0, %Int32 1
-	%10 = load %list_Node*, %list_Node** %9
-	call void @list_node_insert_right(%list_Node* %10, %list_Node* %new_node)
+	%9 = getelementptr %list_List, ptr %list, %Int32 0, %Int32 1
+	%10 = load ptr, ptr %9
+	call void @list_node_insert_right(ptr %10, ptr %new_node)
 	br label %endif_1
 endif_1:
-	%11 = getelementptr %list_List, %list_List* %list, %Int32 0, %Int32 1
-	store %list_Node* %new_node, %list_Node** %11
-	%12 = getelementptr %list_List, %list_List* %list, %Int32 0, %Int32 2
-	%13 = load %Nat32, %Nat32* %12
+	%11 = getelementptr %list_List, ptr %list, %Int32 0, %Int32 1
+	store ptr %new_node, ptr %11
+	%12 = getelementptr %list_List, ptr %list, %Int32 0, %Int32 2
+	%13 = load %Nat32, ptr %12
 	%14 = add %Nat32 %13, 1
-	store %Nat32 %14, %Nat32* %12
-	ret %list_Node* %new_node
+	store %Nat32 %14, ptr %12
+	ret ptr %new_node
 }
 
-define %list_Node* @list_insert(%list_List* %list, %Int32 %pos, i8* %data) {
-	%1 = call %list_Node* @list_node_create()
+define ptr @list_insert(ptr %list, %Int32 %pos, ptr %data) {
+	%1 = call ptr @list_node_create()
 ; if_0
-	%2 = icmp eq %list_Node* %1, null
+	%2 = icmp eq ptr %1, null
 	br %Bool %2, label %then_0, label %endif_0
 then_0:
-	ret %list_Node* null
+	ret ptr null
 3:
 	br label %endif_0
 endif_0:
-	%4 = getelementptr %list_Node, %list_Node* %1, %Int32 0, %Int32 2
-	store i8* %data, i8** %4
-	%5 = call %list_Node* @list_node_insert(%list_List* %list, %Int32 %pos, %list_Node* %1)
-	ret %list_Node* %5
+	%4 = getelementptr %list_Node, ptr %1, %Int32 0, %Int32 2
+	store ptr %data, ptr %4
+	%5 = call ptr @list_node_insert(ptr %list, %Int32 %pos, ptr %1)
+	ret ptr %5
 }
 
-define %list_Node* @list_append(%list_List* %list, i8* %data) {
+define ptr @list_append(ptr %list, ptr %data) {
 ; if_0
-	%1 = icmp eq %list_List* %list, null
+	%1 = icmp eq ptr %list, null
 	br %Bool %1, label %then_0, label %endif_0
 then_0:
-	ret %list_Node* null
+	ret ptr null
 2:
 	br label %endif_0
 endif_0:
-	%3 = call %list_Node* @list_node_create()
+	%3 = call ptr @list_node_create()
 ; if_1
-	%4 = icmp eq %list_Node* %3, null
+	%4 = icmp eq ptr %3, null
 	br %Bool %4, label %then_1, label %endif_1
 then_1:
-	ret %list_Node* null
+	ret ptr null
 5:
 	br label %endif_1
 endif_1:
-	%6 = getelementptr %list_Node, %list_Node* %3, %Int32 0, %Int32 2
-	store i8* %data, i8** %6
-	%7 = call %list_Node* @list_node_append(%list_List* %list, %list_Node* %3)
+	%6 = getelementptr %list_Node, ptr %3, %Int32 0, %Int32 2
+	store ptr %data, ptr %6
+	%7 = call ptr @list_node_append(ptr %list, ptr %3)
 ; if_2
-	%8 = icmp eq %list_Node* %7, null
+	%8 = icmp eq ptr %7, null
 	br %Bool %8, label %then_2, label %endif_2
 then_2:
-	%9 = bitcast %list_Node* %3 to i8*
-	call void @free(i8* %9)
-	ret %list_Node* null
-10:
+	call void @free(ptr %3)
+	ret ptr null
+9:
 	br label %endif_2
 endif_2:
-	ret %list_Node* %7
+	ret ptr %7
 }
