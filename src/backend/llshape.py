@@ -4,6 +4,9 @@
 # пустые строки между частями модуля и готовые хелперы (memeq_impl, ...)
 
 
+INDENT = '\t'
+
+
 class LRaw:
 	def __init__(self, text):
 		self.text = text
@@ -30,29 +33,255 @@ class LBlock:
 
 
 #
+# Types
+#
+
+class LType:
+	def __str__(self):
+		return self.render()
+
+
+#   LTypeNamed('Int32')  ->  %Int32
+class LTypeNamed(LType):
+	def __init__(self, name):
+		self.name = name
+
+	def render(self):
+		return '%' + self.name
+
+
+class LTypeInt(LType):
+	def __init__(self, width):
+		self.width = width
+
+	def render(self):
+		return 'i%d' % self.width
+
+
+# kind: 'half', 'float', 'double'
+class LTypeFloat(LType):
+	def __init__(self, kind):
+		self.kind = kind
+
+	def render(self):
+		return self.kind
+
+
+class LTypeVoid(LType):
+	def render(self):
+		return 'void'
+
+
+class LTypeOpaque(LType):
+	def render(self):
+		return 'opaque'
+
+
+# to None - нетипизированный указатель i8*
+class LTypePtr(LType):
+	def __init__(self, to=None):
+		self.to = to
+
+	def render(self):
+		if self.to == None:
+			return 'i8*'
+		return self.to.render() + '*'
+
+
+class LTypeArray(LType):
+	def __init__(self, size, of):
+		self.size = size
+		self.of = of
+
+	def render(self):
+		return '[%d x %s]' % (self.size, self.of.render())
+
+
+# multiline - поле на строку (так печатаются типы на уровне модуля):
+#   {
+#   	%Int32,
+#   	%Int8
+#   }
+# sep - разделитель полей в одну строку: у записи ',', у union ', '
+class LTypeStruct(LType):
+	def __init__(self, fields, packed=False, multiline=False, sep=','):
+		self.fields = fields
+		self.packed = packed
+		self.multiline = multiline
+		self.sep = sep
+
+	def render(self):
+		if self.multiline:
+			s = '{' + ','.join('\n' + INDENT + f.render() for f in self.fields) + '\n}'
+		else:
+			s = '{' + self.sep.join(f.render() for f in self.fields) + '}'
+		if self.packed:
+			s = '<' + s + '>'
+		return s
+
+
+#   LTypeFunc(LTypeVoid(), [LTypePtr()], variadic=True)  ->  void (i8*, ...)
+class LTypeFunc(LType):
+	def __init__(self, ret, params, variadic=False):
+		self.ret = ret
+		self.params = params
+		self.variadic = variadic
+
+	def render(self):
+		return '%s (%s)' % (self.ret.render(), params_list(self.params, self.variadic))
+
+
+def params_list(params, variadic):
+	s = ', '.join(p if isinstance(p, str) else p.render() for p in params)
+	if variadic:
+		s = s + ', ...'
+	return s
+
+
+# тип, которого LLVM-бэкенд не знает: печатается как есть
+class LTypeBad(LType):
+	def __init__(self, text):
+		self.text = text
+
+	def render(self):
+		return self.text
+
+
+
+#
 # Operands
 #
 
-# Операнд пока готовым текстом: тип и значение (шаг 4 заменит их узлами)
-#   LOp('%Int32*', '%5').typed()  ->  '%Int32* %5'
+# Операнд - тип и значение:
+#   LOp(LTypePtr(LTypeNamed('Int32')), LReg('5')).typed()  ->  '%Int32* %5'
 class LOp:
 	def __init__(self, type, value):
+		assert(isinstance(type, LType))
+		assert(isinstance(value, LValue))
 		self.type = type
 		self.value = value
 
 	def typed(self):
-		return '%s %s' % (self.type, self.value)
+		return '%s %s' % (self.type.render(), self.value.render())
 
 
 def typed_list(ops):
 	return ', '.join(x.typed() for x in ops)
 
 
+class LValue:
+	def __str__(self):
+		return self.render()
+
+
+class LReg(LValue):
+	def __init__(self, name):
+		self.name = name
+
+	def render(self):
+		return '%' + self.name
+
+
+# глобальный символ: @name
+class LSym(LValue):
+	def __init__(self, name):
+		self.name = name
+
+	def render(self):
+		return '@' + self.name
+
+
+class LInt(LValue):
+	def __init__(self, num):
+		self.num = num
+
+	def render(self):
+		return str(self.num)
+
+
+# text - готовая запись: '1.5', '0x7FF0000000000000'
+class LFloat(LValue):
+	def __init__(self, text):
+		self.text = text
+
+	def render(self):
+		return self.text
+
+
+class LNull(LValue):
+	def render(self):
+		return 'null'
+
+
+class LZero(LValue):
+	def render(self):
+		return 'zeroinitializer'
+
+
+class LUndef(LValue):
+	def render(self):
+		return 'undef'
+
+
+# значение, которого LLVM-бэкенд не знает: печатается как есть
+class LBadValue(LValue):
+	def __init__(self, text):
+		self.text = text
+
+	def render(self):
+		return self.text
+
+
+#   LConstCast('inttoptr', LOp(%Nat64, 16), %Int32*)  ->  inttoptr (%Nat64 16 to %Int32*)
+class LConstCast(LValue):
+	def __init__(self, op, value, to):
+		self.op = op
+		self.value = value
+		self.to = to
+
+	def render(self):
+		return '%s (%s to %s)' % (self.op, self.value.typed(), self.to.render())
+
+
+class LConstGEP(LValue):
+	def __init__(self, type, ptr, indexes):
+		self.type = type
+		self.ptr = ptr
+		self.indexes = indexes
+
+	def render(self):
+		return 'getelementptr (%s, %s, %s)' % (self.type.render(), self.ptr.typed(), typed_list(self.indexes))
+
+
+# Элемент на строку; level - отступ скобок, элементы на уровень глубже:
+#   [
+#   	%Int32 1,
+#   	%Int32 2
+#   ]
+# level None - в одну строку: [i8 72, i8 0]
+class LConstArray(LValue):
+	brackets = '[]'
+
+	def __init__(self, items, level=None):
+		self.items = items
+		self.level = level
+
+	def render(self):
+		if self.level == None:
+			return '%s%s%s' % (self.brackets[0], typed_list(self.items), self.brackets[1])
+		inner = INDENT * (self.level + 1)
+		s = ',\n'.join(inner + x.typed() for x in self.items)
+		return '%s\n%s\n%s%s' % (self.brackets[0], s, INDENT * self.level, self.brackets[1])
+
+
+class LConstStruct(LConstArray):
+	brackets = '{}'
+
+
+
 #
 # Instructions
 #
-
-INDENT = '\t'
 
 
 class LInstr:
@@ -104,7 +333,7 @@ class LLoad(LInstrReg):
 
 	def text(self):
 		op = 'load volatile' if self.volatile else 'load'
-		return '%s %s, %s' % (op, self.type, self.ptr.typed())
+		return '%s %s, %s' % (op, self.type.render(), self.ptr.typed())
 
 
 class LAlloca(LInstrReg):
@@ -115,7 +344,7 @@ class LAlloca(LInstrReg):
 		self.alignment = alignment
 
 	def text(self):
-		s = 'alloca %s' % self.type
+		s = 'alloca %s' % self.type.render()
 		if self.size != None:
 			s = s + ', ' + self.size.typed()
 		if self.alignment != 0:
@@ -131,7 +360,7 @@ class LGEP(LInstrReg):
 		self.indexes = indexes
 
 	def text(self):
-		return 'getelementptr %s, %s, %s' % (self.type, self.ptr.typed(), typed_list(self.indexes))
+		return 'getelementptr %s, %s, %s' % (self.type.render(), self.ptr.typed(), typed_list(self.indexes))
 
 
 # op: 'add', 'icmp slt', 'fcmp olt', ...; оба операнда типа type
@@ -144,7 +373,7 @@ class LBin(LInstrReg):
 		self.right = right
 
 	def text(self):
-		return '%s %s %s, %s' % (self.op, self.type, self.left.value, self.right.value)
+		return '%s %s %s, %s' % (self.op, self.type.render(), self.left.value.render(), self.right.value.render())
 
 
 # kind: 'bitcast', 'zext', 'ptrtoint', ...
@@ -156,7 +385,7 @@ class LCast(LInstrReg):
 		self.to = to
 
 	def text(self):
-		return '%s %s to %s' % (self.kind, self.value.typed(), self.to)
+		return '%s %s to %s' % (self.kind, self.value.typed(), self.to.render())
 
 
 class LSelect(LInstrReg):
@@ -170,7 +399,7 @@ class LSelect(LInstrReg):
 		return 'select %s' % typed_list([self.cond, self.a, self.b])
 
 
-# indexes - строки: ['0', '1']
+# indexes - значения: [LInt(0), LInt(1)]
 class LExtractValue(LInstrReg):
 	def __init__(self, res, agg, indexes):
 		self.res = res
@@ -178,7 +407,7 @@ class LExtractValue(LInstrReg):
 		self.indexes = indexes
 
 	def text(self):
-		return 'extractvalue %s, %s' % (self.agg.typed(), ', '.join(self.indexes))
+		return 'extractvalue %s, %s' % (self.agg.typed(), ', '.join(i.render() for i in self.indexes))
 
 
 class LInsertValue(LInstrReg):
@@ -199,7 +428,7 @@ class LVaArg(LInstrReg):
 		self.type = type
 
 	def text(self):
-		return 'va_arg %s, %s' % (self.va_list.typed(), self.type)
+		return 'va_arg %s, %s' % (self.va_list.typed(), self.type.render())
 
 
 class LFNeg(LInstrReg):
@@ -220,8 +449,8 @@ class LPhi(LInstrReg):
 		self.incoming = incoming
 
 	def text(self):
-		items = ', '.join('[%s, %%%s]' % (v.value, label) for v, label in self.incoming)
-		return 'phi %s %s' % (self.type, items)
+		items = ', '.join('[%s, %%%s]' % (v.value.render(), label) for v, label in self.incoming)
+		return 'phi %s %s' % (self.type.render(), items)
 
 
 # res None - результат не нужен (void или sret)
@@ -241,7 +470,7 @@ class LCall(LInstr):
 		return '\n%s%s%s' % (INDENT, s, self.text())
 
 	def text(self):
-		return 'call %s %s(%s)' % (self.ret, self.callee, typed_list(self.args))
+		return 'call %s %s(%s)' % (self.ret.render(), self.callee.render(), typed_list(self.args))
 
 
 # value None - `ret void`
@@ -267,7 +496,7 @@ class LAsm(LCall):
 
 	def text(self):
 		return 'call %s asm sideeffect "%s", "%s" (%s)' % (
-			self.ret, self.asm_text, ','.join(self.constraints), typed_list(self.args))
+			self.ret.render(), self.asm_text, ','.join(self.constraints), typed_list(self.args))
 
 
 # комментарий готовым текстом, с переводами строк и ';':
@@ -290,7 +519,7 @@ class LComment:
 class LFunction:
 	def __init__(self):
 		self.linkage = ''
-		self.signature = ''
+		self.signature = None  # LSignature
 		self.attrs = []
 		self.blocks = []
 
@@ -307,7 +536,7 @@ class LFunction:
 		s = '\ndefine '
 		if self.linkage != '':
 			s = s + self.linkage + ' '
-		s = s + self.signature + ''.join(' ' + a for a in self.attrs) + ' {'
+		s = s + self.signature.render() + ''.join(' ' + a for a in self.attrs) + ' {'
 		s = s + ''.join(b.render() for b in self.blocks)
 		return s + '\n}\n'
 
@@ -321,17 +550,18 @@ class LDeclare:
 		s = '\ndeclare '
 		if self.linkage != '':
 			s = s + self.linkage + ' '
-		return s + self.signature
+		return s + self.signature.render()
 
 
-# body - тело типа текстом (шаг 4b заменит его на LType)
+# tail - текст после тела: ';' у типов модуля, ';\n' у записей (уйдет в 4c)
 class LTypeDef:
-	def __init__(self, name, body):
+	def __init__(self, name, type, tail=''):
 		self.name = name
-		self.body = body
+		self.type = type
+		self.tail = tail
 
 	def render(self):
-		return '\n%%%s = type %s' % (self.name, self.body)
+		return '\n%%%s = type %s%s' % (self.name, self.type.render(), self.tail)
 
 
 # @name = [linkage] global|constant <type> [init][, section "s"][, align n]
@@ -350,9 +580,9 @@ class LGlobal:
 		s = '\n@%s = ' % self.name
 		if self.linkage != '':
 			s = s + self.linkage + ' '
-		s = s + '%s %s' % (self.kind, self.type)
+		s = s + '%s %s' % (self.kind, self.type.render())
 		if self.init != None:
-			s = s + ' ' + self.init
+			s = s + ' ' + self.init.render()
 		if self.section != None:
 			s = s + ', section "%s"' % self.section
 		if self.alignment != 0:
@@ -373,4 +603,23 @@ class LModule:
 		s = '\ntarget datalayout = "%s"' % self.datalayout
 		s = s + '\ntarget triple = "%s"\n\n' % self.triple
 		return s + ''.join(x.render() for x in self.items)
+
+
+# <ret> @name(<params>); params: [(LType, имя без '%' или None)]
+#   LSignature(LTypeInt(1), 'eq', [(LTypePtr(), 'a')])  ->  i1 @eq(i8* %a)
+class LSignature:
+	def __init__(self, ret, name, params, variadic=False):
+		self.ret = ret
+		self.name = name
+		self.params = params
+		self.variadic = variadic
+
+	def render(self):
+		ps = []
+		for t, name in self.params:
+			if name == None:
+				ps.append(t.render())
+			else:
+				ps.append('%s %%%s' % (t.render(), name))
+		return '%s @%s(%s)' % (self.ret.render(), self.name, params_list(ps, self.variadic))
 
