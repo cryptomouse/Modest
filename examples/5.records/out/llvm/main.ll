@@ -254,7 +254,7 @@ define internal %Double @max(%Double %a, %Double %b) alwaysinline {
 .start:
 ; if_0
 	%1 = fcmp ogt %Double %a, %b
-	br %Bool %1 , label %then_0, label %endif_0
+	br %Bool %1, label %then_0, label %endif_0
 then_0:
 	ret %Double %a
 	br label %endif_0
@@ -269,7 +269,7 @@ define internal %Double @min(%Double %a, %Double %b) alwaysinline {
 .start:
 ; if_0
 	%1 = fcmp olt %Double %a, %b
-	br %Bool %1 , label %then_0, label %endif_0
+	br %Bool %1, label %then_0, label %endif_0
 then_0:
 	ret %Double %a
 	br label %endif_0

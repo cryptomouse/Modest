@@ -55,7 +55,7 @@ define weak i1 @memeq(i8* %mem0, i8* %mem1, i64 %len) {
 again_1:
 	%5 = load i64, i64* %4
 	%6 = icmp ult i64 %5, %1
-	br i1 %6 , label %body_1, label %break_1
+	br i1 %6, label %body_1, label %break_1
 body_1:
 	%7 = load i64, i64* %4
 	%8 = getelementptr inbounds [0 x %CPU.Word], [0 x %CPU.Word]* %2, i32 0, i64 %7
@@ -64,7 +64,7 @@ body_1:
 	%11 = getelementptr inbounds [0 x %CPU.Word], [0 x %CPU.Word]* %3, i32 0, i64 %10
 	%12 = load %CPU.Word, %CPU.Word* %11
 	%13 = icmp ne %CPU.Word %9, %12
-	br i1 %13 , label %then_0, label %endif_0
+	br i1 %13, label %then_0, label %endif_0
 then_0:
 	ret i1 0
 	br label %endif_0
@@ -86,7 +86,7 @@ break_1:
 again_2:
 	%24 = load i64, i64* %4
 	%25 = icmp ult i64 %24, %17
-	br i1 %25 , label %body_2, label %break_2
+	br i1 %25, label %body_2, label %break_2
 body_2:
 	%26 = load i64, i64* %4
 	%27 = getelementptr inbounds [0 x i8], [0 x i8]* %20, i32 0, i64 %26
@@ -95,7 +95,7 @@ body_2:
 	%30 = getelementptr inbounds [0 x i8], [0 x i8]* %23, i32 0, i64 %29
 	%31 = load i8, i8* %30
 	%32 = icmp ne i8 %28, %31
-	br i1 %32 , label %then_1, label %endif_1
+	br i1 %32, label %then_1, label %endif_1
 then_1:
 	ret i1 0
 	br label %endif_1
@@ -256,7 +256,7 @@ define void @fsm_task(%fsm_FSM* %self) {
 ; if_0
 	%1 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 5
 	%2 = load %Bool, %Bool* %1
-	br %Bool %2 , label %then_0, label %endif_0
+	br %Bool %2, label %then_0, label %endif_0
 then_0:
 	%3 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 5
 	store %Bool 0, %Bool* %3
@@ -278,7 +278,7 @@ endif_0:
 	%15 = bitcast %fsm_ComplexState* %13 to i8*
 	%16 = call i1 @__eq.rec.0(i8* %14, i8* %15)
 	%17 = icmp eq %Bool %16, 0
-	br %Bool %17 , label %then_1, label %endif_1
+	br %Bool %17, label %then_1, label %endif_1
 then_1:
 	%18 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 1
 	%19 = bitcast %fsm_ComplexState* %state to i8*
@@ -337,7 +337,7 @@ define void @fsm_tick(%fsm_FSM* %self) {
 	%1 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 4
 	%2 = load %Nat32, %Nat32* %1
 	%3 = icmp ugt %Nat32 %2, 0
-	br %Bool %3 , label %then_0, label %endif_0
+	br %Bool %3, label %then_0, label %endif_0
 then_0:
 	%4 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 4
 	%5 = load %Nat32, %Nat32* %4
@@ -347,7 +347,7 @@ then_0:
 	%7 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 4
 	%8 = load %Nat32, %Nat32* %7
 	%9 = icmp eq %Nat32 %8, 0
-	br %Bool %9 , label %then_1, label %endif_1
+	br %Bool %9, label %then_1, label %endif_1
 then_1:
 	%10 = getelementptr %fsm_FSM, %fsm_FSM* %self, %Int32 0, %Int32 5
 	store %Bool 1, %Bool* %10
@@ -499,7 +499,7 @@ define %Str8* @fsm_getStateName(%fsm_FSM* %fsm) {
 	%1 = getelementptr %fsm_FSM, %fsm_FSM* %fsm, %Int32 0, %Int32 1, %Int32 0
 	%2 = load %fsm_StateDesc*, %fsm_StateDesc** %1
 	%3 = icmp eq %fsm_StateDesc* %2, null
-	br %Bool %3 , label %then_0, label %endif_0
+	br %Bool %3, label %then_0, label %endif_0
 then_0:
 	ret %Str8* bitcast ([7 x i8]* @.str3 to [0 x i8]*)
 	br label %endif_0
@@ -524,14 +524,14 @@ entry:
 	%4 = load %fsm_StateDesc*, %fsm_StateDesc** %2
 	%5 = load %fsm_StateDesc*, %fsm_StateDesc** %3
 	%6 = icmp eq %fsm_StateDesc* %4, %5
-	br %Bool %6 , label %field_0, label %ne
+	br %Bool %6, label %field_0, label %ne
 field_0:
 	%7 = getelementptr %fsm_ComplexState, %fsm_ComplexState* %0, i32 0, i32 1
 	%8 = getelementptr %fsm_ComplexState, %fsm_ComplexState* %1, i32 0, i32 1
 	%9 = load %fsm_StageId, %fsm_StageId* %7
 	%10 = load %fsm_StageId, %fsm_StageId* %8
 	%11 = icmp eq %fsm_StageId %9, %10
-	br %Bool %11 , label %field_1, label %ne
+	br %Bool %11, label %field_1, label %ne
 field_1:
 	ret i1 1
 ne:

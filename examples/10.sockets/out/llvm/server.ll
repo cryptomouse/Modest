@@ -199,7 +199,7 @@ define internal %Bool @writeFile(%Int %sockFd) {
 	%2 = call %FILE* @fopen(%ConstCharStr* bitcast ([10 x i8]* @.str1 to [0 x i8]*), %ConstCharStr* bitcast ([2 x i8]* @.str2 to [0 x i8]*))
 ; if_0
 	%3 = icmp eq %FILE* %2, null
-	br %Bool %3 , label %then_0, label %endif_0
+	br %Bool %3, label %then_0, label %endif_0
 then_0:
 	call void @perror(%ConstCharStr* bitcast ([27 x i8]* @.str3 to [0 x i8]*))
 	ret %Bool 0
@@ -208,13 +208,13 @@ endif_0:
 ; while_1
 	br label %again_1
 again_1:
-	br %Bool 1 , label %body_1, label %break_1
+	br %Bool 1, label %body_1, label %break_1
 body_1:
 	%5 = bitcast [1024 x %Char8]* %buffer to i8*
 	%6 = call %SSizeT @recv(%Int %sockFd, i8* %5, %SizeT 1024, %Int 0)
 ; if_1
 	%7 = icmp sle %SSizeT %6, 0
-	br %Bool %7 , label %then_1, label %endif_1
+	br %Bool %7, label %then_1, label %endif_1
 then_1:
 	br label %break_1
 	br label %endif_1
@@ -236,7 +236,7 @@ define %Int @main() {
 	%1 = call %Int @socket(%AddressFamily 2, %Int 1, %Int 0)
 ; if_0
 	%2 = icmp slt %Int %1, 0
-	br %Bool %2 , label %then_0, label %endif_0
+	br %Bool %2, label %then_0, label %endif_0
 then_0:
 	call void @perror(%ConstCharStr* bitcast ([20 x i8]* @.str5 to [0 x i8]*))
 	call void @exit(%Int 1)
@@ -260,7 +260,7 @@ endif_0:
 ; if_1
 	%13 = load %Int, %Int* %e
 	%14 = icmp slt %Int %13, 0
-	br %Bool %14 , label %then_1, label %endif_1
+	br %Bool %14, label %then_1, label %endif_1
 then_1:
 	call void @perror(%ConstCharStr* bitcast ([21 x i8]* @.str8 to [0 x i8]*))
 	call void @exit(%Int 1)
@@ -272,7 +272,7 @@ endif_1:
 ; if_2
 	%17 = load %Int, %Int* %e
 	%18 = icmp ne %Int %17, 0
-	br %Bool %18 , label %then_2, label %endif_2
+	br %Bool %18, label %then_2, label %endif_2
 then_2:
 	call void @perror(%ConstCharStr* bitcast ([21 x i8]* @.str10 to [0 x i8]*))
 	call void @exit(%Int 1)
@@ -287,7 +287,7 @@ endif_2:
 	%23 = call %Int @accept(%Int %1, %SockAddr* %22, %SocklenT* %addrSize)
 	%24 = call %Bool @writeFile(%Int %23)
 ; if_3
-	br %Bool %24 , label %then_3, label %else_3
+	br %Bool %24, label %then_3, label %else_3
 then_3:
 	%25 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([34 x i8]* @.str12 to [0 x i8]*))
 	br label %endif_3

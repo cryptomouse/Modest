@@ -143,7 +143,7 @@ define internal void @mtab(%Nat32 %n) {
 again_1:
 	%1 = load %Nat32, %Nat32* %m
 	%2 = icmp ult %Nat32 %1, 10
-	br %Bool %2 , label %body_1, label %break_1
+	br %Bool %2, label %body_1, label %break_1
 body_1:
 	%3 = load %Nat32, %Nat32* %m
 	%4 = mul %Nat32 %n, %3

@@ -9,6 +9,7 @@ from error import info, warning, error, fatal
 from bits import align_bits_up
 from pprint import pprint
 from real import str_fractional, pack_float, float_special
+from backend.llshape import *
 
 
 f = None
@@ -34,9 +35,54 @@ def output_close():
 	f.close()
 
 
+# внутри функции текст копится в ее дереве (fctx['ir']), печатается целиком
+# в конце (see print_function)
 def out(s):
 	global f
-	f.write(str(s))
+	if len(capture_stack) > 0:
+		capture_stack[-1].append(str(s))
+	elif fctx != None and 'ir' in fctx:
+		fctx['ir'].add(LRaw(str(s)))
+	else:
+		f.write(str(s))
+
+
+# текст, напечатанный method(*args), строкой - а не в вывод
+capture_stack = []
+
+def capture(method, *args):
+	capture_stack.append([])
+	method(*args)
+	return ''.join(capture_stack.pop())
+
+
+# ll_value -> операнд узла
+#   %Int32* %x  ->  LOp('%Int32*', '%x')
+def lop(x):
+	assert(x['isa'] == 'll_value')
+	t = str_type(x['type'])
+	if x['is_adr']:
+		t = t + '*'
+	return LOp(t, capture(llvm_print_value, x))
+
+
+def emit(instr):
+	fctx['ir'].add(instr)
+
+
+# комментарий: в функции - узлом, вне ее - сразу в вывод
+def comment(text):
+	if fctx != None and 'ir' in fctx:
+		emit(LComment(text))
+	else:
+		out(text)
+
+
+# регистр под результат узла
+def reg_new(type, is_adr=False):
+	rv = llvm_value_reg(reg_get(), type)
+	rv['is_adr'] = is_adr
+	return rv
 
 
 def indent_up():
@@ -53,16 +99,6 @@ def str_indent():
 	global indent_level
 	global indent_symbol
 	return indent_symbol * indent_level
-
-
-def print_list_by(items, method, separator=', '):
-	i = 0
-	while i < len(items):
-		if i > 0:
-			out(separator)
-		item = items[i]
-		method(item)
-		i = i + 1
 
 
 
@@ -176,7 +212,7 @@ def print_temps():
 	llvm_label(".temps")
 	for name, t, alignment in temps:
 		llvm_alloca(t, id_str=name, alignment=alignment)
-	lo("br label %.start")
+	emit(LBr(".start"))
 
 
 INDENT_SYMBOL = "\t"
@@ -255,13 +291,6 @@ def reg_get():
 	reg = fctx['free_reg']
 	fctx['free_reg'] = fctx['free_reg'] + 1
 	return str(reg)
-
-
-def ll_reg_operation(op, type, reg=None):
-	if reg == None:
-		reg = reg_get()
-	lo("%%%s = %s " % (reg, op))
-	return llvm_value_reg(reg, type)
 
 
 def is_global_public(x):
@@ -439,11 +468,8 @@ def insertvalue(x, v, pos):
 	# %6 = insertvalue %Type24 %5, %Int32 2, 1
 	assert(x['isa'] == 'll_value')
 	assert(v['isa'] == 'll_value')
-	rv = ll_reg_operation('insertvalue', x['type'])
-	llvm_print_type_value(x)
-	out(", ")
-	llvm_print_type_value(v)
-	out(", %d" % pos)
+	rv = reg_new(x['type'])
+	emit(LInsertValue(rv['reg'], lop(x), lop(v), pos))
 	return rv
 
 
@@ -451,9 +477,8 @@ def insertvalue(x, v, pos):
 def extractvalue(x, t, pos):
 	# %x = extractvalue %Point %p, 0
 	# %y = extractvalue %Point %p, 1
-	rv = ll_reg_operation('extractvalue', t)
-	llvm_print_type_value(x)
-	out(', %d' % pos)
+	rv = reg_new(t)
+	emit(LExtractValue(rv['reg'], lop(x), [str(pos)]))
 	return rv
 
 
@@ -462,16 +487,14 @@ def extractvalue(x, t, pos):
 #"call void @llvm.va_start(i8* %16)"
 def llvm_va_start(x):
 	y = llvm_cast('bitcast', x, typeFreePointer)
-	lo("call void @llvm.va_start(i8* %%%s)" % y['reg'])
+	emit(LCall(None, 'void', '@llvm.va_start', [lop(y)]))
 	return llvm_value_zero(typeUnit)
 
 
 #%44 = va_arg i8** %3, i32
 def llvm_va_arg(va_list, typ):
-	rv = ll_reg_operation('va_arg', typ)
-	llvm_print_type_value(va_list)
-	out(", ")
-	print_type(typ)
+	rv = reg_new(typ)
+	emit(LVaArg(rv['reg'], lop(va_list), str_type(typ)))
 	return rv
 
 
@@ -479,14 +502,14 @@ def llvm_va_arg(va_list, typ):
 #"call void @llvm.va_end(i8* %96)"
 def llvm_va_end(x):
 	y = llvm_cast('bitcast', x, typeFreePointer)
-	lo("call void @llvm.va_end(i8* %%%s)" % y['reg'])
+	emit(LCall(None, 'void', '@llvm.va_end', [lop(y)]))
 	return llvm_value_zero(typeUnit)
 
 
 def llvm_va_copy(dst, src):
 	dst = llvm_cast('bitcast', dst, typeFreePointer)
 	src = llvm_cast('bitcast', src, typeFreePointer)
-	lo("call void @llvm.va_copy(i8* %%%s, i8* %%%s)" % (dst['reg'], src['reg']))
+	emit(LCall(None, 'void', '@llvm.va_copy', [lop(dst), lop(src)]))
 	return llvm_value_zero(typeUnit)
 
 
@@ -717,24 +740,16 @@ def llvm_eval_binary(op, l, r, x=None):
 	if x != None:
 		result_type = x.type
 
-	rv = ll_reg_operation(op, result_type)
-	print_type(l['type'])
-	out(" ")
-	llvm_print_value(l)
-	out(", ")
-	llvm_print_value(r)
+	rv = reg_new(result_type)
+	emit(LBin(rv['reg'], op, str_type(l['type']), lop(l), lop(r)))
 	return rv
 
 
 
 def llvm_select(cond, a, b, type):
 	assert(cond['isa'] == 'll_value')
-	rv = ll_reg_operation('select', type)
-	llvm_print_type_value(cond)
-	out(", ")
-	llvm_print_type_value(a)
-	out(", ")
-	llvm_print_type_value(b)
+	rv = reg_new(type)
+	emit(LSelect(rv['reg'], lop(cond), lop(a), lop(b)))
 	return rv
 
 
@@ -765,14 +780,8 @@ def llvm_gep(v, object_type, indexes, result_type, et):
 	if is_global_context():
 		return llvm_value_inline_gep(result_type, v, indexes32, object_type)
 
-	#rv = ll_reg_operation('getelementptr inbounds', result_type)
-	rv = ll_reg_operation('getelementptr', result_type)
-	rv['is_adr'] = True
-	print_type(et)
-	out(", ")
-	llvm_print_type_value(v)
-	out(", ")
-	print_list_with(indexes32, llvm_print_type_value)
+	rv = reg_new(result_type, is_adr=True)
+	emit(LGEP(rv['reg'], str_type(et), lop(v), [lop(i) for i in indexes32]))
 	return rv
 
 
@@ -780,19 +789,15 @@ def llvm_gep(v, object_type, indexes, result_type, et):
 def llvm_extractvalue(x, result_type, indexes):
 	# %x = extractvalue %Point %p, 0
 	# %y = extractvalue %Point %p, 1
-	rv = ll_reg_operation('extractvalue', result_type)
-	llvm_print_type_value(x)
-	out(", ")
-	print_list_with(indexes, llvm_print_value)
+	rv = reg_new(result_type)
+	emit(LExtractValue(rv['reg'], lop(x), [lop(i).value for i in indexes]))
 	return rv
 
 
 
 def llvm_cast(kind, value, to_type):
-	rv = ll_reg_operation(kind, to_type)
-	llvm_print_type_value(value)
-	out(" to ")
-	print_type(to_type)
+	rv = reg_new(to_type)
+	emit(LCast(rv['reg'], kind, lop(value), str_type(to_type)))
 	return rv
 
 
@@ -814,11 +819,8 @@ def llvm_load(x):
 	assert(x['isa'] == 'll_value')
 
 	if x['is_adr']:
-		op = 'load volatile' if llvm_is_volatile(x) else 'load'
-		rv = ll_reg_operation(op, x['type'])
-		print_type(x['type'])
-		out(", ")
-		llvm_print_type_value(x)
+		rv = reg_new(x['type'])
+		emit(LLoad(rv['reg'], str_type(x['type']), lop(x), llvm_is_volatile(x)))
 		return rv
 
 	return x
@@ -837,10 +839,7 @@ def llvm_store(dst, src):
 
 
 def llvm_store_simple(dst, src):
-	lo("store volatile " if llvm_is_volatile(dst) else "store ")
-	llvm_print_type_value(src)
-	out(", ")
-	llvm_print_type_value(dst)
+	emit(LStore(lop(src), lop(dst), llvm_is_volatile(dst)))
 
 
 
@@ -877,12 +876,8 @@ def llvm_memcpy_immsize(dst, src, size, volatile=False):
 	#"@llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)"
 	dst2 = llvm_cast('bitcast', dst, typeFreePointer)
 	src2 = llvm_cast('bitcast', src, typeFreePointer)
-	out(NL_INDENT)
-	out("call void (i8*, i8*, i32, i1) @llvm.memcpy.p0.p0.i32(")
-	llvm_print_type_value(dst2)
-	out(", "); llvm_print_type_value(src2)
-	out(", i32 %d" % size);
-	out(", i1 %d)" % volatile)
+	emit(LCall(None, 'void (i8*, i8*, i32, i1)', '@llvm.memcpy.p0.p0.i32',
+		[lop(dst2), lop(src2), LOp('i32', size), LOp('i1', int(volatile))]))
 
 
 # получает два указателя, и размер
@@ -890,35 +885,24 @@ def llvm_memcpy(dst, src, size, volatile=False):
 	#"@llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)"
 	dst2 = llvm_cast('bitcast', dst, typeFreePointer)
 	src2 = llvm_cast('bitcast', src, typeFreePointer)
-	out(NL_INDENT)
-	out("call void (i8*, i8*, i32, i1) @llvm.memcpy.p0.p0.i32(")
-	llvm_print_type_value(dst2)
-	out(", "); llvm_print_type_value(src2)
-	out(", "); llvm_print_type_value(size)
-	out(", i1 %d)" % volatile)
+	emit(LCall(None, 'void (i8*, i8*, i32, i1)', '@llvm.memcpy.p0.p0.i32',
+		[lop(dst2), lop(src2), lop(size), LOp('i1', int(volatile))]))
 
 
 # как llvm_memcpy, но области могут перекрываться
 def llvm_memmove(dst, src, size, volatile=False):
 	dst2 = llvm_cast('bitcast', dst, typeFreePointer)
 	src2 = llvm_cast('bitcast', src, typeFreePointer)
-	out(NL_INDENT)
-	out("call void (i8*, i8*, i32, i1) @llvm.memmove.p0.p0.i32(")
-	llvm_print_type_value(dst2)
-	out(", "); llvm_print_type_value(src2)
-	out(", "); llvm_print_type_value(size)
-	out(", i1 %d)" % volatile)
+	emit(LCall(None, 'void (i8*, i8*, i32, i1)', '@llvm.memmove.p0.p0.i32',
+		[lop(dst2), lop(src2), lop(size), LOp('i1', int(volatile))]))
 
 
 #declare void @llvm.memset.p0.i32(ptr <dest>, i8 <val>, i32 <len>, i1 <isvolatile>)
 def llvm_memzero(dst, size, volatile=False):
 	#"@llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)"
 	dst2 = llvm_cast('bitcast', dst, typeFreePointer)
-	out(NL_INDENT)
-	out("call void (i8*, i8, i32, i1) @llvm.memset.p0.i32(")
-	llvm_print_type_value(dst2)
-	out(", i8 0, i32 %d" % size); #llvm_print_type_value(size)
-	out(", i1 %d)" % volatile)
+	emit(LCall(None, 'void (i8*, i8, i32, i1)', '@llvm.memset.p0.i32',
+		[lop(dst2), LOp('i8', 0), LOp('i32', size), LOp('i1', int(volatile))]))
 
 
 
@@ -933,13 +917,8 @@ def trim(int_value, width):
 def llvm_memzero(dst, size, volatile=False):
 	#"@llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)"
 	dst2 = llvm_cast('bitcast', dst, typeFreePointer)
-	out(NL_INDENT)
-
-	out("call void (i8*, i8, i32, i1) @llvm.memset.p0.i32(")
-	llvm_print_type_value(dst2)
-	out(", i8 0, ")
-	llvm_print_type_value(size)
-	out(", i1 %d)" % volatile)
+	emit(LCall(None, 'void (i8*, i8, i32, i1)', '@llvm.memset.p0.i32',
+		[lop(dst2), LOp('i8', 0), lop(size), LOp('i1', int(volatile))]))
 
 
 
@@ -962,14 +941,8 @@ def llvm_memzero_off(dst, offset, size, volatile=False):
 def llvm_memcmp(op, p0, p1, size):
 	_p0 = llvm_cast('bitcast', p0, typeFreePointer)
 	_p1 = llvm_cast('bitcast', p1, typeFreePointer)
-	rv = ll_reg_operation('call', typeBool)
-	out("i1 (i8*, i8*, i64) @memeq(")
-	llvm_print_type_value(_p0)
-	out(", ")
-	llvm_print_type_value(_p1)
-	out(", ")
-	llvm_print_type_value(size)
-	out(")")
+	rv = reg_new(typeBool)
+	emit(LCall(rv['reg'], 'i1 (i8*, i8*, i64)', '@memeq', [lop(_p0), lop(_p1), lop(size)]))
 
 	zero = llvm_value_num(typeBool, 0)
 	op = 'ne' if op == HLIR_VALUE_OP_EQ else 'eq'
@@ -1018,10 +991,8 @@ def llvm_eval_aggregate_eq(t, p0, p1):
 	else:
 		name = eq_helper('rec', t)
 
-	rv = ll_reg_operation('call', typeBool)
-	out("i1 @%s(" % name)
-	print_list_with(args, llvm_print_type_value)
-	out(")")
+	rv = reg_new(typeBool)
+	emit(LCall(rv['reg'], 'i1', '@' + name, [lop(a) for a in args]))
 	return rv
 
 
@@ -1056,22 +1027,15 @@ def llvm_eq_in_place(t, p0, p1):
 
 # `getelementptr`, индексы - готовые строки вида 'i32 0'
 def llvm_eq_gep(p, et, indexes, result_type):
-	rv = ll_reg_operation('getelementptr', result_type)
-	rv['is_adr'] = True
-	print_type(et)
-	out(", ")
-	llvm_print_type_value(p)
-	out(", " + ", ".join(indexes))
+	rv = reg_new(result_type, is_adr=True)
+	emit(LGEP(rv['reg'], str_type(et), lop(p), [LOp(*i.split(' ', 1)) for i in indexes]))
 	return rv
 
 
 # i8* %name -> адрес значения типа t
 def llvm_eq_param(name, t):
-	rv = ll_reg_operation('bitcast', t)
-	rv['is_adr'] = True
-	out("i8* %%%s to " % name)
-	print_type(t)
-	out("*")
+	rv = reg_new(t, is_adr=True)
+	emit(LCast(rv['reg'], 'bitcast', LOp('i8*', '%' + name), str_type(t) + '*'))
 	return rv
 
 
@@ -1086,6 +1050,7 @@ def print_eq_helper(h):
 		'cur_while_id': 0,
 		'free_reg': 0,
 		'locals': [],
+		'ir': LFunction(),
 	})
 
 	params = "i8* %a, i8* %b"
@@ -1093,7 +1058,7 @@ def print_eq_helper(h):
 		params += ", i64 %n"
 
 	out("\ndefine internal i1 @%s(%s) {" % (h['name'], params))
-	out("\nentry:")
+	llvm_label('entry')
 	indent_up()
 
 	a = llvm_eq_param('a', t)
@@ -1110,32 +1075,31 @@ def print_eq_helper(h):
 			llvm_br(eq, label, 'ne')
 			llvm_label(label)
 			i = i + 1
-		lo("ret i1 1")
+		emit(LRet(LOp('i1', 1)))
 
 	else:
 		# for (i = 0; i < n; i++) if (a[i] != b[i]) return 0; return 1
 		llvm_jump('head')
 		llvm_label('head')
-		lo("%i = phi i64 [0, %entry], [%i.next, %next]")
-		lo("%more = icmp ult i64 %i, %n")
-		lo("br i1 %more, label %body, label %eq")
+		emit(LPhi('i', 'i64', [(LOp('i64', 0), 'entry'), (LOp('i64', '%i.next'), 'next')]))
+		emit(LBin('more', 'icmp ult', 'i64', LOp('i64', '%i'), LOp('i64', '%n')))
+		emit(LCondBr(LOp('i1', '%more'), 'body', 'eq'))
 		llvm_label('body')
 		ia = llvm_eq_gep(a, t, ['i64 %i'], t)
 		ib = llvm_eq_gep(b, t, ['i64 %i'], t)
 		eq = llvm_eq_in_place(t, ia, ib)
 		llvm_br(eq, 'next', 'ne')
 		llvm_label('next')
-		lo("%i.next = add i64 %i, 1")
-		lo("br label %head")
+		emit(LBin('i.next', 'add', 'i64', LOp('i64', '%i'), LOp('i64', 1)))
+		emit(LBr('head'))
 		llvm_label('eq')
-		lo("ret i1 1")
+		emit(LRet(LOp('i1', 1)))
 
 	llvm_label('ne')
-	lo("ret i1 0")
+	emit(LRet(LOp('i1', 0)))
 
 	indent_down()
-	lo("}\n")
-	fctx_pop()
+	print_function()
 
 
 # Тело функции может попросить функцию для вложенного типа - печатаем,
@@ -1148,17 +1112,22 @@ def print_eq_helpers():
 
 
 def llvm_br(x, then_label, else_label):
-	lo("br ")
-	llvm_print_type_value(x)
-	out(" , label %%%s, label %%%s" % (then_label, else_label))
+	emit(LCondBr(lop(x), then_label, else_label))
 
 
 def llvm_jump(label):
-	lo("br label %%%s" % label)
+	emit(LBr(label))
 
 
 def llvm_label(label):
-	out("\n%s:" % label)
+	fctx['ir'].add_block(label)
+
+
+# печатает дерево функции, открытой в fctx_push(... 'ir': LFunction() ...)
+def print_function():
+	ir = fctx['ir']
+	fctx_pop()
+	out(ir.render())
 
 
 def llvm_alloca(typ, id_str=None, size=None, alignment=0):
@@ -1178,18 +1147,12 @@ def llvm_alloca(typ, id_str=None, size=None, alignment=0):
 		llv['is_adr'] = True
 		return llv
 
-	llv = ll_reg_operation('alloca', typ, reg=id_str)
+	if id_str == None:
+		id_str = reg_get()
+	llv = llvm_value_reg(id_str, typ)
 	llv['is_adr'] = True
-
-	print_type(typ)
-
-	if size != None:
-		out(", ")
-		llvm_print_type_value(size)
-
-	if alignment != 0:
-		out(", align %d" % alignment)
-
+	lsize = lop(size) if size != None else None
+	emit(LAlloca(id_str, str_type(typ), lsize, alignment))
 	return llv
 
 
@@ -1429,17 +1392,10 @@ def llvm_eval_fixed_bin(x, l, r):
 	type = x.type
 	op = 'mul' if x.op == HLIR_VALUE_OP_MUL else 'div'
 
-	rv = ll_reg_operation('call', type)
-	print_type(type)
-	out(" (")
-	print_type(type)
-	out(", ")
-	print_type(type)
-	out(", i8) @__fixed%d_%s(" % (type.width, op))
-	llvm_print_type_value(l)
-	out(", ")
-	llvm_print_type_value(r)
-	out(", i8 %d)" % type.fraction)
+	rv = reg_new(type)
+	t = str_type(type)
+	emit(LCall(rv['reg'], '%s (%s, %s, i8)' % (t, t, t), '@__fixed%d_%s' % (type.width, op),
+		[lop(l), lop(r), LOp('i8', type.fraction)]))
 	return rv
 
 
@@ -1554,11 +1510,8 @@ def ll_malloc(res_type, obj_type):
 
 def ll_malloc_sz(t, llsz):
 	# %1 = call %table_Table* @malloc(%Int32 8)
-	lv = ll_reg_operation('call', t)
-	print_type(t)
-	out(" @malloc(")
-	llvm_print_type_value(llsz)
-	out(")")
+	lv = reg_new(t)
+	emit(LCall(lv['reg'], str_type(t), '@malloc', [lop(llsz)]))
 	return lv
 
 
@@ -1631,7 +1584,7 @@ def do_eval_call(v):
 
 	sret_retval = False
 	if sret:
-		out("; alloca memory for return value")
+		comment("; alloca memory for return value")
 		sret_retval = llvm_alloca(callee_type.to)
 
 	# eval func
@@ -1646,34 +1599,25 @@ def do_eval_call(v):
 
 
 	# do call
-	rv = None
+	res = None
 	if to_unit or sret:
-		lo("call ")
 		rv = llvm_value_zero(ftype.to)
 	else:
-		rv = ll_reg_operation('call', ftype.to)
+		rv = reg_new(ftype.to)
+		res = rv['reg']
 
 	if ftype.extra_args:
-		out(str_type_func(ftype))
+		ret = str_type_func(ftype)
+	elif ftype.to.is_unit() or sret:
+		ret = 'void'
 	else:
-		if ftype.to.is_unit():
-			out("void")
-		elif sret:
-			out("void")
-		else:
-			print_type(ftype.to)
+		ret = str_type(ftype.to)
 
-	out(" ")
-	llvm_print_value(f)
-
-	out("(")
+	largs = [lop(a) for a in args]
 	if sret:
-		llvm_print_type_value(sret_retval)#, noundef=True)
-		if len(args) > 0:
-			out(", ")
+		largs.insert(0, lop(sret_retval))
 
-	print_list_with(args, llvm_print_type_value)
-	out(")")
+	emit(LCall(res, ret, lop(f).value, largs))
 
 	if sret:
 		return sret_retval
@@ -1795,7 +1739,7 @@ def do_eval_slice(x):
 		indexes = (llvm_value_num_zero, index)
 		et = getET(left.type)
 		ptr_to_item = llvm_gep(pointer, array_type, indexes, array_type.of, et)
-		out("\n;")
+		comment("\n;")
 
 		pnv = llvm_cast("bitcast", ptr_to_item, TypePointer(x.type))
 		pnv['is_adr'] = True
@@ -2016,12 +1960,12 @@ def cons_composite_from_composite(to_type, value, ti):
 
 	if v['is_adr']:
 		# received not value but it address (formally pointer)
-		out("\n; -- cons_composite_from_composite_by_adr --")
+		comment("\n; -- cons_composite_from_composite_by_adr --")
 		casted_ptr = llvm_cast("bitcast", v, TypePointer(to_type))
 		casted_ptr['type'] = to_type
 		casted_ptr['is_adr'] = True
 		llv = llvm_load(casted_ptr)
-		out("\n; -- end cons_composite_from_composite_by_adr --")
+		comment("\n; -- end cons_composite_from_composite_by_adr --")
 		return llv
 
 	# значение в регистре и уже под нужным LLVM-именем
@@ -2791,10 +2735,8 @@ def do_eval_neg(v):
 	# FloatX: fneg, а не fsub 0.0, x - вычитание из +0.0 теряет знак
 	# нуля (0.0 - 0.0 = +0.0), а -(+0.0) обязан быть -0.0
 	if v.type.is_float():
-		rv = ll_reg_operation('fneg', v.type)
-		print_type(ve['type'])
-		out(" ")
-		llvm_print_value(ve)
+		rv = reg_new(v.type)
+		emit(LFNeg(rv['reg'], lop(ve)))
 		return rv
 
 	zero = llvm_value_num(v.type, 0)
@@ -3147,9 +3089,7 @@ def llvm_memfill(p, size, count):
 	global memfill_used
 	memfill_used = True
 	p2 = llvm_cast('bitcast', p, typeFreePointer)
-	lo("call void @__memfill(")
-	llvm_print_type_value(p2)
-	out(", i32 %d, i32 %d)" % (size, count))
+	emit(LCall(None, 'void', '@__memfill', [lop(p2), LOp('i32', size), LOp('i32', count)]))
 
 
 memfill_impl = """
@@ -3314,7 +3254,7 @@ def print_stmt_if(x):
 	global fctx
 	if_id = fctx['if_no']
 	fctx['if_no'] = fctx['if_no'] + 1
-	out("\n; if_%d" % if_id)
+	comment("\n; if_%d" % if_id)
 	cv = do_reval(x.cond)
 
 	then_label = 'then_%d' % if_id
@@ -3352,7 +3292,7 @@ def print_stmt_while(x):
 	break_label = 'break_%d' % cur_while_id
 	body_label = 'body_%d' % cur_while_id
 
-	out("\n; while_%d" % cur_while_id)
+	comment("\n; while_%d" % cur_while_id)
 	llvm_jump(again_label)
 	llvm_label(again_label)
 	cv = do_reval(x.cond)
@@ -3409,8 +3349,7 @@ def print_stmt_return(x):
 		to = fctx['func'].type.to
 		if not need_sret(fctx['func'].type):
 			v = do_reval_as(x.value, to)
-			lo("ret ")
-			llvm_print_type_value(v)
+			emit(LRet(lop(v)))
 			reg_get()  # for LLVM
 			return None
 
@@ -3418,7 +3357,7 @@ def print_stmt_return(x):
 		p2retval = llvm_value_reg("0", TypePointer(to))
 		llvm_store_value(p2retval, x.value, to, may_overlap=True)
 
-	lo("ret void")
+	emit(LRet())
 	reg_get()  # for LLVM
 	return None
 
@@ -3573,6 +3512,10 @@ def block_stack_mark():
 
 
 def print_comment(x):
+	comment(capture(str_comment, x))
+
+
+def str_comment(x):
 	out("\n" * x.nl)
 	if isinstance(x, StmtCommentLine):
 		print_comment_line(x)
@@ -3610,12 +3553,10 @@ def print_stmt_asm(x):
 	specs = [] # list of spec & clobber strings
 	outs = []  # llvm values ti output
 
-	lo('')
-	reg = '00'  # '00' - bad reg
+	reg = None
 	if len(x.outputs) > 0:
 		# у нас есть output значит будет возврат значения
 		reg = reg_get()
-		out("%%%s = " % (reg))
 
 		for pair in x.outputs:
 			specs.append(pair[0].asset)
@@ -3632,16 +3573,14 @@ def print_stmt_asm(x):
 	for clobber in x.clobbers:
 		specs.append("~{%s}" % clobber.asset)
 
-	out('call ')
-
 	rv = None
 	if len(outs) == 0:
-		out("void")
+		ret = 'void'
 	elif len(outs) == 1:
 		# если возврат один он идет как есть
 		rt = outs[0]['type']
 		rv = llvm_value_reg(reg, rt)
-		print_type(rt)
+		ret = str_type(rt)
 	else:
 		# если возвратов несколько
 		# они возвращаются завернутые в структуру
@@ -3654,18 +3593,9 @@ def print_stmt_asm(x):
 
 		rt = TypeRecord(fields)
 		rv = llvm_value_reg(reg, rt)
-		print_type(rt)
+		ret = str_type(rt)
 
-	out(' asm sideeffect "')
-	out(asm_text)
-	out('", "')
-
-	# separator=',' WITHOUT SPACE
-	print_list_by(specs, out, separator=',')
-
-	out('" (')
-	print_list_by(args, llvm_print_type_value)
-	out(")")
+	emit(LAsm(reg, ret, asm_text, specs, [lop(a) for a in args]))
 
 	if len(outs) == 1:
 		llvm_store(outs[0], rv)
@@ -3944,6 +3874,9 @@ def print_def_func(x):
 
 		# имена, уже занятые слотами и параметрами (see unique_slot_name)
 		'slot_names': set(),
+
+		# дерево функции (see print_function)
+		'ir': LFunction(),
 	}
 
 	fctx_push(fctx)
@@ -3997,6 +3930,7 @@ def print_def_func(x):
 	entry_label = reg_get()  # should be here (!)
 
 	out(" {")
+	fctx['ir'].add_block()
 	indent_up()
 
 	for param in params:
@@ -4040,11 +3974,8 @@ def print_def_func(x):
 			# 2. сохраняем в нее полученный (параметр) *va_arg
 			va_list_param_id = get_id_str(param)
 
-			lo("store ")
-			print_type(last_param.type)
-			out(" %%%s" % va_list_param_id)
-			out(", ")
-			llvm_print_type_value(va_list_srorage)
+			va_list_param = LOp(str_type(last_param.type), '%' + va_list_param_id)
+			emit(LStore(va_list_param, lop(va_list_srorage)))
 
 			# 3. добваляем в локалы именно указатель на эту переменную
 			# но называем ее именем самого параметра
@@ -4052,7 +3983,7 @@ def print_def_func(x):
 			# генерировался %2 = va_arg i8** %1, i32 (обращ. к указ. на лок. перем.)
 			locals_add(va_list_param_id, va_list_srorage)
 
-	lo("br label %.temps")
+	emit(LBr(".temps"))
 	llvm_label(".start")
 	fctx['temps'] = []
 
@@ -4071,9 +4002,7 @@ def print_def_func(x):
 	print_temps()
 
 	indent_down()
-	lo("}\n")
-
-	fctx_pop()
+	print_function()
 
 
 
@@ -4697,7 +4626,7 @@ define weak i1 @memeq(i8* %mem0, i8* %mem1, i64 %len) {
 again_1:
 	%5 = load i64, i64* %4
 	%6 = icmp ult i64 %5, %1
-	br i1 %6 , label %body_1, label %break_1
+	br i1 %6, label %body_1, label %break_1
 body_1:
 	%7 = load i64, i64* %4
 	%8 = getelementptr inbounds [0 x %CPU.Word], [0 x %CPU.Word]* %2, i32 0, i64 %7
@@ -4706,7 +4635,7 @@ body_1:
 	%11 = getelementptr inbounds [0 x %CPU.Word], [0 x %CPU.Word]* %3, i32 0, i64 %10
 	%12 = load %CPU.Word, %CPU.Word* %11
 	%13 = icmp ne %CPU.Word %9, %12
-	br i1 %13 , label %then_0, label %endif_0
+	br i1 %13, label %then_0, label %endif_0
 then_0:
 	ret i1 0
 	br label %endif_0
@@ -4728,7 +4657,7 @@ break_1:
 again_2:
 	%24 = load i64, i64* %4
 	%25 = icmp ult i64 %24, %17
-	br i1 %25 , label %body_2, label %break_2
+	br i1 %25, label %body_2, label %break_2
 body_2:
 	%26 = load i64, i64* %4
 	%27 = getelementptr inbounds [0 x i8], [0 x i8]* %20, i32 0, i64 %26
@@ -4737,7 +4666,7 @@ body_2:
 	%30 = getelementptr inbounds [0 x i8], [0 x i8]* %23, i32 0, i64 %29
 	%31 = load i8, i8* %30
 	%32 = icmp ne i8 %28, %31
-	br i1 %32 , label %then_1, label %endif_1
+	br i1 %32, label %then_1, label %endif_1
 then_1:
 	ret i1 0
 	br label %endif_1
@@ -4847,14 +4776,13 @@ define internal %Fixed64 @__fixed64_div(%Fixed64 %a, %Fixed64 %b, i8 %f) {
 
 def stackrestore(sptr):
 	r = llvm_dold(sptr)
-	lo("call void @llvm.stackrestore(")
-	llvm_print_type_value(r)
-	out(")")
+	emit(LCall(None, 'void', '@llvm.stackrestore', [lop(r)]))
 	return r
 
 
 def stacksave(sptr):
-	r = ll_reg_operation("call i8* @llvm.stacksave()", type=sptr['type'])
+	r = reg_new(sptr['type'])
+	emit(LCall(r['reg'], 'i8*', '@llvm.stacksave', []))
 	llvm_store(sptr, r)
 	return sptr
 

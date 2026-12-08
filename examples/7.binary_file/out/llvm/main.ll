@@ -169,7 +169,7 @@ define internal void @writeExample() {
 	%2 = call %FILE* @fopen(%Str8* bitcast ([9 x i8]* @filename to [0 x i8]*), %ConstCharStr* bitcast ([3 x i8]* @.str2 to [0 x i8]*))
 ; if_0
 	%3 = icmp eq %FILE* %2, null
-	br %Bool %3 , label %then_0, label %endif_0
+	br %Bool %3, label %then_0, label %endif_0
 then_0:
 	%4 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([31 x i8]* @.str3 to [0 x i8]*), %Str8* bitcast ([9 x i8]* @filename to [0 x i8]*))
 	ret void
@@ -211,7 +211,7 @@ define internal void @readExample() {
 	%2 = call %FILE* @fopen(%Str8* bitcast ([9 x i8]* @filename to [0 x i8]*), %ConstCharStr* bitcast ([3 x i8]* @.str5 to [0 x i8]*))
 ; if_0
 	%3 = icmp eq %FILE* %2, null
-	br %Bool %3 , label %then_0, label %endif_0
+	br %Bool %3, label %then_0, label %endif_0
 then_0:
 	%4 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([29 x i8]* @.str6 to [0 x i8]*), %Str8* bitcast ([9 x i8]* @filename to [0 x i8]*))
 	ret void

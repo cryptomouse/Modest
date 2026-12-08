@@ -285,13 +285,13 @@ again_1:
 	%2 = bitcast [1024 x %Char8]* %data to %CharStr*
 	%3 = call %CharStr* @fgets(%CharStr* %2, %Int 1024, %FILE* %fp)
 	%4 = icmp ne %CharStr* %3, null
-	br %Bool %4 , label %body_1, label %break_1
+	br %Bool %4, label %body_1, label %break_1
 body_1:
 ; if_0
 	%5 = bitcast [1024 x %Char8]* %data to i8*
 	%6 = call %SSizeT @send(%Int %sockFd, i8* %5, %SizeT 1024, %Int 0)
 	%7 = icmp eq %SSizeT %6, -1
-	br %Bool %7 , label %then_0, label %endif_0
+	br %Bool %7, label %then_0, label %endif_0
 then_0:
 	ret %Bool 0
 	br label %endif_0
@@ -312,7 +312,7 @@ define %Int @main() {
 	%1 = call %Int @socket(%AddressFamily 2, %Int 1, %Int 0)
 ; if_0
 	%2 = icmp slt %Int %1, 0
-	br %Bool %2 , label %then_0, label %endif_0
+	br %Bool %2, label %then_0, label %endif_0
 then_0:
 	call void @perror(%ConstCharStr* bitcast ([20 x i8]* @.str1 to [0 x i8]*))
 	call void @exit(%Int 1)
@@ -336,7 +336,7 @@ endif_0:
 ; if_1
 	%13 = load %Int, %Int* %e
 	%14 = icmp slt %Int %13, 0
-	br %Bool %14 , label %then_1, label %endif_1
+	br %Bool %14, label %then_1, label %endif_1
 then_1:
 	call void @perror(%ConstCharStr* bitcast ([24 x i8]* @.str4 to [0 x i8]*))
 	call void @exit(%Int 1)
@@ -346,7 +346,7 @@ endif_1:
 	%16 = call %FILE* @fopen(%ConstCharStr* bitcast ([9 x i8]* @.str6 to [0 x i8]*), %ConstCharStr* bitcast ([2 x i8]* @.str7 to [0 x i8]*))
 ; if_2
 	%17 = icmp eq %FILE* %16, null
-	br %Bool %17 , label %then_2, label %endif_2
+	br %Bool %17, label %then_2, label %endif_2
 then_2:
 	call void @perror(%ConstCharStr* bitcast ([26 x i8]* @.str8 to [0 x i8]*))
 	call void @exit(%Int 1)
@@ -354,7 +354,7 @@ then_2:
 endif_2:
 	%18 = call %Bool @sendFile(%FILE* %16, %Int %1)
 ; if_3
-	br %Bool %18 , label %then_3, label %else_3
+	br %Bool %18, label %then_3, label %else_3
 then_3:
 	%19 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([33 x i8]* @.str9 to [0 x i8]*))
 	br label %endif_3

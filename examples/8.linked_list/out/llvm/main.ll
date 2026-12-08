@@ -216,7 +216,7 @@ define internal void @list_print_forward(%list_List* %lst) {
 again_1:
 	%3 = load %list_Node*, %list_Node** %pn
 	%4 = icmp ne %list_Node* %3, null
-	br %Bool %4 , label %body_1, label %break_1
+	br %Bool %4, label %body_1, label %break_1
 body_1:
 	%5 = load %list_Node*, %list_Node** %pn
 	%6 = call i8* @list_node_data_get(%list_Node* %5)
@@ -245,7 +245,7 @@ define internal void @list_print_backward(%list_List* %lst) {
 again_1:
 	%3 = load %list_Node*, %list_Node** %pn
 	%4 = icmp ne %list_Node* %3, null
-	br %Bool %4 , label %body_1, label %break_1
+	br %Bool %4, label %body_1, label %break_1
 body_1:
 	%5 = load %list_Node*, %list_Node** %pn
 	%6 = call i8* @list_node_data_get(%list_Node* %5)
@@ -272,7 +272,7 @@ define %Int @main() {
 	;list0.size  // access to private field of record
 ; if_0
 	%3 = icmp eq %list_List* %2, null
-	br %Bool %3 , label %then_0, label %endif_0
+	br %Bool %3, label %then_0, label %endif_0
 then_0:
 	%4 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([26 x i8]* @.str6 to [0 x i8]*))
 	ret %Int 1
@@ -300,13 +300,13 @@ endif_0:
 again_1:
 	%9 = load %Int32, %Int32* %i
 	%10 = icmp sge %Int32 %9, -12
-	br %Bool %10 , label %body_1, label %break_1
+	br %Bool %10, label %body_1, label %break_1
 body_1:
 	%11 = load %Int32, %Int32* %i
 	%12 = call %list_Node* @list_node_get(%list_List* %2, %Int32 %11)
 ; if_1
 	%13 = icmp eq %list_Node* %12, null
-	br %Bool %13 , label %then_1, label %endif_1
+	br %Bool %13, label %then_1, label %endif_1
 then_1:
 	%14 = load %Int32, %Int32* %i
 	%15 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([19 x i8]* @.str9 to [0 x i8]*), %Int32 %14)
@@ -333,13 +333,13 @@ break_1:
 again_2:
 	%27 = load %Int32, %Int32* %i
 	%28 = icmp sle %Int32 %27, 12
-	br %Bool %28 , label %body_2, label %break_2
+	br %Bool %28, label %body_2, label %break_2
 body_2:
 	%29 = load %Int32, %Int32* %i
 	%30 = call %list_Node* @list_node_get(%list_List* %2, %Int32 %29)
 ; if_2
 	%31 = icmp eq %list_Node* %30, null
-	br %Bool %31 , label %then_2, label %endif_2
+	br %Bool %31, label %then_2, label %endif_2
 then_2:
 	%32 = load %Int32, %Int32* %i
 	%33 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([19 x i8]* @.str12 to [0 x i8]*), %Int32 %32)

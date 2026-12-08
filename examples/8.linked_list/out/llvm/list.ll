@@ -168,7 +168,7 @@ define %list_List* @list_create() {
 	%2 = bitcast i8* %1 to %list_List*
 ; if_0
 	%3 = icmp eq %list_List* %2, null
-	br %Bool %3 , label %then_0, label %endif_0
+	br %Bool %3, label %then_0, label %endif_0
 then_0:
 	ret %list_List* null
 	br label %endif_0
@@ -185,7 +185,7 @@ define %Nat32 @list_size_get(%list_List* %list) {
 .start:
 ; if_0
 	%1 = icmp eq %list_List* %list, null
-	br %Bool %1 , label %then_0, label %endif_0
+	br %Bool %1, label %then_0, label %endif_0
 then_0:
 	ret %Nat32 0
 	br label %endif_0
@@ -202,7 +202,7 @@ define %list_Node* @list_first_node_get(%list_List* %list) {
 .start:
 ; if_0
 	%1 = icmp eq %list_List* %list, null
-	br %Bool %1 , label %then_0, label %endif_0
+	br %Bool %1, label %then_0, label %endif_0
 then_0:
 	ret %list_Node* null
 	br label %endif_0
@@ -219,7 +219,7 @@ define %list_Node* @list_last_node_get(%list_List* %list) {
 .start:
 ; if_0
 	%1 = icmp eq %list_List* %list, null
-	br %Bool %1 , label %then_0, label %endif_0
+	br %Bool %1, label %then_0, label %endif_0
 then_0:
 	ret %list_Node* null
 	br label %endif_0
@@ -238,7 +238,7 @@ define %list_Node* @list_node_first(%list_List* %list, %list_Node* %new_node) {
 	%1 = icmp eq %list_List* %list, null
 	%2 = icmp eq %list_Node* %new_node, null
 	%3 = or %Bool %1, %2
-	br %Bool %3 , label %then_0, label %endif_0
+	br %Bool %3, label %then_0, label %endif_0
 then_0:
 	ret %list_Node* null
 	br label %endif_0
@@ -263,7 +263,7 @@ define %list_Node* @list_node_create() {
 	%2 = bitcast i8* %1 to %list_Node*
 ; if_0
 	%3 = icmp eq %list_Node* %2, null
-	br %Bool %3 , label %then_0, label %endif_0
+	br %Bool %3, label %then_0, label %endif_0
 then_0:
 	ret %list_Node* null
 	br label %endif_0
@@ -280,7 +280,7 @@ define %list_Node* @list_node_next_get(%list_Node* %node) {
 .start:
 ; if_0
 	%1 = icmp eq %list_Node* %node, null
-	br %Bool %1 , label %then_0, label %endif_0
+	br %Bool %1, label %then_0, label %endif_0
 then_0:
 	ret %list_Node* null
 	br label %endif_0
@@ -297,7 +297,7 @@ define %list_Node* @list_node_prev_get(%list_Node* %node) {
 .start:
 ; if_0
 	%1 = icmp eq %list_Node* %node, null
-	br %Bool %1 , label %then_0, label %endif_0
+	br %Bool %1, label %then_0, label %endif_0
 then_0:
 	ret %list_Node* null
 	br label %endif_0
@@ -314,7 +314,7 @@ define i8* @list_node_data_get(%list_Node* %node) {
 .start:
 ; if_0
 	%1 = icmp eq %list_Node* %node, null
-	br %Bool %1 , label %then_0, label %endif_0
+	br %Bool %1, label %then_0, label %endif_0
 then_0:
 	ret i8* null
 	br label %endif_0
@@ -336,7 +336,7 @@ define void @list_node_insert_right(%list_Node* %left, %list_Node* %new_right) {
 	store %list_Node* %new_right, %list_Node** %3
 ; if_0
 	%4 = icmp ne %list_Node* %2, null
-	br %Bool %4 , label %then_0, label %endif_0
+	br %Bool %4, label %then_0, label %endif_0
 then_0:
 	%5 = getelementptr %list_Node, %list_Node* %2, %Int32 0, %Int32 1
 	store %list_Node* %new_right, %list_Node** %5
@@ -360,7 +360,7 @@ define %list_Node* @list_node_get(%list_List* %list, %Int32 %pos) {
 	%3 = load %Nat32, %Nat32* %2
 	%4 = icmp eq %Nat32 %3, 0
 	%5 = or %Bool %1, %4
-	br %Bool %5 , label %then_0, label %endif_0
+	br %Bool %5, label %then_0, label %endif_0
 then_0:
 	ret %list_Node* null
 	br label %endif_0
@@ -369,7 +369,7 @@ endif_0:
 	store %list_Node* null, %list_Node** %node
 ; if_1
 	%8 = icmp sge %Int32 %pos, 0
-	br %Bool %8 , label %then_1, label %else_1
+	br %Bool %8, label %then_1, label %else_1
 then_1:
 	%9 = getelementptr %list_List, %list_List* %list, %Int32 0, %Int32 0
 	%10 = load %list_Node*, %list_Node** %9
@@ -382,7 +382,7 @@ then_1:
 	%15 = getelementptr %list_List, %list_List* %list, %Int32 0, %Int32 2
 	%16 = load %Nat32, %Nat32* %15
 	%17 = icmp ugt %Nat32 %14, %16
-	br %Bool %17 , label %then_2, label %endif_2
+	br %Bool %17, label %then_2, label %endif_2
 then_2:
 	ret %list_Node* null
 	br label %endif_2
@@ -393,7 +393,7 @@ endif_2:
 again_1:
 	%19 = load %Nat32, %Nat32* %i
 	%20 = icmp ult %Nat32 %19, %14
-	br %Bool %20 , label %body_1, label %break_1
+	br %Bool %20, label %body_1, label %break_1
 body_1:
 	%21 = load %list_Node*, %list_Node** %node
 	%22 = getelementptr %list_Node, %list_Node* %21, %Int32 0, %Int32 0
@@ -419,7 +419,7 @@ else_1:
 	%34 = getelementptr %list_List, %list_List* %list, %Int32 0, %Int32 2
 	%35 = load %Nat32, %Nat32* %34
 	%36 = icmp ugt %Nat32 %33, %35
-	br %Bool %36 , label %then_3, label %endif_3
+	br %Bool %36, label %then_3, label %endif_3
 then_3:
 	ret %list_Node* null
 	br label %endif_3
@@ -430,7 +430,7 @@ endif_3:
 again_2:
 	%38 = load %Nat32, %Nat32* %i.2
 	%39 = icmp ult %Nat32 %38, %33
-	br %Bool %39 , label %body_2, label %break_2
+	br %Bool %39, label %body_2, label %break_2
 body_2:
 	%40 = load %list_Node*, %list_Node** %node
 	%41 = getelementptr %list_Node, %list_Node* %40, %Int32 0, %Int32 1
@@ -459,7 +459,7 @@ define %list_Node* @list_node_insert(%list_List* %list, %Int32 %pos, %list_Node*
 	%1 = icmp eq %list_List* %list, null
 	%2 = icmp eq %list_Node* %new_node, null
 	%3 = or %Bool %1, %2
-	br %Bool %3 , label %then_0, label %endif_0
+	br %Bool %3, label %then_0, label %endif_0
 then_0:
 	ret %list_Node* null
 	br label %endif_0
@@ -468,7 +468,7 @@ endif_0:
 	%6 = call %list_Node* @list_node_get(%list_List* %list, %Int32 %pos)
 ; if_1
 	%7 = icmp eq %list_Node* %6, null
-	br %Bool %7 , label %then_1, label %endif_1
+	br %Bool %7, label %then_1, label %endif_1
 then_1:
 	ret %list_Node* null
 	br label %endif_1
@@ -476,7 +476,7 @@ endif_1:
 	%9 = call %list_Node* @list_node_prev_get(%list_Node* %6)
 ; if_2
 	%10 = icmp eq %list_Node* %9, null
-	br %Bool %10 , label %then_2, label %endif_2
+	br %Bool %10, label %then_2, label %endif_2
 then_2:
 	ret %list_Node* null
 	br label %endif_2
@@ -498,7 +498,7 @@ define %list_Node* @list_node_append(%list_List* %list, %list_Node* %new_node) {
 	%1 = icmp eq %list_List* %list, null
 	%2 = icmp eq %list_Node* %new_node, null
 	%3 = or %Bool %1, %2
-	br %Bool %3 , label %then_0, label %endif_0
+	br %Bool %3, label %then_0, label %endif_0
 then_0:
 	ret %list_Node* null
 	br label %endif_0
@@ -507,7 +507,7 @@ endif_0:
 	%5 = getelementptr %list_List, %list_List* %list, %Int32 0, %Int32 1
 	%6 = load %list_Node*, %list_Node** %5
 	%7 = icmp eq %list_Node* %6, null
-	br %Bool %7 , label %then_1, label %else_1
+	br %Bool %7, label %then_1, label %else_1
 then_1:
 	%8 = getelementptr %list_List, %list_List* %list, %Int32 0, %Int32 0
 	store %list_Node* %new_node, %list_Node** %8
@@ -535,7 +535,7 @@ define %list_Node* @list_insert(%list_List* %list, %Int32 %pos, i8* %data) {
 	%1 = call %list_Node* @list_node_create()
 ; if_0
 	%2 = icmp eq %list_Node* %1, null
-	br %Bool %2 , label %then_0, label %endif_0
+	br %Bool %2, label %then_0, label %endif_0
 then_0:
 	ret %list_Node* null
 	br label %endif_0
@@ -553,7 +553,7 @@ define %list_Node* @list_append(%list_List* %list, i8* %data) {
 .start:
 ; if_0
 	%1 = icmp eq %list_List* %list, null
-	br %Bool %1 , label %then_0, label %endif_0
+	br %Bool %1, label %then_0, label %endif_0
 then_0:
 	ret %list_Node* null
 	br label %endif_0
@@ -561,7 +561,7 @@ endif_0:
 	%3 = call %list_Node* @list_node_create()
 ; if_1
 	%4 = icmp eq %list_Node* %3, null
-	br %Bool %4 , label %then_1, label %endif_1
+	br %Bool %4, label %then_1, label %endif_1
 then_1:
 	ret %list_Node* null
 	br label %endif_1
@@ -571,7 +571,7 @@ endif_1:
 	%7 = call %list_Node* @list_node_append(%list_List* %list, %list_Node* %3)
 ; if_2
 	%8 = icmp eq %list_Node* %7, null
-	br %Bool %8 , label %then_2, label %endif_2
+	br %Bool %8, label %then_2, label %endif_2
 then_2:
 	%9 = bitcast %list_Node* %3 to i8*
 	call void @free(i8* %9)

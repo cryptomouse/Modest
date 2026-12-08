@@ -200,7 +200,7 @@ define internal %fsm_ComplexState @routine0(%fsm_ComplexState %__state, i8* %pay
 	%1 = getelementptr %fsm_ComplexState, %fsm_ComplexState* %state, %Int32 0, %Int32 1
 	%2 = load %fsm_StageId, %fsm_StageId* %1
 	%3 = icmp eq %fsm_StageId %2, 0
-	br %Bool %3 , label %then_0, label %else_0
+	br %Bool %3, label %then_0, label %else_0
 then_0:
 	%4 = call %fsm_ComplexState @fsm_cmdNextStage(%fsm_FSM* @fsm0)
 	ret %fsm_ComplexState %4
@@ -210,7 +210,7 @@ else_0:
 	%6 = getelementptr %fsm_ComplexState, %fsm_ComplexState* %state, %Int32 0, %Int32 1
 	%7 = load %fsm_StageId, %fsm_StageId* %6
 	%8 = icmp eq %fsm_StageId %7, 1
-	br %Bool %8 , label %then_1, label %else_1
+	br %Bool %8, label %then_1, label %else_1
 then_1:
 	%9 = call %fsm_ComplexState @fsm_cmdNextStageLimited(%fsm_FSM* @fsm0, %Nat32 2000)
 	ret %fsm_ComplexState %9
@@ -220,7 +220,7 @@ else_1:
 	%11 = getelementptr %fsm_ComplexState, %fsm_ComplexState* %state, %Int32 0, %Int32 1
 	%12 = load %fsm_StageId, %fsm_StageId* %11
 	%13 = icmp eq %fsm_StageId %12, 2
-	br %Bool %13 , label %then_2, label %else_2
+	br %Bool %13, label %then_2, label %else_2
 then_2:
 	br label %endif_2
 else_2:
@@ -228,7 +228,7 @@ else_2:
 	%14 = getelementptr %fsm_ComplexState, %fsm_ComplexState* %state, %Int32 0, %Int32 1
 	%15 = load %fsm_StageId, %fsm_StageId* %14
 	%16 = icmp eq %fsm_StageId %15, 3
-	br %Bool %16 , label %then_3, label %endif_3
+	br %Bool %16, label %then_3, label %endif_3
 then_3:
 	%17 = call %fsm_ComplexState @fsm_cmdSwitchState(%fsm_FSM* @fsm0, %fsm_StateDesc* @state1)
 	ret %fsm_ComplexState %17
@@ -255,7 +255,7 @@ define internal %fsm_ComplexState @routine1(%fsm_ComplexState %__state, i8* %pay
 	%1 = getelementptr %fsm_ComplexState, %fsm_ComplexState* %state, %Int32 0, %Int32 1
 	%2 = load %fsm_StageId, %fsm_StageId* %1
 	%3 = icmp eq %fsm_StageId %2, 0
-	br %Bool %3 , label %then_0, label %else_0
+	br %Bool %3, label %then_0, label %else_0
 then_0:
 	%4 = call %fsm_ComplexState @fsm_cmdNextStage(%fsm_FSM* @fsm0)
 	ret %fsm_ComplexState %4
@@ -265,7 +265,7 @@ else_0:
 	%6 = getelementptr %fsm_ComplexState, %fsm_ComplexState* %state, %Int32 0, %Int32 1
 	%7 = load %fsm_StageId, %fsm_StageId* %6
 	%8 = icmp eq %fsm_StageId %7, 1
-	br %Bool %8 , label %then_1, label %else_1
+	br %Bool %8, label %then_1, label %else_1
 then_1:
 	%9 = call %fsm_ComplexState @fsm_cmdNextStageLimited(%fsm_FSM* @fsm0, %Nat32 2000)
 	ret %fsm_ComplexState %9
@@ -275,7 +275,7 @@ else_1:
 	%11 = getelementptr %fsm_ComplexState, %fsm_ComplexState* %state, %Int32 0, %Int32 1
 	%12 = load %fsm_StageId, %fsm_StageId* %11
 	%13 = icmp eq %fsm_StageId %12, 2
-	br %Bool %13 , label %then_2, label %else_2
+	br %Bool %13, label %then_2, label %else_2
 then_2:
 	br label %endif_2
 else_2:
@@ -283,7 +283,7 @@ else_2:
 	%14 = getelementptr %fsm_ComplexState, %fsm_ComplexState* %state, %Int32 0, %Int32 1
 	%15 = load %fsm_StageId, %fsm_StageId* %14
 	%16 = icmp eq %fsm_StageId %15, 3
-	br %Bool %16 , label %then_3, label %endif_3
+	br %Bool %16, label %then_3, label %endif_3
 then_3:
 	%17 = call %fsm_ComplexState @fsm_cmdSwitchState(%fsm_FSM* @fsm0, %fsm_StateDesc* @state2)
 	ret %fsm_ComplexState %17
@@ -310,7 +310,7 @@ define internal %fsm_ComplexState @routine2(%fsm_ComplexState %__state, i8* %pay
 	%1 = getelementptr %fsm_ComplexState, %fsm_ComplexState* %state, %Int32 0, %Int32 1
 	%2 = load %fsm_StageId, %fsm_StageId* %1
 	%3 = icmp eq %fsm_StageId %2, 0
-	br %Bool %3 , label %then_0, label %else_0
+	br %Bool %3, label %then_0, label %else_0
 then_0:
 	%4 = call %fsm_ComplexState @fsm_cmdNextStage(%fsm_FSM* @fsm0)
 	ret %fsm_ComplexState %4
@@ -320,7 +320,7 @@ else_0:
 	%6 = getelementptr %fsm_ComplexState, %fsm_ComplexState* %state, %Int32 0, %Int32 1
 	%7 = load %fsm_StageId, %fsm_StageId* %6
 	%8 = icmp eq %fsm_StageId %7, 1
-	br %Bool %8 , label %then_1, label %else_1
+	br %Bool %8, label %then_1, label %else_1
 then_1:
 	%9 = call %fsm_ComplexState @fsm_cmdNextStageLimited(%fsm_FSM* @fsm0, %Nat32 2000)
 	ret %fsm_ComplexState %9
@@ -330,7 +330,7 @@ else_1:
 	%11 = getelementptr %fsm_ComplexState, %fsm_ComplexState* %state, %Int32 0, %Int32 1
 	%12 = load %fsm_StageId, %fsm_StageId* %11
 	%13 = icmp eq %fsm_StageId %12, 2
-	br %Bool %13 , label %then_2, label %else_2
+	br %Bool %13, label %then_2, label %else_2
 then_2:
 	br label %endif_2
 else_2:
@@ -338,7 +338,7 @@ else_2:
 	%14 = getelementptr %fsm_ComplexState, %fsm_ComplexState* %state, %Int32 0, %Int32 1
 	%15 = load %fsm_StageId, %fsm_StageId* %14
 	%16 = icmp eq %fsm_StageId %15, 3
-	br %Bool %16 , label %then_3, label %endif_3
+	br %Bool %16, label %then_3, label %endif_3
 then_3:
 	%17 = call %fsm_ComplexState @fsm_cmdSwitchState(%fsm_FSM* @fsm0, %fsm_StateDesc* @state0)
 	ret %fsm_ComplexState %17
@@ -364,12 +364,12 @@ define %Int @main() {
 ; while_1
 	br label %again_1
 again_1:
-	br %Bool 1 , label %body_1, label %break_1
+	br %Bool 1, label %body_1, label %break_1
 body_1:
 ; if_0
 	%1 = load %Nat32, %Nat32* @timecnt
 	%2 = icmp ugt %Nat32 %1, 55555
-	br %Bool %2 , label %then_0, label %else_0
+	br %Bool %2, label %then_0, label %else_0
 then_0:
 	store %Nat32 0, %Nat32* @timecnt
 	call void @fsm_tick(%fsm_FSM* @fsm0)
