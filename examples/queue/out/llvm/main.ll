@@ -275,8 +275,7 @@ declare %Bool @ringWord8_get(%ringWord8_RingWord8* %q, %Word8* %b)
 @br0 = internal global %ringWord8_RingWord8 zeroinitializer
 @ii = internal global %Int32 0
 define internal void @fill(%Nat32 %n) {
-	br label %.temps
-.start:
+	%i = alloca %Nat32, align 4
 	store %Nat32 0, %Nat32* %i
 ; while_1
 	br label %again_1
@@ -308,14 +307,11 @@ endif_0:
 	br label %again_1
 break_1:
 	ret void
-.temps:
-	%i = alloca %Nat32, align 4
-	br label %.start
 }
 
 define internal void @fetch(%Nat32 %n) {
-	br label %.temps
-.start:
+	%i = alloca %Nat32, align 4
+	%x = alloca %Word8, align 1
 	store %Nat32 0, %Nat32* %i
 ; while_1
 	br label %again_1
@@ -347,16 +343,10 @@ endif_0:
 	br label %again_1
 break_1:
 	ret void
-.temps:
-	%i = alloca %Nat32, align 4
-	%x = alloca %Word8, align 1
-	br label %.start
 }
 
 @qbuf = internal global [10 x %Word8] zeroinitializer
 define %Int @main() {
-	br label %.temps
-.start:
 ; if_0
 	%1 = bitcast [10 x %Word8]* @qbuf to [0 x %Word8]*
 	%2 = call %Bool @queueWord8_init(%queueWord8_QueueWord8* @bq0, [0 x %Word8]* %1, %Nat32 10)
@@ -376,6 +366,4 @@ endif_0:
 	call void @fetch(%Nat32 7)
 	call void @queueWord8_deinit(%queueWord8_QueueWord8* @bq0)
 	ret %Int 0
-.temps:
-	br label %.start
 }

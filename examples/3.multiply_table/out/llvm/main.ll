@@ -131,8 +131,7 @@ declare void @perror(%ConstCharStr* %str)
 @.str2 = private constant [23 x i8] [i8 109, i8 117, i8 108, i8 116, i8 105, i8 112, i8 108, i8 121, i8 32, i8 116, i8 97, i8 98, i8 108, i8 101, i8 32, i8 102, i8 111, i8 114, i8 32, i8 37, i8 100, i8 10, i8 0]
 ; -- endstrings --
 define internal void @mtab(%Nat32 %n) {
-	br label %.temps
-.start:
+	%m = alloca %Nat32, align 4
 	store %Nat32 1, %Nat32* %m
 ; while_1
 	br label %again_1
@@ -151,17 +150,10 @@ body_1:
 	br label %again_1
 break_1:
 	ret void
-.temps:
-	%m = alloca %Nat32, align 4
-	br label %.start
 }
 
 define %Int @main() {
-	br label %.temps
-.start:
 	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([23 x i8]* @.str2 to [0 x i8]*), %Int32 4)
 	call void @mtab(%Nat32 4)
 	ret %Int 0
-.temps:
-	br label %.start
 }

@@ -77,8 +77,6 @@ declare %Nat32 @queue_getGetPosition(%queue_Queue* %q)
 }
 
 define %Bool @queueWord8_init(%queueWord8_QueueWord8* %q, [0 x %Word8]* %buf, %Nat32 %capacity) {
-	br label %.temps
-.start:
 ; if_0
 	%1 = icmp eq [0 x %Word8]* %buf, null
 	%2 = icmp eq %Nat32 %capacity, 0
@@ -94,13 +92,9 @@ endif_0:
 	%6 = getelementptr %queueWord8_QueueWord8, %queueWord8_QueueWord8* %q, %Int32 0, %Int32 0
 	%7 = call %Bool @queue_init(%queue_Queue* %6, %Nat32 %capacity)
 	ret %Bool %7
-.temps:
-	br label %.start
 }
 
 define void @queueWord8_deinit(%queueWord8_QueueWord8* %q) {
-	br label %.temps
-.start:
 	%1 = getelementptr %queueWord8_QueueWord8, %queueWord8_QueueWord8* %q, %Int32 0, %Int32 0
 	%2 = call %Nat32 @queue_capacity(%queue_Queue* %1)
 	%3 = zext %Nat32 %2 to %Size
@@ -121,53 +115,33 @@ define void @queueWord8_deinit(%queueWord8_QueueWord8* %q) {
 	%16 = getelementptr %queueWord8_QueueWord8, %queueWord8_QueueWord8* %q, %Int32 0, %Int32 1
 	store [0 x %Word8]* null, [0 x %Word8]** %16
 	ret void
-.temps:
-	br label %.start
 }
 
 define %Nat32 @queueWord8_capacity(%queueWord8_QueueWord8* %q) {
-	br label %.temps
-.start:
 	%1 = getelementptr %queueWord8_QueueWord8, %queueWord8_QueueWord8* %q, %Int32 0, %Int32 0
 	%2 = call %Nat32 @queue_capacity(%queue_Queue* %1)
 	ret %Nat32 %2
-.temps:
-	br label %.start
 }
 
 define %Nat32 @queueWord8_size(%queueWord8_QueueWord8* %q) {
-	br label %.temps
-.start:
 	%1 = getelementptr %queueWord8_QueueWord8, %queueWord8_QueueWord8* %q, %Int32 0, %Int32 0
 	%2 = call %Nat32 @queue_size(%queue_Queue* %1)
 	ret %Nat32 %2
-.temps:
-	br label %.start
 }
 
 define %Bool @queueWord8_isFull(%queueWord8_QueueWord8* %q) {
-	br label %.temps
-.start:
 	%1 = getelementptr %queueWord8_QueueWord8, %queueWord8_QueueWord8* %q, %Int32 0, %Int32 0
 	%2 = call %Bool @queue_isFull(%queue_Queue* %1)
 	ret %Bool %2
-.temps:
-	br label %.start
 }
 
 define %Bool @queueWord8_isEmpty(%queueWord8_QueueWord8* %q) {
-	br label %.temps
-.start:
 	%1 = getelementptr %queueWord8_QueueWord8, %queueWord8_QueueWord8* %q, %Int32 0, %Int32 0
 	%2 = call %Bool @queue_isEmpty(%queue_Queue* %1)
 	ret %Bool %2
-.temps:
-	br label %.start
 }
 
 define %Bool @queueWord8_put(%queueWord8_QueueWord8* %q, %Word8 %b) {
-	br label %.temps
-.start:
 ; if_0
 	%1 = getelementptr %queueWord8_QueueWord8, %queueWord8_QueueWord8* %q, %Int32 0, %Int32 0
 	%2 = call %Bool @queue_isFull(%queue_Queue* %1)
@@ -185,13 +159,9 @@ endif_0:
 	%9 = getelementptr [0 x %Word8], [0 x %Word8]* %7, %Int32 0, %Nat32 %8
 	store %Word8 %b, %Word8* %9
 	ret %Bool 1
-.temps:
-	br label %.start
 }
 
 define %Bool @queueWord8_get(%queueWord8_QueueWord8* %q, %Word8* %b) {
-	br label %.temps
-.start:
 ; if_0
 	%1 = getelementptr %queueWord8_QueueWord8, %queueWord8_QueueWord8* %q, %Int32 0, %Int32 0
 	%2 = call %Bool @queue_isEmpty(%queue_Queue* %1)
@@ -210,13 +180,11 @@ endif_0:
 	%10 = load %Word8, %Word8* %9
 	store %Word8 %10, %Word8* %b
 	ret %Bool 1
-.temps:
-	br label %.start
 }
 
 define %Nat32 @queueWord8_read(%queueWord8_QueueWord8* %q, [0 x %Word8]* %data, %Nat32 %len) {
-	br label %.temps
-.start:
+	%n = alloca %Nat32, align 4
+	%x = alloca %Word8, align 1
 	store %Nat32 0, %Nat32* %n
 ; while_1
 	br label %again_1
@@ -247,15 +215,10 @@ endif_0:
 break_1:
 	%12 = load %Nat32, %Nat32* %n
 	ret %Nat32 %12
-.temps:
-	%n = alloca %Nat32, align 4
-	%x = alloca %Word8, align 1
-	br label %.start
 }
 
 define %Nat32 @queueWord8_write(%queueWord8_QueueWord8* %q, [0 x %Word8]* %data, %Nat32 %len) {
-	br label %.temps
-.start:
+	%n = alloca %Nat32, align 4
 	store %Nat32 0, %Nat32* %n
 ; while_1
 	br label %again_1
@@ -284,14 +247,9 @@ endif_0:
 break_1:
 	%12 = load %Nat32, %Nat32* %n
 	ret %Nat32 %12
-.temps:
-	%n = alloca %Nat32, align 4
-	br label %.start
 }
 
 define void @queueWord8_clear(%queueWord8_QueueWord8* %q) {
-	br label %.temps
-.start:
 	%1 = getelementptr %queueWord8_QueueWord8, %queueWord8_QueueWord8* %q, %Int32 0, %Int32 0
 	%2 = call %Nat32 @queue_capacity(%queue_Queue* %1)
 	%3 = zext %Nat32 %2 to %Size
@@ -310,6 +268,4 @@ define void @queueWord8_clear(%queueWord8_QueueWord8* %q) {
 	%15 = getelementptr %queueWord8_QueueWord8, %queueWord8_QueueWord8* %q, %Int32 0, %Int32 0
 	call void @queue_clear(%queue_Queue* %15)
 	ret void
-.temps:
-	br label %.start
 }

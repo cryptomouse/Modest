@@ -134,43 +134,31 @@ declare void @perror(%ConstCharStr* %str)
 @.str5 = private constant [24 x i8] [i8 115, i8 117, i8 98, i8 40, i8 37, i8 108, i8 108, i8 100, i8 44, i8 32, i8 37, i8 108, i8 108, i8 100, i8 41, i8 32, i8 61, i8 32, i8 37, i8 108, i8 108, i8 100, i8 10, i8 0]
 ; -- endstrings --
 define internal void @memoryBarrier() {
-	br label %.temps
-.start:
 	call void asm sideeffect "", "~{memory}" ()
 	ret void
-.temps:
-	br label %.start
 }
 
 define internal %Int64 @sum64(%Int64 %a, %Int64 %b) {
-	br label %.temps
-.start:
+	%sum = alloca %Int64, align 8
 	store %Int64 0, %Int64* %sum
 	%1 = call %Int64 asm sideeffect "add $0, $1, $2", "=r,r,r,~{cc}" (%Int64 %a, %Int64 %b)
 	store %Int64 %1, %Int64* %sum
 	%2 = load %Int64, %Int64* %sum
 	ret %Int64 %2
-.temps:
-	%sum = alloca %Int64, align 8
-	br label %.start
 }
 
 define internal %Int64 @sub64(%Int64 %a, %Int64 %b) {
-	br label %.temps
-.start:
+	%sub = alloca %Int64, align 8
 	store %Int64 0, %Int64* %sub
 	%1 = call %Int64 asm sideeffect "sub $0, $1, $2", "=r,r,r,~{cc}" (%Int64 %a, %Int64 %b)
 	store %Int64 %1, %Int64* %sub
 	%2 = load %Int64, %Int64* %sub
 	ret %Int64 %2
-.temps:
-	%sub = alloca %Int64, align 8
-	br label %.start
 }
 
 define internal void @sumsub64(%Int64 %a, %Int64 %b) {
-	br label %.temps
-.start:
+	%sum = alloca %Int64, align 8
+	%sub = alloca %Int64, align 8
 	store %Int64 0, %Int64* %sum
 	store %Int64 0, %Int64* %sub
 	%1 = call {%Int64, %Int64} asm sideeffect "add $0, $2, $3\0Asub $1, $2, $3\0A", "=&r,=&r,r,r,~{cc}" (%Int64 %a, %Int64 %b)
@@ -183,15 +171,11 @@ define internal void @sumsub64(%Int64 %a, %Int64 %b) {
 	%6 = load %Int64, %Int64* %sub
 	%7 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([21 x i8]* @.str2 to [0 x i8]*), %Int64 %6)
 	ret void
-.temps:
-	%sum = alloca %Int64, align 8
-	%sub = alloca %Int64, align 8
-	br label %.start
 }
 
 define %Int @main() {
-	br label %.temps
-.start:
+	%a = alloca %Int64, align 8
+	%b = alloca %Int64, align 8
 	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([17 x i8]* @.str3 to [0 x i8]*))
 	call void asm sideeffect "nop", "" ()
 	store %Int64 10, %Int64* %a
@@ -212,10 +196,6 @@ define %Int @main() {
 	%15 = load %Int64, %Int64* %b
 	call void @sumsub64(%Int64 %14, %Int64 %15)
 	ret %Int 0
-.temps:
-	%a = alloca %Int64, align 8
-	%b = alloca %Int64, align 8
-	br label %.start
 }
 
 @llvm.used = appending global [1 x i8*] [i8* bitcast (void ()* @memoryBarrier to i8*)], section "llvm.metadata"

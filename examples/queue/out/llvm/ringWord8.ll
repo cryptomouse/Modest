@@ -77,8 +77,6 @@ declare %Nat32 @queue_getGetPosition(%queue_Queue* %q)
 }
 
 define %Bool @ringWord8_init(%ringWord8_RingWord8* %q, [0 x %Word8]* %buf, %Nat32 %capacity) {
-	br label %.temps
-.start:
 ; if_0
 	%1 = icmp eq [0 x %Word8]* %buf, null
 	%2 = icmp eq %Nat32 %capacity, 0
@@ -94,13 +92,9 @@ endif_0:
 	%6 = getelementptr %ringWord8_RingWord8, %ringWord8_RingWord8* %q, %Int32 0, %Int32 0
 	%7 = call %Bool @queue_init(%queue_Queue* %6, %Nat32 %capacity)
 	ret %Bool %7
-.temps:
-	br label %.start
 }
 
 define void @ringWord8_deinit(%ringWord8_RingWord8* %q) {
-	br label %.temps
-.start:
 	%1 = getelementptr %ringWord8_RingWord8, %ringWord8_RingWord8* %q, %Int32 0, %Int32 0
 	%2 = call %Nat32 @queue_capacity(%queue_Queue* %1)
 	%3 = zext %Nat32 %2 to %Size
@@ -121,13 +115,9 @@ define void @ringWord8_deinit(%ringWord8_RingWord8* %q) {
 	%16 = getelementptr %ringWord8_RingWord8, %ringWord8_RingWord8* %q, %Int32 0, %Int32 1
 	store [0 x %Word8]* null, [0 x %Word8]** %16
 	ret void
-.temps:
-	br label %.start
 }
 
 define void @ringWord8_clear(%ringWord8_RingWord8* %q) {
-	br label %.temps
-.start:
 	%1 = getelementptr %ringWord8_RingWord8, %ringWord8_RingWord8* %q, %Int32 0, %Int32 0
 	%2 = call %Nat32 @queue_capacity(%queue_Queue* %1)
 	%3 = zext %Nat32 %2 to %Size
@@ -146,53 +136,33 @@ define void @ringWord8_clear(%ringWord8_RingWord8* %q) {
 	%15 = getelementptr %ringWord8_RingWord8, %ringWord8_RingWord8* %q, %Int32 0, %Int32 0
 	call void @queue_clear(%queue_Queue* %15)
 	ret void
-.temps:
-	br label %.start
 }
 
 define %Nat32 @ringWord8_capacity(%ringWord8_RingWord8* %q) {
-	br label %.temps
-.start:
 	%1 = getelementptr %ringWord8_RingWord8, %ringWord8_RingWord8* %q, %Int32 0, %Int32 0
 	%2 = call %Nat32 @queue_capacity(%queue_Queue* %1)
 	ret %Nat32 %2
-.temps:
-	br label %.start
 }
 
 define %Nat32 @ringWord8_size(%ringWord8_RingWord8* %q) {
-	br label %.temps
-.start:
 	%1 = getelementptr %ringWord8_RingWord8, %ringWord8_RingWord8* %q, %Int32 0, %Int32 0
 	%2 = call %Nat32 @queue_size(%queue_Queue* %1)
 	ret %Nat32 %2
-.temps:
-	br label %.start
 }
 
 define %Bool @ringWord8_isFull(%ringWord8_RingWord8* %q) {
-	br label %.temps
-.start:
 	%1 = getelementptr %ringWord8_RingWord8, %ringWord8_RingWord8* %q, %Int32 0, %Int32 0
 	%2 = call %Bool @queue_isFull(%queue_Queue* %1)
 	ret %Bool %2
-.temps:
-	br label %.start
 }
 
 define %Bool @ringWord8_isEmpty(%ringWord8_RingWord8* %q) {
-	br label %.temps
-.start:
 	%1 = getelementptr %ringWord8_RingWord8, %ringWord8_RingWord8* %q, %Int32 0, %Int32 0
 	%2 = call %Bool @queue_isEmpty(%queue_Queue* %1)
 	ret %Bool %2
-.temps:
-	br label %.start
 }
 
 define %Bool @ringWord8_put(%ringWord8_RingWord8* %q, %Word8 %b) {
-	br label %.temps
-.start:
 ;
 ;	if queue.isFull(&q.queue) {
 ;		return false
@@ -206,13 +176,9 @@ define %Bool @ringWord8_put(%ringWord8_RingWord8* %q, %Word8 %b) {
 	%6 = getelementptr [0 x %Word8], [0 x %Word8]* %4, %Int32 0, %Nat32 %5
 	store %Word8 %b, %Word8* %6
 	ret %Bool 1
-.temps:
-	br label %.start
 }
 
 define %Bool @ringWord8_get(%ringWord8_RingWord8* %q, %Word8* %b) {
-	br label %.temps
-.start:
 ; if_0
 	%1 = getelementptr %ringWord8_RingWord8, %ringWord8_RingWord8* %q, %Int32 0, %Int32 0
 	%2 = call %Bool @queue_isEmpty(%queue_Queue* %1)
@@ -231,6 +197,4 @@ endif_0:
 	%10 = load %Word8, %Word8* %9
 	store %Word8 %10, %Word8* %b
 	ret %Bool 1
-.temps:
-	br label %.start
 }

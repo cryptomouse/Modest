@@ -189,21 +189,16 @@ declare %list_Node* @list_append(%list_List* %list, i8* %data)
 @.str14 = private constant [43 x i8] [i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 45, i8 10, i8 0]
 ; -- endstrings --
 define internal void @nat32_list_insert(%list_List* %lst, %Nat32 %x) {
-	br label %.temps
-.start:
 	%1 = call i8* @malloc(%SizeT 4)
 	%2 = bitcast i8* %1 to %Nat32*
 	store %Nat32 %x, %Nat32* %2
 	%3 = bitcast %Nat32* %2 to i8*
 	%4 = call %list_Node* @list_append(%list_List* %lst, i8* %3)
 	ret void
-.temps:
-	br label %.start
 }
 
 define internal void @list_print_forward(%list_List* %lst) {
-	br label %.temps
-.start:
+	%pn = alloca %list_Node*, align 8
 	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([21 x i8]* @.str1 to [0 x i8]*))
 	%2 = call %list_Node* @list_first_node_get(%list_List* %lst)
 	store %list_Node* %2, %list_Node** %pn
@@ -225,14 +220,10 @@ body_1:
 	br label %again_1
 break_1:
 	ret void
-.temps:
-	%pn = alloca %list_Node*, align 8
-	br label %.start
 }
 
 define internal void @list_print_backward(%list_List* %lst) {
-	br label %.temps
-.start:
+	%pn = alloca %list_Node*, align 8
 	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([22 x i8]* @.str3 to [0 x i8]*))
 	%2 = call %list_Node* @list_last_node_get(%list_List* %lst)
 	store %list_Node* %2, %list_Node** %pn
@@ -254,14 +245,10 @@ body_1:
 	br label %again_1
 break_1:
 	ret void
-.temps:
-	%pn = alloca %list_Node*, align 8
-	br label %.start
 }
 
 define %Int @main() {
-	br label %.temps
-.start:
+	%i = alloca %Int32, align 4
 	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([21 x i8]* @.str5 to [0 x i8]*))
 	%2 = call %list_List* @list_create()
 
@@ -366,7 +353,4 @@ break_2:
 	%48 = call %list_Node* @list_insert(%list_List* %2, %Int32 4, i8* %47)
 	call void @list_print_forward(%list_List* %2)
 	ret %Int 0
-.temps:
-	%i = alloca %Int32, align 4
-	br label %.start
 }

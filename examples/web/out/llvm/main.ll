@@ -297,8 +297,8 @@ declare %Word16 @htons(%Word16 %x)
 ;	return (x << 8) | (x >> 8)
 ;}
 define internal void @handleRequest(%Int32 %clientSocket) {
-	br label %.temps
-.start:
+	%buffer = alloca [1024 x %Word8], align 1
+	%response = alloca [1024 x %Char8], align 1
 	%1 = bitcast [1024 x %Word8]* %buffer to i8*
 	call void (i8*, i8, i32, i1) @llvm.memset.p0.i32(i8* %1, i8 0, %Nat32 1024, i1 0)
 	%2 = bitcast [1024 x %Word8]* %buffer to i8*
@@ -329,15 +329,13 @@ endif_0:
 	%18 = call %SSizeT @write(%Int32 %clientSocket, i8* %15, %SizeT %17)
 	%19 = call %Int @close(%Int32 %clientSocket)
 	ret void
-.temps:
-	%buffer = alloca [1024 x %Word8], align 1
-	%response = alloca [1024 x %Char8], align 1
-	br label %.start
 }
 
 define %Int32 @main() {
-	br label %.temps
-.start:
+	%serverAddr = alloca %SockAddrIn, align 4
+	%rc = alloca %Int, align 4
+	%clientAddr = alloca %SockAddrIn, align 4
+	%clientAdrLen = alloca %SocklenT, align 4
 	%1 = call %Int @socket(%AddressFamily 2, %Int 1, %Int 0)
 ; if_0
 	%2 = icmp slt %Int %1, 0
@@ -406,10 +404,4 @@ endif_3:
 break_1:
 	%23 = call %Int @close(%Int %1)
 	ret %Int32 0
-.temps:
-	%serverAddr = alloca %SockAddrIn, align 4
-	%rc = alloca %Int, align 4
-	%clientAddr = alloca %SockAddrIn, align 4
-	%clientAdrLen = alloca %SocklenT, align 4
-	br label %.start
 }

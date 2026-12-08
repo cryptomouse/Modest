@@ -367,8 +367,6 @@ declare %LongDouble @fmal(%LongDouble %a, %LongDouble %b, %LongDouble %c)
 ;public include "libc/stdio"
 @filename = internal constant [9 x i8] [i8 102, i8 105, i8 108, i8 101, i8 46, i8 116, i8 120, i8 116, i8 0]
 define internal void @write_example() {
-	br label %.temps
-.start:
 	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([19 x i8]* @.str1 to [0 x i8]*))
 	%2 = call %FILE* @fopen(%Str8* bitcast ([9 x i8]* @filename to [0 x i8]*), %ConstCharStr* bitcast ([2 x i8]* @.str2 to [0 x i8]*))
 ; if_0
@@ -383,13 +381,9 @@ endif_0:
 	%6 = call %Int (%FILE*, %Str*, ...) @fprintf(%FILE* %2, %Str* bitcast ([12 x i8]* @.str4 to [0 x i8]*))
 	%7 = call %Int @fclose(%FILE* %2)
 	ret void
-.temps:
-	br label %.start
 }
 
 define internal void @read_example() {
-	br label %.temps
-.start:
 	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([18 x i8]* @.str5 to [0 x i8]*))
 	%2 = call %FILE* @fopen(%Str8* bitcast ([9 x i8]* @filename to [0 x i8]*), %ConstCharStr* bitcast ([2 x i8]* @.str6 to [0 x i8]*))
 ; if_0
@@ -421,17 +415,11 @@ endif_1:
 break_1:
 	%11 = call %Int @fclose(%FILE* %2)
 	ret void
-.temps:
-	br label %.start
 }
 
 define %Int @main() {
-	br label %.temps
-.start:
 	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([19 x i8]* @.str9 to [0 x i8]*))
 	call void @write_example()
 	call void @read_example()
 	ret %Int 0
-.temps:
-	br label %.start
 }

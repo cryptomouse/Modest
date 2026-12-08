@@ -246,8 +246,6 @@ declare void @perror(%ConstCharStr* %str)
 	}
 }
 define internal %Double @max(%Double %a, %Double %b) alwaysinline {
-	br label %.temps
-.start:
 ; if_0
 	%1 = fcmp ogt %Double %a, %b
 	br %Bool %1, label %then_0, label %endif_0
@@ -257,13 +255,9 @@ then_0:
 	br label %endif_0
 endif_0:
 	ret %Double %b
-.temps:
-	br label %.start
 }
 
 define internal %Double @min(%Double %a, %Double %b) alwaysinline {
-	br label %.temps
-.start:
 ; if_0
 	%1 = fcmp olt %Double %a, %b
 	br %Bool %1, label %then_0, label %endif_0
@@ -273,8 +267,6 @@ then_0:
 	br label %endif_0
 endif_0:
 	ret %Double %b
-.temps:
-	br label %.start
 }
 
 define internal %Double @distance(%main_Point %__a, %main_Point %__b) {
@@ -282,8 +274,6 @@ define internal %Double @distance(%main_Point %__a, %main_Point %__b) {
 	store %main_Point %__a, %main_Point* %a
 	%b = alloca %main_Point
 	store %main_Point %__b, %main_Point* %b
-	br label %.temps
-.start:
 	%1 = getelementptr %main_Point, %main_Point* %a, %Int32 0, %Int32 0
 	%2 = load %Double, %Double* %1
 	%3 = getelementptr %main_Point, %main_Point* %b, %Int32 0, %Int32 0
@@ -311,8 +301,6 @@ define internal %Double @distance(%main_Point %__a, %main_Point %__b) {
 	%25 = fadd %Double %23, %24
 	%26 = call %Double @sqrt(%Double %25)
 	ret %Double %26
-.temps:
-	br label %.start
 }
 
 define internal %Double @lineLength(%main_Line* %__line) {
@@ -320,21 +308,15 @@ define internal %Double @lineLength(%main_Line* %__line) {
 	%1 = bitcast %main_Line* %line to i8*
 	%2 = bitcast %main_Line* %__line to i8*
 	call void (i8*, i8*, i32, i1) @llvm.memcpy.p0.p0.i32(i8* %1, i8* %2, %Nat32 32, i1 0)
-	br label %.temps
-.start:
 	%3 = getelementptr %main_Line, %main_Line* %line, %Int32 0, %Int32 0
 	%4 = load %main_Point, %main_Point* %3
 	%5 = getelementptr %main_Line, %main_Line* %line, %Int32 0, %Int32 1
 	%6 = load %main_Point, %main_Point* %5
 	%7 = call %Double @distance(%main_Point %4, %main_Point %6)
 	ret %Double %7
-.temps:
-	br label %.start
 }
 
 define internal void @ptr_example() {
-	br label %.temps
-.start:
 	%1 = call i8* @malloc(%SizeT 16)
 	%2 = bitcast i8* %1 to %main_Point*
 	%3 = getelementptr %main_Point, %main_Point* %2, %Int32 0, %Int32 0
@@ -347,18 +329,12 @@ define internal void @ptr_example() {
 	%8 = load %Double, %Double* %7
 	%9 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([15 x i8]* @.str1 to [0 x i8]*), %Double %6, %Double %8)
 	ret void
-.temps:
-	br label %.start
 }
 
 define %Int @main() {
-	br label %.temps
-.start:
 	%1 = bitcast %main_Line* @line to %main_Line*
 	%2 = call %Double @lineLength(%main_Line* %1)
 	%3 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([18 x i8]* @.str2 to [0 x i8]*), %Double %2)
 	call void @ptr_example()
 	ret %Int 0
-.temps:
-	br label %.start
 }

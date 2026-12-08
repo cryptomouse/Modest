@@ -188,8 +188,7 @@ declare %Int @accept(%Int %socket, %SockAddr* %addr, %SocklenT* %addrlen)
 @.str13 = private constant [22 x i8] [i8 91, i8 45, i8 93, i8 32, i8 67, i8 97, i8 110, i8 110, i8 111, i8 116, i8 32, i8 119, i8 114, i8 105, i8 116, i8 101, i8 32, i8 102, i8 105, i8 108, i8 101, i8 0]
 ; -- endstrings --
 define internal %Bool @writeFile(%Int %sockFd) {
-	br label %.temps
-.start:
+	%buffer = alloca [1024 x %Char8], align 1
 	%1 = bitcast [1024 x %Char8]* %buffer to i8*
 	call void (i8*, i8, i32, i1) @llvm.memset.p0.i32(i8* %1, i8 0, %Nat32 1024, i1 0)
 	%2 = call %FILE* @fopen(%ConstCharStr* bitcast ([10 x i8]* @.str1 to [0 x i8]*), %ConstCharStr* bitcast ([2 x i8]* @.str2 to [0 x i8]*))
@@ -223,14 +222,13 @@ endif_1:
 	br label %again_1
 break_1:
 	ret %Bool 1
-.temps:
-	%buffer = alloca [1024 x %Char8], align 1
-	br label %.start
 }
 
 define %Int @main() {
-	br label %.temps
-.start:
+	%serverAddr = alloca %SockAddrIn, align 4
+	%e = alloca %Int, align 4
+	%addrSize = alloca %SocklenT, align 4
+	%newAddr = alloca %SockAddrIn, align 4
 	%1 = call %Int @socket(%AddressFamily 2, %Int 1, %Int 0)
 ; if_0
 	%2 = icmp slt %Int %1, 0
@@ -294,10 +292,4 @@ else_3:
 	br label %endif_3
 endif_3:
 	ret %Int 0
-.temps:
-	%serverAddr = alloca %SockAddrIn, align 4
-	%e = alloca %Int, align 4
-	%addrSize = alloca %SocklenT, align 4
-	%newAddr = alloca %SockAddrIn, align 4
-	br label %.start
 }

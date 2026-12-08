@@ -174,8 +174,13 @@ declare %SizeT @strcspn(%Str8* %str1, %Str8* %str2)
 }
 
 define void @table_print(%table_Table* %table) {
-	br label %.temps
-.start:
+	%i = alloca %Nat32, align 4
+	%j = alloca %Nat32, align 4
+	%.tmp3 = alloca i8*
+	%.tmp4 = alloca i8*
+	%.tmp5 = alloca i8*
+	%.tmp6 = alloca i8*
+	%.tmp7 = alloca i8*
 	store %Nat32 0, %Nat32* %i
 	store %Nat32 0, %Nat32* %j
 	%1 = getelementptr %table_Table, %table_Table* %table, %Int32 0, %Int32 2
@@ -457,20 +462,14 @@ break_5:
 	%180 = load %Nat32, %Nat32* %179
 	call void @separator([0 x %Nat32]* %178, %Nat32 %180)
 	ret void
-.temps:
-	%i = alloca %Nat32, align 4
-	%j = alloca %Nat32, align 4
-	%.tmp3 = alloca i8*
-	%.tmp4 = alloca i8*
-	%.tmp5 = alloca i8*
-	%.tmp6 = alloca i8*
-	%.tmp7 = alloca i8*
-	br label %.start
 }
 
 define internal void @printRow([0 x %Str8*]* %raw_row, [0 x %Nat32]* %sz, %Nat32 %nCols) {
-	br label %.temps
-.start:
+	%j = alloca %Nat32, align 4
+	%.tmp2 = alloca i8*
+	%len = alloca %Nat32, align 4
+	%k = alloca %Nat32, align 4
+	%.tmp5 = alloca i8*
 	%1 = zext %Nat32 %nCols to %Size
 	%2 = mul %Size 1, 1
 	%3 = mul %Size %1, 1
@@ -546,18 +545,11 @@ break_2:
 break_1:
 	%45 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([3 x i8]* @.str4 to [0 x i8]*))
 	ret void
-.temps:
-	%j = alloca %Nat32, align 4
-	%.tmp2 = alloca i8*
-	%len = alloca %Nat32, align 4
-	%k = alloca %Nat32, align 4
-	%.tmp5 = alloca i8*
-	br label %.start
 }
 
 define internal void @separator([0 x %Nat32]* %sz, %Nat32 %n) {
-	br label %.temps
-.start:
+	%i = alloca %Nat32, align 4
+	%j = alloca %Nat32, align 4
 	store %Nat32 0, %Nat32* %i
 ; while_1
 	br label %again_1
@@ -592,8 +584,4 @@ break_2:
 break_1:
 	%15 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([3 x i8]* @.str7 to [0 x i8]*))
 	ret void
-.temps:
-	%i = alloca %Nat32, align 4
-	%j = alloca %Nat32, align 4
-	br label %.start
 }

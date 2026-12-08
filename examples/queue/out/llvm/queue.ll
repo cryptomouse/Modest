@@ -59,8 +59,6 @@ declare void @llvm.stackrestore(i8*)
 }
 
 define %Bool @queue_init(%queue_Queue* %q, %Nat32 %capacity) {
-	br label %.temps
-.start:
 ; if_0
 	%1 = icmp eq %Nat32 %capacity, 0
 	br %Bool %1, label %then_0, label %endif_0
@@ -73,23 +71,15 @@ endif_0:
 	%3 = getelementptr %queue_Queue, %queue_Queue* %q, %Int32 0, %Int32 0
 	store %Nat32 %capacity, %Nat32* %3
 	ret %Bool 1
-.temps:
-	br label %.start
 }
 
 define void @queue_deinit(%queue_Queue* %q) {
-	br label %.temps
-.start:
 	%1 = bitcast %queue_Queue* %q to i8*
 	call void (i8*, i8, i32, i1) @llvm.memset.p0.i32(i8* %1, i8 0, %Nat32 16, i1 0)
 	ret void
-.temps:
-	br label %.start
 }
 
 define void @queue_clear(%queue_Queue* %q) {
-	br label %.temps
-.start:
 	%1 = getelementptr %queue_Queue, %queue_Queue* %q, %Int32 0, %Int32 0
 	%2 = load %Nat32, %Nat32* %1
 	%3 = bitcast %queue_Queue* %q to i8*
@@ -97,57 +87,37 @@ define void @queue_clear(%queue_Queue* %q) {
 	%4 = getelementptr %queue_Queue, %queue_Queue* %q, %Int32 0, %Int32 0
 	store %Nat32 %2, %Nat32* %4
 	ret void
-.temps:
-	br label %.start
 }
 
 define %Nat32 @queue_capacity(%queue_Queue* %q) {
-	br label %.temps
-.start:
 	%1 = getelementptr %queue_Queue, %queue_Queue* %q, %Int32 0, %Int32 0
 	%2 = load %Nat32, %Nat32* %1
 	ret %Nat32 %2
-.temps:
-	br label %.start
 }
 
 define %Nat32 @queue_size(%queue_Queue* %q) {
-	br label %.temps
-.start:
 	%1 = getelementptr %queue_Queue, %queue_Queue* %q, %Int32 0, %Int32 1
 	%2 = load %Nat32, %Nat32* %1
 	ret %Nat32 %2
-.temps:
-	br label %.start
 }
 
 define %Bool @queue_isEmpty(%queue_Queue* %q) {
-	br label %.temps
-.start:
 	%1 = getelementptr %queue_Queue, %queue_Queue* %q, %Int32 0, %Int32 1
 	%2 = load %Nat32, %Nat32* %1
 	%3 = icmp eq %Nat32 %2, 0
 	ret %Bool %3
-.temps:
-	br label %.start
 }
 
 define %Bool @queue_isFull(%queue_Queue* %q) {
-	br label %.temps
-.start:
 	%1 = getelementptr %queue_Queue, %queue_Queue* %q, %Int32 0, %Int32 1
 	%2 = getelementptr %queue_Queue, %queue_Queue* %q, %Int32 0, %Int32 0
 	%3 = load %Nat32, %Nat32* %1
 	%4 = load %Nat32, %Nat32* %2
 	%5 = icmp eq %Nat32 %3, %4
 	ret %Bool %5
-.temps:
-	br label %.start
 }
 
 define %Nat32 @queue_getPutPosition(%queue_Queue* %q) {
-	br label %.temps
-.start:
 	%1 = getelementptr %queue_Queue, %queue_Queue* %q, %Int32 0, %Int32 2
 	%2 = load %Nat32, %Nat32* %1
 	%3 = getelementptr %queue_Queue, %queue_Queue* %q, %Int32 0, %Int32 2
@@ -172,13 +142,9 @@ then_0:
 	br label %endif_0
 endif_0:
 	ret %Nat32 %2
-.temps:
-	br label %.start
 }
 
 define %Nat32 @queue_getGetPosition(%queue_Queue* %q) {
-	br label %.temps
-.start:
 	%1 = getelementptr %queue_Queue, %queue_Queue* %q, %Int32 0, %Int32 3
 	%2 = load %Nat32, %Nat32* %1
 	%3 = getelementptr %queue_Queue, %queue_Queue* %q, %Int32 0, %Int32 3
@@ -201,13 +167,9 @@ then_0:
 	br label %endif_0
 endif_0:
 	ret %Nat32 %2
-.temps:
-	br label %.start
 }
 
 define internal %Nat32 @next(%Nat32 %capacity, %Nat32 %x) {
-	br label %.temps
-.start:
 ; if_0
 	%1 = add %Nat32 %x, 1
 	%2 = icmp ult %Nat32 %1, %capacity
@@ -219,6 +181,4 @@ then_0:
 	br label %endif_0
 endif_0:
 	ret %Nat32 0
-.temps:
-	br label %.start
 }

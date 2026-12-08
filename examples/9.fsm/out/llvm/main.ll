@@ -190,8 +190,6 @@ declare %Str8* @fsm_getStateName(%fsm_FSM* %fsm)
 define internal %fsm_ComplexState @routine0(%fsm_ComplexState %__state, i8* %payload) {
 	%state = alloca %fsm_ComplexState
 	store %fsm_ComplexState %__state, %fsm_ComplexState* %state
-	br label %.temps
-.start:
 ; if_0
 	%1 = getelementptr %fsm_ComplexState, %fsm_ComplexState* %state, %Int32 0, %Int32 1
 	%2 = load %fsm_StageId, %fsm_StageId* %1
@@ -241,15 +239,11 @@ endif_1:
 endif_0:
 	%19 = load %fsm_ComplexState, %fsm_ComplexState* %state
 	ret %fsm_ComplexState %19
-.temps:
-	br label %.start
 }
 
 define internal %fsm_ComplexState @routine1(%fsm_ComplexState %__state, i8* %payload) {
 	%state = alloca %fsm_ComplexState
 	store %fsm_ComplexState %__state, %fsm_ComplexState* %state
-	br label %.temps
-.start:
 ; if_0
 	%1 = getelementptr %fsm_ComplexState, %fsm_ComplexState* %state, %Int32 0, %Int32 1
 	%2 = load %fsm_StageId, %fsm_StageId* %1
@@ -299,15 +293,11 @@ endif_1:
 endif_0:
 	%19 = load %fsm_ComplexState, %fsm_ComplexState* %state
 	ret %fsm_ComplexState %19
-.temps:
-	br label %.start
 }
 
 define internal %fsm_ComplexState @routine2(%fsm_ComplexState %__state, i8* %payload) {
 	%state = alloca %fsm_ComplexState
 	store %fsm_ComplexState %__state, %fsm_ComplexState* %state
-	br label %.temps
-.start:
 ; if_0
 	%1 = getelementptr %fsm_ComplexState, %fsm_ComplexState* %state, %Int32 0, %Int32 1
 	%2 = load %fsm_StageId, %fsm_StageId* %1
@@ -357,14 +347,10 @@ endif_1:
 endif_0:
 	%19 = load %fsm_ComplexState, %fsm_ComplexState* %state
 	ret %fsm_ComplexState %19
-.temps:
-	br label %.start
 }
 
 @timecnt = internal global %Nat32 0
 define %Int @main() {
-	br label %.temps
-.start:
 	call void @fsm_init(%fsm_FSM* @fsm0, %Str8* bitcast ([6 x i8]* @.str4 to [0 x i8]*), %fsm_StateDesc* @state0, i8* null)
 ; while_1
 	br label %again_1
@@ -389,6 +375,4 @@ endif_0:
 	br label %again_1
 break_1:
 	ret %Int 0
-.temps:
-	br label %.start
 }

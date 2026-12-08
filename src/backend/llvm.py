@@ -171,16 +171,15 @@ def param_needs_holder(t):
 # из функции, так что `var` в теле цикла брал бы новый кусок стека на каждой
 # итерации (BUG#96).
 #
-# Поэтому llvm_alloca() в теле функции ничего не печатает, а запоминает слот
-# в fctx['temps']; print_temps() выводит их все в блок .temps в конце
-# функции - порядок блоков в тексте неважен, а выполняется .temps ровно один
-# раз, до тела:
+# Поэтому llvm_alloca() в теле функции не выдает alloca на месте, а
+# запоминает его в fctx['temps']; place_temps() в конце функции ставит их
+# все в начало entry-блока, где они статические уже при -O0:
 #
-#	entry:   ...  br label %.temps
-#	.start:  ...  store %Vec2 %6, %Vec2* %.tmp1  ...
-#	.temps:  %p = alloca %Point  %.tmp1 = alloca %Vec2  br label %.start
+#	define void @f() {
+#		%p = alloca %Point
+#		%.tmp1 = alloca %Vec2
+#		...  store %Vec2 %6, %Vec2* %.tmp1  ...
 #
-# -O2 сливает entry и .temps в один блок, и слоты становятся статическими.
 # VLA остаются где были: их размер известен только при выполнении.
 #
 # Слот `var`/`let` называется по переменной; одинаковые имена из разных
@@ -207,13 +206,22 @@ def unique_slot_name(id_str, taken):
 	return name
 
 
-def print_temps():
-	temps = fctx['temps']
+# Слоты фиксированного размера - в начало entry-блока: такие alloca
+# статические уже при -O0, а не только после слияния блоков на -O2
+# Комментарий-хвост (без перевода строки) остается на своей строке:
+#   define i32 @f() {	; trails the header
+#   	%x = alloca i32
+def place_temps():
+	entry = fctx['ir'].blocks[0]
+	i = 0
+	while i < len(entry.items) and is_trailing_comment(entry.items[i]):
+		i = i + 1
+	entry.items[i:i] = fctx['temps']
 	fctx['temps'] = None
-	llvm_label(".temps")
-	for name, t, alignment in temps:
-		llvm_alloca(t, id_str=name, alignment=alignment)
-	emit(LBr(".start"))
+
+
+def is_trailing_comment(x):
+	return isinstance(x, LComment) and not x.text.startswith('\n')
 
 
 fctx = None  # current function context
@@ -1031,17 +1039,17 @@ def llvm_alloca(typ, id_str=None, size=None, alignment=0):
 	# ;%8 = alloca i32, i64 %6, align 4;
 	assert(isinstance(typ, Type))
 
-	# в теле функции слот фиксированного размера откладывается в .temps
-	# (см. print_temps)
+	# в теле функции слот фиксированного размера откладывается в entry-блок
+	# (см. place_temps)
 	temps = fctx.get('temps')
 	if size == None and temps != None:
 		if id_str != None:
 			name = unique_slot_name(id_str, fctx['slot_names'])
 		else:
 			name = '.tmp%d' % (len(temps) + 1)
-		temps.append((name, typ, alignment))
 		llv = llvm_value_reg(name, typ)
 		llv['is_adr'] = True
+		temps.append(LAlloca(llv['reg'], ltype(typ), None, alignment))
 		return llv
 
 	llv = llvm_value_reg(LReg(id_str), typ)
@@ -1855,7 +1863,7 @@ def eval_cons_array(x):
 # `[N]T a` из более короткого `a: [M]T`: bitcast+load всего [N x T] из
 # адреса `a` прочитал бы память за его концом, а extractvalue/insertvalue
 # на каждый элемент - это 2*M инструкций.  Собираем во временном слоте
-# (он в .temps, см. print_temps) и отдаем его адрес, как у переменной
+# (он в entry-блоке, см. place_temps) и отдаем его адрес, как у переменной
 #	memcpy(%.tmp1, %a, M*sizeof(T)) ; хвост - llvm_fill_default
 # Записываемое в память (`var b = [N]T a`) идет мимо слота, сразу в
 # приемник (llvm_store_widening из llvm_store_value)
@@ -3008,7 +3016,7 @@ def llvm_copy_vla(dst, t, value, may_overlap=False):
 
 
 # Литерал в VLA (см. vla_literal_type) собираем своей длины во временном
-# слоте (он в .temps, так что цикл не растит стек), приемник обнуляем и
+# слоте (он в entry-блоке, так что цикл не растит стек), приемник обнуляем и
 # копируем в него литерал построчно
 def llvm_copy_vla_literal(dst, t, value):
 	lt = vla_literal_type(t, value)
@@ -3712,8 +3720,6 @@ def print_def_func(x):
 			# генерировался %2 = va_arg i8** %1, i32 (обращ. к указ. на лок. перем.)
 			locals_add(va_list_param_id, va_list_srorage)
 
-	emit(LBr(".temps"))
-	llvm_label(".start")
 	fctx['temps'] = []
 
 	print_stmt_block(x.stmt, own_stack=False)
@@ -3728,7 +3734,7 @@ def print_def_func(x):
 	else:
 		return_default_value()
 
-	print_temps()
+	place_temps()
 
 	indent_down()
 	print_function()

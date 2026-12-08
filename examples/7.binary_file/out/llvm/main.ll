@@ -159,8 +159,7 @@ declare void @perror(%ConstCharStr* %str)
 }
 
 define internal void @writeExample() {
-	br label %.temps
-.start:
+	%chunk = alloca %main_Chunk, align 1
 	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([20 x i8]* @.str1 to [0 x i8]*))
 	%2 = call %FILE* @fopen(%Str8* bitcast ([9 x i8]* @filename to [0 x i8]*), %ConstCharStr* bitcast ([3 x i8]* @.str2 to [0 x i8]*))
 ; if_0
@@ -196,14 +195,10 @@ endif_0:
 	%20 = call %SizeT @fwrite(i8* %19, %SizeT 1124, %SizeT 1, %FILE* %2)
 	%21 = call %Int @fclose(%FILE* %2)
 	ret void
-.temps:
-	%chunk = alloca %main_Chunk, align 1
-	br label %.start
 }
 
 define internal void @readExample() {
-	br label %.temps
-.start:
+	%chunk = alloca %main_Chunk, align 1
 	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([19 x i8]* @.str4 to [0 x i8]*))
 	%2 = call %FILE* @fopen(%Str8* bitcast ([9 x i8]* @filename to [0 x i8]*), %ConstCharStr* bitcast ([3 x i8]* @.str5 to [0 x i8]*))
 ; if_0
@@ -226,18 +221,11 @@ endif_0:
 	%13 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([18 x i8]* @.str9 to [0 x i8]*), [1024 x %Char]* %12)
 	%14 = call %Int @fclose(%FILE* %2)
 	ret void
-.temps:
-	%chunk = alloca %main_Chunk, align 1
-	br label %.start
 }
 
 define %Int @main() {
-	br label %.temps
-.start:
 	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([21 x i8]* @.str10 to [0 x i8]*))
 	call void @writeExample()
 	call void @readExample()
 	ret %Int 0
-.temps:
-	br label %.start
 }
