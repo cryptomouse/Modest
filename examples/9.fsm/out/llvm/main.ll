@@ -200,6 +200,7 @@ define internal %fsm_ComplexState @routine0(%fsm_ComplexState %__state, i8* %pay
 then_0:
 	%4 = call %fsm_ComplexState @fsm_cmdNextStage(%fsm_FSM* @fsm0)
 	ret %fsm_ComplexState %4
+5:
 	br label %endif_0
 else_0:
 ; if_1
@@ -210,6 +211,7 @@ else_0:
 then_1:
 	%9 = call %fsm_ComplexState @fsm_cmdNextStageLimited(%fsm_FSM* @fsm0, %Nat32 2000)
 	ret %fsm_ComplexState %9
+10:
 	br label %endif_1
 else_1:
 ; if_2
@@ -228,6 +230,7 @@ else_2:
 then_3:
 	%17 = call %fsm_ComplexState @fsm_cmdSwitchState(%fsm_FSM* @fsm0, %fsm_StateDesc* @state1)
 	ret %fsm_ComplexState %17
+18:
 	br label %endif_3
 endif_3:
 	br label %endif_2
@@ -255,6 +258,7 @@ define internal %fsm_ComplexState @routine1(%fsm_ComplexState %__state, i8* %pay
 then_0:
 	%4 = call %fsm_ComplexState @fsm_cmdNextStage(%fsm_FSM* @fsm0)
 	ret %fsm_ComplexState %4
+5:
 	br label %endif_0
 else_0:
 ; if_1
@@ -265,6 +269,7 @@ else_0:
 then_1:
 	%9 = call %fsm_ComplexState @fsm_cmdNextStageLimited(%fsm_FSM* @fsm0, %Nat32 2000)
 	ret %fsm_ComplexState %9
+10:
 	br label %endif_1
 else_1:
 ; if_2
@@ -283,6 +288,7 @@ else_2:
 then_3:
 	%17 = call %fsm_ComplexState @fsm_cmdSwitchState(%fsm_FSM* @fsm0, %fsm_StateDesc* @state2)
 	ret %fsm_ComplexState %17
+18:
 	br label %endif_3
 endif_3:
 	br label %endif_2
@@ -310,6 +316,7 @@ define internal %fsm_ComplexState @routine2(%fsm_ComplexState %__state, i8* %pay
 then_0:
 	%4 = call %fsm_ComplexState @fsm_cmdNextStage(%fsm_FSM* @fsm0)
 	ret %fsm_ComplexState %4
+5:
 	br label %endif_0
 else_0:
 ; if_1
@@ -320,6 +327,7 @@ else_0:
 then_1:
 	%9 = call %fsm_ComplexState @fsm_cmdNextStageLimited(%fsm_FSM* @fsm0, %Nat32 2000)
 	ret %fsm_ComplexState %9
+10:
 	br label %endif_1
 else_1:
 ; if_2
@@ -338,6 +346,7 @@ else_2:
 then_3:
 	%17 = call %fsm_ComplexState @fsm_cmdSwitchState(%fsm_FSM* @fsm0, %fsm_StateDesc* @state0)
 	ret %fsm_ComplexState %17
+18:
 	br label %endif_3
 endif_3:
 	br label %endif_2

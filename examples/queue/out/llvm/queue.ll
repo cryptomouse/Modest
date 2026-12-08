@@ -66,6 +66,7 @@ define %Bool @queue_init(%queue_Queue* %q, %Nat32 %capacity) {
 	br %Bool %1, label %then_0, label %endif_0
 then_0:
 	ret %Bool 0
+2:
 	br label %endif_0
 endif_0:
 	call void @queue_deinit(%queue_Queue* %q)
@@ -214,6 +215,7 @@ define internal %Nat32 @next(%Nat32 %capacity, %Nat32 %x) {
 then_0:
 	%3 = add %Nat32 %x, 1
 	ret %Nat32 %3
+4:
 	br label %endif_0
 endif_0:
 	ret %Nat32 0

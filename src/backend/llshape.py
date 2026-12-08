@@ -15,19 +15,31 @@ class LRaw:
 		return self.text
 
 
+# label None - безымянный блок: его номер (num) дает LFunction.render.
+# Entry-блок идет сразу за `{` без метки, остальные - с номером:
+#   ret void
+#   5:          ; блок после терминатора
 class LBlock:
-	# label None - entry-блок без метки (идет сразу за `{`)
 	def __init__(self, label=None):
 		self.label = label
+		self.num = None
 		self.items = []
 
 	def add(self, item):
 		self.items.append(item)
 
-	def render(self):
+	def is_terminated(self):
+		for x in reversed(self.items):
+			if isinstance(x, LInstr):
+				return isinstance(x, (LBr, LCondBr, LRet))
+		return False
+
+	def render(self, entry=False):
 		s = ''
 		if self.label != None:
 			s = '\n%s:' % self.label
+		elif not entry:
+			s = '\n%d:' % self.num
 		return s + ''.join(x.render() for x in self.items)
 
 
@@ -172,12 +184,17 @@ class LValue:
 		return self.render()
 
 
+# name None - безымянный регистр: номер (num) дает LFunction.render
 class LReg(LValue):
-	def __init__(self, name):
+	def __init__(self, name=None):
 		self.name = name
+		self.num = None
 
 	def render(self):
-		return '%' + self.name
+		if self.name != None:
+			return '%' + self.name
+		assert(self.num != None)
+		return '%%%d' % self.num
 
 
 # глобальный символ: @name
@@ -287,10 +304,10 @@ class LInstr:
 		return '\n' + INDENT + self.text()
 
 
-# Инструкция с результатом: res - имя регистра без '%'
+# Инструкция с результатом: res - LReg
 class LInstrReg(LInstr):
 	def render(self):
-		return '\n%s%%%s = %s' % (INDENT, self.res, self.text())
+		return '\n%s%s = %s' % (INDENT, self.res.render(), self.text())
 
 
 class LBr(LInstr):
@@ -464,7 +481,7 @@ class LCall(LInstr):
 	def render(self):
 		s = ''
 		if self.res != None:
-			s = '%%%s = ' % self.res
+			s = self.res.render() + ' = '
 		return '\n%s%s%s' % (INDENT, s, self.text())
 
 	def text(self):
@@ -521,8 +538,11 @@ class LFunction:
 		self.attrs = []
 		self.blocks = []
 
-	# в текущий (последний) блок
+	# в текущий (последний) блок; инструкция после терминатора открывает
+	# новый безымянный блок
 	def add(self, item):
+		if isinstance(item, LInstr) and self.blocks[-1].is_terminated():
+			self.add_block()
 		self.blocks[-1].add(item)
 
 	def add_block(self, label=None):
@@ -534,9 +554,30 @@ class LFunction:
 		s = '\ndefine '
 		if self.linkage != '':
 			s = s + self.linkage + ' '
+		self.number()
 		s = s + self.signature.render() + ''.join(' ' + a for a in self.attrs) + ' {'
-		s = s + ''.join(b.render() for b in self.blocks)
+		s = s + ''.join(b.render(entry=(i == 0)) for i, b in enumerate(self.blocks))
 		return s + '\n}\n'
+
+	# Номера безымянному - подряд, в порядке определения, как требует LLVM:
+	# параметры, блоки (и entry без метки), результаты инструкций
+	#   define void @f(%T* %0) {    ; %0 - sret, %1 - entry-блок
+	#   	%2 = load ...
+	def number(self):
+		n = 0
+		for t, name in self.signature.params:
+			if isinstance(name, LReg) and name.name == None:
+				name.num = n
+				n = n + 1
+		for b in self.blocks:
+			if b.label == None:
+				b.num = n
+				n = n + 1
+			for x in b.items:
+				res = getattr(x, 'res', None)
+				if res != None and res.name == None:
+					res.num = n
+					n = n + 1
 
 
 class LDeclare:
@@ -611,7 +652,7 @@ class LModule:
 		return s.rstrip('\n') + '\n'
 
 
-# <ret> @name(<params>); params: [(LType, имя без '%' или None)]
+# <ret> @name(<params>); params: [(LType, имя без '%', LReg или None)]
 #   LSignature(LTypeInt(1), 'eq', [(LTypePtr(), 'a')])  ->  i1 @eq(i8* %a)
 class LSignature:
 	def __init__(self, ret, name, params, variadic=False):
@@ -625,6 +666,8 @@ class LSignature:
 		for t, name in self.params:
 			if name == None:
 				ps.append(t.render())
+			elif isinstance(name, LReg):
+				ps.append('%s %s' % (t.render(), name.render()))
 			else:
 				ps.append('%s %%%s' % (t.render(), name))
 		return '%s @%s(%s)' % (self.ret.render(), self.name, params_list(ps, self.variadic))

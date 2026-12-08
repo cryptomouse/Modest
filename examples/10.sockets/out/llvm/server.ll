@@ -199,6 +199,7 @@ define internal %Bool @writeFile(%Int %sockFd) {
 then_0:
 	call void @perror(%ConstCharStr* bitcast ([27 x i8]* @.str3 to [0 x i8]*))
 	ret %Bool 0
+4:
 	br label %endif_0
 endif_0:
 ; while_1
@@ -213,6 +214,7 @@ body_1:
 	br %Bool %7, label %then_1, label %endif_1
 then_1:
 	br label %break_1
+8:
 	br label %endif_1
 endif_1:
 	%9 = call %Int (%FILE*, %Str*, ...) @fprintf(%FILE* %2, %Str* bitcast ([3 x i8]* @.str4 to [0 x i8]*), [1024 x %Char8]* %buffer)

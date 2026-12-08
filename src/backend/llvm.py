@@ -81,7 +81,7 @@ def comment(text):
 
 # регистр под результат узла
 def reg_new(type, is_adr=False):
-	rv = llvm_value_reg(reg_get(), type)
+	rv = llvm_value_reg(LReg(), type)
 	rv['is_adr'] = is_adr
 	return rv
 
@@ -269,16 +269,6 @@ def locals_get(id):
 
 
 
-free_reg = 0
-
-def reg_get():
-	global fctx
-	assert(not is_global_context())  # we can get reg only locally!
-	reg = fctx['free_reg']
-	fctx['free_reg'] = fctx['free_reg'] + 1
-	return str(reg)
-
-
 def is_global_public(x):
 	if hasattr(x, 'definition'):
 		if x.definition != None:
@@ -348,7 +338,10 @@ def llvm_value_num(type, num):
 	}
 
 
+# reg - LReg или имя регистра
 def llvm_value_reg(reg, type):
+	if isinstance(reg, str):
+		reg = LReg(reg)
 	return {
 		'isa': 'll_value',
 		'kind': 'reg',
@@ -522,7 +515,7 @@ def lval(x, level=None):
 		level = indent_level
 
 	k = x['kind']
-	if k == 'reg': return LReg(x['reg'])
+	if k == 'reg': return x['reg']
 	elif k == 'id': return LSym(x['id'])
 	elif k == 'num': return lval_num(x, level)
 	elif k == 'str': return lval_str(x)
@@ -951,7 +944,6 @@ def print_eq_helper(h):
 		'if_no': 0,
 		'while_no': 0,
 		'cur_while_id': 0,
-		'free_reg': 0,
 		'locals': [],
 		'ir': LFunction(),
 	})
@@ -985,8 +977,8 @@ def print_eq_helper(h):
 		# for (i = 0; i < n; i++) if (a[i] != b[i]) return 0; return 1
 		llvm_jump('head')
 		llvm_label('head')
-		emit(LPhi('i', I64, [(LOp(I64, LInt(0)), 'entry'), (LOp(I64, LReg('i.next')), 'next')]))
-		emit(LBin('more', 'icmp ult', I64, LOp(I64, LReg('i')), LOp(I64, LReg('n'))))
+		emit(LPhi(LReg('i'), I64, [(LOp(I64, LInt(0)), 'entry'), (LOp(I64, LReg('i.next')), 'next')]))
+		emit(LBin(LReg('more'), 'icmp ult', I64, LOp(I64, LReg('i')), LOp(I64, LReg('n'))))
 		emit(LCondBr(LOp(I1, LReg('more')), 'body', 'eq'))
 		llvm_label('body')
 		ia = llvm_eq_gep(a, t, [LOp(I64, LReg('i'))], t)
@@ -994,7 +986,7 @@ def print_eq_helper(h):
 		eq = llvm_eq_in_place(t, ia, ib)
 		llvm_br(eq, 'next', 'ne')
 		llvm_label('next')
-		emit(LBin('i.next', 'add', I64, LOp(I64, LReg('i')), LOp(I64, LInt(1))))
+		emit(LBin(LReg('i.next'), 'add', I64, LOp(I64, LReg('i')), LOp(I64, LInt(1))))
 		emit(LBr('head'))
 		llvm_label('eq')
 		emit(LRet(LOp(I1, LInt(1))))
@@ -1052,12 +1044,10 @@ def llvm_alloca(typ, id_str=None, size=None, alignment=0):
 		llv['is_adr'] = True
 		return llv
 
-	if id_str == None:
-		id_str = reg_get()
-	llv = llvm_value_reg(id_str, typ)
+	llv = llvm_value_reg(LReg(id_str), typ)
 	llv['is_adr'] = True
 	lsize = lop(size) if size != None else None
-	emit(LAlloca(id_str, ltype(typ), lsize, alignment))
+	emit(LAlloca(llv['reg'], ltype(typ), lsize, alignment))
 	return llv
 
 
@@ -3165,7 +3155,6 @@ def print_stmt_again(x):
 	cur_while_id = fctx['cur_while_id']
 	loop_stack_release()
 	llvm_jump('again_%d' % cur_while_id)
-	reg_get()  # for LLVM
 
 
 def print_stmt_break(x):
@@ -3173,7 +3162,6 @@ def print_stmt_break(x):
 	cur_while_id = fctx['cur_while_id']
 	loop_stack_release()
 	llvm_jump('break_%d' % cur_while_id)
-	reg_get()  # for LLVM
 
 
 def print_stmt_return(x):
@@ -3183,15 +3171,13 @@ def print_stmt_return(x):
 		if not need_sret(fctx['func'].type):
 			v = do_reval_as(x.value, to)
 			emit(LRet(lop(v)))
-			reg_get()  # for LLVM
 			return None
 
 		# return via sret; буфер вызывающего может оказаться источником
-		p2retval = llvm_value_reg("0", TypePointer(to))
+		p2retval = llvm_value_reg(fctx['sret'], TypePointer(to))
 		llvm_store_value(p2retval, x.value, to, may_overlap=True)
 
 	emit(LRet())
-	reg_get()  # for LLVM
 	return None
 
 
@@ -3368,7 +3354,7 @@ def print_stmt_asm(x):
 	reg = None
 	if len(x.outputs) > 0:
 		# у нас есть output значит будет возврат значения
-		reg = reg_get()
+		reg = LReg()
 
 		for pair in x.outputs:
 			specs.append(pair[0].asset)
@@ -3456,15 +3442,16 @@ def print_stmt_assign_op(x):
 	llvm_store(adr, rv)
 
 
-# параметры функции: [(LType, имя)]; результат через sret идет первым, %0
-def func_params(ftype):
+# параметры функции: [(LType, имя)]; результат через sret идет первым:
+# безымянный регистр sret (%0) или, в декларации, имя '0'
+def func_params(ftype, sret=None):
 	# here can be a pointer to function
 	if ftype.is_pointer():
 		ftype = ftype.to
 
 	params = []
 	if need_sret(ftype):
-		params.append((LTypePtr(ltype(ftype.to)), '0'))
+		params.append((LTypePtr(ltype(ftype.to)), sret or '0'))
 
 	for param in ftype.params:
 		t = ltype(param.type)
@@ -3493,8 +3480,8 @@ def str_type_func(t):
 	return ltype_func(t).render()
 
 
-def func_signature(ftype, idStr):
-	return LSignature(ltype_func_ret(ftype), idStr, func_params(ftype), ftype.extra_args)
+def func_signature(ftype, idStr, sret=None):
+	return LSignature(ltype_func_ret(ftype), idStr, func_params(ftype, sret), ftype.extra_args)
 
 
 
@@ -3607,7 +3594,6 @@ def print_def_func(x):
 		'while_no': 0,
 		'cur_while_id': 0,
 
-		'free_reg': 0,
 
 		# map for local lets & vars
 		# <id> => <llvm_value>
@@ -3632,10 +3618,9 @@ def print_def_func(x):
 
 	ir = fctx['ir']
 	ir.linkage = get_linkage(x)
-	ir.signature = func_signature(ftype, get_id_str(fn))
-
-	if need_sret(ftype):
-		reg_get()  # get %0 reg for retval
+	# адрес результата у функции с sret - ее первый параметр (see func_params)
+	fctx['sret'] = LReg() if need_sret(ftype) else None
+	ir.signature = func_signature(ftype, get_id_str(fn), fctx['sret'])
 
 
 	if x.hasAttribute('inlinehint'):
@@ -3673,9 +3658,6 @@ def print_def_func(x):
 
 		locals_add(param_id, localObject)
 
-
-	# 0, 1, 2 - params; 3 - entry label, 4 - first free register
-	entry_label = reg_get()  # should be here (!)
 
 	fctx['ir'].add_block()
 	indent_up()

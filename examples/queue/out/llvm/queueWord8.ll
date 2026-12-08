@@ -86,6 +86,7 @@ define %Bool @queueWord8_init(%queueWord8_QueueWord8* %q, [0 x %Word8]* %buf, %N
 	br %Bool %3, label %then_0, label %endif_0
 then_0:
 	ret %Bool 0
+4:
 	br label %endif_0
 endif_0:
 	%5 = getelementptr %queueWord8_QueueWord8, %queueWord8_QueueWord8* %q, %Int32 0, %Int32 1
@@ -173,6 +174,7 @@ define %Bool @queueWord8_put(%queueWord8_QueueWord8* %q, %Word8 %b) {
 	br %Bool %2, label %then_0, label %endif_0
 then_0:
 	ret %Bool 0
+3:
 	br label %endif_0
 endif_0:
 	%4 = getelementptr %queueWord8_QueueWord8, %queueWord8_QueueWord8* %q, %Int32 0, %Int32 0
@@ -196,6 +198,7 @@ define %Bool @queueWord8_get(%queueWord8_QueueWord8* %q, %Word8* %b) {
 	br %Bool %2, label %then_0, label %endif_0
 then_0:
 	ret %Bool 0
+3:
 	br label %endif_0
 endif_0:
 	%4 = getelementptr %queueWord8_QueueWord8, %queueWord8_QueueWord8* %q, %Int32 0, %Int32 0
@@ -229,6 +232,7 @@ body_1:
 	br %Bool %4, label %then_0, label %endif_0
 then_0:
 	br label %break_1
+5:
 	br label %endif_0
 endif_0:
 	%6 = load %Nat32, %Nat32* %n
@@ -270,6 +274,7 @@ body_1:
 	br %Bool %8, label %then_0, label %endif_0
 then_0:
 	br label %break_1
+9:
 	br label %endif_0
 endif_0:
 	%10 = load %Nat32, %Nat32* %n

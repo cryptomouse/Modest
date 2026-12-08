@@ -291,6 +291,7 @@ body_1:
 then_0:
 	%4 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([17 x i8]* @.str1 to [0 x i8]*))
 	br label %break_1
+5:
 	br label %endif_0
 endif_0:
 	%6 = load %Int32, %Int32* @ii
@@ -329,6 +330,7 @@ body_1:
 then_0:
 	%4 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([18 x i8]* @.str3 to [0 x i8]*))
 	br label %break_1
+5:
 	br label %endif_0
 endif_0:
 	store %Word8 0, %Word8* %x
@@ -363,6 +365,7 @@ define %Int @main() {
 then_0:
 	%4 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([16 x i8]* @.str5 to [0 x i8]*))
 	ret %Int 1
+5:
 	br label %endif_0
 endif_0:
 	call void @fill(%Nat32 3)

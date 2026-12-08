@@ -253,6 +253,7 @@ define internal %Double @max(%Double %a, %Double %b) alwaysinline {
 	br %Bool %1, label %then_0, label %endif_0
 then_0:
 	ret %Double %a
+2:
 	br label %endif_0
 endif_0:
 	ret %Double %b
@@ -268,6 +269,7 @@ define internal %Double @min(%Double %a, %Double %b) alwaysinline {
 	br %Bool %1, label %then_0, label %endif_0
 then_0:
 	ret %Double %a
+2:
 	br label %endif_0
 endif_0:
 	ret %Double %b

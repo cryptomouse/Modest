@@ -290,6 +290,7 @@ body_1:
 	br %Bool %7, label %then_0, label %endif_0
 then_0:
 	ret %Bool 0
+8:
 	br label %endif_0
 endif_0:
 	%9 = bitcast [1024 x %Char8]* %data to i8*

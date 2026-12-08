@@ -587,6 +587,7 @@ body_1:
 	br %Bool %9, label %then_2, label %endif_2
 then_2:
 	br label %again_1
+10:
 	br label %endif_2
 endif_2:
 	%11 = load %Int32, %Int32* %k
@@ -605,6 +606,7 @@ body_2:
 	br %Bool %14, label %then_3, label %endif_3
 then_3:
 	br label %break_2
+15:
 	br label %endif_3
 endif_3:
 	%16 = load %Int32, %Int32* %j

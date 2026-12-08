@@ -272,6 +272,7 @@ define %Int @main() {
 then_0:
 	%4 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([26 x i8]* @.str6 to [0 x i8]*))
 	ret %Int 1
+5:
 	br label %endif_0
 endif_0:
 	call void @nat32_list_insert(%list_List* %2, %Nat32 0)
@@ -310,6 +311,7 @@ then_1:
 	%17 = sub %Int32 %16, 1
 	store %Int32 %17, %Int32* %i
 	br label %again_1
+18:
 	br label %endif_1
 endif_1:
 	%19 = call i8* @list_node_data_get(%list_Node* %12)
@@ -343,6 +345,7 @@ then_2:
 	%35 = add %Int32 %34, 1
 	store %Int32 %35, %Int32* %i
 	br label %again_2
+36:
 	br label %endif_2
 endif_2:
 	%37 = call i8* @list_node_data_get(%list_Node* %30)

@@ -498,6 +498,7 @@ define %Str8* @fsm_getStateName(%fsm_FSM* %fsm) {
 	br %Bool %3, label %then_0, label %endif_0
 then_0:
 	ret %Str8* bitcast ([7 x i8]* @.str3 to [0 x i8]*)
+4:
 	br label %endif_0
 endif_0:
 	%5 = getelementptr %fsm_FSM, %fsm_FSM* %fsm, %Int32 0, %Int32 1, %Int32 0

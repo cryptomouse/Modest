@@ -169,6 +169,7 @@ define internal void @writeExample() {
 then_0:
 	%4 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([31 x i8]* @.str3 to [0 x i8]*), %Str8* bitcast ([9 x i8]* @filename to [0 x i8]*))
 	ret void
+5:
 	br label %endif_0
 endif_0:
 	%6 = bitcast %main_Chunk* %chunk to i8*
@@ -211,6 +212,7 @@ define internal void @readExample() {
 then_0:
 	%4 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([29 x i8]* @.str6 to [0 x i8]*), %Str8* bitcast ([9 x i8]* @filename to [0 x i8]*))
 	ret void
+5:
 	br label %endif_0
 endif_0:
 	%6 = bitcast %main_Chunk* %chunk to i8*

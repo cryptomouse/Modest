@@ -310,6 +310,7 @@ then_0:
 	call void @perror(%ConstCharStr* bitcast ([19 x i8]* @.str1 to [0 x i8]*))
 	%5 = call %Int @close(%Int32 %clientSocket)
 	ret void
+6:
 	br label %endif_0
 endif_0:
 	%7 = trunc %SSizeT %3 to %Nat32
@@ -394,6 +395,7 @@ body_1:
 then_3:
 	call void @perror(%ConstCharStr* bitcast ([25 x i8]* @.str8 to [0 x i8]*))
 	br label %again_1
+20:
 	br label %endif_3
 endif_3:
 	call void @handleRequest(%Int %18)

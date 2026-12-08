@@ -167,6 +167,7 @@ define %list_List* @list_create() {
 	br %Bool %3, label %then_0, label %endif_0
 then_0:
 	ret %list_List* null
+4:
 	br label %endif_0
 endif_0:
 	%5 = bitcast %list_List* %2 to i8*
@@ -184,6 +185,7 @@ define %Nat32 @list_size_get(%list_List* %list) {
 	br %Bool %1, label %then_0, label %endif_0
 then_0:
 	ret %Nat32 0
+2:
 	br label %endif_0
 endif_0:
 	%3 = getelementptr %list_List, %list_List* %list, %Int32 0, %Int32 2
@@ -201,6 +203,7 @@ define %list_Node* @list_first_node_get(%list_List* %list) {
 	br %Bool %1, label %then_0, label %endif_0
 then_0:
 	ret %list_Node* null
+2:
 	br label %endif_0
 endif_0:
 	%3 = getelementptr %list_List, %list_List* %list, %Int32 0, %Int32 0
@@ -218,6 +221,7 @@ define %list_Node* @list_last_node_get(%list_List* %list) {
 	br %Bool %1, label %then_0, label %endif_0
 then_0:
 	ret %list_Node* null
+2:
 	br label %endif_0
 endif_0:
 	%3 = getelementptr %list_List, %list_List* %list, %Int32 0, %Int32 1
@@ -237,6 +241,7 @@ define %list_Node* @list_node_first(%list_List* %list, %list_Node* %new_node) {
 	br %Bool %3, label %then_0, label %endif_0
 then_0:
 	ret %list_Node* null
+4:
 	br label %endif_0
 endif_0:
 	%5 = getelementptr %list_List, %list_List* %list, %Int32 0, %Int32 0
@@ -262,6 +267,7 @@ define %list_Node* @list_node_create() {
 	br %Bool %3, label %then_0, label %endif_0
 then_0:
 	ret %list_Node* null
+4:
 	br label %endif_0
 endif_0:
 	%5 = bitcast %list_Node* %2 to i8*
@@ -279,6 +285,7 @@ define %list_Node* @list_node_next_get(%list_Node* %node) {
 	br %Bool %1, label %then_0, label %endif_0
 then_0:
 	ret %list_Node* null
+2:
 	br label %endif_0
 endif_0:
 	%3 = getelementptr %list_Node, %list_Node* %node, %Int32 0, %Int32 0
@@ -296,6 +303,7 @@ define %list_Node* @list_node_prev_get(%list_Node* %node) {
 	br %Bool %1, label %then_0, label %endif_0
 then_0:
 	ret %list_Node* null
+2:
 	br label %endif_0
 endif_0:
 	%3 = getelementptr %list_Node, %list_Node* %node, %Int32 0, %Int32 1
@@ -313,6 +321,7 @@ define i8* @list_node_data_get(%list_Node* %node) {
 	br %Bool %1, label %then_0, label %endif_0
 then_0:
 	ret i8* null
+2:
 	br label %endif_0
 endif_0:
 	%3 = getelementptr %list_Node, %list_Node* %node, %Int32 0, %Int32 2
@@ -359,6 +368,7 @@ define %list_Node* @list_node_get(%list_List* %list, %Int32 %pos) {
 	br %Bool %5, label %then_0, label %endif_0
 then_0:
 	ret %list_Node* null
+6:
 	br label %endif_0
 endif_0:
 	%7 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([14 x i8]* @.str1 to [0 x i8]*), %Int32 %pos)
@@ -381,6 +391,7 @@ then_1:
 	br %Bool %17, label %then_2, label %endif_2
 then_2:
 	ret %list_Node* null
+18:
 	br label %endif_2
 endif_2:
 	store %Nat32 0, %Nat32* %i
@@ -418,6 +429,7 @@ else_1:
 	br %Bool %36, label %then_3, label %endif_3
 then_3:
 	ret %list_Node* null
+37:
 	br label %endif_3
 endif_3:
 	store %Nat32 0, %Nat32* %i.2
@@ -458,6 +470,7 @@ define %list_Node* @list_node_insert(%list_List* %list, %Int32 %pos, %list_Node*
 	br %Bool %3, label %then_0, label %endif_0
 then_0:
 	ret %list_Node* null
+4:
 	br label %endif_0
 endif_0:
 	%5 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([17 x i8]* @.str2 to [0 x i8]*), %Int32 %pos)
@@ -467,6 +480,7 @@ endif_0:
 	br %Bool %7, label %then_1, label %endif_1
 then_1:
 	ret %list_Node* null
+8:
 	br label %endif_1
 endif_1:
 	%9 = call %list_Node* @list_node_prev_get(%list_Node* %6)
@@ -475,6 +489,7 @@ endif_1:
 	br %Bool %10, label %then_2, label %endif_2
 then_2:
 	ret %list_Node* null
+11:
 	br label %endif_2
 endif_2:
 	call void @list_node_insert_right(%list_Node* %9, %list_Node* %new_node)
@@ -497,6 +512,7 @@ define %list_Node* @list_node_append(%list_List* %list, %list_Node* %new_node) {
 	br %Bool %3, label %then_0, label %endif_0
 then_0:
 	ret %list_Node* null
+4:
 	br label %endif_0
 endif_0:
 ; if_1
@@ -534,6 +550,7 @@ define %list_Node* @list_insert(%list_List* %list, %Int32 %pos, i8* %data) {
 	br %Bool %2, label %then_0, label %endif_0
 then_0:
 	ret %list_Node* null
+3:
 	br label %endif_0
 endif_0:
 	%4 = getelementptr %list_Node, %list_Node* %1, %Int32 0, %Int32 2
@@ -552,6 +569,7 @@ define %list_Node* @list_append(%list_List* %list, i8* %data) {
 	br %Bool %1, label %then_0, label %endif_0
 then_0:
 	ret %list_Node* null
+2:
 	br label %endif_0
 endif_0:
 	%3 = call %list_Node* @list_node_create()
@@ -560,6 +578,7 @@ endif_0:
 	br %Bool %4, label %then_1, label %endif_1
 then_1:
 	ret %list_Node* null
+5:
 	br label %endif_1
 endif_1:
 	%6 = getelementptr %list_Node, %list_Node* %3, %Int32 0, %Int32 2
@@ -572,6 +591,7 @@ then_2:
 	%9 = bitcast %list_Node* %3 to i8*
 	call void @free(i8* %9)
 	ret %list_Node* null
+10:
 	br label %endif_2
 endif_2:
 	ret %list_Node* %7
