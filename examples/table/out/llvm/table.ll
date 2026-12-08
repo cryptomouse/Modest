@@ -220,7 +220,7 @@ define void @table_print(%table_Table* %table) {
 	%30 = getelementptr %table_Table, %table_Table* %table, %Int32 0, %Int32 0
 	%31 = load %table_Row*, %table_Row** %30
 	%32 = icmp ne %table_Row* %31, null
-	br %Bool %32 , label %then_0, label %endif_0
+	br %Bool %32, label %then_0, label %endif_0
 then_0:
 	store %Nat32 0, %Nat32* %i
 ; while_1
@@ -230,9 +230,9 @@ again_1:
 	%34 = load %Nat32, %Nat32* %i
 	%35 = load %Nat32, %Nat32* %33
 	%36 = icmp ult %Nat32 %34, %35
-	br %Bool %36 , label %body_1, label %break_1
+	br %Bool %36, label %body_1, label %break_1
 body_1:
-	%37 = call i8* @llvm.stacksave() 
+	%37 = call i8* @llvm.stacksave()
 	store i8* %37, i8** %.tmp3
 	%38 = getelementptr %table_Table, %table_Table* %table, %Int32 0, %Int32 0
 	%39 = load %table_Row*, %table_Row** %38
@@ -251,7 +251,7 @@ body_1:
 	%51 = getelementptr %Nat32, [0 x %Nat32]* %25, %Nat32 %50
 	%52 = load %Nat32, %Nat32* %51
 	%53 = icmp ugt %Nat32 %45, %52
-	br %Bool %53 , label %then_1, label %endif_1
+	br %Bool %53, label %then_1, label %endif_1
 then_1:
 	%54 = load %Nat32, %Nat32* %i
 	%55 = zext %Nat32 %54 to %Size
@@ -279,9 +279,9 @@ again_2:
 	%64 = load %Nat32, %Nat32* %i
 	%65 = load %Nat32, %Nat32* %63
 	%66 = icmp ult %Nat32 %64, %65
-	br %Bool %66 , label %body_2, label %break_2
+	br %Bool %66, label %body_2, label %break_2
 body_2:
-	%67 = call i8* @llvm.stacksave() 
+	%67 = call i8* @llvm.stacksave()
 	store i8* %67, i8** %.tmp4
 	store %Nat32 0, %Nat32* %j
 ; while_3
@@ -291,9 +291,9 @@ again_3:
 	%69 = load %Nat32, %Nat32* %j
 	%70 = load %Nat32, %Nat32* %68
 	%71 = icmp ult %Nat32 %69, %70
-	br %Bool %71 , label %body_3, label %break_3
+	br %Bool %71, label %body_3, label %break_3
 body_3:
-	%72 = call i8* @llvm.stacksave() 
+	%72 = call i8* @llvm.stacksave()
 	store i8* %72, i8** %.tmp5
 	%73 = load %Nat32, %Nat32* %i
 	%74 = load %Nat32, %Nat32* %j
@@ -321,7 +321,7 @@ body_3:
 	%95 = getelementptr %Nat32, [0 x %Nat32]* %25, %Nat32 %94
 	%96 = load %Nat32, %Nat32* %95
 	%97 = icmp ugt %Nat32 %89, %96
-	br %Bool %97 , label %then_2, label %endif_2
+	br %Bool %97, label %then_2, label %endif_2
 then_2:
 	%98 = load %Nat32, %Nat32* %j
 	%99 = zext %Nat32 %98 to %Size
@@ -354,9 +354,9 @@ again_4:
 	%111 = load %Nat32, %Nat32* %i
 	%112 = load %Nat32, %Nat32* %110
 	%113 = icmp ult %Nat32 %111, %112
-	br %Bool %113 , label %body_4, label %break_4
+	br %Bool %113, label %body_4, label %break_4
 body_4:
-	%114 = call i8* @llvm.stacksave() 
+	%114 = call i8* @llvm.stacksave()
 	store i8* %114, i8** %.tmp6
 	%115 = load %Nat32, %Nat32* %i
 	%116 = zext %Nat32 %115 to %Size
@@ -392,7 +392,7 @@ break_4:
 	%135 = getelementptr %table_Table, %table_Table* %table, %Int32 0, %Int32 0
 	%136 = load %table_Row*, %table_Row** %135
 	%137 = icmp ne %table_Row* %136, null
-	br %Bool %137 , label %then_3, label %endif_3
+	br %Bool %137, label %then_3, label %endif_3
 then_3:
 	%138 = getelementptr %table_Table, %table_Table* %table, %Int32 0, %Int32 0
 	%139 = load %table_Row*, %table_Row** %138
@@ -414,9 +414,9 @@ again_5:
 	%147 = load %Nat32, %Nat32* %i
 	%148 = load %Nat32, %Nat32* %146
 	%149 = icmp ult %Nat32 %147, %148
-	br %Bool %149 , label %body_5, label %break_5
+	br %Bool %149, label %body_5, label %break_5
 body_5:
-	%150 = call i8* @llvm.stacksave() 
+	%150 = call i8* @llvm.stacksave()
 	store i8* %150, i8** %.tmp7
 	%151 = load %Nat32, %Nat32* %i
 	%152 = zext %Nat32 %151 to %Size
@@ -441,7 +441,7 @@ body_5:
 	%169 = icmp ult %Nat32 %168, %167
 	%170 = load %Bool, %Bool* %164
 	%171 = and %Bool %170, %169
-	br %Bool %171 , label %then_4, label %endif_4
+	br %Bool %171, label %then_4, label %endif_4
 then_4:
 	%172 = bitcast [0 x %Nat32]* %25 to [0 x %Nat32]*
 	%173 = getelementptr %table_Table, %table_Table* %table, %Int32 0, %Int32 3
@@ -489,9 +489,9 @@ define internal void @printRow([0 x %Str8*]* %raw_row, [0 x %Nat32]* %sz, %Nat32
 again_1:
 	%9 = load %Nat32, %Nat32* %j
 	%10 = icmp ult %Nat32 %9, %nCols
-	br %Bool %10 , label %body_1, label %break_1
+	br %Bool %10, label %body_1, label %break_1
 body_1:
-	%11 = call i8* @llvm.stacksave() 
+	%11 = call i8* @llvm.stacksave()
 	store i8* %11, i8** %.tmp2
 	%12 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([2 x i8]* @.str1 to [0 x i8]*))
 	%13 = load %Nat32, %Nat32* %j
@@ -509,7 +509,7 @@ body_1:
 	%23 = getelementptr %Str8, %Str8* %20, %Int32 0, %Int32 0
 	%24 = load %Char8, %Char8* %23
 	%25 = icmp ne %Char8 %24, 0
-	br %Bool %25 , label %then_0, label %endif_0
+	br %Bool %25, label %then_0, label %endif_0
 then_0:
 	%26 = load %Nat32, %Nat32* %len
 	%27 = add %Nat32 %26, 1
@@ -529,9 +529,9 @@ again_2:
 	%34 = sub %Nat32 %32, %33
 	%35 = load %Nat32, %Nat32* %k
 	%36 = icmp ult %Nat32 %35, %34
-	br %Bool %36 , label %body_2, label %break_2
+	br %Bool %36, label %body_2, label %break_2
 body_2:
-	%37 = call i8* @llvm.stacksave() 
+	%37 = call i8* @llvm.stacksave()
 	store i8* %37, i8** %.tmp5
 	%38 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([2 x i8]* @.str3 to [0 x i8]*))
 	%39 = load %Nat32, %Nat32* %k
@@ -568,7 +568,7 @@ define internal void @separator([0 x %Nat32]* %sz, %Nat32 %n) {
 again_1:
 	%1 = load %Nat32, %Nat32* %i
 	%2 = icmp ult %Nat32 %1, %n
-	br %Bool %2 , label %body_1, label %break_1
+	br %Bool %2, label %body_1, label %break_1
 body_1:
 	%3 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([2 x i8]* @.str5 to [0 x i8]*))
 	store %Nat32 0, %Nat32* %j
@@ -581,7 +581,7 @@ again_2:
 	%7 = load %Nat32, %Nat32* %j
 	%8 = load %Nat32, %Nat32* %6
 	%9 = icmp ult %Nat32 %7, %8
-	br %Bool %9 , label %body_2, label %break_2
+	br %Bool %9, label %body_2, label %break_2
 body_2:
 	%10 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([2 x i8]* @.str6 to [0 x i8]*))
 	%11 = load %Nat32, %Nat32* %j

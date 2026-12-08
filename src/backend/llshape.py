@@ -1,8 +1,7 @@
 # llshape - дерево LLVM IR, которое строит бэкенд llvm.py и печатает render().
 #
-# Переход на дерево идет постепенно: пока часть бэкенда пишет текст,
-# этот текст попадает в дерево как LRaw, и вывод не меняется:
-#   lo("br label %.temps")  ->  LRaw("\n\tbr label %.temps")
+# Текст, который бэкенд еще пишет сам (out()), попадает в дерево как LRaw:
+# пустые строки между частями модуля и готовые хелперы (memeq_impl, ...)
 
 
 class LRaw:
@@ -27,28 +26,6 @@ class LBlock:
 		if self.label != None:
 			s = '\n%s:' % self.label
 		return s + ''.join(x.render() for x in self.items)
-
-
-class LFunction:
-	def __init__(self):
-		self.head = []  # `define ... {`
-		self.blocks = []
-
-	def add(self, item):
-		if len(self.blocks) > 0:
-			self.blocks[-1].add(item)
-		else:
-			self.head.append(item)
-
-	def add_block(self, label=None):
-		block = LBlock(label)
-		self.blocks.append(block)
-		return block
-
-	def render(self):
-		s = ''.join(x.render() for x in self.head)
-		s = s + ''.join(b.render() for b in self.blocks)
-		return s + '\n}\n'
 
 
 
@@ -301,4 +278,99 @@ class LComment:
 
 	def render(self):
 		return self.text
+
+
+
+#
+# Module level
+#
+
+# define [linkage] <signature> [attrs] {
+#   LFunction: linkage 'internal', signature 'i1 @eq(i8* %a)', attrs ['noinline']
+class LFunction:
+	def __init__(self):
+		self.linkage = ''
+		self.signature = ''
+		self.attrs = []
+		self.blocks = []
+
+	# в текущий (последний) блок
+	def add(self, item):
+		self.blocks[-1].add(item)
+
+	def add_block(self, label=None):
+		block = LBlock(label)
+		self.blocks.append(block)
+		return block
+
+	def render(self):
+		s = '\ndefine '
+		if self.linkage != '':
+			s = s + self.linkage + ' '
+		s = s + self.signature + ''.join(' ' + a for a in self.attrs) + ' {'
+		s = s + ''.join(b.render() for b in self.blocks)
+		return s + '\n}\n'
+
+
+class LDeclare:
+	def __init__(self, linkage, signature):
+		self.linkage = linkage
+		self.signature = signature
+
+	def render(self):
+		s = '\ndeclare '
+		if self.linkage != '':
+			s = s + self.linkage + ' '
+		return s + self.signature
+
+
+# body - тело типа текстом (шаг 4b заменит его на LType)
+class LTypeDef:
+	def __init__(self, name, body):
+		self.name = name
+		self.body = body
+
+	def render(self):
+		return '\n%%%s = type %s' % (self.name, self.body)
+
+
+# @name = [linkage] global|constant <type> [init][, section "s"][, align n]
+# init None - без инициализатора (external)
+class LGlobal:
+	def __init__(self, name, linkage, kind, type, init=None, section=None, alignment=0):
+		self.name = name
+		self.linkage = linkage
+		self.kind = kind
+		self.type = type
+		self.init = init
+		self.section = section
+		self.alignment = alignment
+
+	def render(self):
+		s = '\n@%s = ' % self.name
+		if self.linkage != '':
+			s = s + self.linkage + ' '
+		s = s + '%s %s' % (self.kind, self.type)
+		if self.init != None:
+			s = s + ' ' + self.init
+		if self.section != None:
+			s = s + ', section "%s"' % self.section
+		if self.alignment != 0:
+			s = s + ', align %d' % self.alignment
+		return s
+
+
+class LModule:
+	def __init__(self, datalayout, triple):
+		self.datalayout = datalayout
+		self.triple = triple
+		self.items = []
+
+	def add(self, item):
+		self.items.append(item)
+
+	def render(self):
+		s = '\ntarget datalayout = "%s"' % self.datalayout
+		s = s + '\ntarget triple = "%s"\n\n' % self.triple
+		return s + ''.join(x.render() for x in self.items)
 

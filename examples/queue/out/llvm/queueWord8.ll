@@ -87,7 +87,7 @@ define %Bool @queueWord8_init(%queueWord8_QueueWord8* %q, [0 x %Word8]* %buf, %N
 	%1 = icmp eq [0 x %Word8]* %buf, null
 	%2 = icmp eq %Nat32 %capacity, 0
 	%3 = or %Bool %1, %2
-	br %Bool %3 , label %then_0, label %endif_0
+	br %Bool %3, label %then_0, label %endif_0
 then_0:
 	ret %Bool 0
 	br label %endif_0
@@ -174,7 +174,7 @@ define %Bool @queueWord8_put(%queueWord8_QueueWord8* %q, %Word8 %b) {
 ; if_0
 	%1 = getelementptr %queueWord8_QueueWord8, %queueWord8_QueueWord8* %q, %Int32 0, %Int32 0
 	%2 = call %Bool @queue_isFull(%queue_Queue* %1)
-	br %Bool %2 , label %then_0, label %endif_0
+	br %Bool %2, label %then_0, label %endif_0
 then_0:
 	ret %Bool 0
 	br label %endif_0
@@ -197,7 +197,7 @@ define %Bool @queueWord8_get(%queueWord8_QueueWord8* %q, %Word8* %b) {
 ; if_0
 	%1 = getelementptr %queueWord8_QueueWord8, %queueWord8_QueueWord8* %q, %Int32 0, %Int32 0
 	%2 = call %Bool @queue_isEmpty(%queue_Queue* %1)
-	br %Bool %2 , label %then_0, label %endif_0
+	br %Bool %2, label %then_0, label %endif_0
 then_0:
 	ret %Bool 0
 	br label %endif_0
@@ -224,13 +224,13 @@ define %Nat32 @queueWord8_read(%queueWord8_QueueWord8* %q, [0 x %Word8]* %data, 
 again_1:
 	%1 = load %Nat32, %Nat32* %n
 	%2 = icmp ult %Nat32 %1, %len
-	br %Bool %2 , label %body_1, label %break_1
+	br %Bool %2, label %body_1, label %break_1
 body_1:
 	store %Word8 0, %Word8* %x
 ; if_0
 	%3 = call %Bool @queueWord8_get(%queueWord8_QueueWord8* %q, %Word8* %x)
 	%4 = xor %Bool %3, 1
-	br %Bool %4 , label %then_0, label %endif_0
+	br %Bool %4, label %then_0, label %endif_0
 then_0:
 	br label %break_1
 	br label %endif_0
@@ -262,7 +262,7 @@ define %Nat32 @queueWord8_write(%queueWord8_QueueWord8* %q, [0 x %Word8]* %data,
 again_1:
 	%1 = load %Nat32, %Nat32* %n
 	%2 = icmp ult %Nat32 %1, %len
-	br %Bool %2 , label %body_1, label %break_1
+	br %Bool %2, label %body_1, label %break_1
 body_1:
 	%3 = load %Nat32, %Nat32* %n
 	%4 = bitcast %Nat32 %3 to %Nat32
@@ -271,7 +271,7 @@ body_1:
 ; if_0
 	%7 = call %Bool @queueWord8_put(%queueWord8_QueueWord8* %q, %Word8 %6)
 	%8 = xor %Bool %7, 1
-	br %Bool %8 , label %then_0, label %endif_0
+	br %Bool %8, label %then_0, label %endif_0
 then_0:
 	br label %break_1
 	br label %endif_0

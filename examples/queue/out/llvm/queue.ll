@@ -67,7 +67,7 @@ define %Bool @queue_init(%queue_Queue* %q, %Nat32 %capacity) {
 .start:
 ; if_0
 	%1 = icmp eq %Nat32 %capacity, 0
-	br %Bool %1 , label %then_0, label %endif_0
+	br %Bool %1, label %then_0, label %endif_0
 then_0:
 	ret %Bool 0
 	br label %endif_0
@@ -166,7 +166,7 @@ define %Nat32 @queue_getPutPosition(%queue_Queue* %q) {
 	%11 = load %Nat32, %Nat32* %9
 	%12 = load %Nat32, %Nat32* %10
 	%13 = icmp ult %Nat32 %11, %12
-	br %Bool %13 , label %then_0, label %endif_0
+	br %Bool %13, label %then_0, label %endif_0
 then_0:
 	%14 = getelementptr %queue_Queue, %queue_Queue* %q, %Int32 0, %Int32 1
 	%15 = load %Nat32, %Nat32* %14
@@ -195,7 +195,7 @@ define %Nat32 @queue_getGetPosition(%queue_Queue* %q) {
 	%9 = getelementptr %queue_Queue, %queue_Queue* %q, %Int32 0, %Int32 1
 	%10 = load %Nat32, %Nat32* %9
 	%11 = icmp ugt %Nat32 %10, 0
-	br %Bool %11 , label %then_0, label %endif_0
+	br %Bool %11, label %then_0, label %endif_0
 then_0:
 	%12 = getelementptr %queue_Queue, %queue_Queue* %q, %Int32 0, %Int32 1
 	%13 = load %Nat32, %Nat32* %12
@@ -214,7 +214,7 @@ define internal %Nat32 @next(%Nat32 %capacity, %Nat32 %x) {
 ; if_0
 	%1 = add %Nat32 %x, 1
 	%2 = icmp ult %Nat32 %1, %capacity
-	br %Bool %2 , label %then_0, label %endif_0
+	br %Bool %2, label %then_0, label %endif_0
 then_0:
 	%3 = add %Nat32 %x, 1
 	ret %Nat32 %3

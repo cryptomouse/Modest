@@ -55,7 +55,7 @@ define weak i1 @memeq(i8* %mem0, i8* %mem1, i64 %len) {
 again_1:
 	%5 = load i64, i64* %4
 	%6 = icmp ult i64 %5, %1
-	br i1 %6 , label %body_1, label %break_1
+	br i1 %6, label %body_1, label %break_1
 body_1:
 	%7 = load i64, i64* %4
 	%8 = getelementptr inbounds [0 x %CPU.Word], [0 x %CPU.Word]* %2, i32 0, i64 %7
@@ -64,7 +64,7 @@ body_1:
 	%11 = getelementptr inbounds [0 x %CPU.Word], [0 x %CPU.Word]* %3, i32 0, i64 %10
 	%12 = load %CPU.Word, %CPU.Word* %11
 	%13 = icmp ne %CPU.Word %9, %12
-	br i1 %13 , label %then_0, label %endif_0
+	br i1 %13, label %then_0, label %endif_0
 then_0:
 	ret i1 0
 	br label %endif_0
@@ -86,7 +86,7 @@ break_1:
 again_2:
 	%24 = load i64, i64* %4
 	%25 = icmp ult i64 %24, %17
-	br i1 %25 , label %body_2, label %break_2
+	br i1 %25, label %body_2, label %break_2
 body_2:
 	%26 = load i64, i64* %4
 	%27 = getelementptr inbounds [0 x i8], [0 x i8]* %20, i32 0, i64 %26
@@ -95,7 +95,7 @@ body_2:
 	%30 = getelementptr inbounds [0 x i8], [0 x i8]* %23, i32 0, i64 %29
 	%31 = load i8, i8* %30
 	%32 = icmp ne i8 %28, %31
-	br i1 %32 , label %then_1, label %endif_1
+	br i1 %32, label %then_1, label %endif_1
 then_1:
 	ret i1 0
 	br label %endif_1
@@ -363,7 +363,7 @@ define internal %Int32 @sum(%Int32 %n) {
 again_1:
 	%1 = load %Int32, %Int32* %i
 	%2 = icmp slt %Int32 %1, %n
-	br %Bool %2 , label %body_1, label %break_1
+	br %Bool %2, label %body_1, label %break_1
 body_1:
 	%3 = load %Int32, %Int32* %total
 	%4 = load %Int32, %Int32* %i
@@ -483,7 +483,7 @@ define internal void @tourData() {
 again_1:
 	%14 = load %Nat32, %Nat32* %i
 	%15 = icmp ult %Nat32 %14, 5
-	br %Bool %15 , label %body_1, label %break_1
+	br %Bool %15, label %body_1, label %break_1
 body_1:
 	%16 = load %Nat32, %Nat32* %i
 	%17 = bitcast %Nat32 %16 to %Nat32
@@ -503,7 +503,7 @@ break_1:
 	%26 = getelementptr %main_Point, %main_Point* %corner, %Int32 0, %Int32 1
 	store %Float64 4.0, %Float64* %26
 ; if_0
-	br %Bool 1 , label %then_0, label %endif_0
+	br %Bool 1, label %then_0, label %endif_0
 then_0:
 	%27 = load %main_Point, %main_Point* %origin
 	%28 = load %main_Point, %main_Point* %corner
@@ -532,7 +532,7 @@ endif_0:
 ; if_1
 	%43 = load %main_Point*, %main_Point** %none
 	%44 = icmp eq %main_Point* %43, null
-	br %Bool %44 , label %then_1, label %endif_1
+	br %Bool %44, label %then_1, label %endif_1
 then_1:
 	%45 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([13 x i8]* @.str17 to [0 x i8]*))
 	br label %endif_1
@@ -558,13 +558,13 @@ define internal void @tourControl() {
 	br label %.temps
 .start:
 ; if_0
-	br %Bool 0 , label %then_0, label %else_0
+	br %Bool 0, label %then_0, label %else_0
 then_0:
 	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([5 x i8]* @.str19 to [0 x i8]*))
 	br label %endif_0
 else_0:
 ; if_1
-	br %Bool 1 , label %then_1, label %else_1
+	br %Bool 1, label %then_1, label %else_1
 then_1:
 	%2 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([7 x i8]* @.str20 to [0 x i8]*))
 	br label %endif_1
@@ -580,7 +580,7 @@ endif_0:
 again_1:
 	%4 = load %Int32, %Int32* %k
 	%5 = icmp slt %Int32 %4, 5
-	br %Bool %5 , label %body_1, label %break_1
+	br %Bool %5, label %body_1, label %break_1
 body_1:
 	%6 = load %Int32, %Int32* %k
 	%7 = add %Int32 %6, 1
@@ -588,7 +588,7 @@ body_1:
 ; if_2
 	%8 = load %Int32, %Int32* %k
 	%9 = icmp eq %Int32 %8, 3
-	br %Bool %9 , label %then_2, label %endif_2
+	br %Bool %9, label %then_2, label %endif_2
 then_2:
 	br label %again_1
 	br label %endif_2
@@ -601,12 +601,12 @@ break_1:
 ; while_2
 	br label %again_2
 again_2:
-	br %Bool 1 , label %body_2, label %break_2
+	br %Bool 1, label %body_2, label %break_2
 body_2:
 ; if_3
 	%13 = load %Int32, %Int32* %j
 	%14 = icmp eq %Int32 %13, 2
-	br %Bool %14 , label %then_3, label %endif_3
+	br %Bool %14, label %then_3, label %endif_3
 then_3:
 	br label %break_2
 	br label %endif_3
@@ -625,7 +625,7 @@ break_2:
 	%23 = icmp slt %Int32 %22, 0
 	%24 = xor %Bool %23, 1
 	%25 = and %Bool %21, %24
-	br %Bool %25 , label %then_4, label %endif_4
+	br %Bool %25, label %then_4, label %endif_4
 then_4:
 	%26 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([13 x i8]* @.str24 to [0 x i8]*))
 	br label %endif_4

@@ -287,11 +287,11 @@ define internal void @fill(%Nat32 %n) {
 again_1:
 	%1 = load %Nat32, %Nat32* %i
 	%2 = icmp ult %Nat32 %1, %n
-	br %Bool %2 , label %body_1, label %break_1
+	br %Bool %2, label %body_1, label %break_1
 body_1:
 ; if_0
 	%3 = call %Bool @queueWord8_isFull(%queueWord8_QueueWord8* @bq0)
-	br %Bool %3 , label %then_0, label %endif_0
+	br %Bool %3, label %then_0, label %endif_0
 then_0:
 	%4 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([17 x i8]* @.str1 to [0 x i8]*))
 	br label %break_1
@@ -325,11 +325,11 @@ define internal void @fetch(%Nat32 %n) {
 again_1:
 	%1 = load %Nat32, %Nat32* %i
 	%2 = icmp ult %Nat32 %1, %n
-	br %Bool %2 , label %body_1, label %break_1
+	br %Bool %2, label %body_1, label %break_1
 body_1:
 ; if_0
 	%3 = call %Bool @queueWord8_isEmpty(%queueWord8_QueueWord8* @bq0)
-	br %Bool %3 , label %then_0, label %endif_0
+	br %Bool %3, label %then_0, label %endif_0
 then_0:
 	%4 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([18 x i8]* @.str3 to [0 x i8]*))
 	br label %break_1
@@ -363,7 +363,7 @@ define %Int @main() {
 	%1 = bitcast [10 x %Word8]* @qbuf to [0 x %Word8]*
 	%2 = call %Bool @queueWord8_init(%queueWord8_QueueWord8* @bq0, [0 x %Word8]* %1, %Nat32 10)
 	%3 = xor %Bool %2, 1
-	br %Bool %3 , label %then_0, label %endif_0
+	br %Bool %3, label %then_0, label %endif_0
 then_0:
 	%4 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([16 x i8]* @.str5 to [0 x i8]*))
 	ret %Int 1

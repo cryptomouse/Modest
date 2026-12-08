@@ -87,7 +87,7 @@ define %Bool @ringWord8_init(%ringWord8_RingWord8* %q, [0 x %Word8]* %buf, %Nat3
 	%1 = icmp eq [0 x %Word8]* %buf, null
 	%2 = icmp eq %Nat32 %capacity, 0
 	%3 = or %Bool %1, %2
-	br %Bool %3 , label %then_0, label %endif_0
+	br %Bool %3, label %then_0, label %endif_0
 then_0:
 	ret %Bool 0
 	br label %endif_0
@@ -219,7 +219,7 @@ define %Bool @ringWord8_get(%ringWord8_RingWord8* %q, %Word8* %b) {
 ; if_0
 	%1 = getelementptr %ringWord8_RingWord8, %ringWord8_RingWord8* %q, %Int32 0, %Int32 0
 	%2 = call %Bool @queue_isEmpty(%queue_Queue* %1)
-	br %Bool %2 , label %then_0, label %endif_0
+	br %Bool %2, label %then_0, label %endif_0
 then_0:
 	ret %Bool 0
 	br label %endif_0

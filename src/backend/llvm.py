@@ -35,16 +35,21 @@ def output_close():
 	f.close()
 
 
-# внутри функции текст копится в ее дереве (fctx['ir']), печатается целиком
-# в конце (see print_function)
+# текст копится в дереве: в функции - в ее блоке (fctx['ir']), вне ее -
+# в модуле (ir_module); дерево печатается целиком в конце run()
 def out(s):
-	global f
 	if len(capture_stack) > 0:
 		capture_stack[-1].append(str(s))
 	elif fctx != None and 'ir' in fctx:
 		fctx['ir'].add(LRaw(str(s)))
 	else:
-		f.write(str(s))
+		ir_module.add(LRaw(str(s)))
+
+
+ir_module = None
+
+def module_add(item):
+	ir_module.add(item)
 
 
 # текст, напечатанный method(*args), строкой - а не в вывод
@@ -70,12 +75,11 @@ def emit(instr):
 	fctx['ir'].add(instr)
 
 
-# комментарий: в функции - узлом, вне ее - сразу в вывод
 def comment(text):
 	if fctx != None and 'ir' in fctx:
 		emit(LComment(text))
 	else:
-		out(text)
+		module_add(LComment(text))
 
 
 # регистр под результат узла
@@ -1057,7 +1061,8 @@ def print_eq_helper(h):
 	if kind == 'arr':
 		params += ", i64 %n"
 
-	out("\ndefine internal i1 @%s(%s) {" % (h['name'], params))
+	fctx['ir'].linkage = 'internal'
+	fctx['ir'].signature = "i1 @%s(%s)" % (h['name'], params)
 	llvm_label('entry')
 	indent_up()
 
@@ -1123,11 +1128,12 @@ def llvm_label(label):
 	fctx['ir'].add_block(label)
 
 
-# печатает дерево функции, открытой в fctx_push(... 'ir': LFunction() ...)
+# закрывает функцию, открытую в fctx_push(... 'ir': LFunction() ...),
+# и кладет ее дерево в модуль
 def print_function():
 	ir = fctx['ir']
 	fctx_pop()
-	out(ir.render())
+	module_add(ir)
 
 
 def llvm_alloca(typ, id_str=None, size=None, alignment=0):
@@ -1296,9 +1302,6 @@ def str_type_variant(t):
 	return "i8"
 
 
-def print_int_type_for(width):
-	out(str_int_type_for(width))
-
 def str_int_type_for(width):
 	# Generic int can have width (for example) 6 bit, etc.
 	return "i%d" % align_bits_up(width)
@@ -1351,7 +1354,7 @@ def str_type(t):
 	#elif t.is_enum(): print_type_enum(t)
 
 	elif t.is_int():
-		print_int_type_for(t.width)
+		return str_int_type_for(t.width)
 
 	elif t.is_float():
 		if t.width <= 16:
@@ -3730,9 +3733,6 @@ def str_type_func(t):
 	return sstr
 
 
-def print_func_signature(ftype, idStr):
-	out(str_func_signature(ftype, idStr))
-
 def str_func_signature(ftype, idStr):
 	sstr = ''
 	if ftype.to.is_unit() or need_sret(ftype):
@@ -3777,11 +3777,6 @@ def get_linkage(x, is_decl=False):
 	return ""
 
 
-def print_linkage(x, is_decl=False):
-	linkage = get_linkage(x, is_decl=is_decl)
-	if linkage != "":
-		out("%s " % linkage)
-
 
 
 
@@ -3809,7 +3804,9 @@ def print_llvm_used():
 	if used_symbols == []:
 		return
 	items = ["i8* bitcast (%s* @%s to i8*)" % (t, i) for t, i in used_symbols]
-	out("\n@llvm.used = appending global [%d x i8*] [%s], section \"llvm.metadata\"\n" % (len(items), ", ".join(items)))
+	t = "[%d x i8*]" % len(items)
+	module_add(LGlobal("llvm.used", "appending", "global", t, "[%s]" % ", ".join(items), "llvm.metadata"))
+	module_add(LRaw("\n"))
 
 def collect_defined_funcs(m):
 	for x in m.defs:
@@ -3824,9 +3821,7 @@ def print_decl_func(x):
 		return
 	declared_funcs.add(str)
 
-	out("\ndeclare ")
-	print_linkage(x, is_decl=True)
-	print_func_signature(fn.type, str)
+	module_add(LDeclare(get_linkage(x, is_decl=True), str_func_signature(fn.type, str)))
 
 
 
@@ -3882,27 +3877,27 @@ def print_def_func(x):
 	fctx_push(fctx)
 	locals_push()
 
-	out("\ndefine ")
-	print_linkage(x)
-	print_func_signature(ftype, get_id_str(fn))
+	ir = fctx['ir']
+	ir.linkage = get_linkage(x)
+	ir.signature = str_func_signature(ftype, get_id_str(fn))
 
 	if need_sret(ftype):
 		reg_get()  # get %0 reg for retval
 
 
 	if x.hasAttribute('inlinehint'):
-		out(" inlinehint")
+		ir.attrs.append("inlinehint")
 	if x.hasAttribute('inline'):
-		out(" alwaysinline")
+		ir.attrs.append("alwaysinline")
 	if x.hasAttribute('noinline'):
-		out(" noinline")
+		ir.attrs.append("noinline")
 
 	# после атрибутов функции, перед телом:
 	#   define internal %Int32 @f() noinline section ".fast" align 16 {
 	if x.hasAttribute('section'):
-		out(" section \"%s\"" % x.getAttribute('section').asset)
+		ir.attrs.append("section \"%s\"" % x.getAttribute('section').asset)
 	if x.hasAttribute('alignment'):
-		out(" align %d" % x.getAttribute('alignment').asset)
+		ir.attrs.append("align %d" % x.getAttribute('alignment').asset)
 
 	#
 	# Добавляем параметры в локальную таблицу
@@ -3929,7 +3924,6 @@ def print_def_func(x):
 	# 0, 1, 2 - params; 3 - entry label, 4 - first free register
 	entry_label = reg_get()  # should be here (!)
 
-	out(" {")
 	fctx['ir'].add_block()
 	indent_up()
 
@@ -4045,8 +4039,7 @@ def print_def_type(x):
 		return
 	printed_types[id_str] = tt
 
-	out("\n%%%s = type " % id_str)
-	out(tt)
+	module_add(LTypeDef(id_str, tt))
 
 
 
@@ -4059,38 +4052,38 @@ def print_def_var(x, as_extern=False):
 	var = x.value
 	if not is_extern:
 		note_used(x, str_type(var.type), get_id_str(var))
-	out("\n@%s = " % get_id_str(var))
 	if as_extern:
 		# у глобала без инициализатора линковка обязательно 'external':
 		# `@x = global T` без значения LLVM не принимает
-		out("external ")
+		linkage = "external"
 	else:
-		print_linkage(x)
-	out(mod + ' ')
-	print_type(var.type)
+		linkage = get_linkage(x)
 
+	init = None
 	if not is_extern:
 		if not x.init_value.is_undefined():
-			out(" ")
-			llvm_print_value(do_eval(x.init_value))
+			init = capture(llvm_print_value, do_eval(x.init_value))
 		else:
-			out(" zeroinitializer")
+			init = "zeroinitializer"
 
-	print_placement(x, as_extern)
+	section, alignment = placement(x, as_extern)
+	module_add(LGlobal(get_id_str(var), linkage, mod, str_type(var.type), init, section, alignment))
 
 
-# `, section "..."` и `, align N` после значения глобала (var или const)
-def print_placement(x, as_extern):
+# (section, alignment) глобала (var или const): `, section "..."` и
+# `, align N` после его значения
+def placement(x, as_extern):
+	section = None
+	alignment = 0
+
 	# секция - свойство определения, а не ссылки на чужой символ
 	if x.hasAttribute('section') and not as_extern:
-		section = x.getAttribute('section')
-		out(", section \"%s\"" % section.asset)
+		section = x.getAttribute('section').asset
 
 	if x.hasAttribute('alignment'):
-		alignment = x.getAttribute('alignment')
-		out(", align %d" % alignment.asset)
+		alignment = x.getAttribute('alignment').asset
 
-	return
+	return section, alignment
 
 
 
@@ -4168,8 +4161,8 @@ def print_def_const(x, as_extern=False):
 			linkage = get_linkage(x) or None
 		width = string.type.to.of.width
 		string.strid = id_str
-		print_string_as_array(id_str, string, width, linkage=linkage)
-		print_placement(x, as_extern)
+		section, alignment = placement(x, as_extern)
+		print_string_as_array(id_str, string, width, linkage, section, alignment)
 		if not as_extern:
 			note_used(x, "[%d x i%d]" % (len(string.strdata) + 1, width), id_str)
 		return
@@ -4182,21 +4175,19 @@ def print_def_const(x, as_extern=False):
 			string.strid = name
 			print_string_as_array(name, string, string.type.to.of.width, linkage='available_externally')
 
-	out("\n@%s = " % id_str)
 	if as_extern:
-		out("available_externally ")
+		linkage = "available_externally"
 	else:
-		print_linkage(x)
-	out("constant ")
+		linkage = get_linkage(x)
 
+	init = do_eval(x.init_value)
 	if x.init_value.type.is_array():
-		llvm_print_type_value(do_eval(x.init_value))
+		t = str_type(init['type'])
 	else:
-		print_type(v.type)
-		out(" ")
-		llvm_print_value(do_eval(x.init_value))
+		t = str_type(v.type)
 
-	print_placement(x, as_extern)
+	section, alignment = placement(x, as_extern)
+	module_add(LGlobal(id_str, linkage, "constant", t, capture(llvm_print_value, init), section, alignment))
 	if not as_extern:
 		note_used(x, str_type(v.type), id_str)
 
@@ -4247,30 +4238,13 @@ def code_to_char(cc):
 
 # linkage: None - общая строка (`@m_msg = constant`), по умолчанию -
 # анонимная, видная только в своем модуле
-def print_string_as_array(strid, string, char_width, linkage='private'):
-	slen = len(string.strdata)
-
-	if True: #string.hasAttribute3('zarray'):
-		slen = slen + 1
-
-	prefix = '' if linkage == None else linkage + ' '
-	lo("@%s = %sconstant [%d x i%d] [" % (strid, prefix, slen, char_width))
-	i = 0
-	for char in string.strdata:
-		char_code = char.asset
-		if i > 0:
-			out(", ")
-		print_int_type_for(char_width)
-		out(" %d" % char_code)
-		i = i + 1
-
-	if True: #string.hasAttribute3('zarray'):
-		if slen > 1:
-			out(", ")
-		print_int_type_for(char_width)
-		out(" 0")
-
-	out("]")
+def print_string_as_array(strid, string, char_width, linkage='private', section=None, alignment=0):
+	# zero-terminated
+	codes = [char.asset for char in string.strdata] + [0]
+	ct = str_int_type_for(char_width)
+	init = "[%s]" % ", ".join("%s %d" % (ct, c) for c in codes)
+	t = "[%d x i%d]" % (len(codes), char_width)
+	module_add(LGlobal(strid, linkage or '', "constant", t, init, section, alignment))
 
 
 
@@ -4278,7 +4252,7 @@ def print_string_as_array(strid, string, char_width, linkage='private'):
 # Строку, которой задана константа `*StrX`, печатает print_def_const;
 # строку внутри публичной константы - здесь, общей (const_inner_strings)
 def print_strings(strings, const_names={}):
-	out("\n; -- strings --")
+	comment("\n; -- strings --")
 	strno = 0
 	for string in strings:
 		if id(string) in const_names:
@@ -4302,7 +4276,7 @@ def print_strings(strings, const_names={}):
 		string.strid = strid
 
 		print_string_as_array(strid, string, char_width)
-	out("\n; -- endstrings --")
+	comment("\n; -- endstrings --")
 	return
 
 
@@ -4367,7 +4341,7 @@ def print_included(m):
 			already_in.append(inc.id)
 			print_included(inc)
 
-			out("\n; from included %s" % inc.id)
+			comment("\n; from included %s" % inc.id)
 
 			for d in inc.defs:
 				if is_private(d) and not d.is_stmt_def_type():
@@ -4396,7 +4370,7 @@ def print_imports(imports):
 		print_included(imp)
 		print_imports(imp.module.imports)
 
-		out("\n\n; from import \"%s\"" % imp.name)
+		comment("\n\n; from import \"%s\"" % imp.name)
 
 		for d in imp.module.defs:
 			if is_private(d) and not d.is_stmt_def_type():
@@ -4409,7 +4383,7 @@ def print_imports(imports):
 			elif d.is_stmt_def_var() or d.is_stmt_def_const():
 				print_decl_global(d)
 
-		out("\n\n; end from import \"%s\"" % imp.name)
+		comment("\n\n; end from import \"%s\"" % imp.name)
 
 
 
@@ -4421,20 +4395,20 @@ def print_module(m):
 	#if m['source_info']['path'] in printed_modules:
 	#	return
 
-	out("; MODULE: %s\n" % m.id)
+	comment("; MODULE: %s\n" % m.id)
 
 #	out("\n; -- print lldeps --")
 #	for d in cmodule.lldeps:
 #		out("; -- %s" % get_id_str(d))
 #	out("\n; -- end print lldeps --")
 
-	out("\n; -- print includes --")
+	comment("\n; -- print includes --")
 	print_included(m)
-	out("\n; -- end print includes --")
+	comment("\n; -- end print includes --")
 
-	out("\n; -- print imports '%s' --" % m.id)
+	comment("\n; -- print imports '%s' --" % m.id)
 	print_imports(m.imports)
-	out("\n; -- end print imports '%s' --" % m.id)
+	comment("\n; -- end print imports '%s' --" % m.id)
 
 	# печатаем декларации
 	# из экспортируемой части импортированных модулей
@@ -4464,6 +4438,44 @@ def print_module(m):
 
 
 
+# встроенные типы пролога модуля (Size - по ширине из cfg, см. run)
+BUILTIN_TYPES = [
+	('Unit', 'i1'),
+	('Bool', 'i1'),
+	('Byte', 'i8'),
+	('Word8', 'i8'),
+	('Word16', 'i16'),
+	('Word32', 'i32'),
+	('Word64', 'i64'),
+	('Word128', 'i128'),
+	('Char8', 'i8'),
+	('Char16', 'i16'),
+	('Char32', 'i32'),
+	('Int8', 'i8'),
+	('Int16', 'i16'),
+	('Int32', 'i32'),
+	('Int64', 'i64'),
+	('Int128', 'i128'),
+	('Nat8', 'i8'),
+	('Nat16', 'i16'),
+	('Nat32', 'i32'),
+	('Nat64', 'i64'),
+	('Nat128', 'i128'),
+	('Float16', 'half'),
+	('Float32', 'float'),
+	('Float64', 'double'),
+	('Fixed32', 'i32'),
+	('Fixed64', 'i64'),
+]
+
+BUILTIN_STR_TYPES = [
+	('Str8', '[0 x %Char8]'),
+	('Str16', '[0 x %Char16]'),
+	('Str32', '[0 x %Char32]'),
+	('__VA_List', 'i8*'),
+]
+
+
 def run(module, outname):
 	global cmodule, eq_helpers, used_symbols
 	cmodule = module
@@ -4471,58 +4483,37 @@ def run(module, outname):
 	used_symbols = []
 	collect_defined_funcs(module)
 	outname = outname + '.ll'
-	output_open(outname)
 
-	out('\ntarget datalayout = "%s"' % LLVM_TARGET_DATALAYOUT)
-	out('\ntarget triple = "%s"\n\n' % LLVM_TARGET_TRIPLE)
+	global ir_module
+	ir_module = LModule(LLVM_TARGET_DATALAYOUT, LLVM_TARGET_TRIPLE)
 
-	lo("%Unit = type i1")
-	lo("%Bool = type i1")
-	lo("%Byte = type i8")
-	lo("%Word8 = type i8")
-	lo("%Word16 = type i16")
-	lo("%Word32 = type i32")
-	lo("%Word64 = type i64")
-	lo("%Word128 = type i128")
-	lo("%Char8 = type i8")
-	lo("%Char16 = type i16")
-	lo("%Char32 = type i32")
-	lo("%Int8 = type i8")
-	lo("%Int16 = type i16")
-	lo("%Int32 = type i32")
-	lo("%Int64 = type i64")
-	lo("%Int128 = type i128")
-	lo("%Nat8 = type i8")
-	lo("%Nat16 = type i16")
-	lo("%Nat32 = type i32")
-	lo("%Nat64 = type i64")
-	lo("%Nat128 = type i128")
-	lo("%Float16 = type half")
-	lo("%Float32 = type float")
-	lo("%Float64 = type double")
-	lo("%Fixed32 = type i32")
-	lo("%Fixed64 = type i64")
-	lo("%%Size = type i%d" % SIZE_WIDTH)
-	lo("%Str8 = type [0 x %Char8]")
-	lo("%Str16 = type [0 x %Char16]")
-	lo("%Str32 = type [0 x %Char32]")
-	lo("%__VA_List = type i8*")
+	for name, body in BUILTIN_TYPES:
+		module_add(LTypeDef(name, body))
+	module_add(LTypeDef("Size", "i%d" % SIZE_WIDTH))
+	for name, body in BUILTIN_STR_TYPES:
+		module_add(LTypeDef(name, body))
+
+	def declare(signature):
+		module_add(LDeclare('', signature))
 
 	if module.hasAttribute('use_va_arg'):
-		lo("declare void @llvm.va_start(i8*)")
-		lo("declare void @llvm.va_copy(i8*, i8*)")
-		lo("declare void @llvm.va_end(i8*)")
+		declare("void @llvm.va_start(i8*)")
+		declare("void @llvm.va_copy(i8*, i8*)")
+		declare("void @llvm.va_end(i8*)")
 
 	if 'use_malloc' in module.helpers:
-		lo("declare i8* @malloc(i32)")
+		declare("i8* @malloc(i32)")
 
-	lo("declare void @llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)")
-	lo("declare void @llvm.memmove.p0.p0.i32(i8*, i8*, i32, i1)")
-	lo("declare void @llvm.memset.p0.i32(i8*, i8, i32, i1)\n")
+	declare("void @llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)")
+	declare("void @llvm.memmove.p0.p0.i32(i8*, i8*, i32, i1)")
+	declare("void @llvm.memset.p0.i32(i8*, i8, i32, i1)")
+	out("\n")
 
-	lo("declare i8* @llvm.stacksave()\n")
-	lo("declare void @llvm.stackrestore(i8*)\n")
-	lo("\n")
+	declare("i8* @llvm.stacksave()")
+	out("\n")
+	declare("void @llvm.stackrestore(i8*)")
+	out("\n")
+	out("\n\n")
 
 	#lo("declare i32 @memcmp(i8* %ptr1, i8* %ptr2, i64 %len)\n")
 	if 'use_memcmp' in module.helpers:
@@ -4535,6 +4526,9 @@ def run(module, outname):
 	print_eq_helpers()
 	print_memfill_helper()
 	print_llvm_used()
+
+	output_open(outname)
+	f.write(ir_module.render())
 	output_close()
 
 

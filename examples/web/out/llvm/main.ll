@@ -309,7 +309,7 @@ define internal void @handleRequest(%Int32 %clientSocket) {
 	%3 = call %SSizeT @read(%Int32 %clientSocket, i8* %2, %SizeT 1023)
 ; if_0
 	%4 = icmp slt %SSizeT %3, 0
-	br %Bool %4 , label %then_0, label %endif_0
+	br %Bool %4, label %then_0, label %endif_0
 then_0:
 	call void @perror(%ConstCharStr* bitcast ([19 x i8]* @.str1 to [0 x i8]*))
 	%5 = call %Int @close(%Int32 %clientSocket)
@@ -344,7 +344,7 @@ define %Int32 @main() {
 	%1 = call %Int @socket(%AddressFamily 2, %Int 1, %Int 0)
 ; if_0
 	%2 = icmp slt %Int %1, 0
-	br %Bool %2 , label %then_0, label %endif_0
+	br %Bool %2, label %then_0, label %endif_0
 then_0:
 	call void @perror(%ConstCharStr* bitcast ([21 x i8]* @.str4 to [0 x i8]*))
 	call void @exit(%Int 1)
@@ -362,7 +362,7 @@ endif_0:
 ; if_1
 	%8 = load %Int, %Int* %rc
 	%9 = icmp slt %Int %8, 0
-	br %Bool %9 , label %then_1, label %endif_1
+	br %Bool %9, label %then_1, label %endif_1
 then_1:
 	call void @perror(%ConstCharStr* bitcast ([19 x i8]* @.str5 to [0 x i8]*))
 	%10 = call %Int @close(%Int %1)
@@ -374,7 +374,7 @@ endif_1:
 ; if_2
 	%12 = load %Int, %Int* %rc
 	%13 = icmp slt %Int %12, 0
-	br %Bool %13 , label %then_2, label %endif_2
+	br %Bool %13, label %then_2, label %endif_2
 then_2:
 	call void @perror(%ConstCharStr* bitcast ([21 x i8]* @.str6 to [0 x i8]*))
 	%14 = call %Int @close(%Int %1)
@@ -385,7 +385,7 @@ endif_2:
 ; while_1
 	br label %again_1
 again_1:
-	br %Bool 1 , label %body_1, label %break_1
+	br %Bool 1, label %body_1, label %break_1
 body_1:
 	%16 = bitcast %SockAddrIn* %clientAddr to i8*
 	call void (i8*, i8, i32, i1) @llvm.memset.p0.i32(i8* %16, i8 0, %Nat32 16, i1 0)
@@ -394,7 +394,7 @@ body_1:
 	%18 = call %Int @accept(%Int %1, %SockAddr* %17, %SocklenT* %clientAdrLen)
 ; if_3
 	%19 = icmp slt %Int %18, 0
-	br %Bool %19 , label %then_3, label %endif_3
+	br %Bool %19, label %then_3, label %endif_3
 then_3:
 	call void @perror(%ConstCharStr* bitcast ([25 x i8]* @.str8 to [0 x i8]*))
 	br label %again_1
