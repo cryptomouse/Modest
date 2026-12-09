@@ -4223,9 +4223,6 @@ def run(module, outname):
 
 
 
-REL_OPS = [HLIR_VALUE_OP_EQ, HLIR_VALUE_OP_NE, HLIR_VALUE_OP_LT, HLIR_VALUE_OP_GT, HLIR_VALUE_OP_LE, HLIR_VALUE_OP_GE]
-
-
 def get_bin_opcode(op, t):
 	# ["icmp slt", "icmp ult", x]
 	def select_bin_opcode_su(sop, uop, t):

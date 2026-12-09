@@ -1,0 +1,54 @@
+// TEST: reject
+// BACKENDS: c11, llvm, modest
+// EXPECT-ERROR: expected mutable value
+// EXPECT-ERROR: a[0] = 1
+// EXPECT-ERROR: expected mutable value
+// EXPECT-ERROR: pt.x = 1
+// EXPECT-ERROR: expected mutable value
+// EXPECT-ERROR: c[1] = 5
+// EXPECT-ERROR: expected mutable value
+// EXPECT-ERROR: c[2] += 1
+// EXPECT-ERROR: expected mutable value
+// EXPECT-ERROR: pt.y = 3
+// EXPECT-ERROR: expected mutable value
+// EXPECT-ERROR: rows[0].x = 7
+// EXPECT-ERROR-COUNT: 6
+//
+// An element or a field of something immutable — a `let`, a parameter —
+// is immutable too, however deep it lies.  Through a pointer it is not:
+// the place belongs to whatever the pointer points at, and the `let`
+// fixes only the pointer itself.  Slices have the same rule, checked in
+// value/slice/reject_assign.
+
+include "libc/ctypes64"
+
+
+type Point = {x: Int32, y: Int32}
+
+
+func param (a: [4]Int32, pt: Point) -> Unit {
+	a[0] = 1
+	pt.x = 1
+}
+
+
+func main () -> Int {
+	let c: [4]Int32 = [1, 2, 3, 4]
+	let pt: Point = {x = 1, y = 2}
+	let rows: [2]Point = [{x = 1, y = 2}, {x = 3, y = 4}]
+
+	c[1] = 5
+	c[2] += 1
+	pt.y = 3
+	rows[0].x = 7
+
+	var a: [4]Int32
+	let pa: *[4]Int32 = &a
+	pa[0] = 1
+
+	var q: Point
+	let pq: *Point = &q
+	pq.x = 1
+	return 0
+}
+

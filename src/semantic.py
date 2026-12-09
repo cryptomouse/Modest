@@ -1865,7 +1865,6 @@ def do_value_index(x, ctx):
 
 	nv.stage = HLIR_VALUE_STAGE_RUNTIME
 	if not left.type.is_pointer():
-		nv.is_immutable = left.is_immutable
 		array_type = left.type
 
 		if left.is_immediate() and index.is_immediate():
@@ -1965,8 +1964,6 @@ def do_value_slice(x, ctx):
 	type.slice = True
 	nv = ValueSlice(type, left, index_from, index_to, x['ti'])
 	nv.is_initialized = left.is_initialized
-	if not left.type.is_pointer():
-		nv.is_immutable = left.is_immutable
 	nv.stage = stage
 	return nv
 
@@ -2035,9 +2032,6 @@ def acc(left, field_id, ti):
 
 	nv = ValueAccessRecord(field.type, left, field, ti=ti)
 	nv.is_initialized = left.is_initialized
-
-	if not left.type.is_pointer():
-		nv.is_immutable = left.is_immutable
 
 	nv.stage = HLIR_VALUE_STAGE_RUNTIME
 	# поле union не сворачиваем: у литерала есть значение только названного
@@ -2878,7 +2872,6 @@ def def_type_common(x, nt):
 		nt.update(TypeBad(x['ti']))
 		nt.definition = definition
 		nt.module = cmodule
-		nt.ti_def = id.ti
 		cdef = prev_cdef
 		return StmtBad(x['ti'])
 
@@ -2904,7 +2897,6 @@ def def_type_common(x, nt):
 
 	nt.definition = definition
 	nt.module = cmodule
-	nt.ti_def = id.ti
 	nt.is_open_record = is_open_record
 	nt.is_open_access = is_open_record or hasattr(ty, 'id')
 
@@ -2969,7 +2961,6 @@ def def_type_extern(x, nt, ast_annos):
 	nt.origin = nt
 	nt.definition = definition
 	nt.module = cmodule
-	nt.ti_def = definition.id.ti
 	definition.original_type = nt
 	return definition
 

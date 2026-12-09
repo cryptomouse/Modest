@@ -5,7 +5,7 @@ from real import pack_float
 
 
 class TokenInfo:
-	def __init__(self, source, fpos, line, lpos, spaces, tabs, length):
+	def __init__(self, source: str, fpos: int, line: int, lpos: int, spaces: int, tabs: int, length: int):
 		self.source = source
 		self.fpos = fpos  # позиция начала токена в файле
 		self.line = line  # номер строки
@@ -16,7 +16,7 @@ class TokenInfo:
 
 
 class TextInfo:
-	def __init__(self, start, mid, end):
+	def __init__(self, start: TextInfo | TokenInfo, mid: TextInfo | TokenInfo, end: TextInfo | TokenInfo):
 		assert(isinstance(start, TextInfo) or isinstance(start, TokenInfo))
 		assert(isinstance(mid, TextInfo) or isinstance(mid, TokenInfo))
 		assert(isinstance(end, TextInfo) or isinstance(end, TokenInfo))
@@ -125,7 +125,9 @@ TYPE_RECORD_LAYOUT_UNION = 'union'
 
 
 class Entity():
-	def __init__(self, ti):
+	ti: TextInfo | None
+
+	def __init__(self, ti: TextInfo | None):
 		assert((ti == None) or isinstance(ti, TextInfo))
 		self.ti = ti
 		self.attributes = {}
@@ -160,7 +162,11 @@ class Entity():
 
 
 class Module:
-	def __init__(self, id_str, ast, symtab, defs, sourcename):
+	name: str | None
+	header_comment: StmtComment | None
+	source_abspath: str | None
+
+	def __init__(self, id_str: str, ast: list | None, symtab, defs: list[Stmt], sourcename: str):
 		self.id = id_str
 		self.name = None    # from `module "..."`; None when the source has none
 		# the comment that opens the source, above `module "..."` if any;
@@ -233,7 +239,7 @@ class Module:
 
 
 class Id(Entity):
-	def __init__(self, id_str, ti=None):
+	def __init__(self, id_str: str | None, ti: TextInfo | None = None):
 		super().__init__(ti)
 		self.prefix = ''
 
@@ -252,7 +258,9 @@ class Id(Entity):
 
 
 class Field(Entity):
-	def __init__(self, _id, _type, init_value, access_level=HLIR_ACCESS_LEVEL_UNDEFINED, ti=None):
+	line_comment: StmtCommentLine | None
+
+	def __init__(self, _id: Id, _type: Type, init_value: Value, access_level: str = HLIR_ACCESS_LEVEL_UNDEFINED, ti: TextInfo | None = None):
 		assert(init_value!=None)
 		super().__init__(ti)
 		self.id = _id
@@ -274,7 +282,7 @@ class Field(Entity):
 
 
 class Initializer(Entity):
-	def __init__(self, _id, value, named=False, ti=None, nl=0):
+	def __init__(self, _id: Id | None, value: Value, named: bool = False, ti: TextInfo | None = None, nl: int = 0):
 		super().__init__(ti)
 		self.id = _id
 		self.value = value
@@ -289,7 +297,9 @@ class Initializer(Entity):
 
 
 class Stmt(Entity):
-	def __init__(self, ti=None, nl=1):
+	comment: StmtComment | None
+
+	def __init__(self, ti: TextInfo | None = None, nl: int = 1):
 		super().__init__(ti)
 		self.deps = []
 		self.attributes = {}
@@ -352,7 +362,7 @@ class Stmt(Entity):
 
 
 class StmtBad(Stmt):
-	def __init__(self, ti=None, nl=1):
+	def __init__(self, ti: TextInfo | None = None, nl: int = 1):
 		super().__init__(ti)
 
 	def is_stmt_bad(self):
@@ -360,24 +370,24 @@ class StmtBad(Stmt):
 
 
 class StmtComment(Stmt):
-	def __init__(self, ti, nl):
+	def __init__(self, ti: TextInfo | None, nl: int):
 		super().__init__(ti=ti, nl=nl)
 
 
 class StmtCommentLine(StmtComment):
-	def __init__(self, lines, ti=None, nl=1):
+	def __init__(self, lines: list[str], ti: TextInfo | None = None, nl: int = 1):
 		super().__init__(ti, nl)
 		self.lines = lines
 
 
 class StmtCommentBlock(StmtComment):
-	def __init__(self, text, ti=None, nl=1):
+	def __init__(self, text: str, ti: TextInfo | None = None, nl: int = 1):
 		super().__init__(ti, nl)
 		self.text = text
 
 
 class StmtImport(Stmt):
-	def __init__(self, impline, name, module, ti=None, include=False):
+	def __init__(self, impline: str, name: str | None, module: Module | None, ti: TextInfo | None = None, include: bool = False):
 		super().__init__(ti)
 		self.impline = impline
 		self.include = include
@@ -389,7 +399,9 @@ class StmtImport(Stmt):
 
 
 class StmtDef(Stmt):
-	def __init__(self, id, ti=None, nl=1):
+	module: Module
+
+	def __init__(self, id: Id | str, ti: TextInfo | None = None, nl: int = 1):
 		super().__init__(ti)
 		self.id = id
 		self.access_level = HLIR_ACCESS_LEVEL_PRIVATE
@@ -402,14 +414,16 @@ class StmtDef(Stmt):
 
 
 class StmtDefType(StmtDef):
-	def __init__(self, id, new_type, proto_type, ti=None, nl=1):
+	def __init__(self, id: Id | str, new_type: Type, proto_type: Type | None, ti: TextInfo | None = None, nl: int = 1):
 		super().__init__(id, ti, nl)
 		self.type = new_type
 		self.original_type = proto_type
 
 
 class StmtDefVar(StmtDef):
-	def __init__(self, id, var_value, init_value=None, ti=None, nl=1):
+	written_type: Type | None
+
+	def __init__(self, id: Id, var_value: ValueVar | None, init_value: Value | None = None, ti: TextInfo | None = None, nl: int = 1):
 		super().__init__(id, ti, nl)
 		self.value = var_value
 		self.init_value = init_value
@@ -421,7 +435,9 @@ class StmtDefVar(StmtDef):
 
 
 class StmtDefConst(StmtDef):
-	def __init__(self, id, const_value, init_value=None, ti=None, nl=1):
+	written_type: Type | None
+
+	def __init__(self, id: Id, const_value: ValueConst | None, init_value: Value | None = None, ti: TextInfo | None = None, nl: int = 1):
 		super().__init__(id, ti, nl)
 		self.value = const_value
 		self.init_value = init_value
@@ -448,14 +464,14 @@ CONST_SYMBOL_ANNOTATIONS = ('section', 'alignment', 'used')
 
 
 class StmtDefFunc(StmtDef):
-	def __init__(self, id, funcValue, stmt, ti=None, nl=1):
+	def __init__(self, id: Id, funcValue: ValueFunc, stmt: StmtBlock | None, ti: TextInfo | None = None, nl: int = 1):
 		super().__init__(id, ti, nl)
 		self.value = funcValue
 		self.stmt = stmt
 
 
 class StmtBlock(Stmt):
-	def __init__(self, stmts, ti=None, nl=1):
+	def __init__(self, stmts: list[Stmt], ti: TextInfo | None = None, nl: int = 1):
 		super().__init__(ti, nl)
 		self.stmts = stmts
 		# the comments after the last statement, before '}' — kept out of
@@ -464,13 +480,13 @@ class StmtBlock(Stmt):
 
 
 class StmtValueExpression(Stmt):
-	def __init__(self, value, ti=None, nl=1):
+	def __init__(self, value: Value, ti: TextInfo | None = None, nl: int = 1):
 		super().__init__(ti, nl)
 		self.value = value
 
 
 class StmtAssign(Stmt):
-	def __init__(self, left, right, ti=None, nl=1):
+	def __init__(self, left: Value, right: Value, ti: TextInfo | None = None, nl: int = 1):
 		super().__init__(ti, nl)
 		self.left = left
 		self.right = right
@@ -482,7 +498,7 @@ class StmtAssign(Stmt):
 # that reads the place it is about to write takes it from there instead
 # of evaluating the lvalue a second time.
 class StmtAssignOp(Stmt):
-	def __init__(self, op, left, right, value, ti=None, nl=1):
+	def __init__(self, op: str, left: Value, right: Value, value: Value, ti: TextInfo | None = None, nl: int = 1):
 		super().__init__(ti, nl)
 		self.op = op
 		self.left = left
@@ -491,7 +507,7 @@ class StmtAssignOp(Stmt):
 
 
 class StmtIf(Stmt):
-	def __init__(self, cond, then, els=None, ti=None, nl=1):
+	def __init__(self, cond: Value, then: StmtBlock, els: StmtBlock | StmtIf | None = None, ti: TextInfo | None = None, nl: int = 1):
 		super().__init__(ti, nl)
 		self.cond = cond
 		self.then = then
@@ -499,30 +515,30 @@ class StmtIf(Stmt):
 
 
 class StmtWhile(Stmt):
-	def __init__(self, cond, stmt, ti=None, nl=1):
+	def __init__(self, cond: Value, stmt: StmtBlock, ti: TextInfo | None = None, nl: int = 1):
 		super().__init__(ti, nl=1)
 		self.cond = cond
 		self.stmt = stmt
 
 
 class StmtAgain(Stmt):
-	def __init__(self, ti=None, nl=1):
+	def __init__(self, ti: TextInfo | None = None, nl: int = 1):
 		super().__init__(ti, nl)
 
 
 class StmtBreak(Stmt):
-	def __init__(self, ti=None, nl=1):
+	def __init__(self, ti: TextInfo | None = None, nl: int = 1):
 		super().__init__(ti, nl)
 
 
 class StmtReturn(Stmt):
-	def __init__(self, value=None, ti=None, nl=1):
+	def __init__(self, value: Value | None = None, ti: TextInfo | None = None, nl: int = 1):
 		super().__init__(ti, nl)
 		self.value = value
 
 
 class StmtAsm(Stmt):
-	def __init__(self, text, outputs, inputs, clobbers, ti=None, nl=1):
+	def __init__(self, text: str, outputs, inputs, clobbers, ti: TextInfo | None = None, nl: int = 1):
 		super().__init__(ti, nl=1)
 		self.text = text
 		self.outputs = outputs
@@ -531,7 +547,7 @@ class StmtAsm(Stmt):
 
 
 class StmtDirective(Stmt):
-	def __init__(self, ti, nl=1):
+	def __init__(self, ti: TextInfo | None, nl: int = 1):
 		super().__init__(ti, nl)
 
 
@@ -539,14 +555,14 @@ class StmtDirective(Stmt):
 # The setting itself lives on the module; this node only keeps the pragma
 # in its place among the definitions, for -mbackend=modest to print back.
 class StmtDirectivePragma(StmtDirective):
-	def __init__(self, name, args, ti=None, nl=1):
+	def __init__(self, name: str, args: list[str], ti: TextInfo | None = None, nl: int = 1):
 		super().__init__(ti, nl)
 		self.name = name
 		self.args = args  # the string literal arguments, as text
 
 
 class StmtDirectiveCInclude(StmtDirective):
-	def __init__(self, s, ti=None, nl=1):
+	def __init__(self, s: str, ti: TextInfo | None = None, nl: int = 1):
 		super().__init__(ti, nl)
 		self.c_name = s
 		self.is_local = s[0:2] == './'
@@ -612,7 +628,9 @@ def get_brand():
 	return brand_cnt
 
 class Type(Entity):
-	def __init__(self, generic=False, width=0, ops=[], ti=None):
+	definition: StmtDefType | None
+
+	def __init__(self, generic: bool = False, width: int = 0, ops: tuple[str, ...] | list[str] = [], ti: TextInfo | None = None):
 		super().__init__(ti)
 		size = 0
 		align = 1
@@ -640,7 +658,6 @@ class Type(Entity):
 		# часть аннотаций (@layout, @branded, @fraction) семантика съедает,
 		# меняя сам тип, и в attributes их уже нет
 		self.ast_annotations = []
-		self.ti = None
 		self.incomplete = True
 		self.definition = None
 		self.uid = 0
@@ -1443,7 +1460,7 @@ class Type(Entity):
 
 
 class TypeBad(Type):
-	def __init__(self, ti=None):
+	def __init__(self, ti: TextInfo | None = None):
 		super().__init__(ti=ti)
 		self.incomplete = False
 
@@ -1452,7 +1469,7 @@ class TypeBad(Type):
 
 
 class TypeUndefined(Type):
-	def __init__(self, ti=None):
+	def __init__(self, ti: TextInfo | None = None):
 		super().__init__(ti=ti)
 		self.incomplete = False
 
@@ -1461,7 +1478,7 @@ class TypeUndefined(Type):
 
 
 class TypeSimple(Type):
-	def __init__(self, width, kind, id, ops, ti=None):
+	def __init__(self, width: int, kind: int, id: Id, ops: tuple[str, ...], ti: TextInfo | None = None):
 		super().__init__(width=width, ops=ops, ti=ti)
 		self.kind = kind
 		self.incomplete = False
@@ -1474,7 +1491,7 @@ class TypeSimple(Type):
 
 
 class TypeString(TypeSimple):
-	def __init__(self, width=0, length=0, ti=None):
+	def __init__(self, width: int = 0, length: int = 0, ti: TextInfo | None = None):
 		string_id = Id(None)
 		string_id.c = None
 		string_id.llvm = None
@@ -1493,7 +1510,7 @@ class TypeString(TypeSimple):
 
 
 class TypeInteger(TypeSimple):
-	def __init__(self, width=0, unsigned=False, ti=None):
+	def __init__(self, width: int = 0, unsigned: bool = False, ti: TextInfo | None = None):
 		integer_id = Id(None)
 		integer_id.c = None
 		integer_id.llvm = None
@@ -1519,7 +1536,7 @@ class TypeInteger(TypeSimple):
 
 
 class TypeRational(TypeSimple):
-	def __init__(self, ti=None):
+	def __init__(self, ti: TextInfo | None = None):
 		rational_id = Id("Rational")
 		rational_id.c = None
 		rational_id.llvm = None
@@ -1528,7 +1545,7 @@ class TypeRational(TypeSimple):
 
 
 class TypeFunc(Type):
-	def __init__(self, params, to, va_args=False, ti=None):
+	def __init__(self, params: list[Field], to: Type, va_args: bool = False, ti: TextInfo | None = None):
 		super().__init__(width=0, ops=PTR_OPS, ti=ti)
 		self.incomplete = False
 		self.params = params
@@ -1594,7 +1611,7 @@ def type_has_ref(t):
 
 
 class TypeArray(Type):
-	def __init__(self, of, volume, generic=False, ti=None):
+	def __init__(self, of: Type, volume: Value, generic: bool = False, ti: TextInfo | None = None):
 		item_size = 0
 		item_align = 0
 		if of != None:
@@ -1687,7 +1704,7 @@ def calc_record_size_align(fields, layout=TYPE_RECORD_LAYOUT_EXACT):
 
 
 class TypeRecord(Type):
-	def __init__(self, fields, generic=False, ti=None):
+	def __init__(self, fields: list[Field], generic: bool = False, ti: TextInfo | None = None):
 		record_size, record_align = calc_record_size_align(fields)
 		# размер и выравнивание записи задаёт раскладка её полей, а не ширина
 		# в битах: nbytes_for_bits округляет биты вверх до степени двойки, что
@@ -1723,7 +1740,7 @@ class TypeRecord(Type):
 
 
 class TypePointer(Type):
-	def __init__(self, to, generic=False, ti=None):
+	def __init__(self, to: Type, generic: bool = False, ti: TextInfo | None = None):
 		super().__init__(width=int(pointer_width), generic=generic, ops=PTR_OPS, ti=ti)
 		self.incomplete = False
 		self.to = to
@@ -1746,7 +1763,7 @@ class TypeVaList(Type):
 # origin - сам исходный тип: псевдоним (type A = T) копирует его через
 # update(), и по origin они узнают друг друга в Type.eq
 class TypeOpaque(Type):
-	def __init__(self, ti=None):
+	def __init__(self, ti: TextInfo | None = None):
 		super().__init__(width=0, ti=ti)
 		self.incomplete = False
 		self.origin = self
@@ -1756,7 +1773,7 @@ class TypeOpaque(Type):
 
 
 class TypeVariant(Type):
-	def __init__(self, variants, generic=False, ti=None):
+	def __init__(self, variants: list[Type], generic: bool = False, ti: TextInfo | None = None):
 		super().__init__(width=int(pointer_width), generic=generic, ops=PTR_OPS, ti=ti)
 		self.incomplete = False
 		self.variants = variants
@@ -1788,7 +1805,10 @@ HLIR_VALUE_STAGE_RUNTIME = 'HLIR_VALUE_STAGE_RUNTIME'
 
 
 class Value(Entity):
-	def __init__(self, type, ti=None):
+	id: Id | None
+	definition: StmtDef | None
+
+	def __init__(self, type: Type, ti: TextInfo | None = None):
 		super().__init__(ti)
 		self.id = None
 		self.type = type
@@ -2184,7 +2204,7 @@ class Value(Entity):
 
 
 class ValueBad(Value):
-	def __init__(self, type=None, ti=None):
+	def __init__(self, type: Type | None = None, ti: TextInfo | None = None):
 		if type == None:
 			type=TypeBad(ti)
 		super().__init__(type=type, ti=ti)
@@ -2193,7 +2213,7 @@ class ValueBad(Value):
 
 
 class ValueUndefined(Value):
-	def __init__(self, type, ti=None):
+	def __init__(self, type: Type, ti: TextInfo | None = None):
 		assert(isinstance(type, Type))
 		super().__init__(type=type, ti=ti)
 		self.stage = HLIR_VALUE_STAGE_UNKNOWN  #! unknown compile stage is important for undefined value!
@@ -2201,7 +2221,7 @@ class ValueUndefined(Value):
 
 
 class ValueLiteral(Value):
-	def __init__(self, type, asset, ti):
+	def __init__(self, type: Type, asset, ti: TextInfo | None):
 		assert(isinstance(type, Type))
 		super().__init__(type=type, ti=ti)
 		self.set_asset(asset)
@@ -2210,7 +2230,7 @@ class ValueLiteral(Value):
 
 
 class ValueArray(Value):
-	def __init__(self, type, items, ti=None):
+	def __init__(self, type: Type, items: list[Value], ti: TextInfo | None = None):
 		assert(isinstance(type, Type))
 		super().__init__(type=type, ti=ti)
 		self.set_asset(items)
@@ -2245,7 +2265,7 @@ class ValueArray(Value):
 
 
 class ValueRecord(Value):
-	def __init__(self, type, initializers, ti=None):
+	def __init__(self, type: Type, initializers: list[Initializer], ti: TextInfo | None = None):
 		assert(isinstance(type, Type))
 		super().__init__(type=type, ti=ti)
 		self.set_asset(initializers)
@@ -2356,7 +2376,7 @@ def _vla_literal_type(t, rows):
 
 
 class ValueCons(Value):
-	def __init__(self, type, oftype, value, method, ti=None):
+	def __init__(self, type: Type, oftype: Type, value: Value, method: str, ti: TextInfo | None = None):
 		assert(isinstance(type, Type))
 		assert(isinstance(value, Value))
 		assert(method in ['implicit', 'explicit', 'unsafe', 'default', 'extra_arg'])
@@ -2368,7 +2388,7 @@ class ValueCons(Value):
 
 
 class ValueVar(Value):
-	def __init__(self, type, id, init_value, ti=None):
+	def __init__(self, type: Type, id: Id, init_value: Value, ti: TextInfo | None = None):
 		assert(isinstance(type, Type))
 		assert(isinstance(id, Id))
 		assert(isinstance(init_value, Value))
@@ -2382,7 +2402,7 @@ class ValueVar(Value):
 
 
 class ValueConst(Value):
-	def __init__(self, type, id, init_value, ti=None):
+	def __init__(self, type: Type, id: Id, init_value: Value, ti: TextInfo | None = None):
 		assert(isinstance(type, Type))
 		assert(isinstance(id, Id))
 		assert(isinstance(init_value, Value))
@@ -2394,7 +2414,7 @@ class ValueConst(Value):
 
 
 class ValueFunc(Value):
-	def __init__(self, type, id, ti=None):
+	def __init__(self, type: Type, id: Id, ti: TextInfo | None = None):
 		assert(isinstance(type, Type))
 		assert(isinstance(id, Id))
 		super().__init__(type=type, ti=ti)
@@ -2408,7 +2428,7 @@ class ValueFunc(Value):
 
 
 class ValueNot(Value):
-	def __init__(self, type, value, ti=None):
+	def __init__(self, type: Type, value: Value, ti: TextInfo | None = None):
 		assert(isinstance(type, Type))
 		assert(isinstance(value, Value))
 		super().__init__(type=type, ti=ti)
@@ -2416,7 +2436,7 @@ class ValueNot(Value):
 
 
 class ValueNeg(Value):
-	def __init__(self, type, value, ti=None):
+	def __init__(self, type: Type, value: Value, ti: TextInfo | None = None):
 		assert(isinstance(type, Type))
 		assert(isinstance(value, Value))
 		super().__init__(type=type, ti=ti)
@@ -2424,7 +2444,7 @@ class ValueNeg(Value):
 
 
 class ValuePos(Value):
-	def __init__(self, type, value, ti=None):
+	def __init__(self, type: Type, value: Value, ti: TextInfo | None = None):
 		assert(isinstance(type, Type))
 		assert(isinstance(value, Value))
 		super().__init__(type=type, ti=ti)
@@ -2432,7 +2452,7 @@ class ValuePos(Value):
 
 
 class ValueRef(Value):
-	def __init__(self, value, ti=None):
+	def __init__(self, value: Value, ti: TextInfo | None = None):
 		assert(isinstance(value, Value))
 		type = TypePointer(value.type, ti=ti)
 		super().__init__(type=type, ti=ti)
@@ -2447,7 +2467,7 @@ class ValueRef(Value):
 
 
 class ValueDeref(Value):
-	def __init__(self, value, ti=None):
+	def __init__(self, value: Value, ti: TextInfo | None = None):
 		assert(isinstance(value, Value))
 		super().__init__(type=value.type.to, ti=ti)
 		self.value = value
@@ -2455,14 +2475,14 @@ class ValueDeref(Value):
 
 
 class ValueSubexpr(Value):
-	def __init__(self, value, ti=None):
+	def __init__(self, value: Value, ti: TextInfo | None = None):
 		assert(isinstance(value, Value))
 		super().__init__(type=value.type, ti=ti)
 		self.value = value
 
 
 class ValueBin(Value):
-	def __init__(self, type, op, left, right, ti=None):
+	def __init__(self, type: Type, op: str, left: Value, right: Value, ti: TextInfo | None = None):
 		assert(isinstance(type, Type))
 		assert(isinstance(left, Value))
 		assert(isinstance(right, Value))
@@ -2473,7 +2493,7 @@ class ValueBin(Value):
 
 
 class ValueShl(Value):
-	def __init__(self, type, left, right, ti=None):
+	def __init__(self, type: Type, left: Value, right: Value, ti: TextInfo | None = None):
 		assert(isinstance(type, Type))
 		assert(isinstance(left, Value))
 		assert(isinstance(right, Value))
@@ -2483,7 +2503,7 @@ class ValueShl(Value):
 
 
 class ValueShr(Value):
-	def __init__(self, type, left, right, ti=None):
+	def __init__(self, type: Type, left: Value, right: Value, ti: TextInfo | None = None):
 		assert(isinstance(type, Type))
 		assert(isinstance(left, Value))
 		assert(isinstance(right, Value))
@@ -2493,7 +2513,7 @@ class ValueShr(Value):
 
 
 class ValueCall(Value):
-	def __init__(self, type, func, args, ti=None):
+	def __init__(self, type: Type, func: Value, args: list[Initializer], ti: TextInfo | None = None):
 		assert(isinstance(type, Type))
 		assert(isinstance(func, Value))
 		assert(isinstance(args, list))
@@ -2503,7 +2523,7 @@ class ValueCall(Value):
 
 
 class ValueAccessRecord(Value):
-	def __init__(self, type, left, field, ti=None):
+	def __init__(self, type: Type, left: Value, field: Field, ti: TextInfo | None = None):
 		assert(isinstance(type, Type))
 		assert(isinstance(left, Value))
 		assert(isinstance(field, Field))
@@ -2512,9 +2532,17 @@ class ValueAccessRecord(Value):
 		self.field = field
 		self.is_lvalue = True
 
+	# часть неизменяемого неизменяема, если взята не через указатель:
+	#   let c: [4]Int32 = ...;  c[0] = 1    // expected mutable value
+	#   let p: *[4]Int32 = &a;  p[0] = 1    // можно
+	def is_immutable(self):
+		if self.left.type.is_pointer():
+			return super().is_immutable()
+		return self.left.is_immutable()
+
 
 class ValueAccessModule(Value):
-	def __init__(self, type, imp, id, value, ti=None):
+	def __init__(self, type: Type, imp: StmtImport, id: Id, value: Value, ti: TextInfo | None = None):
 		super().__init__(type=type, ti=ti)
 		assert(isinstance(type, Type))
 		assert(isinstance(imp, StmtImport))
@@ -2529,7 +2557,7 @@ class ValueAccessModule(Value):
 
 
 class ValueIndex(Value):
-	def __init__(self, type, left, index, ti=None):
+	def __init__(self, type: Type, left: Value, index: Value, ti: TextInfo | None = None):
 		assert(isinstance(type, Type))
 		assert(isinstance(left, Value))
 		super().__init__(type=type, ti=ti)
@@ -2537,9 +2565,15 @@ class ValueIndex(Value):
 		self.index = index
 		self.is_lvalue = True
 
+	# см. ValueAccessRecord.is_immutable
+	def is_immutable(self):
+		if self.left.type.is_pointer():
+			return super().is_immutable()
+		return self.left.is_immutable()
+
 
 class ValueSlice(Value):
-	def __init__(self, type, left, index_from, index_to, ti=None):
+	def __init__(self, type: Type, left: Value, index_from: Value, index_to: Value, ti: TextInfo | None = None):
 		assert(isinstance(type, Type))
 		assert(isinstance(left, Value))
 		assert(isinstance(index_from, Value))
@@ -2550,9 +2584,15 @@ class ValueSlice(Value):
 		self.index_to = index_to
 		self.is_lvalue = True
 
+	# см. ValueAccessRecord.is_immutable
+	def is_immutable(self):
+		if self.left.type.is_pointer():
+			return super().is_immutable()
+		return self.left.is_immutable()
+
 
 class ValueNew(Value):
-	def __init__(self, value, ti=None):
+	def __init__(self, value: Value, ti: TextInfo | None = None):
 		assert(isinstance(value, Value))
 		type = TypePointer(value.type, ti=ti)
 		super().__init__(type=type, ti=ti)
@@ -2572,7 +2612,7 @@ def type_for_size(size, is_runtime, ti=None):
 
 
 class ValueSizeofType(Value):
-	def __init__(self, of, ti=None):
+	def __init__(self, of: Type, ti: TextInfo | None = None):
 		is_vla = of.is_runtime_sized()
 		size = 0 if is_vla else of.get_size()
 		super().__init__(type=type_for_size(size, is_vla, ti=ti), ti=ti)
@@ -2585,7 +2625,7 @@ class ValueSizeofType(Value):
 
 
 class ValueSizeofValue(Value):
-	def __init__(self, value, ti=None):
+	def __init__(self, value: Value, ti: TextInfo | None = None):
 		is_vla = value.type.is_runtime_sized()
 		size = 0 if is_vla else value.type.get_size()
 		super().__init__(type=type_for_size(size, is_vla, ti=ti), ti=ti)
@@ -2608,7 +2648,7 @@ def array_length_of(t, value=None):
 
 
 class ValueLengthofValue(Value):
-	def __init__(self, value, ti=None):
+	def __init__(self, value: Value, ti: TextInfo | None = None):
 		is_vla = value.type.is_vla()
 		length = 0 if is_vla else array_length_of(value.type, value)
 		super().__init__(type=type_for_size(length, is_vla, ti=ti), ti=ti)
@@ -2622,7 +2662,7 @@ class ValueLengthofValue(Value):
 
 
 class ValueLengthofType(Value):
-	def __init__(self, t, ti=None):
+	def __init__(self, t: Type, ti: TextInfo | None = None):
 		is_vla = t.is_vla()
 		length = 0 if is_vla else array_length_of(t)
 		super().__init__(type=type_for_size(length, is_vla, ti=ti), ti=ti)
@@ -2636,7 +2676,7 @@ class ValueLengthofType(Value):
 
 
 class ValueAlignofType(Value):
-	def __init__(self, of, ti=None):
+	def __init__(self, of: Type, ti: TextInfo | None = None):
 		align = of.get_align()
 		super().__init__(type=type_for_size(align, False, ti=ti), ti=ti)
 		self.oftype = of
@@ -2645,7 +2685,7 @@ class ValueAlignofType(Value):
 
 
 class ValueAlignofValue(Value):
-	def __init__(self, of, ti=None):
+	def __init__(self, of: Value, ti: TextInfo | None = None):
 		align = of.type.get_align()
 		super().__init__(type=type_for_size(align, False, ti=ti), ti=ti)
 		self.value = of
@@ -2654,7 +2694,7 @@ class ValueAlignofValue(Value):
 
 
 class ValueOffsetof(Value):
-	def __init__(self, record, field_id, ti=None):
+	def __init__(self, record: Type, field_id: Id, ti: TextInfo | None = None):
 		from error import error
 		field = TypeRecord.record_field_get(record, field_id.str)
 		if field == None:
@@ -2677,26 +2717,26 @@ class ValueOffsetof(Value):
 
 
 class ValueVaStart(Value):
-	def __init__(self, type, vaList, lastParam, ti=None):
+	def __init__(self, type: Type, vaList: Value, lastParam: Value, ti: TextInfo | None = None):
 		super().__init__(type=type, ti=ti)
 		self.va_list = vaList
 		self.last_param = lastParam
 
 
 class ValueVaArg(Value):
-	def __init__(self, type, vaList, ti=None):
+	def __init__(self, type: Type, vaList: Value, ti: TextInfo | None = None):
 		super().__init__(type=type, ti=ti)
 		self.va_list = vaList
 
 
 class ValueVaEnd(Value):
-	def __init__(self, type, vaList, ti=None):
+	def __init__(self, type: Type, vaList: Value, ti: TextInfo | None = None):
 		super().__init__(type=type, ti=ti)
 		self.va_list = vaList
 
 
 class ValueVaCopy(Value):
-	def __init__(self, type, dst, src, ti=None):
+	def __init__(self, type: Type, dst: Value, src: Value, ti: TextInfo | None = None):
 		super().__init__(type=type, ti=ti)
 		self.dst = dst
 		self.src = src

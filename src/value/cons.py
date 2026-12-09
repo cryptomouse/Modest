@@ -237,7 +237,7 @@ def _select_default_type_for(t):
 				# не смогли подобрать default тип для элемента массива
 				return None
 
-		nt = TypeArray(item_type, t.volume, t.ti)
+		nt = TypeArray(item_type, t.volume, ti=t.ti)
 		return nt
 	elif t.is_record():
 		return t

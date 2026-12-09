@@ -37,8 +37,7 @@ def value_record_create(t, initializers, ti):
 		field = Field(field_id, field_type, init_value=ValueUndefined(field_type), ti=field_ti)
 		type_fields.append(field)
 
-	record_type = TypeRecord(type_fields, ti)
-	record_type.generic = True
+	record_type = TypeRecord(type_fields, generic=True, ti=ti)
 	nv = ValueRecord(record_type, initializers=initializers, ti=ti)
 	nv.stage = stage
 	return nv
