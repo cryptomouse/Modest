@@ -169,7 +169,7 @@ class LTypeBad(LType):
 #
 
 # Операнд - тип и значение:
-#   LOp(LTypePtr(LTypeNamed('Int32')), LReg('5')).typed()  ->  '%Int32* %5'
+#   LOp(LTypePtr(LTypeNamed('Int32')), LValueReg('5')).typed()  ->  '%Int32* %5'
 class LOp:
 	def __init__(self, type, value):
 		assert(isinstance(type, LType))
@@ -191,7 +191,7 @@ class LValue:
 
 
 # name None - безымянный регистр: номер (num) дает LFunction.render
-class LReg(LValue):
+class LValueReg(LValue):
 	def __init__(self, name=None):
 		self.name = name
 		self.num = None
@@ -204,7 +204,7 @@ class LReg(LValue):
 
 
 # глобальный символ: @name
-class LSym(LValue):
+class LValueSym(LValue):
 	def __init__(self, name):
 		self.name = name
 
@@ -212,7 +212,7 @@ class LSym(LValue):
 		return '@' + self.name
 
 
-class LInt(LValue):
+class LValueInt(LValue):
 	def __init__(self, num):
 		self.num = num
 
@@ -221,7 +221,7 @@ class LInt(LValue):
 
 
 # text - готовая запись: '1.5', '0x7FF0000000000000'
-class LFloat(LValue):
+class LValueFloat(LValue):
 	def __init__(self, text):
 		self.text = text
 
@@ -229,23 +229,23 @@ class LFloat(LValue):
 		return self.text
 
 
-class LNull(LValue):
+class LValueNull(LValue):
 	def render(self):
 		return 'null'
 
 
-class LZero(LValue):
+class LValueZero(LValue):
 	def render(self):
 		return 'zeroinitializer'
 
 
-class LUndef(LValue):
+class LValueUndef(LValue):
 	def render(self):
 		return 'undef'
 
 
 # значение, которого LLVM-бэкенд не знает: печатается как есть
-class LBadValue(LValue):
+class LValueBad(LValue):
 	def __init__(self, text):
 		self.text = text
 
@@ -253,8 +253,8 @@ class LBadValue(LValue):
 		return self.text
 
 
-#   LConstCast('inttoptr', LOp(%Nat64, 16), %Int32*)  ->  inttoptr (%Nat64 16 to %Int32*)
-class LConstCast(LValue):
+#   LValueInlineCast('inttoptr', LOp(%Nat64, 16), %Int32*)  ->  inttoptr (%Nat64 16 to %Int32*)
+class LValueInlineCast(LValue):
 	def __init__(self, op, value, to):
 		self.op = op
 		self.value = value
@@ -264,7 +264,8 @@ class LConstCast(LValue):
 		return '%s (%s to %s)' % (self.op, self.value.typed(), self.to.render())
 
 
-class LConstGEP(LValue):
+#   LValueInlineGEP(%S, LOp(ptr, @g), [...])  ->  getelementptr (%S, ptr @g, i32 0, i32 1)
+class LValueInlineGEP(LValue):
 	def __init__(self, type, ptr, indexes):
 		self.type = type
 		self.ptr = ptr
@@ -280,7 +281,7 @@ class LConstGEP(LValue):
 #   	%Int32 2
 #   ]
 # level None - в одну строку: [i8 72, i8 0]
-class LConstArray(LValue):
+class LValueArray(LValue):
 	brackets = '[]'
 
 	def __init__(self, items, level=None):
@@ -295,7 +296,7 @@ class LConstArray(LValue):
 		return '%s\n%s\n%s%s' % (self.brackets[0], s, INDENT * self.level, self.brackets[1])
 
 
-class LConstStruct(LConstArray):
+class LValueStruct(LValueArray):
 	brackets = '{}'
 
 
@@ -310,7 +311,7 @@ class LInstr:
 		return '\n' + INDENT + self.text()
 
 
-# Инструкция с результатом: res - LReg
+# Инструкция с результатом: res - LValueReg
 class LInstrReg(LInstr):
 	def render(self):
 		return '\n%s%s = %s' % (INDENT, self.res.render(), self.text())
@@ -426,7 +427,7 @@ class LSelect(LInstrReg):
 		return 'select %s' % typed_list([self.cond, self.a, self.b])
 
 
-# indexes - значения: [LInt(0), LInt(1)]
+# indexes - значения: [LValueInt(0), LValueInt(1)]
 class LExtractValue(LInstrReg):
 	def __init__(self, res, agg, indexes):
 		self.res = res
@@ -593,7 +594,7 @@ class LFunction:
 	def number(self):
 		n = 0
 		for t, name in self.signature.params:
-			if isinstance(name, LReg) and name.name == None:
+			if isinstance(name, LValueReg) and name.name == None:
 				name.num = n
 				n = n + 1
 		for b in self.blocks:
@@ -689,7 +690,7 @@ class LModule:
 		return s.rstrip('\n') + '\n'
 
 
-# <ret> @name(<params>); params: [(LType, имя без '%', LReg или None)]
+# <ret> @name(<params>); params: [(LType, имя без '%', LValueReg или None)]
 #   LSignature(LTypeInt(1), 'eq', [(LTypePtr(), 'a')])  ->  i1 @eq(ptr %a)
 class LSignature:
 	def __init__(self, ret, name, params, variadic=False):
@@ -703,7 +704,7 @@ class LSignature:
 		for t, name in self.params:
 			if name == None:
 				ps.append(t.render())
-			elif isinstance(name, LReg):
+			elif isinstance(name, LValueReg):
 				ps.append('%s %s' % (t.render(), name.render()))
 			else:
 				ps.append('%s %%%s' % (t.render(), name))

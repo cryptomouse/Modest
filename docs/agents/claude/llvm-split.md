@@ -60,7 +60,7 @@ find tests -path '*/out/llvm/*' -name '*.ll'   # их и сравнивать (d
      `llvm_print_*`, `print_type`, `capture()`, `lo()` удалены. Ради
      побайтового совпадения узлы помнят оформление, выбранное при
      построении: `LTypeStruct.multiline` (запись на уровне модуля — поле на
-     строку), `sep` (у union `, `, у записи `,`), `LConstArray.level`
+     строку), `sep` (у union `, `, у записи `,`), `LValueArray.level`
      (отступ агрегата), `LTypeDef.tail` (`;` / `;\n` после тела).
    - ✅ 4c. Оформление (осознанное изменение эталона, только пробельные
      символы и `;` после тел типов — проверено сравнением без пробелов):
@@ -68,10 +68,10 @@ find tests -path '*/out/llvm/*' -name '*.ll'   # их и сравнивать (d
      `LTypeDef`; `;` после тел типов убран; пролог — блок типов, пустая
      строка, все `declare`, пустая строка; файл без пустой первой строки и
      кончается одним `\n`. Пустые строки модуля — узел `LBlank`. Флаги
-     `multiline`/`sep`/`tail` удалены; `LConstArray.level` остался — это
+     `multiline`/`sep`/`tail` удалены; `LValueArray.level` остался — это
      место агрегата (модуль или функция), а не причуда.
 5. Вывод меняется, каждый пункт — отдельно, проверка по тестам:
-   - ✅ нумерация регистров при рендере. Безымянный регистр — `LReg()`,
+   - ✅ нумерация регистров при рендере. Безымянный регистр — `LValueReg()`,
      номер дает `LFunction.number()`: безымянные параметры (sret), блоки
      без метки (entry и блок после терминатора), результаты инструкций.
      Инструкция после `ret`/`br` сама открывает безымянный блок
@@ -106,10 +106,11 @@ find tests -path '*/out/llvm/*' -name '*.ll'   # их и сравнивать (d
   `LTypeNamed`, `LTypeArray(size, of)`, `LTypeStruct(fields, packed)`,
   `LTypeFunc(ret, params, variadic)`, `LTypeBad` (заглушка ошибки);
 - операнд: `LOp(type, value)`;
-- значения (`LValue`): `LReg` (без имени — номер при рендере), `LSym`
-  (`@name`), `LInt`, `LFloat`, `LNull`, `LZero`, `LUndef`, `LBadValue`,
-  `LConstArray`, `LConstStruct`, константные выражения `LConstCast`,
-  `LConstGEP`. Строки — `LConstArray` из `i8`, отдельного узла нет;
+- значения (`LValue`): `LValueReg` (без имени — номер при рендере),
+  `LValueSym` (`@name`), `LValueInt`, `LValueFloat`, `LValueNull`,
+  `LValueZero`, `LValueUndef`, `LValueBad`, `LValueArray`, `LValueStruct`,
+  константные выражения `LValueInlineCast`, `LValueInlineGEP`. Строки —
+  `LValueArray` из `i8`, отдельного узла нет;
 - инструкции (`LInstr`, с результатом — `LInstrReg`): `LAlloca`, `LLoad`,
   `LStore`, `LGEP`, `LBin` (и `icmp`/`fcmp`), `LCast`, `LSelect`,
   `LExtractValue`, `LInsertValue`, `LVaArg`, `LFNeg`, `LPhi`, `LCall`,
