@@ -276,10 +276,10 @@ class LValueInlineGEP(LValue):
 
 
 # Элемент на строку; level - отступ скобок, элементы на уровень глубже:
-#   [
+#   <
 #   	%Int32 1,
 #   	%Int32 2
-#   ]
+#   >
 # level None - в одну строку: [i8 72, i8 0]
 class LValueAggregate(LValue):
 	brackets = '<>'
