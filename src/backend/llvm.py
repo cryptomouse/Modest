@@ -922,7 +922,7 @@ def print_eq_helper(h):
 
 	params = [(PTR8, 'a'), (PTR8, 'b')]
 	if kind == 'arr':
-		params.append((I64, 'n'))
+		params.append((ltype(typeInt64), 'n'))
 
 	fctx['ir'].linkage = 'internal'
 	fctx['ir'].signature = LSignature(I1, h['name'], params)
@@ -947,18 +947,23 @@ def print_eq_helper(h):
 
 	else:
 		# for (i = 0; i < n; i++) if (a[i] != b[i]) return 0; return 1
+		# i.next именованный: phi ссылается на него до определения
+		#   %i = phi i64 [0, %entry], [%i.next, %next]
+		n = LLValue.register('n', typeInt64)
+		i = LLValue.register('i', typeInt64)
+		i_next = LLValue.register('i.next', typeInt64)
 		llvm_jump('head')
 		llvm_label('head')
-		emit(LPhi(LReg('i'), I64, [(LOp(I64, LInt(0)), 'entry'), (LOp(I64, LReg('i.next')), 'next')]))
-		emit(LBin(LReg('more'), 'icmp ult', I64, LOp(I64, LReg('i')), LOp(I64, LReg('n'))))
-		emit(LCondBr(LOp(I1, LReg('more')), 'body', 'eq'))
+		emit(LPhi(i.reg, ltype(i.type), [(lop(LLValue.num(typeInt64, 0)), 'entry'), (lop(i_next), 'next')]))
+		more = llvm_eval_binary('icmp ult', i, n, ValueUndefined(typeBool))
+		llvm_br(more, 'body', 'eq')
 		llvm_label('body')
-		ia = llvm_eq_gep(a, t, [LOp(I64, LReg('i'))], t)
-		ib = llvm_eq_gep(b, t, [LOp(I64, LReg('i'))], t)
+		ia = llvm_eq_gep(a, t, [lop(i)], t)
+		ib = llvm_eq_gep(b, t, [lop(i)], t)
 		eq = llvm_eq_in_place(t, ia, ib)
 		llvm_br(eq, 'next', 'ne')
 		llvm_label('next')
-		emit(LBin(LReg('i.next'), 'add', I64, LOp(I64, LReg('i')), LOp(I64, LInt(1))))
+		emit(LBin(i_next.reg, 'add', ltype(i.type), lop(i), lop(LLValue.num(typeInt64, 1))))
 		emit(LBr('head'))
 		llvm_label('eq')
 		emit(LRet(LOp(I1, LInt(1))))
