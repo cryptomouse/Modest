@@ -12,6 +12,15 @@ it says so.
 
 - Between semantically distinct top-level blocks (type definitions,
   constants, variables) — **one empty line**.
+- Single-line `type` definitions may follow each other line by line, with
+  no empty line between them.  An empty line between them is still allowed:
+  use it to split the types into groups by meaning or purpose.
+  ```modest
+  type CbC = @abi("C") (v: I3) -> I3
+  type CbModest = (v: I3) -> I3
+
+  type Handle = Word32
+  ```
 - After the `include`/`import` section — **two empty lines**, separating
   it from whatever definitions follow.
 - Between function definitions — **one or two empty lines**.
