@@ -1,5 +1,5 @@
 target datalayout = "e-m:o-i64:64-i128:128-n32:64-S128"
-target triple = "arm64-apple-macosx27.0.0"
+target triple = "arm64-apple-macosx27.2.0"
 
 %Unit = type i1
 %Bool = type i1
