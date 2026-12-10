@@ -427,26 +427,27 @@ class LInstrSelect(LInstr):
 		return 'select %s' % typed_list([self.cond, self.a, self.b])
 
 
-# indexes - значения: [LValueInt(0), LValueInt(1)]
+# indexes - константы, не операнды (в отличие от GEP): [0, 1] → '..., 0, 1'
 class LInstrExtractValue(LInstr):
-	def __init__(self, res, agg, indexes):
+	def __init__(self, res, agg, indexes: list[int]):
 		self.res = res
 		self.agg = agg
 		self.indexes = indexes
 
 	def text(self):
-		return 'extractvalue %s, %s' % (self.agg.typed(), ', '.join(i.render() for i in self.indexes))
+		return 'extractvalue %s, %s' % (self.agg.typed(), ', '.join(str(i) for i in self.indexes))
 
 
+# indexes - как у LInstrExtractValue
 class LInstrInsertValue(LInstr):
-	def __init__(self, res, agg, value, pos):
+	def __init__(self, res, agg, value, indexes: list[int]):
 		self.res = res
 		self.agg = agg
 		self.value = value
-		self.pos = pos
+		self.indexes = indexes
 
 	def text(self):
-		return 'insertvalue %s, %s, %d' % (self.agg.typed(), self.value.typed(), self.pos)
+		return 'insertvalue %s, %s, %s' % (self.agg.typed(), self.value.typed(), ', '.join(str(i) for i in self.indexes))
 
 
 class LInstrVaArg(LInstr):

@@ -380,7 +380,7 @@ def insertvalue(x: LLValue, v: LLValue, pos) -> LLValue:
 	assert(isinstance(x, LLValue))
 	assert(isinstance(v, LLValue))
 	rv = reg_new(x.type)
-	instr_add(LInstrInsertValue(rv.reg, lop(x), lop(v), pos))
+	instr_add(LInstrInsertValue(rv.reg, lop(x), lop(v), [pos]))
 	return rv
 
 
@@ -389,7 +389,7 @@ def extractvalue(x: LLValue, t: Type, pos) -> LLValue:
 	# %x = extractvalue %Point %p, 0
 	# %y = extractvalue %Point %p, 1
 	rv = reg_new(t)
-	instr_add(LInstrExtractValue(rv.reg, lop(x), [LValueInt(pos)]))
+	instr_add(LInstrExtractValue(rv.reg, lop(x), [pos]))
 	return rv
 
 
@@ -638,8 +638,10 @@ def llvm_gep(v: LLValue, object_type: Type, indexes, result_type: Type, et: Type
 def llvm_extractvalue(x: LLValue, result_type: Type, indexes) -> LLValue:
 	# %x = extractvalue %Point %p, 0
 	# %y = extractvalue %Point %p, 1
+	# индексы extractvalue - только константы: '%x = extractvalue %T %a, %5' - невалидный IR
+	assert(all(i.kind == 'num' for i in indexes))
 	rv = reg_new(result_type)
-	instr_add(LInstrExtractValue(rv.reg, lop(x), [lval(i) for i in indexes]))
+	instr_add(LInstrExtractValue(rv.reg, lop(x), [int(i.asset) for i in indexes]))
 	return rv
 
 
