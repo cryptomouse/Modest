@@ -21,7 +21,7 @@ class LRaw:
 #   	br i1 %4, label %5, label %8
 #   5:
 #   	; then_0
-# Переходы (LBr, LCondBr, LPhi) хранят сам блок.
+# Переходы (LInstrBr, LInstrCondBr, LInstrPhi) хранят сам блок.
 class LBlock:
 	def __init__(self, hint=None):
 		self.hint = hint
@@ -38,7 +38,7 @@ class LBlock:
 	def is_terminated(self):
 		for x in reversed(self.items):
 			if isinstance(x, LInstr):
-				return isinstance(x, (LBr, LCondBr, LRet))
+				return isinstance(x, (LInstrBr, LInstrCondBr, LInstrRet))
 		return False
 
 	def render(self, entry=False):
@@ -306,18 +306,18 @@ class LValueStruct(LValueArray):
 #
 
 
+# res - LValueReg результата; None - результата нет (br, store, call void)
 class LInstr:
+	res = None
+
 	def render(self):
-		return '\n' + INDENT + self.text()
+		s = ''
+		if self.res != None:
+			s = self.res.render() + ' = '
+		return '\n%s%s%s' % (INDENT, s, self.text())
 
 
-# Инструкция с результатом: res - LValueReg
-class LInstrReg(LInstr):
-	def render(self):
-		return '\n%s%s = %s' % (INDENT, self.res.render(), self.text())
-
-
-class LBr(LInstr):
+class LInstrBr(LInstr):
 	def __init__(self, target):
 		self.target = target  # LBlock
 
@@ -328,7 +328,7 @@ class LBr(LInstr):
 		return 'br label %s' % self.target.ref()
 
 
-class LCondBr(LInstr):
+class LInstrCondBr(LInstr):
 	def __init__(self, cond, then_block, else_block):
 		self.cond = cond
 		self.then_block = then_block
@@ -341,7 +341,7 @@ class LCondBr(LInstr):
 		return 'br %s, label %s, label %s' % (self.cond.typed(), self.then_block.ref(), self.else_block.ref())
 
 
-class LStore(LInstr):
+class LInstrStore(LInstr):
 	def __init__(self, value, ptr, volatile=False):
 		self.value = value
 		self.ptr = ptr
@@ -352,7 +352,7 @@ class LStore(LInstr):
 		return '%s %s, %s' % (op, self.value.typed(), self.ptr.typed())
 
 
-class LLoad(LInstrReg):
+class LInstrLoad(LInstr):
 	def __init__(self, res, type, ptr, volatile=False):
 		self.res = res
 		self.type = type
@@ -364,7 +364,7 @@ class LLoad(LInstrReg):
 		return '%s %s, %s' % (op, self.type.render(), self.ptr.typed())
 
 
-class LAlloca(LInstrReg):
+class LInstrAlloca(LInstr):
 	def __init__(self, res, type, size=None, alignment=0):
 		self.res = res
 		self.type = type
@@ -380,7 +380,7 @@ class LAlloca(LInstrReg):
 		return s
 
 
-class LGEP(LInstrReg):
+class LInstrGEP(LInstr):
 	def __init__(self, res, type, ptr, indexes):
 		self.res = res
 		self.type = type
@@ -392,7 +392,7 @@ class LGEP(LInstrReg):
 
 
 # op: 'add', 'icmp slt', 'fcmp olt', ...; оба операнда типа type
-class LBin(LInstrReg):
+class LInstrBin(LInstr):
 	def __init__(self, res, op, type, left, right):
 		self.res = res
 		self.op = op
@@ -405,7 +405,7 @@ class LBin(LInstrReg):
 
 
 # kind: 'bitcast', 'zext', 'ptrtoint', ...
-class LCast(LInstrReg):
+class LInstrCast(LInstr):
 	def __init__(self, res, kind, value, to):
 		self.res = res
 		self.kind = kind
@@ -416,7 +416,7 @@ class LCast(LInstrReg):
 		return '%s %s to %s' % (self.kind, self.value.typed(), self.to.render())
 
 
-class LSelect(LInstrReg):
+class LInstrSelect(LInstr):
 	def __init__(self, res, cond, a, b):
 		self.res = res
 		self.cond = cond
@@ -428,7 +428,7 @@ class LSelect(LInstrReg):
 
 
 # indexes - значения: [LValueInt(0), LValueInt(1)]
-class LExtractValue(LInstrReg):
+class LInstrExtractValue(LInstr):
 	def __init__(self, res, agg, indexes):
 		self.res = res
 		self.agg = agg
@@ -438,7 +438,7 @@ class LExtractValue(LInstrReg):
 		return 'extractvalue %s, %s' % (self.agg.typed(), ', '.join(i.render() for i in self.indexes))
 
 
-class LInsertValue(LInstrReg):
+class LInstrInsertValue(LInstr):
 	def __init__(self, res, agg, value, pos):
 		self.res = res
 		self.agg = agg
@@ -449,7 +449,7 @@ class LInsertValue(LInstrReg):
 		return 'insertvalue %s, %s, %d' % (self.agg.typed(), self.value.typed(), self.pos)
 
 
-class LVaArg(LInstrReg):
+class LInstrVaArg(LInstr):
 	def __init__(self, res, va_list, type):
 		self.res = res
 		self.va_list = va_list
@@ -459,7 +459,7 @@ class LVaArg(LInstrReg):
 		return 'va_arg %s, %s' % (self.va_list.typed(), self.type.render())
 
 
-class LFNeg(LInstrReg):
+class LInstrFNeg(LInstr):
 	def __init__(self, res, value):
 		self.res = res
 		self.value = value
@@ -470,7 +470,7 @@ class LFNeg(LInstrReg):
 
 # incoming: [(LOp, LBlock), ...]
 #   %i = phi i64 [0, %entry], [%i.next, %next]
-class LPhi(LInstrReg):
+class LInstrPhi(LInstr):
 	def __init__(self, res, type, incoming):
 		self.res = res
 		self.type = type
@@ -487,25 +487,19 @@ class LPhi(LInstrReg):
 # res None - результат не нужен (void или sret)
 # ret - тип результата; у variadic и интринсиков с ним идет сигнатура:
 #   call void (ptr, ptr, i32, i1) @llvm.memcpy.p0.p0.i32(...)
-class LCall(LInstr):
+class LInstrCall(LInstr):
 	def __init__(self, res, ret, callee, args):
 		self.res = res
 		self.ret = ret
 		self.callee = callee
 		self.args = args
 
-	def render(self):
-		s = ''
-		if self.res != None:
-			s = self.res.render() + ' = '
-		return '\n%s%s%s' % (INDENT, s, self.text())
-
 	def text(self):
 		return 'call %s %s(%s)' % (self.ret.render(), self.callee.render(), typed_list(self.args))
 
 
 # value None - `ret void`
-class LRet(LInstr):
+class LInstrRet(LInstr):
 	def __init__(self, value=None):
 		self.value = value
 
@@ -517,7 +511,7 @@ class LRet(LInstr):
 
 # res None - у asm нет выходов (ret 'void')
 #   %5 = call i64 asm sideeffect "add $0, $1, $2", "=r,r,r" (i64 %3, i64 %4)
-class LAsm(LCall):
+class LInstrAsm(LInstrCall):
 	def __init__(self, res, ret, text, constraints, args):
 		self.res = res
 		self.ret = ret
@@ -564,7 +558,7 @@ class LFunction:
 	# Блок, на который переходят раньше, чем он начинается, создается
 	# заранее и ставится на место позже:
 	#   endif = fn.new_block('endif_0')
-	#   fn.add(LBr(endif))     ; br label %endif_0
+	#   fn.add(LInstrBr(endif))     ; br label %endif_0
 	#   fn.place(endif)        ; endif_0:
 	def new_block(self, hint=None):
 		return LBlock(hint)
@@ -613,7 +607,7 @@ class LFunction:
 		placed = set(self.blocks)
 		for b in self.blocks:
 			for x in b.items:
-				if isinstance(x, (LBr, LCondBr, LPhi)):
+				if isinstance(x, (LInstrBr, LInstrCondBr, LInstrPhi)):
 					for t in x.targets():
 						assert t in placed, 'jump to a block not placed in the function'
 

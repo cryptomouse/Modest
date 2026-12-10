@@ -380,7 +380,7 @@ def insertvalue(x: LLValue, v: LLValue, pos) -> LLValue:
 	assert(isinstance(x, LLValue))
 	assert(isinstance(v, LLValue))
 	rv = reg_new(x.type)
-	instr_add(LInsertValue(rv.reg, lop(x), lop(v), pos))
+	instr_add(LInstrInsertValue(rv.reg, lop(x), lop(v), pos))
 	return rv
 
 
@@ -389,7 +389,7 @@ def extractvalue(x: LLValue, t: Type, pos) -> LLValue:
 	# %x = extractvalue %Point %p, 0
 	# %y = extractvalue %Point %p, 1
 	rv = reg_new(t)
-	instr_add(LExtractValue(rv.reg, lop(x), [LValueInt(pos)]))
+	instr_add(LInstrExtractValue(rv.reg, lop(x), [LValueInt(pos)]))
 	return rv
 
 
@@ -397,28 +397,28 @@ def extractvalue(x: LLValue, t: Type, pos) -> LLValue:
 #"call void @llvm.va_start(ptr %3)"
 def llvm_va_start(x: LLValue) -> LLValue:
 	y = llvm_cast('bitcast', x, typeFreePointer)
-	instr_add(LCall(None, VOID, LValueSym('llvm.va_start'), [lop(y)]))
+	instr_add(LInstrCall(None, VOID, LValueSym('llvm.va_start'), [lop(y)]))
 	return LLValue.zero(typeUnit)
 
 
 #%44 = va_arg ptr %3, i32
 def llvm_va_arg(va_list: LLValue, typ: Type) -> LLValue:
 	rv = reg_new(typ)
-	instr_add(LVaArg(rv.reg, lop(va_list), ltype(typ)))
+	instr_add(LInstrVaArg(rv.reg, lop(va_list), ltype(typ)))
 	return rv
 
 
 #"call void @llvm.va_end(ptr %3)"
 def llvm_va_end(x: LLValue) -> LLValue:
 	y = llvm_cast('bitcast', x, typeFreePointer)
-	instr_add(LCall(None, VOID, LValueSym('llvm.va_end'), [lop(y)]))
+	instr_add(LInstrCall(None, VOID, LValueSym('llvm.va_end'), [lop(y)]))
 	return LLValue.zero(typeUnit)
 
 
 def llvm_va_copy(dst: LLValue, src: LLValue) -> LLValue:
 	dst = llvm_cast('bitcast', dst, typeFreePointer)
 	src = llvm_cast('bitcast', src, typeFreePointer)
-	instr_add(LCall(None, VOID, LValueSym('llvm.va_copy'), [lop(dst), lop(src)]))
+	instr_add(LInstrCall(None, VOID, LValueSym('llvm.va_copy'), [lop(dst), lop(src)]))
 	return LLValue.zero(typeUnit)
 
 
@@ -590,7 +590,7 @@ def llvm_eval_binary(op, l: LLValue, r: LLValue, x: Value | None = None) -> LLVa
 		result_type = x.type
 
 	rv = reg_new(result_type)
-	instr_add(LBin(rv.reg, op, ltype(l.type), lop(l), lop(r)))
+	instr_add(LInstrBin(rv.reg, op, ltype(l.type), lop(l), lop(r)))
 	return rv
 
 
@@ -598,7 +598,7 @@ def llvm_eval_binary(op, l: LLValue, r: LLValue, x: Value | None = None) -> LLVa
 def llvm_select(cond: LLValue, a: LLValue, b: LLValue, type: Type) -> LLValue:
 	assert(isinstance(cond, LLValue))
 	rv = reg_new(type)
-	instr_add(LSelect(rv.reg, lop(cond), lop(a), lop(b)))
+	instr_add(LInstrSelect(rv.reg, lop(cond), lop(a), lop(b)))
 	return rv
 
 
@@ -630,7 +630,7 @@ def llvm_gep(v: LLValue, object_type: Type, indexes, result_type: Type, et: Type
 		return LLValue.inline_gep(result_type, v, indexes32, object_type)
 
 	rv = reg_new(result_type, is_adr=True)
-	instr_add(LGEP(rv.reg, ltype(et), lop(v), [lop(i) for i in indexes32]))
+	instr_add(LInstrGEP(rv.reg, ltype(et), lop(v), [lop(i) for i in indexes32]))
 	return rv
 
 
@@ -639,7 +639,7 @@ def llvm_extractvalue(x: LLValue, result_type: Type, indexes) -> LLValue:
 	# %x = extractvalue %Point %p, 0
 	# %y = extractvalue %Point %p, 1
 	rv = reg_new(result_type)
-	instr_add(LExtractValue(rv.reg, lop(x), [lval(i) for i in indexes]))
+	instr_add(LInstrExtractValue(rv.reg, lop(x), [lval(i) for i in indexes]))
 	return rv
 
 
@@ -658,7 +658,7 @@ def llvm_cast(kind, value: LLValue, to_type: Type) -> LLValue:
 		rv.is_adr = False
 		return rv
 	rv = reg_new(to_type)
-	instr_add(LCast(rv.reg, kind, operand, lt))
+	instr_add(LInstrCast(rv.reg, kind, operand, lt))
 	return rv
 
 
@@ -687,7 +687,7 @@ def llvm_load(x: LLValue) -> LLValue:
 
 	if x.is_adr:
 		rv = reg_new(x.type)
-		instr_add(LLoad(rv.reg, ltype(x.type), lop(x), llvm_is_volatile(x)))
+		instr_add(LInstrLoad(rv.reg, ltype(x.type), lop(x), llvm_is_volatile(x)))
 		return rv
 
 	return x
@@ -706,7 +706,7 @@ def llvm_store(dst: LLValue, src: LLValue):
 
 
 def llvm_store_simple(dst: LLValue, src: LLValue):
-	instr_add(LStore(lop(src), lop(dst), llvm_is_volatile(dst)))
+	instr_add(LInstrStore(lop(src), lop(dst), llvm_is_volatile(dst)))
 
 
 
@@ -743,7 +743,7 @@ def llvm_memcpy_immsize(dst, src, size, volatile=False):
 	#"@llvm.memcpy.p0.p0.i32(ptr, ptr, i32, i1)"
 	dst2 = llvm_cast('bitcast', dst, typeFreePointer)
 	src2 = llvm_cast('bitcast', src, typeFreePointer)
-	instr_add(LCall(None, LTypeFunc(VOID, [PTR8, PTR8, I32, I1]), LValueSym('llvm.memcpy.p0.p0.i32'),
+	instr_add(LInstrCall(None, LTypeFunc(VOID, [PTR8, PTR8, I32, I1]), LValueSym('llvm.memcpy.p0.p0.i32'),
 		[lop(dst2), lop(src2), LOp(I32, LValueInt(size)), LOp(I1, LValueInt(int(volatile)))]))
 
 
@@ -752,7 +752,7 @@ def llvm_memcpy(dst: LLValue, src: LLValue, size: LLValue, volatile=False):
 	#"@llvm.memcpy.p0.p0.i32(ptr, ptr, i32, i1)"
 	dst2 = llvm_cast('bitcast', dst, typeFreePointer)
 	src2 = llvm_cast('bitcast', src, typeFreePointer)
-	instr_add(LCall(None, LTypeFunc(VOID, [PTR8, PTR8, I32, I1]), LValueSym('llvm.memcpy.p0.p0.i32'),
+	instr_add(LInstrCall(None, LTypeFunc(VOID, [PTR8, PTR8, I32, I1]), LValueSym('llvm.memcpy.p0.p0.i32'),
 		[lop(dst2), lop(src2), lop(size), LOp(I1, LValueInt(int(volatile)))]))
 
 
@@ -760,7 +760,7 @@ def llvm_memcpy(dst: LLValue, src: LLValue, size: LLValue, volatile=False):
 def llvm_memmove(dst: LLValue, src: LLValue, size: LLValue, volatile=False):
 	dst2 = llvm_cast('bitcast', dst, typeFreePointer)
 	src2 = llvm_cast('bitcast', src, typeFreePointer)
-	instr_add(LCall(None, LTypeFunc(VOID, [PTR8, PTR8, I32, I1]), LValueSym('llvm.memmove.p0.p0.i32'),
+	instr_add(LInstrCall(None, LTypeFunc(VOID, [PTR8, PTR8, I32, I1]), LValueSym('llvm.memmove.p0.p0.i32'),
 		[lop(dst2), lop(src2), lop(size), LOp(I1, LValueInt(int(volatile)))]))
 
 
@@ -776,7 +776,7 @@ def trim(int_value: LLValue, width) -> LLValue:
 def llvm_memzero(dst: LLValue, size: LLValue, volatile=False):
 	#"@llvm.memcpy.p0.p0.i32(ptr, ptr, i32, i1)"
 	dst2 = llvm_cast('bitcast', dst, typeFreePointer)
-	instr_add(LCall(None, LTypeFunc(VOID, [PTR8, I8, I32, I1]), LValueSym('llvm.memset.p0.i32'),
+	instr_add(LInstrCall(None, LTypeFunc(VOID, [PTR8, I8, I32, I1]), LValueSym('llvm.memset.p0.i32'),
 		[lop(dst2), LOp(I8, LValueInt(0)), lop(size), LOp(I1, LValueInt(int(volatile)))]))
 
 
@@ -802,7 +802,7 @@ def llvm_memcmp(op, p0: LLValue, p1: LLValue, size: LLValue) -> LLValue:
 	_p1 = llvm_cast('bitcast', p1, typeFreePointer)
 	rv = reg_new(typeBool)
 	memeq_type = LTypeFunc(I1, [PTR8, PTR8, I64])
-	instr_add(LCall(rv.reg, memeq_type, LValueSym('memeq'), [lop(_p0), lop(_p1), lop(size)]))
+	instr_add(LInstrCall(rv.reg, memeq_type, LValueSym('memeq'), [lop(_p0), lop(_p1), lop(size)]))
 
 	zero = LLValue.num(typeBool, 0)
 	op = 'ne' if op == HLIR_VALUE_OP_EQ else 'eq'
@@ -852,7 +852,7 @@ def llvm_eval_aggregate_eq(t: Type, p0: LLValue, p1: LLValue) -> LLValue:
 		name = eq_helper('rec', t)
 
 	rv = reg_new(typeBool)
-	instr_add(LCall(rv.reg, I1, LValueSym(name), [lop(a) for a in args]))
+	instr_add(LInstrCall(rv.reg, I1, LValueSym(name), [lop(a) for a in args]))
 	return rv
 
 
@@ -888,7 +888,7 @@ def llvm_eq_in_place(t: Type, p0: LLValue, p1: LLValue) -> LLValue:
 # `getelementptr`, индексы - готовые LOp
 def llvm_eq_gep(p: LLValue, et: Type, indexes, result_type: Type) -> LLValue:
 	rv = reg_new(result_type, is_adr=True)
-	instr_add(LGEP(rv.reg, ltype(et), lop(p), indexes))
+	instr_add(LInstrGEP(rv.reg, ltype(et), lop(p), indexes))
 	return rv
 
 
@@ -935,7 +935,7 @@ def print_eq_helper(h):
 			llvm_br(eq, next_field, ne)
 			llvm_label(next_field)
 			i = i + 1
-		instr_add(LRet(LOp(I1, LValueInt(1))))
+		instr_add(LInstrRet(LOp(I1, LValueInt(1))))
 
 	else:
 		# for (i = 0; i < n; i++) if (a[i] != b[i]) return 0; return 1
@@ -950,7 +950,7 @@ def print_eq_helper(h):
 		done = llvm_block('eq')
 		llvm_jump(head)
 		llvm_label(head)
-		instr_add(LPhi(i.reg, ltype(i.type), [(lop(LLValue.num(typeInt64, 0)), entry), (lop(i_next), next_)]))
+		instr_add(LInstrPhi(i.reg, ltype(i.type), [(lop(LLValue.num(typeInt64, 0)), entry), (lop(i_next), next_)]))
 		more = llvm_eval_binary('icmp ult', i, n, ValueUndefined(typeBool))
 		llvm_br(more, body, done)
 		llvm_label(body)
@@ -959,13 +959,13 @@ def print_eq_helper(h):
 		eq = llvm_eq_in_place(t, ia, ib)
 		llvm_br(eq, next_, ne)
 		llvm_label(next_)
-		instr_add(LBin(i_next.reg, 'add', ltype(i.type), lop(i), lop(LLValue.num(typeInt64, 1))))
+		instr_add(LInstrBin(i_next.reg, 'add', ltype(i.type), lop(i), lop(LLValue.num(typeInt64, 1))))
 		llvm_jump(head)
 		llvm_label(done)
-		instr_add(LRet(LOp(I1, LValueInt(1))))
+		instr_add(LInstrRet(LOp(I1, LValueInt(1))))
 
 	llvm_label(ne)
-	instr_add(LRet(LOp(I1, LValueInt(0))))
+	instr_add(LInstrRet(LOp(I1, LValueInt(0))))
 
 	indent_down()
 	print_function()
@@ -987,11 +987,11 @@ def llvm_block(hint=None) -> LBlock:
 
 
 def llvm_br(x: LLValue, then_block: LBlock, else_block: LBlock):
-	instr_add(LCondBr(lop(x), then_block, else_block))
+	instr_add(LInstrCondBr(lop(x), then_block, else_block))
 
 
 def llvm_jump(block: LBlock):
-	instr_add(LBr(block))
+	instr_add(LInstrBr(block))
 
 
 def llvm_label(block: LBlock):
@@ -1019,12 +1019,12 @@ def llvm_alloca(typ: Type, id_str=None, size: LLValue | None = None, alignment=0
 		else:
 			name = '.tmp%d' % (len(temps) + 1)
 		llv = LLValue.register(name, typ, is_adr=True)
-		temps.append(LAlloca(llv.reg, ltype(typ), None, alignment))
+		temps.append(LInstrAlloca(llv.reg, ltype(typ), None, alignment))
 		return llv
 
 	llv = LLValue.register(LValueReg(id_str), typ, is_adr=True)
 	lsize = lop(size) if size != None else None
-	instr_add(LAlloca(llv.reg, ltype(typ), lsize, alignment))
+	instr_add(LInstrAlloca(llv.reg, ltype(typ), lsize, alignment))
 	return llv
 
 
@@ -1196,7 +1196,7 @@ def llvm_eval_fixed_bin(x: Value, l: LLValue, r: LLValue) -> LLValue:
 
 	rv = reg_new(type)
 	t = ltype(type)
-	instr_add(LCall(rv.reg, LTypeFunc(t, [t, t, I8]), LValueSym('__fixed%d_%s' % (type.width, op)),
+	instr_add(LInstrCall(rv.reg, LTypeFunc(t, [t, t, I8]), LValueSym('__fixed%d_%s' % (type.width, op)),
 		[lop(l), lop(r), LOp(I8, LValueInt(type.fraction))]))
 	return rv
 
@@ -1313,7 +1313,7 @@ def ll_malloc(res_type: Type, obj_type: Type) -> LLValue:
 def ll_malloc_sz(t: Type, llsz: LLValue) -> LLValue:
 	# %1 = call %table_Table* @malloc(%Int32 8)
 	lv = reg_new(t)
-	instr_add(LCall(lv.reg, ltype(t), LValueSym('malloc'), [lop(llsz)]))
+	instr_add(LInstrCall(lv.reg, ltype(t), LValueSym('malloc'), [lop(llsz)]))
 	return lv
 
 
@@ -1417,7 +1417,7 @@ def do_eval_call(v: Value) -> LLValue:
 	if sret:
 		largs.insert(0, lop(sret_retval))
 
-	instr_add(LCall(res, ret, lval(f), largs))
+	instr_add(LInstrCall(res, ret, lval(f), largs))
 
 	if sret:
 		return sret_retval
@@ -2533,7 +2533,7 @@ def do_eval_neg(v: Value) -> LLValue:
 	# нуля (0.0 - 0.0 = +0.0), а -(+0.0) обязан быть -0.0
 	if v.type.is_float():
 		rv = reg_new(v.type)
-		instr_add(LFNeg(rv.reg, lop(ve)))
+		instr_add(LInstrFNeg(rv.reg, lop(ve)))
 		return rv
 
 	zero = LLValue.num(v.type, 0)
@@ -2885,7 +2885,7 @@ def llvm_memfill(p: LLValue, size, count):
 	global memfill_used
 	memfill_used = True
 	p2 = llvm_cast('bitcast', p, typeFreePointer)
-	instr_add(LCall(None, VOID, LValueSym('__memfill'), [lop(p2), LOp(I32, LValueInt(size)), LOp(I32, LValueInt(count))]))
+	instr_add(LInstrCall(None, VOID, LValueSym('__memfill'), [lop(p2), LOp(I32, LValueInt(size)), LOp(I32, LValueInt(count))]))
 
 
 memfill_impl = """
@@ -3140,14 +3140,14 @@ def print_stmt_return(x):
 		to = fctx['func'].type.to
 		if not need_sret(fctx['func'].type):
 			v = do_reval_as(x.value, to)
-			instr_add(LRet(lop(v)))
+			instr_add(LInstrRet(lop(v)))
 			return None
 
 		# return via sret; буфер вызывающего может оказаться источником
 		p2retval = LLValue.register(fctx['sret'], TypePointer(to))
 		llvm_store_value(p2retval, x.value, to, may_overlap=True)
 
-	instr_add(LRet())
+	instr_add(LInstrRet())
 	return None
 
 
@@ -3363,7 +3363,7 @@ def print_stmt_asm(x):
 		rv = LLValue.register(reg, rt)
 		ret = ltype(rt)
 
-	instr_add(LAsm(reg, ret, asm_text, specs, [lop(a) for a in args]))
+	instr_add(LInstrAsm(reg, ret, asm_text, specs, [lop(a) for a in args]))
 
 	if len(outs) == 1:
 		llvm_store(outs[0], rv)
@@ -3676,7 +3676,7 @@ def print_def_func(x):
 			va_list_param_id = get_id_str(param)
 
 			va_list_param = LOp(ltype(last_param.type), LValueReg(va_list_param_id))
-			instr_add(LStore(va_list_param, lop(va_list_srorage)))
+			instr_add(LInstrStore(va_list_param, lop(va_list_srorage)))
 
 			# 3. добваляем в локалы именно указатель на эту переменную
 			# но называем ее именем самого параметра
@@ -4448,13 +4448,13 @@ define internal %Fixed64 @__fixed64_div(%Fixed64 %a, %Fixed64 %b, i8 %f) {
 
 def stackrestore(sptr: LLValue) -> LLValue:
 	r = llvm_dold(sptr)
-	instr_add(LCall(None, VOID, LValueSym('llvm.stackrestore'), [lop(r)]))
+	instr_add(LInstrCall(None, VOID, LValueSym('llvm.stackrestore'), [lop(r)]))
 	return r
 
 
 def stacksave(sptr: LLValue) -> LLValue:
 	r = reg_new(sptr.type)
-	instr_add(LCall(r.reg, PTR8, LValueSym('llvm.stacksave'), []))
+	instr_add(LInstrCall(r.reg, PTR8, LValueSym('llvm.stacksave'), []))
 	llvm_store(sptr, r)
 	return sptr
 

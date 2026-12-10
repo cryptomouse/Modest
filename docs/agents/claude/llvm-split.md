@@ -35,9 +35,11 @@ find tests -path '*/out/llvm/*' -name '*.ll'   # их и сравнивать (d
    текущий блок, `llvm_label()` открывает `LBlock`, `print_function()`
    печатает дерево. Так устроены `print_def_func` и `print_eq_helper`.
 3. ✅ Помощники → узлы. Все инструкции в телах функций — узлы
-   (`LBr`, `LCondBr`, `LLoad`, `LStore`, `LAlloca`, `LGEP`, `LBin`, `LCast`,
-   `LSelect`, `LExtractValue`, `LInsertValue`, `LVaArg`, `LFNeg`, `LPhi`,
-   `LCall`, `LAsm`, `LRet`), комментарии — `LComment`. `ll_reg_operation`
+   (`LInstrBr`, `LInstrCondBr`, `LInstrLoad`, `LInstrStore`,
+   `LInstrAlloca`, `LInstrGEP`, `LInstrBin`, `LInstrCast`, `LInstrSelect`,
+   `LInstrExtractValue`, `LInstrInsertValue`, `LInstrVaArg`, `LInstrFNeg`,
+   `LInstrPhi`, `LInstrCall`, `LInstrAsm`, `LInstrRet`), комментарии —
+   `LComment`. `ll_reg_operation`
    удален. Операнды пока текстом: `lop(ll_value) -> LOp(type, value)`
    снимает его старым кодом печати через `capture()`.
    Регистры пока именуются сразу (`reg_get()`), как раньше.
@@ -111,10 +113,11 @@ find tests -path '*/out/llvm/*' -name '*.ll'   # их и сравнивать (d
   `LValueZero`, `LValueUndef`, `LValueBad`, `LValueArray`, `LValueStruct`,
   константные выражения `LValueInlineCast`, `LValueInlineGEP`. Строки —
   `LValueArray` из `i8`, отдельного узла нет;
-- инструкции (`LInstr`, с результатом — `LInstrReg`): `LAlloca`, `LLoad`,
-  `LStore`, `LGEP`, `LBin` (и `icmp`/`fcmp`), `LCast`, `LSelect`,
-  `LExtractValue`, `LInsertValue`, `LVaArg`, `LFNeg`, `LPhi`, `LCall`,
-  `LAsm`, `LBr`, `LCondBr`, `LRet`, `LComment`;
+- инструкции (`LInstr`; результат — `res`, `None` если его нет):
+  `LInstrAlloca`, `LInstrLoad`, `LInstrStore`, `LInstrGEP`, `LInstrBin` (и `icmp`/`fcmp`),
+  `LInstrCast`, `LInstrSelect`, `LInstrExtractValue`, `LInstrInsertValue`,
+  `LInstrVaArg`, `LInstrFNeg`, `LInstrPhi`, `LInstrCall`, `LInstrAsm`,
+  `LInstrBr`, `LInstrCondBr`, `LInstrRet`, `LComment`;
 - структура: `LBlock`, `LFunction` (+ `LSignature`), `LDeclare`, `LGlobal`,
   `LTypeDef`, `LBlank`, `LModule`;
 - `LRaw` — готовый текст: хелперы `memeq_impl`, `fixed_helpers_impl`,
