@@ -258,7 +258,7 @@
 
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
-| [backend/llvm.py:315](../src/backend/llvm.py#L315) | error | `llvm_value_undef` | `"undefined value in llvm backend"` |
+| [backend/llvm.py:315](../src/backend/llvm.py#L315) | error | `value_undef` | `"undefined value in llvm backend"` |
 | [backend/llvm.py:705](../src/backend/llvm.py#L705) | info | `llvm_print_value` | `"<llvm::unknown_value_kind '%s'>" % k` |
 | [backend/llvm.py:2547](../src/backend/llvm.py#L2547) | info | `do_eval_string` | `"do_eval_string??"` |
 | [backend/llvm.py:2657](../src/backend/llvm.py#L2657) | error | `do_eval_union` | `"LLVM backend: a global union initialised through a field " "other than its most aligned one is not supported yet"` |

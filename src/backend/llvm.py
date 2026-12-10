@@ -291,7 +291,7 @@ def is_machine_type(t):
 # пишется в кавычках: @"\01_stat"
 LLVM_BARE_ID = re.compile(r'^[-a-zA-Z$._][-a-zA-Z$._0-9]*$')
 
-def llvm_quote_id(s):
+def quote_id(s):
 	if LLVM_BARE_ID.match(s):
 		return s
 	return '"' + s + '"'
@@ -301,9 +301,9 @@ def get_id_str(x):
 	if hasattr(x, 'id') and x.id != None:
 		# @alias / @extern: имя в выводе задано явно (сначала для LLVM, потом общее)
 		if x.id.llvm_alias != None:
-			return llvm_quote_id(x.id.llvm_alias)
+			return quote_id(x.id.llvm_alias)
 		if x.id.common != None:
-			return llvm_quote_id(x.id.common)
+			return quote_id(x.id.common)
 		return x.id.prefix + x.id.llvm
 	return None
 
@@ -368,7 +368,7 @@ class LLValue:
 		return cls('inline_getelementptr', result_type, value=value, indexes=indexes, object_type=object_type)
 
 
-def llvm_value_undef(x: Value) -> LLValue:
+def value_undef(x: Value) -> LLValue:
 	error("undefined value in llvm backend", x.ti)
 	return LLValue('undef', x.type)
 
@@ -536,7 +536,7 @@ def lval_inline_cast(x: LLValue, level) -> LValue:
 	v = x.value
 
 	# *p от константного указателя: do_eval перетипизировал результат
-	# llvm_deref в тип объекта (is_adr), а приводим мы по-прежнему к
+	# deref в тип объекта (is_adr), а приводим мы по-прежнему к
 	# указателю на него - печатаем `inttoptr (... to T*)`. BUG#127
 	if x.is_adr:
 		if v.kind == 'num' and v.asset == 0:
@@ -603,7 +603,7 @@ def llvm_select(cond: LLValue, a: LLValue, b: LLValue, type: Type) -> LLValue:
 
 
 
-def llvm_deref(x: LLValue) -> LLValue:
+def deref(x: LLValue) -> LLValue:
 	assert(isinstance(x, LLValue))
 	nv = copy.copy(x)
 	nv.is_adr = True
@@ -678,7 +678,7 @@ def is_ptr_cast(from_ltype, to_ltype):
 # 	return rv
 
 
-def llvm_is_volatile(x: LLValue):
+def is_volatile(x: LLValue):
 	return x.volatile or x.type.hasAttribute('volatile')
 
 
@@ -687,7 +687,7 @@ def llvm_load(x: LLValue) -> LLValue:
 
 	if x.is_adr:
 		rv = reg_new(x.type)
-		instr_add(LInstrLoad(rv.reg, ltype(x.type), lop(x), llvm_is_volatile(x)))
+		instr_add(LInstrLoad(rv.reg, ltype(x.type), lop(x), is_volatile(x)))
 		return rv
 
 	return x
@@ -706,7 +706,7 @@ def llvm_store(dst: LLValue, src: LLValue):
 
 
 def llvm_store_simple(dst: LLValue, src: LLValue):
-	instr_add(LInstrStore(lop(src), lop(dst), llvm_is_volatile(dst)))
+	instr_add(LInstrStore(lop(src), lop(dst), is_volatile(dst)))
 
 
 
@@ -893,7 +893,7 @@ def llvm_eq_gep(p: LLValue, et: Type, indexes, result_type: Type) -> LLValue:
 
 
 # ptr %name -> адрес значения типа t
-def llvm_eq_param(name, t: Type) -> LLValue:
+def eq_param(name, t: Type) -> LLValue:
 	rv = LLValue.register(name, t, is_adr=True)
 	return rv
 
@@ -918,11 +918,11 @@ def print_eq_helper(h):
 	fctx['ir'].linkage = 'internal'
 	fctx['ir'].signature = LSignature(I1, h['name'], params)
 	entry = fctx['ir'].add_block('entry')
-	ne = llvm_block('ne')
+	ne = block_new('ne')
 	indent_up()
 
-	a = llvm_eq_param('a', t)
-	b = llvm_eq_param('b', t)
+	a = eq_param('a', t)
+	b = eq_param('b', t)
 
 	if kind == 'rec':
 		i = 0
@@ -931,7 +931,7 @@ def print_eq_helper(h):
 			fa = llvm_eq_gep(a, t, index, field.type)
 			fb = llvm_eq_gep(b, t, index, field.type)
 			eq = llvm_eq_in_place(field.type, fa, fb)
-			next_field = llvm_block('field_%d' % i)
+			next_field = block_new('field_%d' % i)
 			llvm_br(eq, next_field, ne)
 			llvm_label(next_field)
 			i = i + 1
@@ -944,10 +944,10 @@ def print_eq_helper(h):
 		n = LLValue.register('n', typeInt64)
 		i = LLValue.register('i', typeInt64)
 		i_next = LLValue.register('i.next', typeInt64)
-		head = llvm_block('head')
-		body = llvm_block('body')
-		next_ = llvm_block('next')
-		done = llvm_block('eq')
+		head = block_new('head')
+		body = block_new('body')
+		next_ = block_new('next')
+		done = block_new('eq')
 		llvm_jump(head)
 		llvm_label(head)
 		instr_add(LInstrPhi(i.reg, ltype(i.type), [(lop(LLValue.num(typeInt64, 0)), entry), (lop(i_next), next_)]))
@@ -980,9 +980,9 @@ def print_eq_helpers():
 			print_eq_helper(h)
 
 
-# Блоки создаются заранее (llvm_block), чтобы на них можно было перейти
+# Блоки создаются заранее (block_new), чтобы на них можно было перейти
 # до того, как они начнутся, и ставятся на место llvm_label()
-def llvm_block(hint=None) -> LBlock:
+def block_new(hint=None) -> LBlock:
 	return fctx['ir'].new_block(hint)
 
 
@@ -1326,7 +1326,7 @@ def do_eval_new(x):
 
 def do_eval_deref(x: Value) -> LLValue:
 	ptr_val = do_reval(x.value)
-	return llvm_deref(ptr_val)
+	return deref(ptr_val)
 
 
 def do_eval_ref(v: Value) -> LLValue:
@@ -2600,7 +2600,7 @@ def do_eval(x: Value) -> LLValue:
 		return eval_override[id(x)]
 
 	y = None
-	if x.is_undefined(): y = llvm_value_undef(x)
+	if x.is_undefined(): y = value_undef(x)
 	elif x.is_literal(): y = do_eval_literal(x)
 	elif x.is_array(): y = do_eval_array(x)
 	elif x.is_record(): y = do_eval_record(x)
@@ -2719,7 +2719,7 @@ def llvm_store_value(dst: LLValue, value: Value, t: Type, may_overlap=False):
 		return
 
 	# без временного слота, сразу в приемник
-	if is_array_widening(value) and not llvm_is_volatile(dst) and value.type.get_size() == t.get_size():
+	if is_array_widening(value) and not is_volatile(dst) and value.type.get_size() == t.get_size():
 		llvm_store_widening(dst, value, t, may_overlap)
 		return
 
@@ -2733,7 +2733,7 @@ def llvm_store_value(dst: LLValue, value: Value, t: Type, may_overlap=False):
 		llvm_store(dst, src)
 		return
 
-	volatile = llvm_is_volatile(src) or llvm_is_volatile(dst)
+	volatile = is_volatile(src) or is_volatile(dst)
 	size = LLValue.num(typeNat32, t.get_size())
 	if may_overlap:
 		llvm_memmove(dst, src, size, volatile=volatile)
@@ -2749,7 +2749,7 @@ def llvm_store_value(dst: LLValue, value: Value, t: Type, may_overlap=False):
 # пропущенные нули накрывает один memset
 #	memset(%b, 0, 16384) ; store %k, gep %b, 0, 0
 def is_aggregate_literal_store(dst: LLValue, value: Value, t: Type):
-	if not is_aggregate_literal(value) or llvm_is_volatile(dst):
+	if not is_aggregate_literal(value) or is_volatile(dst):
 		return False
 	return value.type.get_size() == t.get_size()
 
@@ -2784,7 +2784,7 @@ def llvm_store_literal(dst: LLValue, x: Value, t: Type, may_overlap):
 			llvm_fill_default(p, item_type, count, ti)
 		elif v.is_adr:
 			size = LLValue.num(typeNat32, item_type.get_size())
-			llvm_memcpy(p, v, size, volatile=llvm_is_volatile(v))
+			llvm_memcpy(p, v, size, volatile=is_volatile(v))
 		else:
 			llvm_store(p, v)
 
@@ -2926,7 +2926,7 @@ def llvm_store_widening(dst: LLValue, x: Value, t: Type, may_overlap):
 		src = llvm_alloca_store(from_type, init_value=src)
 
 	size = LLValue.num(typeNat32, from_type.get_size())
-	volatile = llvm_is_volatile(src)
+	volatile = is_volatile(src)
 	if may_overlap:
 		llvm_memmove(dst, src, size, volatile=volatile)
 	else:
@@ -3054,11 +3054,11 @@ def print_stmt_if(x):
 	comment("\n; if_%d" % if_id)
 	cv = do_reval(x.cond)
 
-	then_block = llvm_block('then_%d' % if_id)
-	endif_block = llvm_block('endif_%d' % if_id)
+	then_block = block_new('then_%d' % if_id)
+	endif_block = block_new('endif_%d' % if_id)
 	else_block = endif_block
 	if x.els != None:
-		else_block = llvm_block('else_%d' % if_id)
+		else_block = block_new('else_%d' % if_id)
 
 	llvm_br(cv, then_block, else_block)
 
@@ -3081,9 +3081,9 @@ def print_stmt_while(x):
 	cur_while_id = fctx['while_no']
 	fctx['cur_while_id'] = cur_while_id
 
-	again_block = llvm_block('again_%d' % cur_while_id)
-	break_block = llvm_block('break_%d' % cur_while_id)
-	body_block = llvm_block('body_%d' % cur_while_id)
+	again_block = block_new('again_%d' % cur_while_id)
+	break_block = block_new('break_%d' % cur_while_id)
+	body_block = block_new('body_%d' % cur_while_id)
 	fctx['loop_blocks'][cur_while_id] = (again_block, break_block)
 
 	comment("\n; while_%d" % cur_while_id)
