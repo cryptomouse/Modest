@@ -21,7 +21,7 @@ class LRaw:
 #   	br i1 %4, label %5, label %8
 #   5:
 #   	; then_0
-# Переходы (LInstrBr, LInstrCondBr, LInstrPhi) хранят сам блок.
+# Инструкции, ссылающиеся на блок (br, phi), хранят сам LBlock - см. LInstr.blocks().
 class LBlock:
 	def __init__(self, hint=None):
 		self.hint = hint
@@ -38,7 +38,7 @@ class LBlock:
 	def is_terminated(self):
 		for x in reversed(self.items):
 			if isinstance(x, LInstr):
-				return isinstance(x, (LInstrBr, LInstrCondBr, LInstrRet))
+				return x.terminator
 		return False
 
 	def render(self, entry=False):
@@ -307,8 +307,14 @@ class LValueStruct(LValueArray):
 
 
 # res - LValueReg результата; None - результата нет (br, store, call void)
+# terminator - завершает блок (br, ret)
+# blocks() - блоки, на которые ссылается: цели br и предшественники phi
 class LInstr:
 	res = None
+	terminator = False
+
+	def blocks(self):
+		return []
 
 	def render(self):
 		s = ''
@@ -318,10 +324,12 @@ class LInstr:
 
 
 class LInstrBr(LInstr):
+	terminator = True
+
 	def __init__(self, target):
 		self.target = target  # LBlock
 
-	def targets(self):
+	def blocks(self):
 		return [self.target]
 
 	def text(self):
@@ -329,12 +337,14 @@ class LInstrBr(LInstr):
 
 
 class LInstrCondBr(LInstr):
+	terminator = True
+
 	def __init__(self, cond, then_block, else_block):
 		self.cond = cond
 		self.then_block = then_block
 		self.else_block = else_block
 
-	def targets(self):
+	def blocks(self):
 		return [self.then_block, self.else_block]
 
 	def text(self):
@@ -477,7 +487,7 @@ class LInstrPhi(LInstr):
 		self.type = type
 		self.incoming = incoming
 
-	def targets(self):
+	def blocks(self):
 		return [block for v, block in self.incoming]
 
 	def text(self):
@@ -501,6 +511,8 @@ class LInstrCall(LInstr):
 
 # value None - `ret void`
 class LInstrRet(LInstr):
+	terminator = True
+
 	def __init__(self, value=None):
 		self.value = value
 
@@ -577,7 +589,7 @@ class LFunction:
 		if self.linkage != '':
 			s = s + self.linkage + ' '
 		self.number()
-		self.check_targets()
+		self.check_blocks()
 		s = s + self.signature.render() + ''.join(' ' + a for a in self.attrs) + ' {'
 		s = s + ''.join(b.render(entry=(i == 0)) for i, b in enumerate(self.blocks))
 		return s + '\n}\n'
@@ -604,12 +616,12 @@ class LFunction:
 
 	# переход в блок, который так и не поставили, - ошибка бэкенда,
 	# а не текст `br label %None` для llc
-	def check_targets(self):
+	def check_blocks(self):
 		placed = set(self.blocks)
 		for b in self.blocks:
 			for x in b.items:
-				if isinstance(x, (LInstrBr, LInstrCondBr, LInstrPhi)):
-					for t in x.targets():
+				if isinstance(x, LInstr):
+					for t in x.blocks():
 						assert t in placed, 'jump to a block not placed in the function'
 
 
