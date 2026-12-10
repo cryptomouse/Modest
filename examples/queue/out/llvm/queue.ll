@@ -61,15 +61,17 @@ declare void @llvm.stackrestore(ptr)
 define %Bool @queue_init(ptr %q, %Nat32 %capacity) {
 ; if_0
 	%1 = icmp eq %Nat32 %capacity, 0
-	br %Bool %1, label %then_0, label %endif_0
-then_0:
-	ret %Bool 0
+	br %Bool %1, label %2, label %4
 2:
-	br label %endif_0
-endif_0:
+	; then_0
+	ret %Bool 0
+3:
+	br label %4
+4:
+	; endif_0
 	call void @queue_deinit(ptr %q)
-	%3 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 0
-	store %Nat32 %capacity, ptr %3
+	%5 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 0
+	store %Nat32 %capacity, ptr %5
 	ret %Bool 1
 }
 
@@ -131,14 +133,16 @@ define %Nat32 @queue_getPutPosition(ptr %q) {
 	%11 = load %Nat32, ptr %9
 	%12 = load %Nat32, ptr %10
 	%13 = icmp ult %Nat32 %11, %12
-	br %Bool %13, label %then_0, label %endif_0
-then_0:
-	%14 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 1
-	%15 = load %Nat32, ptr %14
-	%16 = add %Nat32 %15, 1
-	store %Nat32 %16, ptr %14
-	br label %endif_0
-endif_0:
+	br %Bool %13, label %14, label %18
+14:
+	; then_0
+	%15 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 1
+	%16 = load %Nat32, ptr %15
+	%17 = add %Nat32 %16, 1
+	store %Nat32 %17, ptr %15
+	br label %18
+18:
+	; endif_0
 	ret %Nat32 %2
 }
 
@@ -156,14 +160,16 @@ define %Nat32 @queue_getGetPosition(ptr %q) {
 	%9 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 1
 	%10 = load %Nat32, ptr %9
 	%11 = icmp ugt %Nat32 %10, 0
-	br %Bool %11, label %then_0, label %endif_0
-then_0:
-	%12 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 1
-	%13 = load %Nat32, ptr %12
-	%14 = sub %Nat32 %13, 1
-	store %Nat32 %14, ptr %12
-	br label %endif_0
-endif_0:
+	br %Bool %11, label %12, label %16
+12:
+	; then_0
+	%13 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 1
+	%14 = load %Nat32, ptr %13
+	%15 = sub %Nat32 %14, 1
+	store %Nat32 %15, ptr %13
+	br label %16
+16:
+	; endif_0
 	ret %Nat32 %2
 }
 
@@ -171,12 +177,14 @@ define internal %Nat32 @next(%Nat32 %capacity, %Nat32 %x) {
 ; if_0
 	%1 = add %Nat32 %x, 1
 	%2 = icmp ult %Nat32 %1, %capacity
-	br %Bool %2, label %then_0, label %endif_0
-then_0:
-	%3 = add %Nat32 %x, 1
-	ret %Nat32 %3
-4:
-	br label %endif_0
-endif_0:
+	br %Bool %2, label %3, label %6
+3:
+	; then_0
+	%4 = add %Nat32 %x, 1
+	ret %Nat32 %4
+5:
+	br label %6
+6:
+	; endif_0
 	ret %Nat32 0
 }

@@ -278,34 +278,39 @@ define internal void @fill(%Nat32 %n) {
 	%i = alloca %Nat32, align 4
 	store %Nat32 0, ptr %i
 ; while_1
-	br label %again_1
-again_1:
-	%1 = load %Nat32, ptr %i
-	%2 = icmp ult %Nat32 %1, %n
-	br %Bool %2, label %body_1, label %break_1
-body_1:
+	br label %1
+1:
+	; again_1
+	%2 = load %Nat32, ptr %i
+	%3 = icmp ult %Nat32 %2, %n
+	br %Bool %3, label %4, label %19
+4:
+	; body_1
 ; if_0
-	%3 = call %Bool @queueWord8_isFull(ptr @bq0)
-	br %Bool %3, label %then_0, label %endif_0
-then_0:
-	%4 = call %Int (ptr, ...) @printf(ptr @.str1)
-	br label %break_1
-5:
-	br label %endif_0
-endif_0:
-	%6 = load %Int32, ptr @ii
-	%7 = call %Int (ptr, ...) @printf(ptr @.str2, %Int32 %6)
-	%8 = load %Int32, ptr @ii
-	%9 = trunc %Int32 %8 to %Word8
-	%10 = call %Bool @queueWord8_put(ptr @bq0, %Word8 %9)
-	%11 = load %Nat32, ptr %i
-	%12 = add %Nat32 %11, 1
-	store %Nat32 %12, ptr %i
-	%13 = load %Int32, ptr @ii
-	%14 = add %Int32 %13, 1
-	store %Int32 %14, ptr @ii
-	br label %again_1
-break_1:
+	%5 = call %Bool @queueWord8_isFull(ptr @bq0)
+	br %Bool %5, label %6, label %9
+6:
+	; then_0
+	%7 = call %Int (ptr, ...) @printf(ptr @.str1)
+	br label %19
+8:
+	br label %9
+9:
+	; endif_0
+	%10 = load %Int32, ptr @ii
+	%11 = call %Int (ptr, ...) @printf(ptr @.str2, %Int32 %10)
+	%12 = load %Int32, ptr @ii
+	%13 = trunc %Int32 %12 to %Word8
+	%14 = call %Bool @queueWord8_put(ptr @bq0, %Word8 %13)
+	%15 = load %Nat32, ptr %i
+	%16 = add %Nat32 %15, 1
+	store %Nat32 %16, ptr %i
+	%17 = load %Int32, ptr @ii
+	%18 = add %Int32 %17, 1
+	store %Int32 %18, ptr @ii
+	br label %1
+19:
+	; break_1
 	ret void
 }
 
@@ -314,34 +319,39 @@ define internal void @fetch(%Nat32 %n) {
 	%x = alloca %Word8, align 1
 	store %Nat32 0, ptr %i
 ; while_1
-	br label %again_1
-again_1:
-	%1 = load %Nat32, ptr %i
-	%2 = icmp ult %Nat32 %1, %n
-	br %Bool %2, label %body_1, label %break_1
-body_1:
+	br label %1
+1:
+	; again_1
+	%2 = load %Nat32, ptr %i
+	%3 = icmp ult %Nat32 %2, %n
+	br %Bool %3, label %4, label %19
+4:
+	; body_1
 ; if_0
-	%3 = call %Bool @queueWord8_isEmpty(ptr @bq0)
-	br %Bool %3, label %then_0, label %endif_0
-then_0:
-	%4 = call %Int (ptr, ...) @printf(ptr @.str3)
-	br label %break_1
-5:
-	br label %endif_0
-endif_0:
+	%5 = call %Bool @queueWord8_isEmpty(ptr @bq0)
+	br %Bool %5, label %6, label %9
+6:
+	; then_0
+	%7 = call %Int (ptr, ...) @printf(ptr @.str3)
+	br label %19
+8:
+	br label %9
+9:
+	; endif_0
 	store %Word8 0, ptr %x
-	%6 = call %Bool @queueWord8_get(ptr @bq0, ptr %x)
-	%7 = load %Word8, ptr %x
-	%8 = zext %Word8 %7 to %Int
-	%9 = zext %Bool %6 to %Word8
-	%10 = zext %Word8 %9 to %Word32
-	%11 = bitcast %Word32 %10 to %Int
-	%12 = call %Int (ptr, ...) @printf(ptr @.str4, %Int %8, %Int %11)
-	%13 = load %Nat32, ptr %i
-	%14 = add %Nat32 %13, 1
-	store %Nat32 %14, ptr %i
-	br label %again_1
-break_1:
+	%10 = call %Bool @queueWord8_get(ptr @bq0, ptr %x)
+	%11 = load %Word8, ptr %x
+	%12 = zext %Word8 %11 to %Int
+	%13 = zext %Bool %10 to %Word8
+	%14 = zext %Word8 %13 to %Word32
+	%15 = bitcast %Word32 %14 to %Int
+	%16 = call %Int (ptr, ...) @printf(ptr @.str4, %Int %12, %Int %15)
+	%17 = load %Nat32, ptr %i
+	%18 = add %Nat32 %17, 1
+	store %Nat32 %18, ptr %i
+	br label %1
+19:
+	; break_1
 	ret void
 }
 
@@ -350,13 +360,15 @@ define %Int @main() {
 ; if_0
 	%1 = call %Bool @queueWord8_init(ptr @bq0, ptr @qbuf, %Nat32 10)
 	%2 = xor %Bool %1, 1
-	br %Bool %2, label %then_0, label %endif_0
-then_0:
-	%3 = call %Int (ptr, ...) @printf(ptr @.str5)
+	br %Bool %2, label %3, label %6
+3:
+	; then_0
+	%4 = call %Int (ptr, ...) @printf(ptr @.str5)
 	ret %Int 1
-4:
-	br label %endif_0
-endif_0:
+5:
+	br label %6
+6:
+	; endif_0
 	call void @fill(%Nat32 3)
 	call void @fetch(%Nat32 7)
 	call void @fill(%Nat32 12)

@@ -187,19 +187,10 @@ def param_needs_holder(t):
 # .tmp1, .tmp2, ... Точки в идентификаторах Modest нет, так что ни суффикс,
 # ни .tmpN не совпадут с пользовательским именем или безымянным регистром.
 
-# имена меток, которые печатают print_stmt_if() и print_stmt_while()
-LABEL_PREFIXES = ('then', 'else', 'endif', 'again', 'break', 'body')
-
-
-def is_label_name(name):
-	prefix, sep, num = name.rpartition('_')
-	return sep != '' and prefix in LABEL_PREFIXES and num.isdigit()
-
-
 def unique_slot_name(id_str, taken):
 	name = id_str
 	n = 1
-	while name in taken or is_label_name(name):
+	while name in taken:
 		n = n + 1
 		name = '%s.%d' % (id_str, n)
 	taken.add(name)
@@ -926,7 +917,8 @@ def print_eq_helper(h):
 
 	fctx['ir'].linkage = 'internal'
 	fctx['ir'].signature = LSignature(I1, h['name'], params)
-	llvm_label('entry')
+	entry = fctx['ir'].add_block('entry')
+	ne = llvm_block('ne')
 	indent_up()
 
 	a = llvm_eq_param('a', t)
@@ -939,9 +931,9 @@ def print_eq_helper(h):
 			fa = llvm_eq_gep(a, t, index, field.type)
 			fb = llvm_eq_gep(b, t, index, field.type)
 			eq = llvm_eq_in_place(field.type, fa, fb)
-			label = 'field_%d' % i
-			llvm_br(eq, label, 'ne')
-			llvm_label(label)
+			next_field = llvm_block('field_%d' % i)
+			llvm_br(eq, next_field, ne)
+			llvm_label(next_field)
 			i = i + 1
 		instr_add(LRet(LOp(I1, LInt(1))))
 
@@ -952,23 +944,27 @@ def print_eq_helper(h):
 		n = LLValue.register('n', typeInt64)
 		i = LLValue.register('i', typeInt64)
 		i_next = LLValue.register('i.next', typeInt64)
-		llvm_jump('head')
-		llvm_label('head')
-		instr_add(LPhi(i.reg, ltype(i.type), [(lop(LLValue.num(typeInt64, 0)), 'entry'), (lop(i_next), 'next')]))
+		head = llvm_block('head')
+		body = llvm_block('body')
+		next_ = llvm_block('next')
+		done = llvm_block('eq')
+		llvm_jump(head)
+		llvm_label(head)
+		instr_add(LPhi(i.reg, ltype(i.type), [(lop(LLValue.num(typeInt64, 0)), entry), (lop(i_next), next_)]))
 		more = llvm_eval_binary('icmp ult', i, n, ValueUndefined(typeBool))
-		llvm_br(more, 'body', 'eq')
-		llvm_label('body')
+		llvm_br(more, body, done)
+		llvm_label(body)
 		ia = llvm_eq_gep(a, t, [lop(i)], t)
 		ib = llvm_eq_gep(b, t, [lop(i)], t)
 		eq = llvm_eq_in_place(t, ia, ib)
-		llvm_br(eq, 'next', 'ne')
-		llvm_label('next')
+		llvm_br(eq, next_, ne)
+		llvm_label(next_)
 		instr_add(LBin(i_next.reg, 'add', ltype(i.type), lop(i), lop(LLValue.num(typeInt64, 1))))
-		instr_add(LBr('head'))
-		llvm_label('eq')
+		llvm_jump(head)
+		llvm_label(done)
 		instr_add(LRet(LOp(I1, LInt(1))))
 
-	llvm_label('ne')
+	llvm_label(ne)
 	instr_add(LRet(LOp(I1, LInt(0))))
 
 	indent_down()
@@ -984,16 +980,22 @@ def print_eq_helpers():
 			print_eq_helper(h)
 
 
-def llvm_br(x: LLValue, then_label, else_label):
-	instr_add(LCondBr(lop(x), then_label, else_label))
+# Блоки создаются заранее (llvm_block), чтобы на них можно было перейти
+# до того, как они начнутся, и ставятся на место llvm_label()
+def llvm_block(hint=None) -> LBlock:
+	return fctx['ir'].new_block(hint)
 
 
-def llvm_jump(label):
-	instr_add(LBr(label))
+def llvm_br(x: LLValue, then_block: LBlock, else_block: LBlock):
+	instr_add(LCondBr(lop(x), then_block, else_block))
 
 
-def llvm_label(label):
-	fctx['ir'].add_block(label)
+def llvm_jump(block: LBlock):
+	instr_add(LBr(block))
+
+
+def llvm_label(block: LBlock):
+	fctx['ir'].place(block)
 
 
 # закрывает функцию, открытую в fctx_push(... 'ir': LFunction() ...),
@@ -3051,28 +3053,24 @@ def print_stmt_if(x):
 	comment("\n; if_%d" % if_id)
 	cv = do_reval(x.cond)
 
-	then_label = 'then_%d' % if_id
-	else_label = 'else_%d' % if_id
-	endif_label = 'endif_%d' % if_id
-
-	if x.els == None:
-		else_label = endif_label
-
-	llvm_br(cv, then_label, else_label)
-
-	# then block
-	llvm_label(then_label)
-	print_stmt(x.then)
-	llvm_jump(endif_label)
-
-	# else block
+	then_block = llvm_block('then_%d' % if_id)
+	endif_block = llvm_block('endif_%d' % if_id)
+	else_block = endif_block
 	if x.els != None:
-		llvm_label(else_label)
-		print_stmt(x.els)
-		llvm_jump(endif_label)
+		else_block = llvm_block('else_%d' % if_id)
 
-	# endif label
-	llvm_label(endif_label)
+	llvm_br(cv, then_block, else_block)
+
+	llvm_label(then_block)
+	print_stmt(x.then)
+	llvm_jump(endif_block)
+
+	if x.els != None:
+		llvm_label(else_block)
+		print_stmt(x.els)
+		llvm_jump(endif_block)
+
+	llvm_label(endif_block)
 
 
 def print_stmt_while(x):
@@ -3082,21 +3080,22 @@ def print_stmt_while(x):
 	cur_while_id = fctx['while_no']
 	fctx['cur_while_id'] = cur_while_id
 
-	again_label = 'again_%d' % cur_while_id
-	break_label = 'break_%d' % cur_while_id
-	body_label = 'body_%d' % cur_while_id
+	again_block = llvm_block('again_%d' % cur_while_id)
+	break_block = llvm_block('break_%d' % cur_while_id)
+	body_block = llvm_block('body_%d' % cur_while_id)
+	fctx['loop_blocks'][cur_while_id] = (again_block, break_block)
 
 	comment("\n; while_%d" % cur_while_id)
-	llvm_jump(again_label)
-	llvm_label(again_label)
+	llvm_jump(again_block)
+	llvm_label(again_block)
 	cv = do_reval(x.cond)
-	llvm_br(cv, body_label, break_label)
-	llvm_label(body_label)
+	llvm_br(cv, body_block, break_block)
+	llvm_label(body_block)
 
 	# A VLA's alloca stays where it is declared, so the stack it takes
 	# must be given back on every exit from the body, or it piles up:
-	#   body_1:  %sp = stacksave ; ... alloca %Int32, %Size %n ...
-	#            stackrestore(%sp) ; br label %again_1
+	#   ; body_1  %sp = stacksave ; ... alloca %Int32, %Size %n ...
+	#             stackrestore(%sp) ; br label %<again_1>
 	# The mark is taken per iteration, so restoring it also frees VLAs of
 	# nested blocks and runtime-sized temporaries of the body.
 	if fctx['func'].hasAttribute('stacksave'):
@@ -3109,8 +3108,8 @@ def print_stmt_while(x):
 	else:
 		print_stmt(x.stmt)
 	loop_stack_release()
-	llvm_jump(again_label)
-	llvm_label(break_label)
+	llvm_jump(again_block)
+	llvm_label(break_block)
 	fctx['cur_while_id'] = old_while_id
 
 
@@ -3123,16 +3122,16 @@ def loop_stack_release():
 
 def print_stmt_again(x):
 	global fctx
-	cur_while_id = fctx['cur_while_id']
+	again_block, break_block = fctx['loop_blocks'][fctx['cur_while_id']]
 	loop_stack_release()
-	llvm_jump('again_%d' % cur_while_id)
+	llvm_jump(again_block)
 
 
 def print_stmt_break(x):
 	global fctx
-	cur_while_id = fctx['cur_while_id']
+	again_block, break_block = fctx['loop_blocks'][fctx['cur_while_id']]
 	loop_stack_release()
-	llvm_jump('break_%d' % cur_while_id)
+	llvm_jump(break_block)
 
 
 def print_stmt_return(x):
@@ -3572,6 +3571,9 @@ def print_def_func(x):
 		# while id => slot with the stack mark taken on entering its body
 		# (see print_stmt_while)
 		'loop_stackptr': {},
+
+		# while id => (again, break) - its LBlocks (see print_stmt_while)
+		'loop_blocks': {},
 
 		# a mark per open block, innermost last (see block_stack_mark)
 		'block_marks': [],

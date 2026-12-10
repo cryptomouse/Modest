@@ -335,23 +335,26 @@ define internal %Int32 @sum(%Int32 %n) {
 	store %Int32 0, ptr %total
 	store %Int32 0, ptr %i
 ; while_1
-	br label %again_1
-again_1:
-	%1 = load %Int32, ptr %i
-	%2 = icmp slt %Int32 %1, %n
-	br %Bool %2, label %body_1, label %break_1
-body_1:
-	%3 = load %Int32, ptr %total
-	%4 = load %Int32, ptr %i
-	%5 = add %Int32 %3, %4
-	store %Int32 %5, ptr %total
+	br label %1
+1:
+	; again_1
+	%2 = load %Int32, ptr %i
+	%3 = icmp slt %Int32 %2, %n
+	br %Bool %3, label %4, label %10
+4:
+	; body_1
+	%5 = load %Int32, ptr %total
 	%6 = load %Int32, ptr %i
-	%7 = add %Int32 %6, 1
-	store %Int32 %7, ptr %i
-	br label %again_1
-break_1:
-	%8 = load %Int32, ptr %total
-	ret %Int32 %8
+	%7 = add %Int32 %5, %6
+	store %Int32 %7, ptr %total
+	%8 = load %Int32, ptr %i
+	%9 = add %Int32 %8, 1
+	store %Int32 %9, ptr %i
+	br label %1
+10:
+	; break_1
+	%11 = load %Int32, ptr %total
+	ret %Int32 %11
 }
 
 define internal void @announce() {
@@ -443,64 +446,71 @@ define internal void @tourData() {
 	%11 = call %Int (ptr, ...) @printf(ptr @.str12, %Int32 %8, %Int32 %10)	; 1, 100
 	store %Nat32 0, ptr %i
 ; while_1
-	br label %again_1
-again_1:
-	%12 = load %Nat32, ptr %i
-	%13 = icmp ult %Nat32 %12, 5
-	br %Bool %13, label %body_1, label %break_1
-body_1:
-	%14 = load %Nat32, ptr %i
-	%15 = bitcast %Nat32 %14 to %Nat32
-	%16 = getelementptr [5 x %Int32], ptr %arr, %Int32 0, %Nat32 %15
-	%17 = load %Int32, ptr %16
-	%18 = call %Int (ptr, ...) @printf(ptr @.str13, %Int32 %17)
-	%19 = load %Nat32, ptr %i
-	%20 = add %Nat32 %19, 1
-	store %Nat32 %20, ptr %i
-	br label %again_1
-break_1:
-	%21 = call %Int (ptr, ...) @printf(ptr @.str14)
+	br label %12
+12:
+	; again_1
+	%13 = load %Nat32, ptr %i
+	%14 = icmp ult %Nat32 %13, 5
+	br %Bool %14, label %15, label %23
+15:
+	; body_1
+	%16 = load %Nat32, ptr %i
+	%17 = bitcast %Nat32 %16 to %Nat32
+	%18 = getelementptr [5 x %Int32], ptr %arr, %Int32 0, %Nat32 %17
+	%19 = load %Int32, ptr %18
+	%20 = call %Int (ptr, ...) @printf(ptr @.str13, %Int32 %19)
+	%21 = load %Nat32, ptr %i
+	%22 = add %Nat32 %21, 1
+	store %Nat32 %22, ptr %i
+	br label %12
+23:
+	; break_1
+	%24 = call %Int (ptr, ...) @printf(ptr @.str14)
 	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %origin, i8 0, %Nat32 16, i1 0)
-	%22 = getelementptr %main_Point, ptr %corner, %Int32 0, %Int32 0
-	store %Float64 3.0, ptr %22
-	%23 = getelementptr %main_Point, ptr %corner, %Int32 0, %Int32 1
-	store %Float64 4.0, ptr %23
+	%25 = getelementptr %main_Point, ptr %corner, %Int32 0, %Int32 0
+	store %Float64 3.0, ptr %25
+	%26 = getelementptr %main_Point, ptr %corner, %Int32 0, %Int32 1
+	store %Float64 4.0, ptr %26
 ; if_0
-	br %Bool 1, label %then_0, label %endif_0
-then_0:
-	%24 = load %main_Point, ptr %origin
-	%25 = load %main_Point, ptr %corner
-	%26 = call %Float64 @distance(%main_Point %24, %main_Point %25)
-	%27 = call %Int (ptr, ...) @printf(ptr @.str15, %Float64 %26)
-	br label %endif_0
-endif_0:
+	br %Bool 1, label %27, label %32
+27:
+	; then_0
+	%28 = load %main_Point, ptr %origin
+	%29 = load %main_Point, ptr %corner
+	%30 = call %Float64 @distance(%main_Point %28, %main_Point %29)
+	%31 = call %Int (ptr, ...) @printf(ptr @.str15, %Float64 %30)
+	br label %32
+32:
+	; endif_0
 	call void (ptr, ptr, i32, i1) @llvm.memcpy.p0.p0.i32(ptr %p, ptr %corner, %Nat32 16, i1 0)
 	store ptr %p, ptr %pp
-	%28 = load ptr, ptr %pp
-	%29 = getelementptr %main_Point, ptr %28, %Int32 0, %Int32 0
-	store %Float64 99.0, ptr %29
-	%30 = load ptr, ptr %pp
-	%31 = getelementptr %main_Point, ptr %30, %Int32 0, %Int32 0
-	store %Float64 1.0, ptr %31
-	%32 = getelementptr %main_Point, ptr %30, %Int32 0, %Int32 1
-	store %Float64 2.0, ptr %32
-	%33 = getelementptr %main_Point, ptr %p, %Int32 0, %Int32 0
-	%34 = load %Float64, ptr %33
-	%35 = getelementptr %main_Point, ptr %p, %Int32 0, %Int32 1
-	%36 = load %Float64, ptr %35
-	%37 = call %Int (ptr, ...) @printf(ptr @.str16, %Float64 %34, %Float64 %36)
+	%33 = load ptr, ptr %pp
+	%34 = getelementptr %main_Point, ptr %33, %Int32 0, %Int32 0
+	store %Float64 99.0, ptr %34
+	%35 = load ptr, ptr %pp
+	%36 = getelementptr %main_Point, ptr %35, %Int32 0, %Int32 0
+	store %Float64 1.0, ptr %36
+	%37 = getelementptr %main_Point, ptr %35, %Int32 0, %Int32 1
+	store %Float64 2.0, ptr %37
+	%38 = getelementptr %main_Point, ptr %p, %Int32 0, %Int32 0
+	%39 = load %Float64, ptr %38
+	%40 = getelementptr %main_Point, ptr %p, %Int32 0, %Int32 1
+	%41 = load %Float64, ptr %40
+	%42 = call %Int (ptr, ...) @printf(ptr @.str16, %Float64 %39, %Float64 %41)
 	store ptr null, ptr %none
 ; if_1
-	%38 = load ptr, ptr %none
-	%39 = icmp eq ptr %38, null
-	br %Bool %39, label %then_1, label %endif_1
-then_1:
-	%40 = call %Int (ptr, ...) @printf(ptr @.str17)
-	br label %endif_1
-endif_1:
-	%41 = getelementptr [0 x %Int32], ptr %arr, %Int32 0, %Int32 1
-	%42 = load %Int32, ptr %41
-	%43 = call %Int (ptr, ...) @printf(ptr @.str18, %Int32 %42)
+	%43 = load ptr, ptr %none
+	%44 = icmp eq ptr %43, null
+	br %Bool %44, label %45, label %47
+45:
+	; then_1
+	%46 = call %Int (ptr, ...) @printf(ptr @.str17)
+	br label %47
+47:
+	; endif_1
+	%48 = getelementptr [0 x %Int32], ptr %arr, %Int32 0, %Int32 1
+	%49 = load %Int32, ptr %48
+	%50 = call %Int (ptr, ...) @printf(ptr @.str18, %Int32 %49)
 	ret void
 }
 
@@ -509,85 +519,103 @@ define internal void @tourControl() {
 	%j = alloca %Int32, align 4
 	%cb = alloca ptr, align 8
 ; if_0
-	br %Bool 0, label %then_0, label %else_0
-then_0:
-	%1 = call %Int (ptr, ...) @printf(ptr @.str19)
-	br label %endif_0
-else_0:
+	br %Bool 0, label %1, label %3
+1:
+	; then_0
+	%2 = call %Int (ptr, ...) @printf(ptr @.str19)
+	br label %9
+3:
+	; else_0
 ; if_1
-	br %Bool 1, label %then_1, label %else_1
-then_1:
-	%2 = call %Int (ptr, ...) @printf(ptr @.str20)
-	br label %endif_1
-else_1:
-	%3 = call %Int (ptr, ...) @printf(ptr @.str21)
-	br label %endif_1
-endif_1:
-	br label %endif_0
-endif_0:
+	br %Bool 1, label %4, label %6
+4:
+	; then_1
+	%5 = call %Int (ptr, ...) @printf(ptr @.str20)
+	br label %8
+6:
+	; else_1
+	%7 = call %Int (ptr, ...) @printf(ptr @.str21)
+	br label %8
+8:
+	; endif_1
+	br label %9
+9:
+	; endif_0
 	store %Int32 0, ptr %k
 ; while_1
-	br label %again_1
-again_1:
-	%4 = load %Int32, ptr %k
-	%5 = icmp slt %Int32 %4, 5
-	br %Bool %5, label %body_1, label %break_1
-body_1:
-	%6 = load %Int32, ptr %k
-	%7 = add %Int32 %6, 1
-	store %Int32 %7, ptr %k
-; if_2
-	%8 = load %Int32, ptr %k
-	%9 = icmp eq %Int32 %8, 3
-	br %Bool %9, label %then_2, label %endif_2
-then_2:
-	br label %again_1
+	br label %10
 10:
-	br label %endif_2
-endif_2:
+	; again_1
 	%11 = load %Int32, ptr %k
-	%12 = call %Int (ptr, ...) @printf(ptr @.str22, %Int32 %11)
-	br label %again_1
-break_1:
+	%12 = icmp slt %Int32 %11, 5
+	br %Bool %12, label %13, label %23
+13:
+	; body_1
+	%14 = load %Int32, ptr %k
+	%15 = add %Int32 %14, 1
+	store %Int32 %15, ptr %k
+; if_2
+	%16 = load %Int32, ptr %k
+	%17 = icmp eq %Int32 %16, 3
+	br %Bool %17, label %18, label %20
+18:
+	; then_2
+	br label %10
+19:
+	br label %20
+20:
+	; endif_2
+	%21 = load %Int32, ptr %k
+	%22 = call %Int (ptr, ...) @printf(ptr @.str22, %Int32 %21)
+	br label %10
+23:
+	; break_1
 	store %Int32 0, ptr %j
 ; while_2
-	br label %again_2
-again_2:
-	br %Bool 1, label %body_2, label %break_2
-body_2:
+	br label %24
+24:
+	; again_2
+	br %Bool 1, label %25, label %35
+25:
+	; body_2
 ; if_3
-	%13 = load %Int32, ptr %j
-	%14 = icmp eq %Int32 %13, 2
-	br %Bool %14, label %then_3, label %endif_3
-then_3:
-	br label %break_2
-15:
-	br label %endif_3
-endif_3:
-	%16 = load %Int32, ptr %j
-	%17 = call %Int (ptr, ...) @printf(ptr @.str23, %Int32 %16)
-	%18 = load %Int32, ptr %j
-	%19 = add %Int32 %18, 1
-	store %Int32 %19, ptr %j
-	br label %again_2
-break_2:
+	%26 = load %Int32, ptr %j
+	%27 = icmp eq %Int32 %26, 2
+	br %Bool %27, label %28, label %30
+28:
+	; then_3
+	br label %35
+29:
+	br label %30
+30:
+	; endif_3
+	%31 = load %Int32, ptr %j
+	%32 = call %Int (ptr, ...) @printf(ptr @.str23, %Int32 %31)
+	%33 = load %Int32, ptr %j
+	%34 = add %Int32 %33, 1
+	store %Int32 %34, ptr %j
+	br label %24
+35:
+	; break_2
 ; if_4
-	%20 = load %Int32, ptr %j
-	%21 = icmp sgt %Int32 %20, 0
-	%22 = load %Int32, ptr %k
-	%23 = icmp slt %Int32 %22, 0
-	%24 = xor %Bool %23, 1
-	%25 = and %Bool %21, %24
-	br %Bool %25, label %then_4, label %endif_4
-then_4:
-	%26 = call %Int (ptr, ...) @printf(ptr @.str24)
-	br label %endif_4
-endif_4:
+	%36 = load %Int32, ptr %j
+	%37 = icmp sgt %Int32 %36, 0
+	%38 = load %Int32, ptr %k
+	%39 = icmp slt %Int32 %38, 0
+	%40 = xor %Bool %39, 1
+	%41 = and %Bool %37, %40
+	br %Bool %41, label %42, label %44
+42:
+	; then_4
+	%43 = call %Int (ptr, ...) @printf(ptr @.str24)
+	br label %44
+44:
+	; endif_4
 	store ptr @announce, ptr %cb
-	%27 = load ptr, ptr %cb
-	call void %27()
-	%28 = load ptr, ptr %cb
-	call void %28()
+	%45 = load ptr, ptr %cb
+	call void %45()
+	%46 = load ptr, ptr %cb
+	call void %46()
 	ret void
 }
 

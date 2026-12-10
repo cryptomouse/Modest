@@ -15,15 +15,22 @@ class LRaw:
 		return self.text
 
 
-# label None - безымянный блок: его номер (num) дает LFunction.render.
-# Entry-блок идет сразу за `{` без метки, остальные - с номером:
-#   ret void
-#   5:          ; блок после терминатора
+# Блоки всегда безымянные: номер (num) дает LFunction.render, и метки не
+# делят имена со слотами. hint - только комментарий строкой ниже метки.
+# Entry-блок идет сразу за `{` без метки:
+#   	br i1 %4, label %5, label %8
+#   5:
+#   	; then_0
+# Переходы (LBr, LCondBr, LPhi) хранят сам блок.
 class LBlock:
-	def __init__(self, label=None):
-		self.label = label
+	def __init__(self, hint=None):
+		self.hint = hint
 		self.num = None
 		self.items = []
+
+	# операнд перехода
+	def ref(self):
+		return '%%%d' % self.num
 
 	def add(self, item):
 		self.items.append(item)
@@ -36,10 +43,10 @@ class LBlock:
 
 	def render(self, entry=False):
 		s = ''
-		if self.label != None:
-			s = '\n%s:' % self.label
-		elif not entry:
+		if not entry:
 			s = '\n%d:' % self.num
+		if self.hint != None:
+			s = s + '\n' + INDENT + '; ' + self.hint
 		return s + ''.join(x.render() for x in self.items)
 
 
@@ -310,21 +317,27 @@ class LInstrReg(LInstr):
 
 
 class LBr(LInstr):
-	def __init__(self, label):
-		self.label = label
+	def __init__(self, target):
+		self.target = target  # LBlock
+
+	def targets(self):
+		return [self.target]
 
 	def text(self):
-		return 'br label %%%s' % self.label
+		return 'br label %s' % self.target.ref()
 
 
 class LCondBr(LInstr):
-	def __init__(self, cond, then_label, else_label):
+	def __init__(self, cond, then_block, else_block):
 		self.cond = cond
-		self.then_label = then_label
-		self.else_label = else_label
+		self.then_block = then_block
+		self.else_block = else_block
+
+	def targets(self):
+		return [self.then_block, self.else_block]
 
 	def text(self):
-		return 'br %s, label %%%s, label %%%s' % (self.cond.typed(), self.then_label, self.else_label)
+		return 'br %s, label %s, label %s' % (self.cond.typed(), self.then_block.ref(), self.else_block.ref())
 
 
 class LStore(LInstr):
@@ -454,7 +467,7 @@ class LFNeg(LInstrReg):
 		return 'fneg %s' % self.value.typed()
 
 
-# incoming: [(LOp, label), ...]; тип берется у первого
+# incoming: [(LOp, LBlock), ...]
 #   %i = phi i64 [0, %entry], [%i.next, %next]
 class LPhi(LInstrReg):
 	def __init__(self, res, type, incoming):
@@ -462,8 +475,11 @@ class LPhi(LInstrReg):
 		self.type = type
 		self.incoming = incoming
 
+	def targets(self):
+		return [block for v, block in self.incoming]
+
 	def text(self):
-		items = ', '.join('[%s, %%%s]' % (v.value.render(), label) for v, label in self.incoming)
+		items = ', '.join('[%s, %s]' % (v.value.render(), block.ref()) for v, block in self.incoming)
 		return 'phi %s %s' % (self.type.render(), items)
 
 
@@ -544,22 +560,34 @@ class LFunction:
 			self.add_block()
 		self.blocks[-1].add(item)
 
-	def add_block(self, label=None):
-		block = LBlock(label)
+	# Блок, на который переходят раньше, чем он начинается, создается
+	# заранее и ставится на место позже:
+	#   endif = fn.new_block('endif_0')
+	#   fn.add(LBr(endif))     ; br label %endif_0
+	#   fn.place(endif)        ; endif_0:
+	def new_block(self, hint=None):
+		return LBlock(hint)
+
+	def place(self, block):
+		assert block not in self.blocks, 'block placed twice'
 		self.blocks.append(block)
 		return block
+
+	def add_block(self, hint=None):
+		return self.place(self.new_block(hint))
 
 	def render(self):
 		s = '\ndefine '
 		if self.linkage != '':
 			s = s + self.linkage + ' '
 		self.number()
+		self.check_targets()
 		s = s + self.signature.render() + ''.join(' ' + a for a in self.attrs) + ' {'
 		s = s + ''.join(b.render(entry=(i == 0)) for i, b in enumerate(self.blocks))
 		return s + '\n}\n'
 
 	# Номера безымянному - подряд, в порядке определения, как требует LLVM:
-	# параметры, блоки (и entry без метки), результаты инструкций
+	# параметры, блоки (все, entry тоже), результаты инструкций
 	#   define void @f(%T* %0) {    ; %0 - sret, %1 - entry-блок
 	#   	%2 = load ...
 	def number(self):
@@ -569,14 +597,24 @@ class LFunction:
 				name.num = n
 				n = n + 1
 		for b in self.blocks:
-			if b.label == None:
-				b.num = n
-				n = n + 1
+			b.num = n
+			n = n + 1
 			for x in b.items:
 				res = getattr(x, 'res', None)
 				if res != None and res.name == None:
 					res.num = n
 					n = n + 1
+
+
+	# переход в блок, который так и не поставили, - ошибка бэкенда,
+	# а не текст `br label %None` для llc
+	def check_targets(self):
+		placed = set(self.blocks)
+		for b in self.blocks:
+			for x in b.items:
+				if isinstance(x, (LBr, LCondBr, LPhi)):
+					for t in x.targets():
+						assert t in placed, 'jump to a block not placed in the function'
 
 
 class LDeclare:

@@ -230,65 +230,69 @@ define void @fsm_task(ptr %self) {
 ; if_0
 	%1 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 5
 	%2 = load %Bool, ptr %1
-	br %Bool %2, label %then_0, label %endif_0
-then_0:
-	%3 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 5
-	store %Bool 0, ptr %3
-	%4 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 2
-	%5 = call %fsm_ComplexState @fsm_cmdNextStage(ptr %self)
-	store %fsm_ComplexState %5, ptr %4
-	%6 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 0
-	%7 = load ptr, ptr %6
-	%8 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 2, %Int32 1
-	%9 = load %fsm_StageId, ptr %8
-	%10 = zext %fsm_StageId %9 to %Int32
-	%11 = call %Int (ptr, ...) @printf(ptr @.str1, ptr %7, %Nat32 0, %Int32 %10)
-	br label %endif_0
-endif_0:
+	br %Bool %2, label %3, label %13
+3:
+	; then_0
+	%4 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 5
+	store %Bool 0, ptr %4
+	%5 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 2
+	%6 = call %fsm_ComplexState @fsm_cmdNextStage(ptr %self)
+	store %fsm_ComplexState %6, ptr %5
+	%7 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 0
+	%8 = load ptr, ptr %7
+	%9 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 2, %Int32 1
+	%10 = load %fsm_StageId, ptr %9
+	%11 = zext %fsm_StageId %10 to %Int32
+	%12 = call %Int (ptr, ...) @printf(ptr @.str1, ptr %8, %Nat32 0, %Int32 %11)
+	br label %13
+13:
+	; endif_0
 ; if_1
-	%12 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 2
-	%13 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 1
-	%14 = call i1 @__eq.rec.0(ptr %12, ptr %13)
-	%15 = icmp eq %Bool %14, 0
-	br %Bool %15, label %then_1, label %endif_1
-then_1:
-	%16 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 1
-	call void (ptr, ptr, i32, i1) @llvm.memcpy.p0.p0.i32(ptr %state, ptr %16, %Nat32 16, i1 0)
-	%17 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 2
-	call void (ptr, ptr, i32, i1) @llvm.memcpy.p0.p0.i32(ptr %next_state, ptr %17, %Nat32 16, i1 0)
-	%18 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 0
-	%19 = load ptr, ptr %18
-	%20 = getelementptr %fsm_ComplexState, ptr %state, %Int32 0, %Int32 0
-	%21 = load ptr, ptr %20
-	%22 = getelementptr %fsm_StateDesc, ptr %21, %Int32 0, %Int32 0
-	%23 = load ptr, ptr %22
-	%24 = getelementptr %fsm_ComplexState, ptr %state, %Int32 0, %Int32 1
-	%25 = load %fsm_StageId, ptr %24
-	%26 = zext %fsm_StageId %25 to %Int32
-	%27 = getelementptr %fsm_ComplexState, ptr %next_state, %Int32 0, %Int32 0
-	%28 = load ptr, ptr %27
-	%29 = getelementptr %fsm_StateDesc, ptr %28, %Int32 0, %Int32 0
-	%30 = load ptr, ptr %29
-	%31 = getelementptr %fsm_ComplexState, ptr %next_state, %Int32 0, %Int32 1
-	%32 = load %fsm_StageId, ptr %31
-	%33 = zext %fsm_StageId %32 to %Int32
-	%34 = call %Int (ptr, ...) @printf(ptr @.str2, ptr %19, ptr %23, %Int32 %26, ptr %30, %Int32 %33)
-	%35 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 1
-	%36 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 2
-	call void (ptr, ptr, i32, i1) @llvm.memmove.p0.p0.i32(ptr %35, ptr %36, %Nat32 16, i1 0)
-	br label %endif_1
-endif_1:
-	%37 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 1, %Int32 0
-	%38 = load ptr, ptr %37
-	%39 = getelementptr %fsm_StateDesc, ptr %38, %Int32 0, %Int32 2
-	%40 = load ptr, ptr %39
-	%41 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 2
-	%42 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 1
-	%43 = load %fsm_ComplexState, ptr %42
-	%44 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 3
-	%45 = load ptr, ptr %44
-	%46 = call %fsm_ComplexState %40(%fsm_ComplexState %43, ptr %45)
-	store %fsm_ComplexState %46, ptr %41
+	%14 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 2
+	%15 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 1
+	%16 = call i1 @__eq.rec.0(ptr %14, ptr %15)
+	%17 = icmp eq %Bool %16, 0
+	br %Bool %17, label %18, label %40
+18:
+	; then_1
+	%19 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 1
+	call void (ptr, ptr, i32, i1) @llvm.memcpy.p0.p0.i32(ptr %state, ptr %19, %Nat32 16, i1 0)
+	%20 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 2
+	call void (ptr, ptr, i32, i1) @llvm.memcpy.p0.p0.i32(ptr %next_state, ptr %20, %Nat32 16, i1 0)
+	%21 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 0
+	%22 = load ptr, ptr %21
+	%23 = getelementptr %fsm_ComplexState, ptr %state, %Int32 0, %Int32 0
+	%24 = load ptr, ptr %23
+	%25 = getelementptr %fsm_StateDesc, ptr %24, %Int32 0, %Int32 0
+	%26 = load ptr, ptr %25
+	%27 = getelementptr %fsm_ComplexState, ptr %state, %Int32 0, %Int32 1
+	%28 = load %fsm_StageId, ptr %27
+	%29 = zext %fsm_StageId %28 to %Int32
+	%30 = getelementptr %fsm_ComplexState, ptr %next_state, %Int32 0, %Int32 0
+	%31 = load ptr, ptr %30
+	%32 = getelementptr %fsm_StateDesc, ptr %31, %Int32 0, %Int32 0
+	%33 = load ptr, ptr %32
+	%34 = getelementptr %fsm_ComplexState, ptr %next_state, %Int32 0, %Int32 1
+	%35 = load %fsm_StageId, ptr %34
+	%36 = zext %fsm_StageId %35 to %Int32
+	%37 = call %Int (ptr, ...) @printf(ptr @.str2, ptr %22, ptr %26, %Int32 %29, ptr %33, %Int32 %36)
+	%38 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 1
+	%39 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 2
+	call void (ptr, ptr, i32, i1) @llvm.memmove.p0.p0.i32(ptr %38, ptr %39, %Nat32 16, i1 0)
+	br label %40
+40:
+	; endif_1
+	%41 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 1, %Int32 0
+	%42 = load ptr, ptr %41
+	%43 = getelementptr %fsm_StateDesc, ptr %42, %Int32 0, %Int32 2
+	%44 = load ptr, ptr %43
+	%45 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 2
+	%46 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 1
+	%47 = load %fsm_ComplexState, ptr %46
+	%48 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 3
+	%49 = load ptr, ptr %48
+	%50 = call %fsm_ComplexState %44(%fsm_ComplexState %47, ptr %49)
+	store %fsm_ComplexState %50, ptr %45
 	ret void
 }
 
@@ -297,24 +301,28 @@ define void @fsm_tick(ptr %self) {
 	%1 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 4
 	%2 = load %Nat32, ptr %1
 	%3 = icmp ugt %Nat32 %2, 0
-	br %Bool %3, label %then_0, label %endif_0
-then_0:
-	%4 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 4
-	%5 = load %Nat32, ptr %4
-	%6 = sub %Nat32 %5, 1
-	store %Nat32 %6, ptr %4
+	br %Bool %3, label %4, label %14
+4:
+	; then_0
+	%5 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 4
+	%6 = load %Nat32, ptr %5
+	%7 = sub %Nat32 %6, 1
+	store %Nat32 %7, ptr %5
 ; if_1
-	%7 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 4
-	%8 = load %Nat32, ptr %7
-	%9 = icmp eq %Nat32 %8, 0
-	br %Bool %9, label %then_1, label %endif_1
-then_1:
-	%10 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 5
-	store %Bool 1, ptr %10
-	br label %endif_1
-endif_1:
-	br label %endif_0
-endif_0:
+	%8 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 4
+	%9 = load %Nat32, ptr %8
+	%10 = icmp eq %Nat32 %9, 0
+	br %Bool %10, label %11, label %13
+11:
+	; then_1
+	%12 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 5
+	store %Bool 1, ptr %12
+	br label %13
+13:
+	; endif_1
+	br label %14
+14:
+	; endif_0
 	ret void
 }
 
@@ -411,36 +419,41 @@ define ptr @fsm_getStateName(ptr %fsm) {
 	%1 = getelementptr %fsm_FSM, ptr %fsm, %Int32 0, %Int32 1, %Int32 0
 	%2 = load ptr, ptr %1
 	%3 = icmp eq ptr %2, null
-	br %Bool %3, label %then_0, label %endif_0
-then_0:
-	ret ptr @.str3
+	br %Bool %3, label %4, label %6
 4:
-	br label %endif_0
-endif_0:
-	%5 = getelementptr %fsm_FSM, ptr %fsm, %Int32 0, %Int32 1, %Int32 0
-	%6 = load ptr, ptr %5
-	%7 = getelementptr %fsm_StateDesc, ptr %6, %Int32 0, %Int32 0
+	; then_0
+	ret ptr @.str3
+5:
+	br label %6
+6:
+	; endif_0
+	%7 = getelementptr %fsm_FSM, ptr %fsm, %Int32 0, %Int32 1, %Int32 0
 	%8 = load ptr, ptr %7
-	ret ptr %8
+	%9 = getelementptr %fsm_StateDesc, ptr %8, %Int32 0, %Int32 0
+	%10 = load ptr, ptr %9
+	ret ptr %10
 }
 
 define internal i1 @__eq.rec.0(ptr %a, ptr %b) {
-entry:
-	%0 = getelementptr %fsm_ComplexState, ptr %a, i32 0, i32 0
-	%1 = getelementptr %fsm_ComplexState, ptr %b, i32 0, i32 0
-	%2 = load ptr, ptr %0
+	; entry
+	%1 = getelementptr %fsm_ComplexState, ptr %a, i32 0, i32 0
+	%2 = getelementptr %fsm_ComplexState, ptr %b, i32 0, i32 0
 	%3 = load ptr, ptr %1
-	%4 = icmp eq ptr %2, %3
-	br %Bool %4, label %field_0, label %ne
-field_0:
-	%5 = getelementptr %fsm_ComplexState, ptr %a, i32 0, i32 1
-	%6 = getelementptr %fsm_ComplexState, ptr %b, i32 0, i32 1
-	%7 = load %fsm_StageId, ptr %5
-	%8 = load %fsm_StageId, ptr %6
-	%9 = icmp eq %fsm_StageId %7, %8
-	br %Bool %9, label %field_1, label %ne
-field_1:
+	%4 = load ptr, ptr %2
+	%5 = icmp eq ptr %3, %4
+	br %Bool %5, label %6, label %13
+6:
+	; field_0
+	%7 = getelementptr %fsm_ComplexState, ptr %a, i32 0, i32 1
+	%8 = getelementptr %fsm_ComplexState, ptr %b, i32 0, i32 1
+	%9 = load %fsm_StageId, ptr %7
+	%10 = load %fsm_StageId, ptr %8
+	%11 = icmp eq %fsm_StageId %9, %10
+	br %Bool %11, label %12, label %13
+12:
+	; field_1
 	ret i1 1
-ne:
+13:
+	; ne
 	ret i1 0
 }

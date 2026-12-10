@@ -81,17 +81,19 @@ define %Bool @queueWord8_init(ptr %q, ptr %buf, %Nat32 %capacity) {
 	%1 = icmp eq ptr %buf, null
 	%2 = icmp eq %Nat32 %capacity, 0
 	%3 = or %Bool %1, %2
-	br %Bool %3, label %then_0, label %endif_0
-then_0:
-	ret %Bool 0
+	br %Bool %3, label %4, label %6
 4:
-	br label %endif_0
-endif_0:
-	%5 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 1
-	store ptr %buf, ptr %5
-	%6 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 0
-	%7 = call %Bool @queue_init(ptr %6, %Nat32 %capacity)
-	ret %Bool %7
+	; then_0
+	ret %Bool 0
+5:
+	br label %6
+6:
+	; endif_0
+	%7 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 1
+	store ptr %buf, ptr %7
+	%8 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 0
+	%9 = call %Bool @queue_init(ptr %8, %Nat32 %capacity)
+	ret %Bool %9
 }
 
 define void @queueWord8_deinit(ptr %q) {
@@ -143,19 +145,21 @@ define %Bool @queueWord8_put(ptr %q, %Word8 %b) {
 ; if_0
 	%1 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 0
 	%2 = call %Bool @queue_isFull(ptr %1)
-	br %Bool %2, label %then_0, label %endif_0
-then_0:
-	ret %Bool 0
+	br %Bool %2, label %3, label %5
 3:
-	br label %endif_0
-endif_0:
-	%4 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 0
-	%5 = call %Nat32 @queue_getPutPosition(ptr %4)
-	%6 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 1
-	%7 = load ptr, ptr %6
-	%8 = bitcast %Nat32 %5 to %Nat32
-	%9 = getelementptr [0 x %Word8], ptr %7, %Int32 0, %Nat32 %8
-	store %Word8 %b, ptr %9
+	; then_0
+	ret %Bool 0
+4:
+	br label %5
+5:
+	; endif_0
+	%6 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 0
+	%7 = call %Nat32 @queue_getPutPosition(ptr %6)
+	%8 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 1
+	%9 = load ptr, ptr %8
+	%10 = bitcast %Nat32 %7 to %Nat32
+	%11 = getelementptr [0 x %Word8], ptr %9, %Int32 0, %Nat32 %10
+	store %Word8 %b, ptr %11
 	ret %Bool 1
 }
 
@@ -163,20 +167,22 @@ define %Bool @queueWord8_get(ptr %q, ptr %b) {
 ; if_0
 	%1 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 0
 	%2 = call %Bool @queue_isEmpty(ptr %1)
-	br %Bool %2, label %then_0, label %endif_0
-then_0:
-	ret %Bool 0
+	br %Bool %2, label %3, label %5
 3:
-	br label %endif_0
-endif_0:
-	%4 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 0
-	%5 = call %Nat32 @queue_getGetPosition(ptr %4)
-	%6 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 1
-	%7 = load ptr, ptr %6
-	%8 = bitcast %Nat32 %5 to %Nat32
-	%9 = getelementptr [0 x %Word8], ptr %7, %Int32 0, %Nat32 %8
-	%10 = load %Word8, ptr %9
-	store %Word8 %10, ptr %b
+	; then_0
+	ret %Bool 0
+4:
+	br label %5
+5:
+	; endif_0
+	%6 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 0
+	%7 = call %Nat32 @queue_getGetPosition(ptr %6)
+	%8 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 1
+	%9 = load ptr, ptr %8
+	%10 = bitcast %Nat32 %7 to %Nat32
+	%11 = getelementptr [0 x %Word8], ptr %9, %Int32 0, %Nat32 %10
+	%12 = load %Word8, ptr %11
+	store %Word8 %12, ptr %b
 	ret %Bool 1
 }
 
@@ -185,66 +191,76 @@ define %Nat32 @queueWord8_read(ptr %q, ptr %data, %Nat32 %len) {
 	%x = alloca %Word8, align 1
 	store %Nat32 0, ptr %n
 ; while_1
-	br label %again_1
-again_1:
-	%1 = load %Nat32, ptr %n
-	%2 = icmp ult %Nat32 %1, %len
-	br %Bool %2, label %body_1, label %break_1
-body_1:
+	br label %1
+1:
+	; again_1
+	%2 = load %Nat32, ptr %n
+	%3 = icmp ult %Nat32 %2, %len
+	br %Bool %3, label %4, label %16
+4:
+	; body_1
 	store %Word8 0, ptr %x
 ; if_0
-	%3 = call %Bool @queueWord8_get(ptr %q, ptr %x)
-	%4 = xor %Bool %3, 1
-	br %Bool %4, label %then_0, label %endif_0
-then_0:
-	br label %break_1
-5:
-	br label %endif_0
-endif_0:
-	%6 = load %Nat32, ptr %n
-	%7 = bitcast %Nat32 %6 to %Nat32
-	%8 = getelementptr [0 x %Word8], ptr %data, %Int32 0, %Nat32 %7
-	%9 = load %Word8, ptr %x
-	store %Word8 %9, ptr %8
+	%5 = call %Bool @queueWord8_get(ptr %q, ptr %x)
+	%6 = xor %Bool %5, 1
+	br %Bool %6, label %7, label %9
+7:
+	; then_0
+	br label %16
+8:
+	br label %9
+9:
+	; endif_0
 	%10 = load %Nat32, ptr %n
-	%11 = add %Nat32 %10, 1
-	store %Nat32 %11, ptr %n
-	br label %again_1
-break_1:
-	%12 = load %Nat32, ptr %n
-	ret %Nat32 %12
+	%11 = bitcast %Nat32 %10 to %Nat32
+	%12 = getelementptr [0 x %Word8], ptr %data, %Int32 0, %Nat32 %11
+	%13 = load %Word8, ptr %x
+	store %Word8 %13, ptr %12
+	%14 = load %Nat32, ptr %n
+	%15 = add %Nat32 %14, 1
+	store %Nat32 %15, ptr %n
+	br label %1
+16:
+	; break_1
+	%17 = load %Nat32, ptr %n
+	ret %Nat32 %17
 }
 
 define %Nat32 @queueWord8_write(ptr %q, ptr %data, %Nat32 %len) {
 	%n = alloca %Nat32, align 4
 	store %Nat32 0, ptr %n
 ; while_1
-	br label %again_1
-again_1:
-	%1 = load %Nat32, ptr %n
-	%2 = icmp ult %Nat32 %1, %len
-	br %Bool %2, label %body_1, label %break_1
-body_1:
-	%3 = load %Nat32, ptr %n
-	%4 = bitcast %Nat32 %3 to %Nat32
-	%5 = getelementptr [0 x %Word8], ptr %data, %Int32 0, %Nat32 %4
-	%6 = load %Word8, ptr %5
+	br label %1
+1:
+	; again_1
+	%2 = load %Nat32, ptr %n
+	%3 = icmp ult %Nat32 %2, %len
+	br %Bool %3, label %4, label %16
+4:
+	; body_1
+	%5 = load %Nat32, ptr %n
+	%6 = bitcast %Nat32 %5 to %Nat32
+	%7 = getelementptr [0 x %Word8], ptr %data, %Int32 0, %Nat32 %6
+	%8 = load %Word8, ptr %7
 ; if_0
-	%7 = call %Bool @queueWord8_put(ptr %q, %Word8 %6)
-	%8 = xor %Bool %7, 1
-	br %Bool %8, label %then_0, label %endif_0
-then_0:
-	br label %break_1
-9:
-	br label %endif_0
-endif_0:
-	%10 = load %Nat32, ptr %n
-	%11 = add %Nat32 %10, 1
-	store %Nat32 %11, ptr %n
-	br label %again_1
-break_1:
-	%12 = load %Nat32, ptr %n
-	ret %Nat32 %12
+	%9 = call %Bool @queueWord8_put(ptr %q, %Word8 %8)
+	%10 = xor %Bool %9, 1
+	br %Bool %10, label %11, label %13
+11:
+	; then_0
+	br label %16
+12:
+	br label %13
+13:
+	; endif_0
+	%14 = load %Nat32, ptr %n
+	%15 = add %Nat32 %14, 1
+	store %Nat32 %15, ptr %n
+	br label %1
+16:
+	; break_1
+	%17 = load %Nat32, ptr %n
+	ret %Nat32 %17
 }
 
 define void @queueWord8_clear(ptr %q) {

@@ -81,17 +81,19 @@ define %Bool @ringWord8_init(ptr %q, ptr %buf, %Nat32 %capacity) {
 	%1 = icmp eq ptr %buf, null
 	%2 = icmp eq %Nat32 %capacity, 0
 	%3 = or %Bool %1, %2
-	br %Bool %3, label %then_0, label %endif_0
-then_0:
-	ret %Bool 0
+	br %Bool %3, label %4, label %6
 4:
-	br label %endif_0
-endif_0:
-	%5 = getelementptr %ringWord8_RingWord8, ptr %q, %Int32 0, %Int32 1
-	store ptr %buf, ptr %5
-	%6 = getelementptr %ringWord8_RingWord8, ptr %q, %Int32 0, %Int32 0
-	%7 = call %Bool @queue_init(ptr %6, %Nat32 %capacity)
-	ret %Bool %7
+	; then_0
+	ret %Bool 0
+5:
+	br label %6
+6:
+	; endif_0
+	%7 = getelementptr %ringWord8_RingWord8, ptr %q, %Int32 0, %Int32 1
+	store ptr %buf, ptr %7
+	%8 = getelementptr %ringWord8_RingWord8, ptr %q, %Int32 0, %Int32 0
+	%9 = call %Bool @queue_init(ptr %8, %Nat32 %capacity)
+	ret %Bool %9
 }
 
 define void @ringWord8_deinit(ptr %q) {
@@ -178,19 +180,21 @@ define %Bool @ringWord8_get(ptr %q, ptr %b) {
 ; if_0
 	%1 = getelementptr %ringWord8_RingWord8, ptr %q, %Int32 0, %Int32 0
 	%2 = call %Bool @queue_isEmpty(ptr %1)
-	br %Bool %2, label %then_0, label %endif_0
-then_0:
-	ret %Bool 0
+	br %Bool %2, label %3, label %5
 3:
-	br label %endif_0
-endif_0:
-	%4 = getelementptr %ringWord8_RingWord8, ptr %q, %Int32 0, %Int32 0
-	%5 = call %Nat32 @queue_getGetPosition(ptr %4)
-	%6 = getelementptr %ringWord8_RingWord8, ptr %q, %Int32 0, %Int32 1
-	%7 = load ptr, ptr %6
-	%8 = bitcast %Nat32 %5 to %Nat32
-	%9 = getelementptr [0 x %Word8], ptr %7, %Int32 0, %Nat32 %8
-	%10 = load %Word8, ptr %9
-	store %Word8 %10, ptr %b
+	; then_0
+	ret %Bool 0
+4:
+	br label %5
+5:
+	; endif_0
+	%6 = getelementptr %ringWord8_RingWord8, ptr %q, %Int32 0, %Int32 0
+	%7 = call %Nat32 @queue_getGetPosition(ptr %6)
+	%8 = getelementptr %ringWord8_RingWord8, ptr %q, %Int32 0, %Int32 1
+	%9 = load ptr, ptr %8
+	%10 = bitcast %Nat32 %7 to %Nat32
+	%11 = getelementptr [0 x %Word8], ptr %9, %Int32 0, %Nat32 %10
+	%12 = load %Word8, ptr %11
+	store %Word8 %12, ptr %b
 	ret %Bool 1
 }

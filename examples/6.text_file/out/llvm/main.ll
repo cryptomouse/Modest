@@ -371,15 +371,17 @@ define internal void @write_example() {
 	%2 = call ptr @fopen(ptr @filename, ptr @.str2)
 ; if_0
 	%3 = icmp eq ptr %2, null
-	br %Bool %3, label %then_0, label %endif_0
-then_0:
-	%4 = call %Int (ptr, ...) @printf(ptr @.str3, ptr @filename)
+	br %Bool %3, label %4, label %7
+4:
+	; then_0
+	%5 = call %Int (ptr, ...) @printf(ptr @.str3, ptr @filename)
 	ret void
-5:
-	br label %endif_0
-endif_0:
-	%6 = call %Int (ptr, ptr, ...) @fprintf(ptr %2, ptr @.str4)
-	%7 = call %Int @fclose(ptr %2)
+6:
+	br label %7
+7:
+	; endif_0
+	%8 = call %Int (ptr, ptr, ...) @fprintf(ptr %2, ptr @.str4)
+	%9 = call %Int @fclose(ptr %2)
 	ret void
 }
 
@@ -388,32 +390,39 @@ define internal void @read_example() {
 	%2 = call ptr @fopen(ptr @filename, ptr @.str6)
 ; if_0
 	%3 = icmp eq ptr %2, null
-	br %Bool %3, label %then_0, label %endif_0
-then_0:
-	%4 = call %Int (ptr, ...) @printf(ptr @.str7, ptr @filename)
+	br %Bool %3, label %4, label %7
+4:
+	; then_0
+	%5 = call %Int (ptr, ...) @printf(ptr @.str7, ptr @filename)
 	ret void
-5:
-	br label %endif_0
-endif_0:
-	%6 = call %Int (ptr, ...) @printf(ptr @.str8, ptr @filename)
+6:
+	br label %7
+7:
+	; endif_0
+	%8 = call %Int (ptr, ...) @printf(ptr @.str8, ptr @filename)
 ; while_1
-	br label %again_1
-again_1:
-	br %Bool 1, label %body_1, label %break_1
-body_1:
-	%7 = call %Int @fgetc(ptr %2)
-; if_1
-	%8 = icmp eq %Int %7, -1
-	br %Bool %8, label %then_1, label %endif_1
-then_1:
-	br label %break_1
+	br label %9
 9:
-	br label %endif_1
-endif_1:
-	%10 = call %Int @putchar(%Int %7)
-	br label %again_1
-break_1:
-	%11 = call %Int @fclose(ptr %2)
+	; again_1
+	br %Bool 1, label %10, label %17
+10:
+	; body_1
+	%11 = call %Int @fgetc(ptr %2)
+; if_1
+	%12 = icmp eq %Int %11, -1
+	br %Bool %12, label %13, label %15
+13:
+	; then_1
+	br label %17
+14:
+	br label %15
+15:
+	; endif_1
+	%16 = call %Int @putchar(%Int %11)
+	br label %9
+17:
+	; break_1
+	%18 = call %Int @fclose(ptr %2)
 	ret void
 }
 

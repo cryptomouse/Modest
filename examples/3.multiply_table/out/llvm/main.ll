@@ -134,21 +134,24 @@ define internal void @mtab(%Nat32 %n) {
 	%m = alloca %Nat32, align 4
 	store %Nat32 1, ptr %m
 ; while_1
-	br label %again_1
-again_1:
-	%1 = load %Nat32, ptr %m
-	%2 = icmp ult %Nat32 %1, 10
-	br %Bool %2, label %body_1, label %break_1
-body_1:
-	%3 = load %Nat32, ptr %m
-	%4 = mul %Nat32 %n, %3
+	br label %1
+1:
+	; again_1
+	%2 = load %Nat32, ptr %m
+	%3 = icmp ult %Nat32 %2, 10
+	br %Bool %3, label %4, label %11
+4:
+	; body_1
 	%5 = load %Nat32, ptr %m
-	%6 = call %Int (ptr, ...) @printf(ptr @.str1, %Nat32 %n, %Nat32 %5, %Nat32 %4)
+	%6 = mul %Nat32 %n, %5
 	%7 = load %Nat32, ptr %m
-	%8 = add %Nat32 %7, 1
-	store %Nat32 %8, ptr %m
-	br label %again_1
-break_1:
+	%8 = call %Int (ptr, ...) @printf(ptr @.str1, %Nat32 %n, %Nat32 %7, %Nat32 %6)
+	%9 = load %Nat32, ptr %m
+	%10 = add %Nat32 %9, 1
+	store %Nat32 %10, ptr %m
+	br label %1
+11:
+	; break_1
 	ret void
 }
 

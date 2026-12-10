@@ -201,21 +201,24 @@ define internal void @list_print_forward(ptr %lst) {
 	%2 = call ptr @list_first_node_get(ptr %lst)
 	store ptr %2, ptr %pn
 ; while_1
-	br label %again_1
-again_1:
-	%3 = load ptr, ptr %pn
-	%4 = icmp ne ptr %3, null
-	br %Bool %4, label %body_1, label %break_1
-body_1:
-	%5 = load ptr, ptr %pn
-	%6 = call ptr @list_node_data_get(ptr %5)
-	%7 = load %Nat32, ptr %6
-	%8 = call %Int (ptr, ...) @printf(ptr @.str2, %Nat32 %7)
-	%9 = load ptr, ptr %pn
-	%10 = call ptr @list_node_next_get(ptr %9)
-	store ptr %10, ptr %pn
-	br label %again_1
-break_1:
+	br label %3
+3:
+	; again_1
+	%4 = load ptr, ptr %pn
+	%5 = icmp ne ptr %4, null
+	br %Bool %5, label %6, label %13
+6:
+	; body_1
+	%7 = load ptr, ptr %pn
+	%8 = call ptr @list_node_data_get(ptr %7)
+	%9 = load %Nat32, ptr %8
+	%10 = call %Int (ptr, ...) @printf(ptr @.str2, %Nat32 %9)
+	%11 = load ptr, ptr %pn
+	%12 = call ptr @list_node_next_get(ptr %11)
+	store ptr %12, ptr %pn
+	br label %3
+13:
+	; break_1
 	ret void
 }
 
@@ -225,21 +228,24 @@ define internal void @list_print_backward(ptr %lst) {
 	%2 = call ptr @list_last_node_get(ptr %lst)
 	store ptr %2, ptr %pn
 ; while_1
-	br label %again_1
-again_1:
-	%3 = load ptr, ptr %pn
-	%4 = icmp ne ptr %3, null
-	br %Bool %4, label %body_1, label %break_1
-body_1:
-	%5 = load ptr, ptr %pn
-	%6 = call ptr @list_node_data_get(ptr %5)
-	%7 = load %Nat32, ptr %6
-	%8 = call %Int (ptr, ...) @printf(ptr @.str4, %Nat32 %7)
-	%9 = load ptr, ptr %pn
-	%10 = call ptr @list_node_prev_get(ptr %9)
-	store ptr %10, ptr %pn
-	br label %again_1
-break_1:
+	br label %3
+3:
+	; again_1
+	%4 = load ptr, ptr %pn
+	%5 = icmp ne ptr %4, null
+	br %Bool %5, label %6, label %13
+6:
+	; body_1
+	%7 = load ptr, ptr %pn
+	%8 = call ptr @list_node_data_get(ptr %7)
+	%9 = load %Nat32, ptr %8
+	%10 = call %Int (ptr, ...) @printf(ptr @.str4, %Nat32 %9)
+	%11 = load ptr, ptr %pn
+	%12 = call ptr @list_node_prev_get(ptr %11)
+	store ptr %12, ptr %pn
+	br label %3
+13:
+	; break_1
 	ret void
 }
 
@@ -251,13 +257,15 @@ define %Int @main() {
 	;list0.size  // access to private field of record
 ; if_0
 	%3 = icmp eq ptr %2, null
-	br %Bool %3, label %then_0, label %endif_0
-then_0:
-	%4 = call %Int (ptr, ...) @printf(ptr @.str6)
+	br %Bool %3, label %4, label %7
+4:
+	; then_0
+	%5 = call %Int (ptr, ...) @printf(ptr @.str6)
 	ret %Int 1
-5:
-	br label %endif_0
-endif_0:
+6:
+	br label %7
+7:
+	; endif_0
 	call void @nat32_list_insert(ptr %2, %Nat32 0)
 	call void @nat32_list_insert(ptr %2, %Nat32 10)
 	call void @nat32_list_insert(ptr %2, %Nat32 20)
@@ -269,80 +277,90 @@ endif_0:
 	call void @nat32_list_insert(ptr %2, %Nat32 80)
 	call void @nat32_list_insert(ptr %2, %Nat32 90)
 	call void @nat32_list_insert(ptr %2, %Nat32 100)
-	%6 = call %Nat32 @list_size_get(ptr %2)
-	%7 = call %Int (ptr, ...) @printf(ptr @.str7, %Nat32 %6)
+	%8 = call %Nat32 @list_size_get(ptr %2)
+	%9 = call %Int (ptr, ...) @printf(ptr @.str7, %Nat32 %8)
 	call void @list_print_forward(ptr %2)
 	call void @list_print_backward(ptr %2)
-	%8 = call %Int (ptr, ...) @printf(ptr @.str8)
+	%10 = call %Int (ptr, ...) @printf(ptr @.str8)
 	store %Int32 0, ptr %i
 ; while_1
-	br label %again_1
-again_1:
-	%9 = load %Int32, ptr %i
-	%10 = icmp sge %Int32 %9, -12
-	br %Bool %10, label %body_1, label %break_1
-body_1:
-	%11 = load %Int32, ptr %i
-	%12 = call ptr @list_node_get(ptr %2, %Int32 %11)
+	br label %11
+11:
+	; again_1
+	%12 = load %Int32, ptr %i
+	%13 = icmp sge %Int32 %12, -12
+	br %Bool %13, label %14, label %31
+14:
+	; body_1
+	%15 = load %Int32, ptr %i
+	%16 = call ptr @list_node_get(ptr %2, %Int32 %15)
 ; if_1
-	%13 = icmp eq ptr %12, null
-	br %Bool %13, label %then_1, label %endif_1
-then_1:
-	%14 = load %Int32, ptr %i
-	%15 = call %Int (ptr, ...) @printf(ptr @.str9, %Int32 %14)
-	%16 = load %Int32, ptr %i
-	%17 = sub %Int32 %16, 1
-	store %Int32 %17, ptr %i
-	br label %again_1
+	%17 = icmp eq ptr %16, null
+	br %Bool %17, label %18, label %24
 18:
-	br label %endif_1
-endif_1:
-	%19 = call ptr @list_node_data_get(ptr %12)
-	%20 = load %Int32, ptr %i
-	%21 = load %Nat32, ptr %19
-	%22 = call %Int (ptr, ...) @printf(ptr @.str10, %Int32 %20, %Nat32 %21)
-	%23 = load %Int32, ptr %i
-	%24 = sub %Int32 %23, 1
-	store %Int32 %24, ptr %i
-	br label %again_1
-break_1:
-	%25 = call %Int (ptr, ...) @printf(ptr @.str11)
+	; then_1
+	%19 = load %Int32, ptr %i
+	%20 = call %Int (ptr, ...) @printf(ptr @.str9, %Int32 %19)
+	%21 = load %Int32, ptr %i
+	%22 = sub %Int32 %21, 1
+	store %Int32 %22, ptr %i
+	br label %11
+23:
+	br label %24
+24:
+	; endif_1
+	%25 = call ptr @list_node_data_get(ptr %16)
+	%26 = load %Int32, ptr %i
+	%27 = load %Nat32, ptr %25
+	%28 = call %Int (ptr, ...) @printf(ptr @.str10, %Int32 %26, %Nat32 %27)
+	%29 = load %Int32, ptr %i
+	%30 = sub %Int32 %29, 1
+	store %Int32 %30, ptr %i
+	br label %11
+31:
+	; break_1
+	%32 = call %Int (ptr, ...) @printf(ptr @.str11)
 	store %Int32 0, ptr %i
 ; while_2
-	br label %again_2
-again_2:
-	%26 = load %Int32, ptr %i
-	%27 = icmp sle %Int32 %26, 12
-	br %Bool %27, label %body_2, label %break_2
-body_2:
-	%28 = load %Int32, ptr %i
-	%29 = call ptr @list_node_get(ptr %2, %Int32 %28)
-; if_2
-	%30 = icmp eq ptr %29, null
-	br %Bool %30, label %then_2, label %endif_2
-then_2:
-	%31 = load %Int32, ptr %i
-	%32 = call %Int (ptr, ...) @printf(ptr @.str12, %Int32 %31)
-	%33 = load %Int32, ptr %i
-	%34 = add %Int32 %33, 1
-	store %Int32 %34, ptr %i
-	br label %again_2
-35:
-	br label %endif_2
-endif_2:
-	%36 = call ptr @list_node_data_get(ptr %29)
+	br label %33
+33:
+	; again_2
+	%34 = load %Int32, ptr %i
+	%35 = icmp sle %Int32 %34, 12
+	br %Bool %35, label %36, label %53
+36:
+	; body_2
 	%37 = load %Int32, ptr %i
-	%38 = load %Nat32, ptr %36
-	%39 = call %Int (ptr, ...) @printf(ptr @.str13, %Int32 %37, %Nat32 %38)
-	%40 = load %Int32, ptr %i
-	%41 = add %Int32 %40, 1
-	store %Int32 %41, ptr %i
-	br label %again_2
-break_2:
-	%42 = call %Int (ptr, ...) @printf(ptr @.str14)
-	%43 = call ptr @malloc(%SizeT 4)
-	store %Nat32 1234, ptr %43
-	%44 = call ptr @list_insert(ptr %2, %Int32 4, ptr %43)
+	%38 = call ptr @list_node_get(ptr %2, %Int32 %37)
+; if_2
+	%39 = icmp eq ptr %38, null
+	br %Bool %39, label %40, label %46
+40:
+	; then_2
+	%41 = load %Int32, ptr %i
+	%42 = call %Int (ptr, ...) @printf(ptr @.str12, %Int32 %41)
+	%43 = load %Int32, ptr %i
+	%44 = add %Int32 %43, 1
+	store %Int32 %44, ptr %i
+	br label %33
+45:
+	br label %46
+46:
+	; endif_2
+	%47 = call ptr @list_node_data_get(ptr %38)
+	%48 = load %Int32, ptr %i
+	%49 = load %Nat32, ptr %47
+	%50 = call %Int (ptr, ...) @printf(ptr @.str13, %Int32 %48, %Nat32 %49)
+	%51 = load %Int32, ptr %i
+	%52 = add %Int32 %51, 1
+	store %Int32 %52, ptr %i
+	br label %33
+53:
+	; break_2
+	%54 = call %Int (ptr, ...) @printf(ptr @.str14)
+	%55 = call ptr @malloc(%SizeT 4)
+	store %Nat32 1234, ptr %55
+	%56 = call ptr @list_insert(ptr %2, %Int32 4, ptr %55)
 	call void @list_print_forward(ptr %2)
 	ret %Int 0
 }
