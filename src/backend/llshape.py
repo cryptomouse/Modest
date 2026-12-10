@@ -281,8 +281,8 @@ class LValueInlineGEP(LValue):
 #   	%Int32 2
 #   ]
 # level None - в одну строку: [i8 72, i8 0]
-class LValueArray(LValue):
-	brackets = '[]'
+class LValueAggregate(LValue):
+	brackets = '<>'
 
 	def __init__(self, items, level=None):
 		self.items = items
@@ -296,7 +296,11 @@ class LValueArray(LValue):
 		return '%s\n%s\n%s%s' % (self.brackets[0], s, INDENT * self.level, self.brackets[1])
 
 
-class LValueStruct(LValueArray):
+class LValueArray(LValueAggregate):
+	brackets = '[]'
+
+
+class LValueStruct(LValueAggregate):
 	brackets = '{}'
 
 
