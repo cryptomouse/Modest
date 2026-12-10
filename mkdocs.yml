@@ -12,13 +12,13 @@ theme:
   # navbar: site name + links; site nav on the left (misc/mkdocs/theme/)
   custom_dir: misc/mkdocs/theme
   navigation_depth: 3
-  # code is coloured by docs/js/modest-hljs.js, not by the theme's hljs
+  # code is coloured by misc/mkdocs/theme/js/modest-hljs.js, not by the theme's hljs
   highlightjs: false
 
 markdown_extensions:
   - tables
   - toc:
-      # link to the heading on hover: a pale "#" (docs/css/layout.css), not ¶
+      # link to the heading on hover: a pale "#" (misc/mkdocs/theme/css/layout.css), not ¶
       permalink: "#"
       # GitHub-style anchors, so `file.md#heading` links work on github.com too
       slugify: !!python/object/apply:pymdownx.slugs.slugify
@@ -26,7 +26,7 @@ markdown_extensions:
           case: lower
   - admonition
   - pymdownx.details
-  # keep tabs in code blocks (shown 4 wide via docs/css/code.css)
+  # keep tabs in code blocks (shown 4 wide via misc/mkdocs/theme/css/code.css)
   - pymdownx.superfences:
       preserve_tabs: true
   - pymdownx.highlight:
