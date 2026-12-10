@@ -148,7 +148,7 @@ def param_by_pointer(t):
 
 
 # Composite parameters arrive as values, so they have no address — but
-# reaching a field or an element goes through a pointer (see 'ass'/'ass2').
+# reaching a field or an element goes through a pointer (see 'ass'/'field_get').
 # Such a parameter is spilled into a local holder on entry, and the holder
 # is what the body works with; the incoming value is named '__<id>'.
 # A big one (param_by_pointer) arrives as a pointer instead, and the holder
@@ -635,13 +635,11 @@ def llvm_gep(v: LLValue, object_type: Type, indexes, result_type: Type, et: Type
 
 
 # возвращает значение поля из 'структуры по значению'
-def llvm_extractvalue(x: LLValue, result_type: Type, indexes) -> LLValue:
+def llvm_extractvalue(x: LLValue, result_type: Type, indexes: list[int]) -> LLValue:
 	# %x = extractvalue %Point %p, 0
 	# %y = extractvalue %Point %p, 1
-	# индексы extractvalue - только константы: '%x = extractvalue %T %a, %5' - невалидный IR
-	assert(all(i.kind == 'num' for i in indexes))
 	rv = reg_new(result_type)
-	instr_add(LInstrExtractValue(rv.reg, lop(x), [int(i.asset) for i in indexes]))
+	instr_add(LInstrExtractValue(rv.reg, lop(x), indexes))
 	return rv
 
 
@@ -1451,7 +1449,7 @@ def eval_arg_by_pointer(value: Value, t: Type) -> LLValue:
 def index(x: Value):
 	# сперва массив, затем индекс - порядок записи (BUG#99)
 
-	# разфменовываем указатель на массив по умолчанию сами
+	# разыменовываем указатель на массив по умолчанию сами
 	if x.left.type.is_pointer():
 		left, indexes = do_reval(x.left), ()
 	elif x.left.is_index():
@@ -1473,8 +1471,9 @@ def do_eval_index(x: Value) -> LLValue:
 	# массив пришел значением в регистре (поле записи, возвращенной по
 	# значению): адреса у него нет, а getelementptr нужен адрес (BUG#101)
 	if by_value(left) and not is_global_context():
+		# индексы extractvalue - только константы: 'extractvalue %T %a, %5' - невалидный IR
 		if all(i.kind == 'num' for i in indexes):
-			return llvm_extractvalue(left, x.type, indexes)
+			return llvm_extractvalue(left, x.type, [int(i.asset) for i in indexes])
 		left = llvm_alloca_store(left.type, init_value=left)
 
 	return ass(left, indexes)
@@ -1578,8 +1577,9 @@ def by_value(x: LLValue):
 	return not (x.is_adr or x.type.is_pointer())
 
 
-# GEP !элемент массива на который указываешь!
-def ass2(left: LLValue, indexes: list[LLValue]) -> LLValue:
+# поле записи по цепочке номеров полей: [1, 0] → rec.b.a
+# запись по значению - extractvalue, по адресу - GEP
+def field_get(left: LLValue, indexes: list[int]) -> LLValue:
 	result_type = left.type
 	et = getET2(left.type)
 
@@ -1588,14 +1588,14 @@ def ass2(left: LLValue, indexes: list[LLValue]) -> LLValue:
 
 	# когда обращаемся к структуре через указатель
 	# первый индекс GEP должен быть 0
-	indexes = [llvm_value_num_zero] + indexes
-	return llvm_gep(left, left.type, indexes, result_type, et)
+	gep_indexes = [llvm_value_num_zero] + [LLValue.num(typeInt32, i) for i in indexes]
+	return llvm_gep(left, left.type, gep_indexes, result_type, et)
 
 
 def access(x: Value):
 	i = x.field
 
-	# разфменовываем указатель на массив по умолчанию сами
+	# разыменовываем указатель на массив по умолчанию сами
 	if x.left.type.is_pointer():
 		ll = do_reval(x.left)
 		return (ll, (i,))
@@ -1630,7 +1630,6 @@ def do_eval_access(x: Value) -> LLValue:
 		return do_eval_literal(x)
 
 	left, fields = access(x)
-	notype = typeInt32
 	indexes = []
 
 	# запись, которой принадлежит очередное поле цепочки
@@ -1643,16 +1642,16 @@ def do_eval_access(x: Value) -> LLValue:
 			# у поля union нет индекса в GEP: доходим до самого union
 			# и продолжаем уже от его поля (BUG#43)
 			if len(indexes) > 0:
-				left = ass2(left, indexes)
+				left = field_get(left, indexes)
 				indexes = []
 			left = union_field_adr(left, rec_type, f)
 		else:
-			indexes.append(LLValue.num(notype, f.field_no))
+			indexes.append(f.field_no)
 		rec_type = f.type
 
 	if len(indexes) == 0:
 		return left
-	return ass2(left, indexes)
+	return field_get(left, indexes)
 
 
 
