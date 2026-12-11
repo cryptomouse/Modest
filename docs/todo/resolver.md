@@ -1,6 +1,6 @@
 # Semantic: resolving declarations on demand
 
-Plan (2026-12-11).  Status: not started.
+Plan (2026-12-11).  Status: step 0 done.
 
 `semantic.py` walks a module in two fixed passes, but definitions need each
 other in a different order than the one it walks them in.  This page is the
@@ -55,7 +55,7 @@ pragma prefix "q"     // error: a directive after a definition
 ```
 
 Comments may stand between directives, as now.  A directive below a
-definition is an error, not a switch: a `pragma prefix` at the end of
+definition is an error of the parser, not a switch: a `pragma prefix` at the end of
 the file would otherwise rename the definitions above it.
 
 Directives scoped to a part of a file ("regions") are a later question;
@@ -192,15 +192,13 @@ Either way the error is a real one, not the `undefined value` +
 
 Each step ends with the whole suite green.
 
-0. **Directives at the head only.**  Split `lib/misc/pthread.modest` in
-   two: the types and constants (`prefix ""`) and the functions
-   (`prefix "pthread_"`), the second importing the first — it is the only
-   file in `lib/` and `tests/` that switches `prefix` in the middle.  A
-   directive after a definition becomes an error; `def_phase1` and
-   `def_phase2` stop visiting pragmas, `pragma_seen` goes away (the
-   comment in `tests/lang/import/reject_pragma.modest` about three visits
-   goes with it).  `docs/lang/directive.md`: "act on the whole module"
-   instead of "from their position to the end of the file".
+0. **Directives at the head only.**  Done: the parser refuses a directive
+   after a definition (`tests/lang/import/reject_directive_after_def.modest`);
+   `def_phase1` and `def_phase2` no longer visit pragmas, and
+   `pragma_seen` is gone.  `lib/misc/pthread.modest`, the one file that
+   switched `prefix` in the middle, needed no split: everything above the
+   switch has an `@alias`, so a single `prefix "pthread_"` at the head
+   gives the same C (in LLVM only the names of its types change).
 1. **Declaration table and context helper.**  Collect the declarations,
    record their context; resolve them all in source order, as
    `def_phase2` does now.  No behavior changes — it is the scaffolding.

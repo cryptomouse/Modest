@@ -2535,6 +2535,7 @@ class Parser:
 
 
 		annotations = []
+		seen_definition = False
 		#comments = []
 		while not self.is_end():
 			# the blank lines before a definition are the ones above its
@@ -2596,6 +2597,18 @@ class Parser:
 			if x != None:
 				self.need_stmt_end(errcnt)
 
+				# directives act on the whole module, so they stand at its
+				# head; one below a definition would act above itself:
+				#   func f () -> Unit {}
+				#   pragma prefix "q"   ->   error (would rename f)
+				if not isinstance(x, list) and x['isa'] == 'ast_directive':
+					if seen_definition:
+						error("%s must come before the first definition" % x['kind'], x['ti'])
+						x = None
+				else:
+					seen_definition = True
+
+			if x != None:
 				if not isinstance(x, list):
 					if x['isa'] == 'ast_directive' and x['kind'] != 'include':
 						if access_modifier != 'undefined':

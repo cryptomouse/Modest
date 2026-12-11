@@ -1,8 +1,9 @@
 # Pragmas
 
 A *pragma* is a module-level directive: it configures translation of the
-current module. Pragmas take effect from their position to the end of
-the file.
+current module. Pragmas act on the whole module, so they stand at the
+head of the file, with `import` and `include`, before the first
+definition; one below a definition is an error.
 
 ## Syntax
 

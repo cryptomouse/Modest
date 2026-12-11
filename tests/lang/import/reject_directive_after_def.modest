@@ -1,0 +1,28 @@
+// TEST: reject
+// EXPECT-ERROR: pragma must come before the first definition
+// EXPECT-ERROR: include must come before the first definition
+// EXPECT-ERROR: import must come before the first definition
+// EXPECT-ERROR-COUNT: 3
+//
+// Directives act on the whole module, so they stand at the head of the
+// file.  A `pragma prefix` below a definition would rename the
+// definitions above it:
+//   func f () -> Unit {}
+//   pragma prefix "q"   ->   error
+// The parser refuses it, and the directive is dropped: no cascade of
+// errors follows from the semantic.
+
+include "libc/ctypes64"
+
+
+const answer = 42
+
+pragma prefix "q"
+include "libc/stdio"
+import "libc/string"
+
+
+func main () -> Int {
+	return 0
+}
+

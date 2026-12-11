@@ -3566,13 +3566,6 @@ def do_directive_pragma(x) -> StmtDirective | None:
 	id = x['id']['str']
 	args = x['args']
 
-	# translate() step 0, def_phase1 and def_phase2 all come here for the
-	# same pragma (`prefix` must hold for the definitions after it), so
-	# only the first visit reports:
-	#   pragma foo   ->   error: unknown pragma 'foo'  (x3)
-	report = not x.get('pragma_seen')
-	x['pragma_seen'] = True
-
 	# a pragma that only switches a setting still gets a node:
 	# -mbackend=modest prints it back from there
 	y = None
@@ -3591,18 +3584,16 @@ def do_directive_pragma(x) -> StmtDirective | None:
 		# enough, and a module-wide permission written into nearly every
 		# file was noise.  Kept as a directive so that it still parses and
 		# round-trips, and may come back once the language settles.
-		if report:
-			warning("'pragma unsafe' is deprecated: 'unsafe(...)' no longer needs it", x['ti'])
+		warning("'pragma unsafe' is deprecated: 'unsafe(...)' no longer needs it", x['ti'])
 		y = StmtDirectivePragma(id, [], x['ti'])
 	elif id == 'prefix':
 		if args[0]['kind'] != AST_VALUE_STRING:
-			if report:
-				error("expected string literal", args[0]['ti'])
+			error("expected string literal", args[0]['ti'])
 			return None
 		prefix = args[0]['str']
 		global_prefix = prefix
 		y = StmtDirectivePragma(id, [prefix], x['ti'])
-	elif report:
+	else:
 		error("unknown pragma '%s'" % id, x['ti'])
 
 	return y
@@ -3613,15 +3604,13 @@ def do_directive_pragma(x) -> StmtDirective | None:
 # that -mbackend=modest prints the head of a file back as it was written:
 #   pragma do_not_include  // why
 #   include "libc/stdio"
-# The node is remembered on the AST node: the pragmas and comments before
-# the first definition are placed in step 0 of translate(), with the
-# imports, and def_phase2() must not place them a second time.
+# All of them are placed in step 0 of translate(): the parser refuses a
+# directive below a definition, so the head of the file is all there is.
 def add_top_level_directive(y, x):
 	y.nl = x['nl']
 	if x.get('comment') != None:
 		y.comment = do_stmt_comment(x['comment'])
 	cmodule.defs.append(y)
-	x['stmt'] = y
 
 
 def translate(abspath):
@@ -3803,12 +3792,6 @@ def def_phase1(ast):
 			elif kind == 'func':
 				def_func1(x)
 
-		if isa == 'ast_directive':
-			if x['kind'] == 'module':
-				pass  # done with the imports, before any definition
-			elif x['kind'] == 'pragma':
-				do_directive_pragma(x)
-
 
 def def_phase2(ast):
 	global global_prefix
@@ -3870,11 +3853,7 @@ def def_phase2(ast):
 				cmodule.defs.append(do_stmt_comment(x))
 
 		elif isa == 'ast_directive':
-			# again even if step 0 has placed it: `prefix` must be in
-			# effect for the definitions that follow it
-			y = do_directive(x)
-			if y != None and not 'stmt' in x:
-				add_top_level_directive(y, x)
+			pass  # done in step 0 of translate(): the parser keeps them at the head
 
 	return
 
