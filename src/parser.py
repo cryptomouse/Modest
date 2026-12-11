@@ -1191,10 +1191,9 @@ class Parser:
 
 	def in_list(self, closer, parse, *args):
 		self.closers.append(closer)
-		try:
-			return parse(*args)
-		finally:
-			self.closers.pop()
+		rv = parse(*args)
+		self.closers.pop()
+		return rv
 
 
 	def parse_args(self):

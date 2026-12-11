@@ -2,7 +2,6 @@
 
 import os
 import re
-import contextlib
 import copy
 import math
 import decimal
@@ -645,10 +644,8 @@ def do_type_pointer(x, anno, ctx):
 	#   type M = {l: L}
 	prev = type_on_demand_off
 	type_on_demand_off = x['to']['kind'] == 'named'
-	try:
-		to = do_type(x['to'], ctx=ctx)
-	finally:
-		type_on_demand_off = prev
+	to = do_type(x['to'], ctx=ctx)
+	type_on_demand_off = prev
 	return TypePointer(to, ti=x['ti'])
 
 
@@ -1696,10 +1693,8 @@ def ct_call(fn, args, ti):
 
 	errcnt0 = get_errcnt()
 	ct_call_depth += 1
-	try:
-		rv = ct_eval(fn.pure_retval, env)
-	finally:
-		ct_call_depth -= 1
+	rv = ct_eval(fn.pure_retval, env)
+	ct_call_depth -= 1
 
 	if get_errcnt() != errcnt0:
 		info("in compile-time call of '%s'" % fn.id.str, ti)
@@ -3866,44 +3861,54 @@ def declare_decls():
 	# in place: its message may name a constant, resolved on demand
 	#   @deprecated(why) type Old = Int32   // why: const why = "use New"
 	for decl, target in protos:
-		with decl_context(decl):
-			deprecated_ast_annos_to_attribute(target, decl.x['annos'])
+		ctx = save_context()
+		enter_decl(decl)
+		deprecated_ast_annos_to_attribute(target, decl.x['annos'])
+		restore_context(ctx)
 
 
 # A declaration may be resolved from the middle of another one; it must not
 # see that one's state, nor leave its own behind:
 #   const c1 = sum(1, c0)   // sum's signature is built with cdef = sum, not c1
-@contextlib.contextmanager
-def decl_context(decl):
+def save_context():
+	return (cmodule, csymtab, cdef, cfunc, loop_depth)
+
+
+def restore_context(ctx):
 	global cmodule, csymtab, cdef, cfunc, loop_depth
-	saved = (cmodule, csymtab, cdef, cfunc, loop_depth)
+	cmodule, csymtab, cdef, cfunc, loop_depth = ctx
+
+
+def enter_decl(decl):
+	global cmodule, csymtab, cdef, cfunc, loop_depth
 	cmodule = decl.module
 	csymtab = decl.module.symtab
 	cdef = None
 	cfunc = None
 	loop_depth = 0
-	try:
-		yield
-	finally:
-		cmodule, csymtab, cdef, cfunc, loop_depth = saved
 
 
 # what resolving a declaration means, for resolver.define
 def define_decl(decl):
 	if decl.kind == 'func':
 		resolver.resolve_signature(decl)
-	with decl_context(decl):
-		return def_global(decl.x)
+	ctx = save_context()
+	enter_decl(decl)
+	df = def_global(decl.x)
+	restore_context(ctx)
+	return df
 
 
 # the signature of a function, for resolver.define_signature
 def define_func_signature(decl):
 	global cdef
-	with decl_context(decl):
-		fn = csymtab.value_get(decl.name)
-		if fn.type.is_incompleted():
-			cdef = fn.definition
-			build_func_type(decl.x, fn)
+	ctx = save_context()
+	enter_decl(decl)
+	fn = csymtab.value_get(decl.name)
+	if fn.type.is_incompleted():
+		cdef = fn.definition
+		build_func_type(decl.x, fn)
+	restore_context(ctx)
 
 
 resolver.define = define_decl

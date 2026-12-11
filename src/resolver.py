@@ -89,10 +89,8 @@ def resolve_decl(decl):
 
 	decl.state = DECL_RESOLVING
 	resolving.append(decl)
-	try:
-		decl.df = define(decl)
-	finally:
-		resolving.pop()
+	decl.df = define(decl)
+	resolving.pop()
 	decl.state = DECL_RESOLVED
 	return decl.df
 
@@ -105,10 +103,8 @@ def resolve_signature(decl):
 
 	decl.signature_state = DECL_RESOLVING
 	resolving.append(decl)
-	try:
-		define_signature(decl)
-	finally:
-		resolving.pop()
+	define_signature(decl)
+	resolving.pop()
 	decl.signature_state = DECL_RESOLVED
 
 
