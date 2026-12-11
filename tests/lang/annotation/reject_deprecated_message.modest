@@ -1,6 +1,6 @@
 // TEST: reject
 // FLAGS: -fparanoid
-// EXPECT-ERROR: expected string literal
+// EXPECT-ERROR: expected string constant
 // EXPECT-ERROR: using a deprecated type: use New instead
 // EXPECT-ERROR: using a deprecated value: use newFn instead
 // EXPECT-ERROR: using a deprecated value: use newConst instead

@@ -110,6 +110,11 @@ from real import float_max, float_overflows, str_fractional
 
 
 # У питона свое видение того как следует делить целые числа
+# аргументы аннотаций - константные выражения (annotations.AnnoArgs)
+import annotations
+annotations.eval_value = lambda x: do_value(x, ctx=None)
+
+
 def python_div(a, b):
 	# Целочисленное деление с усечением к нулю
 	if (a < 0) != (b < 0):
@@ -2158,7 +2163,8 @@ def do_value_named(x, ctx):
 	if isinstance(v, ValueConst) and v.is_param():
 		v.usecnt += 1
 
-	if v.is_const() and v.is_global():
+	# no cdef: an argument of @deprecated, read before any definition
+	if v.is_const() and v.is_global() and cdef != None:
 		cdef.deps.append(v)
 
 	return v
@@ -2902,7 +2908,7 @@ def do_id(x):
 
 
 
-def def_type1(x):
+def def_type1(x, read_deprecated=True):
 	# Имя встроенного типа (Bool, Size, Int32, ...) занято: LLVM-бэкенд
 	# выдает глобальные типы под их собственным именем, и `%Size` столкнулся
 	# бы с прелюдией. Word/Int/Nat (модуль builtin) переопределять можно:
@@ -2918,7 +2924,8 @@ def def_type1(x):
 
 	# deprecated - свойство имени, а не типа: держим его на определении,
 	# чтобы алиасы (type New = Old) его не наследовали
-	deprecated_ast_annos_to_attribute(definition, x['annos'])
+	if read_deprecated:
+		deprecated_ast_annos_to_attribute(definition, x['annos'])
 	t.id = definition.id
 	return definition
 
@@ -3384,7 +3391,7 @@ def create_params(fn):
 
 
 
-def def_func1(x):
+def def_func1(x, read_deprecated=True):
 	is_public = get_access_level(x) == HLIR_ACCESS_LEVEL_PUBLIC
 
 	if id_already_used(x['id']['str'], shallow=True):
@@ -3406,7 +3413,8 @@ def def_func1(x):
 	csymtab.value_add(x['id']['str'], v, is_public=is_public)
 	v.storage_class = HLIR_VALUE_STORAGE_CLASS_GLOBAL
 
-	deprecated_ast_annos_to_attribute(v, x['annos'])
+	if read_deprecated:
+		deprecated_ast_annos_to_attribute(v, x['annos'])
 
 	return definition
 
@@ -3869,7 +3877,7 @@ def process_module(idStr, sourcename, ast):
 
 
 	collect_decls(ast, cmodule)
-	def_phase1(ast)
+	declare_decls()
 	def_phase2(ast)
 
 	m = cmodule
@@ -3907,20 +3915,24 @@ def new_def_type(x, nt):
 
 
 
-def def_phase1(ast):
-	global csymtab, cmodule
+# Every global type gets its prototype, every function its value with an
+# incomplete type: a pointer needs no more than that, and the lookups
+# fill them on demand.
+def declare_decls():
+	protos = []
+	for decl in cmodule.decls:
+		if decl.kind == 'type':
+			protos.append((decl, def_type1(decl.x, read_deprecated=False)))
+		elif decl.kind == 'func':
+			protos.append((decl, def_func1(decl.x, read_deprecated=False).value))
 
-	# 1. Проходим по всем типам, создаем их undefined "прототипы".
-	# 2. Проходим по всем функциям, создаем их undefined "прототипы".
-	for x in ast:
-		isa = x['isa']
-		kind = x['kind']
-
-		if isa == 'ast_definition':
-			if kind == 'type':
-				def_type1(x)
-			elif kind == 'func':
-				def_func1(x)
+	# @deprecated applies to every use, the ones above the definition too,
+	# so it is read before any is resolved - but after every prototype is
+	# in place: its message may name a constant, resolved on demand
+	#   @deprecated(why) type Old = Int32   // why: const why = "use New"
+	for decl, target in protos:
+		with decl_context(decl):
+			deprecated_ast_annos_to_attribute(target, decl.x['annos'])
 
 
 # A declaration may be resolved from the middle of another one; it must not

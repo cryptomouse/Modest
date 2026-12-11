@@ -24,6 +24,13 @@ OUTPUT_NAME_BACKENDS = ['c11', 'llvm']
 OUTPUT_NAME_KEYS = (None, 'backend')
 
 
+# Вычисляет аргумент, который не литерал: AST -> Value.  Ставит
+# semantic.py (do_value), чтобы этот модуль его не импортировал:
+#   const n = 16
+#   type Q = @fraction(n) Fixed32
+eval_value = None
+
+
 # Аргументы аннотации по именам. Безымянный (ключ None) - не больше
 # одного и только первым, остальные key=value:
 #   @fraction(16)                 keys=(None,)
@@ -64,23 +71,48 @@ class AnnoArgs:
 		v = self.value(key, what, required)
 		if v == None:
 			return None
-		if v['kind'] != AST_VALUE_STRING:
-			self.error("expected string literal", v['ti'])
+		if v['kind'] == AST_VALUE_STRING:
+			return v['str']
+		c = self.const(v)
+		if c == None:
 			return None
-		return v['str']
+		if c.type.is_string():
+			return c.asset
+		# a typed one is an array of chars by then:
+		#   const nm: Str8 = "ab"   ->   [Char8 'a', Char8 'b']
+		if c.type.is_array_of_char() and isinstance(c.asset, list):
+			return ''.join(chr(int(ch.asset)) for ch in c.asset)
+		self.error("expected string constant", v['ti'])
+		return None
 
-	# @fraction(0x10) -> 16
+	# @fraction(0x10) -> 16, @fraction(n) -> the value of n
 	def int(self, key=None, what=None, required=True):
 		v = self.value(key, what, required)
 		if v == None:
 			return None
-		if v['kind'] != AST_VALUE_NUMBER or '.' in v['str']:
-			self.error("expected integer literal", v['ti'])
+		if v['kind'] == AST_VALUE_NUMBER and not '.' in v['str']:
+			s = v['str']
+			if s[0:2] == '0x':
+				return int(s[2:], 16)
+			return int(s, 10)
+		c = self.const(v)
+		if c == None:
 			return None
-		s = v['str']
-		if s[0:2] == '0x':
-			return int(s[2:], 16)
-		return int(s, 10)
+		if not c.type.is_integral():
+			self.error("expected integer constant", v['ti'])
+			return None
+		return int(c.asset)
+
+	# the value of a constant expression; None once an error is reported
+	def const(self, v):
+		c = eval_value(v)
+		if c.is_bad():
+			self.ok = False
+			return None
+		if not c.is_immediate():
+			self.error("expected constant", v['ti'])
+			return None
+		return c
 
 
 # keys=() - флаг: @used, @volatile; @used(1) - ошибка

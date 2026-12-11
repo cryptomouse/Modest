@@ -14,6 +14,15 @@ is a property of the entity itself; the annotation is how it is written.
 Annotations are written before a definition, or inside a type expression
 (qualifying the type to the right of them).
 
+An argument is a constant expression: a literal, or a constant of the
+kind the annotation wants (a string, an integer), from anywhere in the
+module:
+
+```modest
+const bits = 12
+type Q = @fraction(bits) Fixed32
+```
+
 ## Reference
 
 ### Inlining

@@ -1,6 +1,6 @@
 # Semantic: resolving declarations on demand
 
-Plan (2026-12-11).  Status: steps 0–4 done.
+Plan (2026-12-11).  Status: steps 0–6 done.
 
 `semantic.py` walks a module in two fixed passes, but definitions need each
 other in a different order than the one it walks them in.  This page is the
@@ -241,13 +241,26 @@ Each step ends with the whole suite green.
    function stays quiet, so a cycle through a signature is one error.
    Tests: `tests/lang/def/func/signature_own_scope.modest`,
    `reject_signature_cycle.modest`.
-5. **Remove `def_phase1`** and the `ValueBad` placeholder in the module's
-   table (BUG#153 is closed by step 2 already).  `@deprecated` is read with the header, so its
-   message may be a constant.
-6. **Annotation arguments as constant expressions**: `AnnoArgs.int()` /
-   `.str()` evaluate their argument through `do_value` (passed in from
-   `semantic.py`, so that `annotations.py` does not import it).
-   `do_alignment` becomes `.int()`.
+5. **Remove `def_phase1`** — revised: the prototypes stay.  A pointer to
+   a type needs its prototype before the type is resolved, and a
+   function's value has to be in the table before its header is, so
+   `def_phase1` became `declare_decls`: it only creates the prototypes,
+   over `Module.decls`.  `@deprecated` is read in a pass after it, once
+   every prototype is in place, so its message may name a constant
+   (resolved on demand); it is still read before any use, the ones above
+   the definition too.  The `ValueBad` placeholder for an undefined name
+   stays: a name with a declaration never reaches it now, so it can no
+   longer make a false `redefinition` (BUG#153).
+6. **Annotation arguments as constant expressions.**  Done:
+   `AnnoArgs.str()` / `.int()` take a literal as before, and evaluate
+   anything else through `annotations.eval_value` (set by `semantic.py`
+   to `do_value`).  A string constant typed `Str8` comes as an array of
+   chars and is joined back.  The errors are `expected string constant`,
+   `expected integer constant`, `expected constant` (not known at compile
+   time).  `do_alignment` keeps its own evaluation: its result is a
+   `Value` the backends read.  `pragma` arguments stay literals: they
+   are done in step 0, before any declaration is collected.  Tests:
+   `tests/lang/annotation/const_args.modest`, `reject_const_args.modest`.
 
 Each closed bug gets its regression test, per `tests/README.md`.
 

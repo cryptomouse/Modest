@@ -1,0 +1,51 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: const_args
+// EXPECT-CODE(c11): __attribute__((section("__DATA,.cfg"), aligned(8)))
+// EXPECT-CODE(c11): static int32_t cfg_value = 5;
+// EXPECT-CODE(c11): FIXED32(1.5, 12)
+// EXPECT-CODE(llvm): @x = internal global %Int32 1, section "__DATA,.cfg", align 8
+//
+// The arguments of an annotation are constant expressions, not only
+// literals: a constant, from anywhere in the module, is evaluated to the
+// string or the integer the annotation wants.  Before, only a literal
+// was taken:
+//   @fraction(bits) Fixed32   ->   error: expected integer literal
+// @deprecated is read before anything is resolved, so that it applies to
+// the uses above the definition too; its message may be a constant all
+// the same.
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+@deprecated(why)
+type Old = Int32
+
+type Q = @fraction(bits) Fixed32
+
+@section(sec, alignment=align)
+var x: Int32 = 1
+
+@alias(name)
+var y: Int32 = 5
+
+const why = "use " + "Int32"
+const bits = 12
+const sec = "__DATA,.cfg"
+const align: Int32 = 8
+const name: Str8 = "cfg_value"
+
+
+func main () -> Int {
+	let o: Old = 1
+	let q: Q = 1.5
+	if o + x + y != 7 or Int32 (q * 2.0) != 3 {
+		return exitFailure
+	}
+	printf("passed: const_args\n")
+	return exitSuccess
+}
+

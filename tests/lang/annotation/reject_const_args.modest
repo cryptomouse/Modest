@@ -1,0 +1,29 @@
+// TEST: reject
+// EXPECT-ERROR: expected integer constant
+// EXPECT-ERROR: expected string constant
+// EXPECT-ERROR: expected constant
+// EXPECT-ERROR-COUNT: 3
+//
+// An annotation argument given as a constant must be of the kind the
+// annotation wants, and known at compile time.
+
+include "libc/ctypes64"
+
+
+const text = "x"
+const number = 3
+
+var runtime: Int32 = 16
+
+type A = @fraction(text) Fixed32
+
+@alias(number)
+var b: Int32 = 0
+
+type C = @fraction(runtime) Fixed32
+
+
+func main () -> Int {
+	return 0
+}
+

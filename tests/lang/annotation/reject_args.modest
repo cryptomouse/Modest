@@ -1,11 +1,11 @@
 // TEST: reject
 // BACKENDS: c11
 // EXPECT-ERROR: @fraction expects an argument
-// EXPECT-ERROR: expected integer literal
+// EXPECT-ERROR: expected integer constant
 // EXPECT-ERROR: unknown argument 'bits' in @fraction
 // EXPECT-ERROR: @fraction: arguments after the first must be named
 // EXPECT-ERROR: @layout expects an argument
-// EXPECT-ERROR: expected string literal
+// EXPECT-ERROR: expected string constant
 // EXPECT-ERROR: @alignment expects an argument
 // EXPECT-ERROR: expected integer constant
 // EXPECT-ERROR: duplicate argument 'alignment' in @section
