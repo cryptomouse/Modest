@@ -2101,9 +2101,9 @@ def do_value_named(x, ctx):
 	check_deprecated(v, "value", x['ti'])
 
 	if v.type.is_incompleted():
-		# a function whose header is not built yet: build it in its own
+		# a function whose signature is not built yet: build it in its own
 		# context, not in the caller's (BUG#152)
-		if not resolver.func_header_on_demand(cmodule, v, x['ti']):
+		if not resolver.func_signature_on_demand(cmodule, v, x['ti']):
 			return ValueBad(ti=x['ti'])
 		if v.type.is_incompleted():
 			error("use of incomplete value", x['ti'])
@@ -3369,7 +3369,7 @@ def def_func2(x, ast_annos):
 	df = fn.definition
 	cdef = df
 
-	# a global function has its header built already (define_decl);
+	# a global function has its signature built already (define_decl);
 	# a nested one is built here
 	if fn.type.is_incompleted():
 		build_func_type(x, fn)
@@ -3891,13 +3891,13 @@ def decl_context(decl):
 # what resolving a declaration means, for resolver.define
 def define_decl(decl):
 	if decl.kind == 'func':
-		resolver.resolve_header(decl)
+		resolver.resolve_signature(decl)
 	with decl_context(decl):
 		return def_global(decl.x)
 
 
-# the header of a function, for resolver.define_header
-def define_func_header(decl):
+# the signature of a function, for resolver.define_signature
+def define_func_signature(decl):
 	global cdef
 	with decl_context(decl):
 		fn = csymtab.value_get(decl.name)
@@ -3907,10 +3907,10 @@ def define_func_header(decl):
 
 
 resolver.define = define_decl
-resolver.define_header = define_func_header
+resolver.define_signature = define_func_signature
 
 
-# the headers first, then the bodies: resolver.resolve_module
+# the outlines first, then the bodies: resolver.resolve_module
 def def_phase2(ast):
 	resolver.resolve_module(cmodule)
 

@@ -85,8 +85,8 @@ builtin one stay as they are (`Symtab.value_get` / `type_get` walk
 
 After step 0 (directives), a module goes through two phases:
 
-- **Phase A — headers.**  Walk the declarations in source order and
-  resolve the header (see below) of each one still `unresolved`.  A name
+- **Phase A — outlines.**  Walk the declarations in source order and
+  resolve the outline (see below) of each one still `unresolved`.  A name
   met on the way that is `unresolved` too is resolved on demand, then the
   walk goes on; a declaration already resolved that way is skipped.
   Source order only says where to start.
@@ -94,7 +94,7 @@ After step 0 (directives), a module goes through two phases:
   resolve the bodies: function statements, global `var` initializers.
 
 ```modest
-const c1 = sum(1, c0)       // A: c1 -> sum (header), c0 -> c1 done
+const c1 = sum(1, c0)       // A: c1 -> sum (signature), c0 -> c1 done
 const c0 = 10               // A: already resolved, skipped
 func sum (a: Int32, b: Int32) -> Int32 {
 	return a + b            // B
@@ -105,16 +105,16 @@ func sum (a: Int32, b: Int32) -> Int32 {
 The call of `sum` folds only once the body of `sum` is resolved, which
 this example does not do yet: see [Open questions](#open-questions).)
 
-In phase B every header is resolved, so a lookup that finds an
+In phase B every outline is resolved, so a lookup that finds an
 `unresolved` declaration there is a compiler bug: an `assert`, not an
-error.  It is what catches a header that was missed.
+error.  It is what catches an outline that was missed.
 
-### Header and body
+### Outline and body
 
-A declaration resolves its *header*: what a user of the name needs to
+A declaration resolves its *outline*: what a user of the name needs to
 know.
 
-| Kind | Header | Body |
+| Kind | Outline | Body |
 |---|---|---|
 | `const` | type and value (it is used by value) | — |
 | `type` | the type, its annotations | — |
@@ -122,7 +122,7 @@ know.
 | `var` | type, annotations, placement | initializer |
 
 Nobody asks for a body, so bodies need no resolution on demand: they are
-walked in phase B, once every header is resolved.  This is what
+walked in phase B, once every outline is resolved.  This is what
 removes `value_update_incompleted_type` — a signature is always built where
 it stands.
 
@@ -230,12 +230,12 @@ Each step ends with the whole suite green.
    cases tried reaches it any more (variants not checked).  Tests: `tests/lang/def/type/forward_use.modest`,
    `reject_cycle.modest`.
 4. **Function signatures on demand.**  Done: a `Decl` has a
-   `header_state` of its own; `resolve_header` builds a function's
-   signature (`define_func_header` -> `build_func_type`) in the
+   `signature_state` of its own; `resolve_signature` builds a function's
+   signature (`define_func_signature` -> `build_func_type`) in the
    function's context, from `define_decl` before the body, or from
-   `do_value_named` (`func_header_on_demand`) when a function is met with
+   `do_value_named` (`func_signature_on_demand`) when a function is met with
    its type still incomplete.  `value_update_incompleted_type` is gone;
-   BUG#152 is closed.  A function on the stack twice (body, then header)
+   BUG#152 is closed.  A function on the stack twice (body, then signature)
    makes `cycle_chain` start at the innermost entry.  A bad parameter or
    result makes the whole signature `TypeBad`, and a call of such a
    function stays quiet, so a cycle through a signature is one error.
@@ -243,7 +243,7 @@ Each step ends with the whole suite green.
    `reject_signature_cycle.modest`.
 5. **Remove `def_phase1`** — revised: the prototypes stay.  A pointer to
    a type needs its prototype before the type is resolved, and a
-   function's value has to be in the table before its header is, so
+   function's value has to be in the table before its signature is, so
    `def_phase1` became `declare_decls`: it only creates the prototypes,
    over `Module.decls`.  `@deprecated` is read in a pass after it, once
    every prototype is in place, so its message may name a constant
@@ -280,10 +280,10 @@ Each closed bug gets its regression test, per `tests/README.md`.
   The case with the function above the constant (`func g` returning
   `m`, `const m = g()` below) is the same cycle since phase B: `m` is
   resolved before any body.
-- **Phase B.**  Done: `def_phase2` resolves the headers of every
+- **Phase B.**  Done: `def_phase2` resolves the outlines of every
   declaration first (constants, types, variables whole, function
-  signatures), then the function bodies; `Module.headers_done` marks the
-  switch, and a lookup that finds a header unresolved after it is an
+  signatures), then the function bodies; `Module.outlines_done` marks the
+  switch, and a lookup that finds an outline unresolved after it is an
   `assert`.  A body sees a global `var` below it now.  The C backend
   prints the definitions in source order, so a function or a variable
   defined below the declaration that uses it goes into its `deps`
@@ -302,14 +302,14 @@ Each closed bug gets its regression test, per `tests/README.md`.
   not move.  Tests: `tests/lang/def/var/init_sees_below.modest`,
   `reject_cycle.modest`.
 - **`src/resolver.py` holds the order.**  Done: the hooks
-  (`value_on_demand`, `type_on_demand`, `func_header_on_demand`,
+  (`value_on_demand`, `type_on_demand`, `func_signature_on_demand`,
   `func_body_on_demand`, `error_incompleted_type`, `defined_below`), the
   lookups of a declaration (`value_decl`, `func_decl`, `type_decl`), the
   cycle message (`error_cycle`) and the two phases (`resolve_module`)
   moved there from `semantic.py`; each takes the module.  The phase-B
-  `assert` lives in `resolve_decl` / `resolve_header` only.  `semantic.py`
-  keeps what a definition means: `define_decl` and `define_func_header`,
-  registered as `resolver.define` / `resolver.define_header`,
+  `assert` lives in `resolve_decl` / `resolve_signature` only.  `semantic.py`
+  keeps what a definition means: `define_decl` and `define_func_signature`,
+  registered as `resolver.define` / `resolver.define_signature`,
   `decl_context`, `declare_decls`, `type_on_demand_off`.  The output of
   the suite did not move.
 

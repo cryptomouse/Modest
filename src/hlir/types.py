@@ -188,7 +188,7 @@ class Module:
 		self.defs = defs
 		self.decls = []       # global Decl (src/resolver.py), in source order
 		self.decl_table = {}  # name -> its first Decl
-		self.headers_done = False  # phase B: only function bodies are left
+		self.outlines_done = False  # phase B: only function bodies are left
 		self.attributes = {}
 		self.helpers = []  #
 

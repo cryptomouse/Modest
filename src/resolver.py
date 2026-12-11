@@ -4,7 +4,7 @@
 #
 # This module knows when and in what order a declaration is resolved;
 # what resolving it means is semantic.py's, registered in `define` and
-# `define_header`, so that this module does not import it.  The hooks
+# `define_signature`, so that this module does not import it.  The hooks
 # (*_on_demand) are called by semantic.py where a lookup meets a
 # declaration of the current module that is not resolved yet.
 
@@ -19,8 +19,8 @@ DECL_RESOLVED = 'resolved'
 
 # define(decl) -> the definition, or None if it went bad
 define = None
-# define_header(decl) builds the header of a function declaration
-define_header = None
+# define_signature(decl) builds the signature of a function declaration
+define_signature = None
 
 
 class Decl:
@@ -32,9 +32,9 @@ class Decl:
 		self.index = len(module.decls)  # its place in the file
 		self.state = DECL_UNRESOLVED
 		self.df = None            # the StmtDef*; None if it went bad
-		# a function's header (its signature) is resolved apart from the
-		# body: a caller needs the one, nobody asks for the other
-		self.header_state = DECL_UNRESOLVED
+		# a function's signature is resolved apart from its body: a
+		# caller needs the one, nobody asks for the other
+		self.signature_state = DECL_UNRESOLVED
 
 
 	def __str__(self):
@@ -54,7 +54,7 @@ def collect_decls(ast, module):
 			module.decl_table[decl.name] = decl
 
 
-# Phase A resolves every header: constants, types, variables, function
+# Phase A resolves every outline: constants, types, variables, function
 # signatures; phase B the bodies of the functions.  A body thus sees every
 # global name, a variable below it too:
 #   func reset () -> Unit { counter = 0 }
@@ -64,11 +64,11 @@ def collect_decls(ast, module):
 def resolve_module(module):
 	for decl in module.decls:
 		if decl.kind == 'func':
-			resolve_header(decl)
+			resolve_signature(decl)
 		else:
 			resolve_decl(decl)
 
-	module.headers_done = True
+	module.outlines_done = True
 	for decl in module.decls:
 		if decl.kind == 'func':
 			resolve_decl(decl)
@@ -84,7 +84,7 @@ def resolve_decl(decl):
 	assert decl.state == DECL_UNRESOLVED, "cycle through %s" % decl
 	# phase B resolves the bodies only: whatever else a body needs is
 	# resolved already
-	assert decl.kind == 'func' or not decl.module.headers_done, \
+	assert decl.kind == 'func' or not decl.module.outlines_done, \
 		"%s unresolved in phase B" % decl
 
 	decl.state = DECL_RESOLVING
@@ -97,19 +97,19 @@ def resolve_decl(decl):
 	return decl.df
 
 
-def resolve_header(decl):
-	if decl.header_state == DECL_RESOLVED:
+def resolve_signature(decl):
+	if decl.signature_state == DECL_RESOLVED:
 		return
-	assert decl.header_state == DECL_UNRESOLVED, "cycle through the header of %s" % decl
-	assert not decl.module.headers_done, "%s: header unresolved in phase B" % decl
+	assert decl.signature_state == DECL_UNRESOLVED, "cycle through the signature of %s" % decl
+	assert not decl.module.outlines_done, "%s: signature unresolved in phase B" % decl
 
-	decl.header_state = DECL_RESOLVING
+	decl.signature_state = DECL_RESOLVING
 	resolving.append(decl)
 	try:
-		define_header(decl)
+		define_signature(decl)
 	finally:
 		resolving.pop()
-	decl.header_state = DECL_RESOLVED
+	decl.signature_state = DECL_RESOLVED
 
 
 # the declaration being resolved now, the innermost; None outside of any
@@ -121,8 +121,8 @@ def current_decl():
 # lookup and back:
 #   const a = b
 #   const b = a   ->   a -> b -> a
-# A function is on the stack twice while its header is built from its own
-# resolution; the chain starts at the inner one.
+# A function is on the stack twice while its signature is built from its
+# own resolution; the chain starts at the inner one.
 def cycle_chain(decl):
 	i = len(resolving) - 1 - resolving[::-1].index(decl)
 	return [d.name for d in resolving[i:]] + [decl.name]
@@ -175,19 +175,19 @@ def type_on_demand(module, t):
 		resolve_decl(decl)
 
 
-# The header of a module's function not built yet: its signature is built
+# The signature of a module's function not built yet is built
 # there and then, in the function's own context.  Returns False once a
 # cycle is reported:
 #   const n = f()
 #   func f (x: [n]Int32) -> Int32   ->   'f' depends on itself: f -> n -> f
-def func_header_on_demand(module, v, ti):
+def func_signature_on_demand(module, v, ti):
 	decl = func_decl(module, v)
 	if decl == None:
 		return True
-	if decl.header_state == DECL_RESOLVING:
+	if decl.signature_state == DECL_RESOLVING:
 		error_cycle(decl, ti)
 		return False
-	resolve_header(decl)
+	resolve_signature(decl)
 	return True
 
 
