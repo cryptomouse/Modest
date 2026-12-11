@@ -27,6 +27,11 @@ var <#id1#>, <#id2#>, ... : <#type_expression#>                      // several 
   (records).
 - A global initializer must be a compile-time expression. Local initializers
   may be arbitrary runtime values.
+- A function body sees every global variable of the module, the ones below
+  it too.  A global initializer does not yet: naming a global variable
+  below it is an error (`global variable 'w' is used above its
+  definition`).  Inside a function a variable is visible below its
+  definition only.
 - A variable of an unsized array type (`[]T`) needs an initializer to get its
   size. The only variable that may omit it is an `@extern` global, whose
   storage is defined elsewhere — and `@extern` is for globals only, never for

@@ -2847,6 +2847,21 @@ def do_def_type_record(t):
 	return defs
 
 
+# A global variable used above its definition (a function body sees the
+# whole module): declared before the use, defined at its place
+#   static int32_t counter;        // tentative, for the use above
+#   ...
+#   static int32_t counter = 0;
+def do_decl_var(x):
+	if x in declared or x in defined:
+		return []
+	var_value = x.value
+	storage_class = "static" if is_c_static(x) else "extern"
+	dv = CStmtDefVar(get_id_str(var_value), do_ctype(var_value.type), storage_class=storage_class)
+	declared.append(x)
+	return (dv,)
+
+
 def do_def_var(x, isdecl=False):
 	global defined
 
@@ -3098,6 +3113,9 @@ def do_dep(dep):
 
 		if isinstance(dep, ValueFunc):
 			return do_decl_func(dep.definition)
+
+		if isinstance(dep, ValueVar):
+			return do_decl_var(dep.definition)
 
 		if isinstance(dep, TypeRecord):
 			return do_decl_type_record(dep.definition)

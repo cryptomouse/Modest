@@ -104,7 +104,7 @@ from value.cons import value_cons, value_cons_implicit, value_cons_implicit_chec
 
 
 from symtab import Symtab
-from resolver import collect_decls, resolve_decl, resolve_header, cycle_chain, DECL_UNRESOLVED, DECL_RESOLVING
+from resolver import collect_decls, resolve_decl, resolve_header, cycle_chain, current_decl, DECL_UNRESOLVED, DECL_RESOLVING
 from bits import nbits_for_num, nbytes_for_bits
 from real import float_max, float_overflows, str_fractional
 
@@ -617,6 +617,8 @@ def func_header_on_demand(v, ti):
 	if decl.header_state == DECL_RESOLVING:
 		error("'%s' depends on itself: %s" % (decl.name, " -> ".join(cycle_chain(decl))), ti)
 		return False
+	if decl.header_state == DECL_UNRESOLVED:
+		assert not cmodule.headers_done, "%s: header unresolved in phase B" % decl
 	resolve_header(decl, define_func_header)
 	return True
 
@@ -632,15 +634,28 @@ def func_body_on_demand(fn):
 
 # the declaration whose value `v` is, if it is a function of this module
 def func_decl(v):
+	return value_decl(v, ('func',))
+
+
+# the declaration whose value `v` is, if it is one of `kinds` of this module
+def value_decl(v, kinds):
 	definition = getattr(v, 'definition', None)
-	if definition == None or definition.module != cmodule:
+	if definition == None or getattr(definition, 'module', None) != cmodule:
 		return None
 	decl = cmodule.decl_table.get(definition.id.str)
-	if decl == None or decl.kind != 'func':
+	if decl == None or not decl.kind in kinds:
 		return None
 	if cmodule.symtab.value_get(decl.name) is not v:
 		return None
 	return decl
+
+
+# `v` is a function or a global variable defined below the declaration
+# being resolved
+def defined_below(v):
+	decl = value_decl(v, ('func', 'var'))
+	cur = current_decl()
+	return decl != None and cur != None and decl.index > cur.index
 
 
 # set by do_type_pointer for the named type it points to
@@ -656,6 +671,7 @@ type_on_demand_off = False
 def type_on_demand(t):
 	decl = type_decl(t)
 	if decl != None and decl.state == DECL_UNRESOLVED:
+		assert not cmodule.headers_done, "%s unresolved in phase B" % decl
 		resolve_decl(decl, define_decl)
 
 
@@ -2174,6 +2190,11 @@ def do_value_named(x, ctx):
 			error("use of incomplete value", x['ti'])
 			return ValueBad(ti=x['ti'])
 
+	# the C backend prints the definitions in source order, and declares
+	# before its use one that comes below it:
+	#   func f () -> Int32 { return g() }   ->   static int32_t g(void);
+	#   func g () -> Int32 { ... }               static int32_t f(void) {...
+	if defined_below(v) and cdef != None:
 		cdef.deps.append(v)
 		if cfunc != None:
 			cfunc.definition.deps.append(v)
@@ -2207,6 +2228,7 @@ def value_on_demand(id_str, ti):
 
 	if decl.state != DECL_UNRESOLVED:
 		return None
+	assert not cmodule.headers_done, "%s unresolved in phase B" % decl
 
 	# no ValueBad goes into the table for it: the definition below would
 	# then find its name taken (BUG#153)
@@ -3990,9 +4012,24 @@ def define_func_header(decl):
 			build_func_type(decl.x, fn)
 
 
+# Phase A resolves every header: constants, types, variables, function
+# signatures; phase B the bodies of the functions.  A body thus sees every
+# global name, a variable below it too:
+#   func reset () -> Unit { counter = 0 }
+#   var counter: Int32 = 0
+# A body may still be resolved in phase A, on demand: a compile-time call
+# needs it (func_body_on_demand).
 def def_phase2(ast):
 	for decl in cmodule.decls:
-		resolve_decl(decl, define_decl)
+		if decl.kind == 'func':
+			resolve_header(decl, define_func_header)
+		else:
+			resolve_decl(decl, define_decl)
+
+	cmodule.headers_done = True
+	for decl in cmodule.decls:
+		if decl.kind == 'func':
+			resolve_decl(decl, define_decl)
 
 	# defs in source order, whatever order the declarations were resolved
 	# in: -mbackend=modest prints the module back from them

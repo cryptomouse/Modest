@@ -2,8 +2,8 @@
 // BACKENDS: c11
 // EXPECT-ERROR: @extern on a definition
 // EXPECT-ERROR: @extern on a definition
-// EXPECT-ERROR: @extern on a definition
 // EXPECT-ERROR: @alias on a declaration
+// EXPECT-ERROR: @extern on a definition
 // EXPECT-ERROR: @alias on a declaration
 // EXPECT-ERROR: @extern and @alias cannot be used together
 // EXPECT-ERROR-COUNT: 6

@@ -17,6 +17,7 @@ class Decl:
 		self.kind = x['kind']     # type, const, func, var
 		self.name = x['id']['str']
 		self.module = module      # the module it is resolved in
+		self.index = len(module.decls)  # its place in the file
 		self.state = DECL_UNRESOLVED
 		self.df = None            # the StmtDef*; None if it went bad
 		# a function's header (its signature) is resolved apart from the
@@ -74,6 +75,11 @@ def resolve_header(decl, define_header):
 	finally:
 		resolving.pop()
 	decl.header_state = DECL_RESOLVED
+
+
+# the declaration being resolved now, the innermost; None outside of any
+def current_decl():
+	return resolving[-1] if resolving else None
 
 
 # For a lookup that met `decl` still resolving, the names from it to the

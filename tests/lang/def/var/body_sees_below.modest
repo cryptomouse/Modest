@@ -1,0 +1,41 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: body_sees_below
+// EXPECT-CODE(c11): static int32_t counter;
+// EXPECT-CODE(c11): static int32_t counter = 5;
+//
+// Function bodies are resolved after every global definition, so a body
+// sees a global variable below it, as it sees a function or a constant.
+// The C output is in source order, so the variable is declared before
+// the function that uses it.  Before, the body was resolved at its place:
+//   func bump () -> Unit { counter = counter + 1 }
+//   ->   error: global variable 'counter' is used above its definition
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+func bump () -> Unit {
+	counter = counter + step
+	table[1] = counter
+}
+
+
+func main () -> Int {
+	bump()
+	bump()
+	if counter != 7 or table[1] != 7 {
+		return exitFailure
+	}
+	printf("passed: body_sees_below\n")
+	return exitSuccess
+}
+
+
+var counter: Int32 = 5
+var table: [2]Int32
+
+const step = 1
+

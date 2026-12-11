@@ -1,6 +1,6 @@
 # Semantic: resolving declarations on demand
 
-Plan (2026-12-11).  Status: steps 0–6 done.
+Plan (2026-12-11).  Status: steps 0–6 and phase B done.
 
 `semantic.py` walks a module in two fixed passes, but definitions need each
 other in a different order than the one it walks them in.  This page is the
@@ -277,18 +277,26 @@ Each closed bug gets its regression test, per `tests/README.md`.
   `tests/lang/def/func/ct_call_forward.modest`,
   `reject_ct_call_cycle.modest`.
 
-  Left: when the body is resolved first and a constant in it calls the
-  function back (`func f` returning `k`, `const k = f()` below), the call
-  is from inside the body being resolved, so it stays a run-time call and
-  `k` gets `expected immediate value` rather than the cycle.  `ct_call`
-  cannot tell that the call has to be constant: mutual recursion at run
-  time looks the same.
-- **Global variables on demand.**  A `var` above its use is an error for
-  now.  Resolving it on demand is easy in `semantic.py`, but the C backend
-  orders its output by `deps`, and a `var` is not one (`do_dep` in
-  `src/backend/c11.py`): `var p = &w` above `var w` would print `p`
-  first.  Once bodies wait for phase B, a body sees every global `var`
-  anyway; only a `var` initializer above another `var` is left.
+  The case with the function above the constant (`func g` returning
+  `m`, `const m = g()` below) is the same cycle since phase B: `m` is
+  resolved before any body.
+- **Phase B.**  Done: `def_phase2` resolves the headers of every
+  declaration first (constants, types, variables whole, function
+  signatures), then the function bodies; `Module.headers_done` marks the
+  switch, and a lookup that finds a header unresolved after it is an
+  `assert`.  A body sees a global `var` below it now.  The C backend
+  prints the definitions in source order, so a function or a variable
+  defined below the declaration that uses it goes into its `deps`
+  (`defined_below`, by `Decl.index`; for a function it used to be "its
+  signature was not built yet", which meant the same thing), and
+  `do_decl_var` (`src/backend/c11.py`) declares such a variable before the
+  use: `static int32_t counter;`.  The output of the suite moved by two
+  blank lines (a function whose deps hold only what is printed already).
+  Test: `tests/lang/def/var/body_sees_below.modest`.
+- **Global variables on demand.**  Left: a global initializer naming a
+  `var` below it (`var p = &w` above `var w`) is still the error `global
+  variable 'w' is used above its definition`.  With `defined_below` and
+  `do_decl_var` in place, resolving it on demand is the remaining part.
 
 
 ## Risks
