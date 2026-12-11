@@ -186,6 +186,8 @@ class Module:
 		self.symtab = symtab
 		self.source_abspath = None
 		self.defs = defs
+		self.decls = []       # global Decl (src/resolver.py), in source order
+		self.decl_table = {}  # name -> its first Decl
 		self.attributes = {}
 		self.helpers = []  #
 

@@ -1,0 +1,28 @@
+// TEST: reject
+// EXPECT-ERROR: global variable 'v' is used above its definition
+// EXPECT-ERROR: global variable 'w' is used above its definition
+// EXPECT-ERROR-COUNT: 2
+//
+// Unlike a constant, a global variable is not resolved on demand yet.
+// Its use above the definition is one error, not two: before, the use
+// left a placeholder in the module's table, and the definition found its
+// name taken:
+//   var a: Int32 = v   ->   error: undefined value 'v'
+//   var v: Int32 = 1   ->   error: redefinition of 'v'
+// Guards BUG#153 (fixed 2026-12-11).
+
+var a: Int32 = v
+var v: Int32 = 1
+
+
+func f () -> Int32 {
+	return w
+}
+
+var w: Int32 = 2
+
+
+func main () -> Int32 {
+	return a + f()
+}
+

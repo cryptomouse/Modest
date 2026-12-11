@@ -22,6 +22,11 @@ const <#identifier#>: <#type_expression#> = <#value_expression#>
 - With a type annotation the value is implicitly
   [constructed](../value/cons.md) to that type at the definition.
 - Constants may be defined at module level and inside functions.
+- A module-level constant may be used above its definition, like a type
+  or a function: `const b = a + 1` above `const a = 1` is fine.  A
+  constant that depends on itself is an error, which names the chain:
+  `'a' depends on itself: a -> b -> a`.  Inside a function a constant is
+  visible below its definition only.
 - A `public const` may keep a generic type, like a private one: the
   importer gets the value and adapts it to its own types at each use site.
 - For immutable *runtime* bindings inside functions use

@@ -2,6 +2,7 @@
 
 import os
 import re
+import contextlib
 import copy
 import math
 import decimal
@@ -103,6 +104,7 @@ from value.cons import value_cons, value_cons_implicit, value_cons_implicit_chec
 
 
 from symtab import Symtab
+from resolver import collect_decls, resolve_decl, cycle_chain, DECL_UNRESOLVED, DECL_RESOLVING
 from bits import nbits_for_num, nbytes_for_bits
 from real import float_max, float_overflows, str_fractional
 
@@ -2032,6 +2034,9 @@ def do_value_named(x, ctx):
 	v = csymtab.value_get(id_str)
 
 	if v == None:
+		v = value_on_demand(id_str, x['ti'])
+
+	if v == None:
 		error("undefined value '%s'" % id_str, x['ti'])
 		# ERROR:
 		# Но чтобы не генерил ошибки дальше
@@ -2066,6 +2071,38 @@ def do_value_named(x, ctx):
 		cdef.deps.append(v)
 
 	return v
+
+
+
+# A miss in the symbol table that names a global declaration not resolved
+# yet.  A constant is resolved there and then, wherever it stands:
+#   const b = a + 1   // resolves a
+#   const a = 1
+# Returns the value, a ValueBad once the error is reported, or None if no
+# declaration has the name.
+def value_on_demand(id_str, ti):
+	decl = cmodule.decl_table.get(id_str)
+	if decl == None:
+		return None
+
+	if decl.state == DECL_RESOLVING:
+		error("'%s' depends on itself: %s" % (id_str, " -> ".join(cycle_chain(decl))), ti)
+		return ValueBad(ti=ti)
+
+	if decl.state != DECL_UNRESOLVED:
+		return None
+
+	# no ValueBad goes into the table for it: the definition below would
+	# then find its name taken (BUG#153)
+	if decl.kind == 'var':
+		error("global variable '%s' is used above its definition" % id_str, ti)
+		return ValueBad(ti=ti)
+
+	if decl.kind != 'const':
+		return None
+
+	resolve_decl(decl, define_decl)
+	return csymtab.value_get(id_str)
 
 
 
@@ -3721,6 +3758,7 @@ def process_module(idStr, sourcename, ast):
 		i += 1
 
 
+	collect_decls(ast, cmodule)
 	def_phase1(ast)
 	def_phase2(ast)
 
@@ -3793,69 +3831,95 @@ def def_phase1(ast):
 				def_func1(x)
 
 
+# A declaration may be resolved from the middle of another one; it must not
+# see that one's state, nor leave its own behind:
+#   const c1 = sum(1, c0)   // sum's signature is built with cdef = sum, not c1
+@contextlib.contextmanager
+def decl_context(decl):
+	global cmodule, csymtab, cdef, cfunc, loop_depth
+	saved = (cmodule, csymtab, cdef, cfunc, loop_depth)
+	cmodule = decl.module
+	csymtab = decl.module.symtab
+	cdef = None
+	cfunc = None
+	loop_depth = 0
+	try:
+		yield
+	finally:
+		cmodule, csymtab, cdef, cfunc, loop_depth = saved
+
+
+# what resolving a declaration means, for resolver.resolve_decl
+def define_decl(decl):
+	with decl_context(decl):
+		return def_global(decl.x)
+
+
 def def_phase2(ast):
-	global global_prefix
-	# Идем по всем элементам с самого начала и определяем их.
-	# Если элемент использует undefined - заносим его в список зависимостей эл-та
+	for decl in cmodule.decls:
+		resolve_decl(decl, define_decl)
+
+	# defs in source order, whatever order the declarations were resolved
+	# in: -mbackend=modest prints the module back from them
 	for x in ast:
 		isa = x['isa']
-		kind = x['kind']
-
-		# for verbose mode
-		if not x['isa'] in ['ast_comment', 'ast_directive', 'ast_import', 'ast_include']:
-			log("define %s %s" % (x['kind'], x['id']['str']))
-		
-		ast_annos = []
-		if 'annos' in x and x['annos'] != None:
-			ast_annos = x['annos'].copy()
-
 		if isa == 'ast_definition':
-			df = None
-			if kind == 'type': df = def_type_global(x, ast_annos)
-			elif kind == 'const': df = def_const_global(x, ast_annos)
-			elif kind == 'func': df = def_func2(x, ast_annos)
-			elif kind == 'var': df = def_var_global(x, ast_annos)
-
-			#print(kind, x['id']['str'], "->", df.__class__.__name__)
-			assert(df != None)
-			if df.is_stmt_bad():
-				continue
-
-			df.annotations = x.get('annos') or []
-
-			# handle common annotations for all definitions
-
-			extern_annos = pop_annos(ast_annos, 'extern', OUTPUT_NAME_KEYS)
-			alias_annos = pop_annos(ast_annos, 'alias', OUTPUT_NAME_KEYS)
-			if extern_annos != [] and alias_annos != []:
-				error("@extern and @alias cannot be used together", alias_annos[0].ti)
-			elif extern_annos != []:
-				def_add_annotation_extern(df, extern_annos, x)
-			elif alias_annos != []:
-				def_add_annotation_alias(df, alias_annos, x)
-
-			allowed_annos = ('c_no_print', 'used', 'unused')
-			ast_annos_to_attributes(df, ast_annos, allowed_annos)
-
-			reject_unknown_annos(ast_annos)
-
-
-			if get_access_level(x) == HLIR_ACCESS_LEVEL_PUBLIC or df.is_stmt_def_type():
-				df.id.prefix = global_prefix
-
-			if 'comment' in x and x['comment'] != None:
-				df.comment = do_stmt_comment(x['comment'])
-
-			cmodule.defs.append(df)
-
+			df = x['decl'].df
+			if df != None:
+				cmodule.defs.append(df)
 		elif isa == 'ast_comment':
 			if not 'stmt' in x:  # placed in step 0 of translate()
 				cmodule.defs.append(do_stmt_comment(x))
+		# ast_directive: done in step 0 of translate(), the parser keeps
+		# them at the head
 
-		elif isa == 'ast_directive':
-			pass  # done in step 0 of translate(): the parser keeps them at the head
 
-	return
+# Returns the definition, or None if it went bad
+def def_global(x):
+	kind = x['kind']
+
+	log("define %s %s" % (kind, x['id']['str']))  # for verbose mode
+
+	ast_annos = []
+	if 'annos' in x and x['annos'] != None:
+		ast_annos = x['annos'].copy()
+
+	df = None
+	if kind == 'type': df = def_type_global(x, ast_annos)
+	elif kind == 'const': df = def_const_global(x, ast_annos)
+	elif kind == 'func': df = def_func2(x, ast_annos)
+	elif kind == 'var': df = def_var_global(x, ast_annos)
+
+	assert(df != None)
+	if df.is_stmt_bad():
+		return None
+
+	df.annotations = x.get('annos') or []
+
+	# handle common annotations for all definitions
+
+	extern_annos = pop_annos(ast_annos, 'extern', OUTPUT_NAME_KEYS)
+	alias_annos = pop_annos(ast_annos, 'alias', OUTPUT_NAME_KEYS)
+	if extern_annos != [] and alias_annos != []:
+		error("@extern and @alias cannot be used together", alias_annos[0].ti)
+	elif extern_annos != []:
+		def_add_annotation_extern(df, extern_annos, x)
+	elif alias_annos != []:
+		def_add_annotation_alias(df, alias_annos, x)
+
+	allowed_annos = ('c_no_print', 'used', 'unused')
+	ast_annos_to_attributes(df, ast_annos, allowed_annos)
+
+	reject_unknown_annos(ast_annos)
+
+	if get_access_level(x) == HLIR_ACCESS_LEVEL_PUBLIC or df.is_stmt_def_type():
+		df.id.prefix = global_prefix
+
+	if 'comment' in x and x['comment'] != None:
+		df.comment = do_stmt_comment(x['comment'])
+
+	return df
+
 
 
 # получает строку импорта (и неявно глобальный контекст)

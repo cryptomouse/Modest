@@ -1,6 +1,6 @@
 # Semantic: resolving declarations on demand
 
-Plan (2026-12-11).  Status: step 0 done.
+Plan (2026-12-11).  Status: steps 0–2 done.
 
 `semantic.py` walks a module in two fixed passes, but definitions need each
 other in a different order than the one it walks them in.  This page is the
@@ -101,9 +101,9 @@ func sum (a: Int32, b: Int32) -> Int32 {
 }
 ```
 
-(`c0` used above its definition is the open question of
-[forward references to constants](#decision-to-make-forward-references-to-global-constants);
-with types and functions the walk is the same.)
+(`c0` above its definition is [allowed](#decided-forward-references-to-global-constants-are-allowed).
+The call of `sum` folds only once the body of `sum` is resolved, which
+this example does not do yet: see [Open questions](#open-questions).)
 
 In phase B every header is resolved, so a lookup that finds an
 `unresolved` declaration there is a compiler bug: an `assert`, not an
@@ -174,18 +174,15 @@ Today `prev_cdef` saves part of this by hand in several places; one
   goes on, as today.
 
 
-## Decision to make: forward references to global constants
+## Decided: forward references to global constants are allowed
 
 With resolution on demand, `const b = a` above `const a = 8` costs nothing:
-the lookup of `a` resolves it.  Go allows it at package level.
+the lookup of `a` resolves it.  Go allows it at package level, and the
+rule becomes the same for every global name: types, functions and
+constants can all be used above their definition.
 
-- **Allow** — the rule becomes the same for every global name: types,
-  functions and constants can all be used above their definition.
-- **Keep forbidding** — then it is a check of its own ("`a` is defined
-  below"), because the walk no longer enforces it.
-
-Either way the error is a real one, not the `undefined value` +
-`redefinition` pair of BUG#153.
+It is handy while a program is being written; if it proves a bad habit
+in finished code, a warning can come later.
 
 
 ## Steps
@@ -199,17 +196,31 @@ Each step ends with the whole suite green.
    switched `prefix` in the middle, needed no split: everything above the
    switch has an `@alias`, so a single `prefix "pthread_"` at the head
    gives the same C (in LLVM only the names of its types change).
-1. **Declaration table and context helper.**  Collect the declarations,
-   record their context; resolve them all in source order, as
-   `def_phase2` does now.  No behavior changes — it is the scaffolding.
-2. **Constants on demand**, with cycle errors.  Decide on forward
-   references (above).
+1. **Declaration table and context helper.**  Done: `collect_decls` puts
+   every global definition into `Module.decls` (source order) and
+   `Module.decl_table` (name -> its first `Decl`); the order of
+   resolution lives in `src/resolver.py`, which does not import
+   `semantic.py`: `resolve_decl(decl, define)` is given `define_decl`.
+   That one resolves a declaration in `decl_context`, a helper that saves
+   and restores `cmodule`, `csymtab`, `cdef`, `cfunc`, `loop_depth`.  `def_phase2`
+   resolves them all in source order, then builds `cmodule.defs` by a
+   walk of the AST, so the order of `defs` no longer follows the order of
+   resolution.  The output of the whole suite is byte for byte the same.
+2. **Constants on demand**, with cycle errors.  Done:
+   `value_on_demand` (`semantic.py`) is called on a miss in the symbol
+   table; an `unresolved` constant is resolved there, one still
+   `resolving` is a cycle (`'a' depends on itself: a -> b -> a`, the
+   chain from `resolver.resolving`).  A global `var` used above its
+   definition is one error of its own, with no `ValueBad` left in the
+   module's table: this closes BUG#153.  Tests:
+   `tests/lang/def/const/forward_use.modest`, `reject_cycle.modest`,
+   `reject_var_above_def.modest`.
 3. **Types on demand.**  Prototypes stay, `def_type1` stops filling
    anything; `rec dep!` becomes the cycle error.
 4. **Function signatures on demand.**  Remove
    `value_update_incompleted_type`; closes BUG#152.
 5. **Remove `def_phase1`** and the `ValueBad` placeholder in the module's
-   table; closes BUG#153.  `@deprecated` is read with the header, so its
+   table (BUG#153 is closed by step 2 already).  `@deprecated` is read with the header, so its
    message may be a constant.
 6. **Annotation arguments as constant expressions**: `AnnoArgs.int()` /
    `.str()` evaluate their argument through `do_value` (passed in from
@@ -217,6 +228,22 @@ Each step ends with the whole suite green.
    `do_alignment` becomes `.int()`.
 
 Each closed bug gets its regression test, per `tests/README.md`.
+
+
+## Open questions
+
+- **A compile-time call needs the body.**  `const c1 = sum(1, c0)` with
+  `sum` below its use still fails with `expected immediate value`: the
+  call folds only if `sum` is pure, and that is known once its body is
+  resolved (`func_is_pure`, in `def_func2`).  A signature on demand does
+  not help; a pure function's body is part of what a compile-time caller
+  needs, so it has to be resolved on demand as well.
+- **Global variables on demand.**  A `var` above its use is an error for
+  now.  Resolving it on demand is easy in `semantic.py`, but the C backend
+  orders its output by `deps`, and a `var` is not one (`do_dep` in
+  `src/backend/c11.py`): `var p = &w` above `var w` would print `p`
+  first.  Once bodies wait for phase B, a body sees every global `var`
+  anyway; only a `var` initializer above another `var` is left.
 
 
 ## Risks

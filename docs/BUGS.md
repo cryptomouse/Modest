@@ -677,8 +677,9 @@ func cRetI3 () -> I3        // C returns {1, 2, 3}, Modest reads {1, 3, garbage}
 
 ```modest
 func g () -> Int32 {
+	const n = 8
 	var a: [4]Int32
-	return f(a)          // error: undefined value 'n'
+	return f(a)          // error: cannot implicitly construct `[n]Int32` from `[4]Int32`
 }
 
 const n = 4
@@ -688,39 +689,18 @@ func f (x: [n]Int32) -> Int32 {
 }
 ```
 
-- A constant can be used only below its definition, and `n` is above `f`.
-  The signature still fails: `def_phase1` gives `f` an incomplete type,
-  and when `g` reaches `f(a)` first, `do_value_named` asks
-  `value_update_incompleted_type` to finish it — which runs `do_type` on
-  `f`'s parameters there and then, at `g`'s place in the file, where `n` is
-  not defined yet.  The second error, `expected array, pointer to array,
-  or string`, follows from the first.
-- Anything in a signature that names a constant breaks the same way: an
-  array size, and once annotation arguments are evaluated, an annotation
+- `def_phase1` gives `f` an incomplete type, and when `g` reaches `f(a)`
+  first, `do_value_named` asks `value_update_incompleted_type` to finish
+  it — which runs `do_type` on `f`'s parameters there and then, in `g`'s
+  scope.  `n` in `f`'s signature finds `g`'s local `n = 8`, not the
+  global `n = 4`.
+- Without the local `n` it works now: the global constant is resolved on
+  demand (step 2 of [the resolver plan](todo/resolver.md)); before, it
+  was not defined yet at `g`'s place in the file.
+- Anything in a signature that names a value is open to it: an array
+  size, and once annotation arguments are evaluated, an annotation
   argument too (`x: @fraction(n) Fixed32`).
-- Calling `f` below its definition, or `n` from an imported module, works.
-- The fix is to build a signature where it stands, not where it is first
-  needed: the symbol table as of the definition, or signatures completed in
-  source order before any body is looked into — step 4 of
-  [the resolver plan](todo/resolver.md).
-- No reproducer in the suite.
-
-
-## BUG#153: An undefined global value is followed by a false `redefinition`
-
-```modest
-const b = a          // error: undefined value 'a'
-const a = 8          // error: redefinition of 'a'
-```
-
-- `do_value_named` reports the undefined name and then adds a `ValueBad`
-  under it to the symbol table, so that later uses of the name stay quiet.
-  At the top level that table is the module's, and when the real
-  definition comes it finds the name taken.  The code says as much: "(wrong!)".
-- Inside a function the placeholder goes to the function's table and
-  nothing follows.
-- The first error is the right one (a constant is used only below its
-  definition); the second sends the reader to a line that is fine.
-- The placeholder goes away with `def_phase1`, step 5 of
-  [the resolver plan](todo/resolver.md).
+- Calling `f` below its definition works.
+- The fix is to build a signature in its own context, not in the
+  caller's — step 4 of the resolver plan.
 - No reproducer in the suite.
