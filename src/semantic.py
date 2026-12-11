@@ -3799,7 +3799,6 @@ def process_module(idStr, sourcename, ast):
 				cmodule.header_comment = y
 			else:
 				cmodule.defs.append(y)
-			x['stmt'] = y
 		else:
 			break
 
@@ -3808,7 +3807,7 @@ def process_module(idStr, sourcename, ast):
 
 	resolver.collect_decls(ast, cmodule)
 	declare_decls()
-	def_phase2(ast)
+	def_phase2(ast[i:])
 
 	m = cmodule
 
@@ -3915,21 +3914,25 @@ resolver.define = define_decl
 resolver.define_signature = define_func_signature
 
 
-# the outlines first, then the bodies: resolver.resolve_module
+# the outlines first, then the bodies: resolver.resolve_module.
+# `ast` is the module past its head of directives and comments, which
+# step 0 of translate() has placed already.
 def def_phase2(ast):
 	resolver.resolve_module(cmodule)
 
 	# defs in source order, whatever order the declarations were resolved
-	# in: -mbackend=modest prints the module back from them
+	# in: -mbackend=modest prints the module back from them.  module.decls
+	# holds the definitions in that order too.
+	decls = iter(cmodule.decls)
 	for x in ast:
 		isa = x['isa']
 		if isa == 'ast_definition':
-			df = x['decl'].df
-			if df != None:
-				cmodule.defs.append(df)
+			decl = next(decls)
+			assert decl.x is x
+			if decl.df != None:
+				cmodule.defs.append(decl.df)
 		elif isa == 'ast_comment':
-			if not 'stmt' in x:  # placed in step 0 of translate()
-				cmodule.defs.append(do_stmt_comment(x))
+			cmodule.defs.append(do_stmt_comment(x))
 		# ast_directive: done in step 0 of translate(), the parser keeps
 		# them at the head
 

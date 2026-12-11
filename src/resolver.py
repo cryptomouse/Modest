@@ -46,7 +46,6 @@ def collect_decls(ast, module):
 		if x['isa'] != 'ast_definition':
 			continue
 		decl = Decl(x, module)
-		x['decl'] = decl
 		module.decls.append(decl)
 		# a second definition of the name stays out of the table:
 		# resolving it reports the redefinition
