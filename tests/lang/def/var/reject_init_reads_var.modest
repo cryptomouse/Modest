@@ -1,0 +1,16 @@
+// TEST: reject
+// EXPECTED-FAIL: BUG#154 a global initializer reads the value of a global variable
+//
+// A global initializer is a compile-time expression; the value of another
+// global variable is not one (its address is).  The C output does not
+// compile:
+//   static int32_t a = v;   // error: initializer element is not a compile-time constant
+
+var v: Int32 = 1
+var a: Int32 = v
+
+
+func main () -> Int32 {
+	return a
+}
+

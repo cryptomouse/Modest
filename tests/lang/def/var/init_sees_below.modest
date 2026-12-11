@@ -1,0 +1,34 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: init_sees_below
+// EXPECT-CODE(c11): static int32_t w;
+// EXPECT-CODE(c11): static int32_t *p = &w;
+//
+// A global variable is resolved on demand, as a constant is, so a global
+// initializer may take the address of a variable below it.  The C output
+// is in source order, so the variable is declared first.  Before:
+//   var p: *Int32 = &w
+//   ->   error: global variable 'w' is used above its definition
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+var p: *Int32 = &w
+var q = &table[1]
+
+var w: Int32 = 7
+var table: [3]Int32 = [1, 2, 3]
+
+
+func main () -> Int {
+	*p = *p + *q
+	if w != 9 {
+		return exitFailure
+	}
+	printf("passed: init_sees_below\n")
+	return exitSuccess
+}
+

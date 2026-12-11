@@ -1,0 +1,22 @@
+// TEST: reject
+// EXPECT-ERROR: 'x' depends on itself: x -> y -> x
+// EXPECT-ERROR-COUNT: 1
+//
+// A global variable has no prototype: its type may come from the
+// initializer, so two variables taking each other's address are a cycle
+// (C would accept them).  The use that closes the cycle leaves no
+// placeholder in the module's table, or the definition would then find
+// its name taken:
+//   var y: Node = {next = &x}   ->   error: redefinition of 'x'
+// Guards BUG#153 (fixed 2026-12-11).
+
+type Node = {next: *Node}
+
+var x: Node = {next = &y}
+var y: Node = {next = &x}
+
+
+func main () -> Int32 {
+	return 0
+}
+

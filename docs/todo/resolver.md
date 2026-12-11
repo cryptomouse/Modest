@@ -1,6 +1,6 @@
 # Semantic: resolving declarations on demand
 
-Plan (2026-12-11).  Status: steps 0–6 and phase B done.
+Plan (2026-12-11).  Status: steps 0–6, phase B and global variables on demand done.
 
 `semantic.py` walks a module in two fixed passes, but definitions need each
 other in a different order than the one it walks them in.  This page is the
@@ -293,10 +293,14 @@ Each closed bug gets its regression test, per `tests/README.md`.
   use: `static int32_t counter;`.  The output of the suite moved by two
   blank lines (a function whose deps hold only what is printed already).
   Test: `tests/lang/def/var/body_sees_below.modest`.
-- **Global variables on demand.**  Left: a global initializer naming a
-  `var` below it (`var p = &w` above `var w`) is still the error `global
-  variable 'w' is used above its definition`.  With `defined_below` and
-  `do_decl_var` in place, resolving it on demand is the remaining part.
+- **Global variables on demand.**  Done: `value_on_demand` resolves a
+  `var` as it does a `const`, so a global initializer may name a variable
+  below it (`var p = &w` above `var w`); `defined_below` and `do_decl_var`
+  give C the declaration.  A variable has no prototype (its type may come
+  from the initializer), so two variables taking each other's address are
+  a cycle error, though C would accept them.  The output of the suite did
+  not move.  Tests: `tests/lang/def/var/init_sees_below.modest`,
+  `reject_cycle.modest`.
 
 
 ## Risks

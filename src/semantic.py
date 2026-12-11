@@ -2212,9 +2212,12 @@ def do_value_named(x, ctx):
 
 
 # A miss in the symbol table that names a global declaration not resolved
-# yet.  A constant is resolved there and then, wherever it stands:
+# yet.  A constant or a variable is resolved there and then, wherever it
+# stands:
 #   const b = a + 1   // resolves a
 #   const a = 1
+#   var p = &w        // resolves w; C gets `static int32_t w;` above p
+#   var w: Int32 = 7
 # Returns the value, a ValueBad once the error is reported, or None if no
 # declaration has the name.
 def value_on_demand(id_str, ti):
@@ -2222,6 +2225,8 @@ def value_on_demand(id_str, ti):
 	if decl == None:
 		return None
 
+	# no ValueBad goes into the table for it: the definition would then
+	# find its name taken (BUG#153)
 	if decl.state == DECL_RESOLVING:
 		error("'%s' depends on itself: %s" % (id_str, " -> ".join(cycle_chain(decl))), ti)
 		return ValueBad(ti=ti)
@@ -2230,13 +2235,7 @@ def value_on_demand(id_str, ti):
 		return None
 	assert not cmodule.headers_done, "%s unresolved in phase B" % decl
 
-	# no ValueBad goes into the table for it: the definition below would
-	# then find its name taken (BUG#153)
-	if decl.kind == 'var':
-		error("global variable '%s' is used above its definition" % id_str, ti)
-		return ValueBad(ti=ti)
-
-	if decl.kind != 'const':
+	if not decl.kind in ('const', 'var'):
 		return None
 
 	resolve_decl(decl, define_decl)

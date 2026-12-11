@@ -671,3 +671,22 @@ func cRetI3 () -> I3        // C returns {1, 2, 3}, Modest reads {1, 3, garbage}
   (`EXPECTED-FAIL(llvm)`) — libc `div()`, the only case a test can reach
   without a C source of its own.  The runner's `LINK` takes Modest
   sources only, so a parameter and a big result are not covered yet.
+
+
+## BUG#154: A global initializer may read the value of a global variable
+
+```modest
+var v: Int32 = 1
+var a: Int32 = v      // accepted; C: static int32_t a = v;  - not a constant
+```
+
+- A global initializer must be a compile-time expression
+  (`docs/lang/def/var.md`), and a variable's value is not one; its address
+  is (`var p = &v`).  Semantic does not tell the two apart and lets the
+  value through.
+- Both backends then fail: clang says "initializer element is not a
+  compile-time constant", LLVM "global variable reference must have
+  pointer type".
+- The order does not matter: `v` above or below `a` alike.
+- Coverage: `tests/lang/def/var/reject_init_reads_var.modest`
+  (`EXPECTED-FAIL`).
