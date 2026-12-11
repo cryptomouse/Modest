@@ -121,7 +121,7 @@ type kind to its handler, and exports `value_cons_implicit`,
 | :-- | :-- |
 | Startup | `init()` — reads `settings`, arms `types.init(pointer_width)`, picks the target-dependent `typeSys*` types, builds the `builtin`, `builtin/target` and `builtin/compiler` modules via `create_builtin_module()` |
 | Driving | `translate(abspath)` — lex → parse → `process_module` |
-| Module processing | `collect_decls` (`src/resolver.py`) puts every module-level definition into a declaration table; `declare_decls` gives types and functions their prototypes; `def_phase2` resolves the declarations in source order, and a lookup resolves one on demand, wherever it stands (see [the resolver plan](../todo/resolver.md)) |
+| Module processing | `collect_decls` (`src/resolver.py`) puts every module-level definition into a declaration table; `declare_decls` gives types and functions their prototypes; `resolver.resolve_module` resolves the headers (constants, types, variables, function signatures) in source order, then the function bodies, and a lookup resolves a declaration on demand, wherever it stands (see [the resolver plan](../todo/resolver.md)) |
 | Node translation | one `do_*` per AST kind: `do_type_*`, `do_value_*`, `do_stmt_*`, `def_*` |
 | Modules | `do_import`, `get_import_abspath`, the `modules` cache and `import_stack` |
 | Decoration | `def_add_annotations`, `do_directive_pragma`, unused-symbol checks |

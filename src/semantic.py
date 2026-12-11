@@ -104,7 +104,7 @@ from value.cons import value_cons, value_cons_implicit, value_cons_implicit_chec
 
 
 from symtab import Symtab
-from resolver import collect_decls, resolve_decl, resolve_header, cycle_chain, current_decl, DECL_UNRESOLVED, DECL_RESOLVING
+import resolver
 from bits import nbits_for_num, nbytes_for_bits
 from real import float_max, float_overflows, str_fractional
 
@@ -495,7 +495,7 @@ def do_field(x, ctx, default_access_level=HLIR_ACCESS_LEVEL_PRIVATE):
 		error("unsuitable type", x['ti'])
 
 	if field_type.is_incompleted():
-		error_incompleted_type(field_type, x['type']['ti'] if x['type'] != None else x['ti'])
+		resolver.error_incompleted_type(cmodule, field_type, x['type']['ti'] if x['type'] != None else x['ti'])
 		field_type = TypeBad(x['ti'])
 
 	# get_access_level тут не подходит: в локальном контексте он вернет
@@ -596,7 +596,7 @@ def do_type_named(x, anno, ctx):
 		cdef.deps.append(t)
 
 	if t.is_incompleted() and not type_on_demand_off:
-		type_on_demand(t)
+		resolver.type_on_demand(cmodule, t)
 
 	definition = getattr(t, 'definition', None)
 	if definition != None:
@@ -605,99 +605,8 @@ def do_type_named(x, anno, ctx):
 	return t
 
 
-# The header of a module's function not built yet: its signature is built
-# there and then, in the function's own context.  Returns False once a
-# cycle is reported:
-#   const n = f()
-#   func f (x: [n]Int32) -> Int32   ->   'f' depends on itself: f -> n -> f
-def func_header_on_demand(v, ti):
-	decl = func_decl(v)
-	if decl == None:
-		return True
-	if decl.header_state == DECL_RESOLVING:
-		error("'%s' depends on itself: %s" % (decl.name, " -> ".join(cycle_chain(decl))), ti)
-		return False
-	if decl.header_state == DECL_UNRESOLVED:
-		assert not cmodule.headers_done, "%s: header unresolved in phase B" % decl
-	resolve_header(decl, define_func_header)
-	return True
-
-
-# A function of this module not resolved yet is resolved whole, body and
-# all.  One still resolving stays as it is: a call from its own body is a
-# call at run time
-def func_body_on_demand(fn):
-	decl = func_decl(fn)
-	if decl != None and decl.state == DECL_UNRESOLVED:
-		resolve_decl(decl, define_decl)
-
-
-# the declaration whose value `v` is, if it is a function of this module
-def func_decl(v):
-	return value_decl(v, ('func',))
-
-
-# the declaration whose value `v` is, if it is one of `kinds` of this module
-def value_decl(v, kinds):
-	definition = getattr(v, 'definition', None)
-	if definition == None or getattr(definition, 'module', None) != cmodule:
-		return None
-	decl = cmodule.decl_table.get(definition.id.str)
-	if decl == None or not decl.kind in kinds:
-		return None
-	if cmodule.symtab.value_get(decl.name) is not v:
-		return None
-	return decl
-
-
-# `v` is a function or a global variable defined below the declaration
-# being resolved
-def defined_below(v):
-	decl = value_decl(v, ('func', 'var'))
-	cur = current_decl()
-	return decl != None and cur != None and decl.index > cur.index
-
-
 # set by do_type_pointer for the named type it points to
 type_on_demand_off = False
-
-
-# The prototype of a module's type not resolved yet is filled there and
-# then, wherever the type stands (the object stays, nt.update fills it):
-#   type Arr = [lengthof(Q)]Int32   // resolves Q
-#   type Q = [3]Int32
-# One still resolving stays a prototype: a pointer to it needs no more
-#   type N = {next: *N}
-def type_on_demand(t):
-	decl = type_decl(t)
-	if decl != None and decl.state == DECL_UNRESOLVED:
-		assert not cmodule.headers_done, "%s unresolved in phase B" % decl
-		resolve_decl(decl, define_decl)
-
-
-# the declaration whose prototype `t` is, if it is one of this module
-def type_decl(t):
-	definition = getattr(t, 'definition', None)
-	if definition == None or definition.module != cmodule:
-		return None
-	decl = cmodule.decl_table.get(definition.id.str)
-	if decl == None or decl.kind != 'type':
-		return None
-	if cmodule.symtab.type_get(decl.name) is not t:
-		return None
-	return decl
-
-
-# Where a type is needed whole (a field, an array element, a result),
-# a prototype left incomplete is one still resolving: a cycle
-#   type A = {b: B}
-#   type B = {a: A}   ->   'A' depends on itself: A -> B -> A
-def error_incompleted_type(t, ti):
-	decl = type_decl(t)
-	if decl != None and decl.state == DECL_RESOLVING:
-		error("'%s' depends on itself: %s" % (decl.name, " -> ".join(cycle_chain(decl))), ti)
-	else:
-		error("using of an incompleted type", ti)
 
 
 def change_type_layout(t, layout, ti):
@@ -747,7 +656,7 @@ def do_type_array(x, anno, ctx):
 	of = do_type(x['of'], ctx=ctx)
 
 	if of.is_incompleted():
-		error_incompleted_type(of, x['of']['ti'])
+		resolver.error_incompleted_type(cmodule, of, x['of']['ti'])
 		return TypeBad(x['ti'])
 	elif of.is_opaque():
 		error("array of an extern type, use a pointer", x['of']['ti'])
@@ -866,7 +775,7 @@ def do_type_func(x, anno, func_id="_", *, ctx):
 	check_no_vla(to, "a function type", x['to']['ti'])
 
 	if to.is_incompleted():
-		error_incompleted_type(to, x['to']['ti'])
+		resolver.error_incompleted_type(cmodule, to, x['to']['ti'])
 
 	if to.is_opaque():
 		error_extern_type_value(to, x['to']['ti'])
@@ -1753,7 +1662,7 @@ def ct_call(fn, args, ti):
 	# an error there (a cycle back to the caller) is reported already, and
 	# the call is bad, not a run-time call that the caller rejects again
 	errcnt0 = get_errcnt()
-	func_body_on_demand(fn)
+	resolver.func_body_on_demand(cmodule, fn)
 	if not fn.is_pure:
 		if get_errcnt() != errcnt0:
 			return ValueBad(ti=ti)
@@ -2163,7 +2072,7 @@ def do_value_named(x, ctx):
 	v = csymtab.value_get(id_str)
 
 	if v == None:
-		v = value_on_demand(id_str, x['ti'])
+		v = resolver.value_on_demand(cmodule, id_str, x['ti'])
 
 	if v == None:
 		error("undefined value '%s'" % id_str, x['ti'])
@@ -2184,7 +2093,7 @@ def do_value_named(x, ctx):
 	if v.type.is_incompleted():
 		# a function whose header is not built yet: build it in its own
 		# context, not in the caller's (BUG#152)
-		if not func_header_on_demand(v, x['ti']):
+		if not resolver.func_header_on_demand(cmodule, v, x['ti']):
 			return ValueBad(ti=x['ti'])
 		if v.type.is_incompleted():
 			error("use of incomplete value", x['ti'])
@@ -2194,7 +2103,7 @@ def do_value_named(x, ctx):
 	# before its use one that comes below it:
 	#   func f () -> Int32 { return g() }   ->   static int32_t g(void);
 	#   func g () -> Int32 { ... }               static int32_t f(void) {...
-	if defined_below(v) and cdef != None:
+	if resolver.defined_below(cmodule, v) and cdef != None:
 		cdef.deps.append(v)
 		if cfunc != None:
 			cfunc.definition.deps.append(v)
@@ -2208,38 +2117,6 @@ def do_value_named(x, ctx):
 		cdef.deps.append(v)
 
 	return v
-
-
-
-# A miss in the symbol table that names a global declaration not resolved
-# yet.  A constant or a variable is resolved there and then, wherever it
-# stands:
-#   const b = a + 1   // resolves a
-#   const a = 1
-#   var p = &w        // resolves w; C gets `static int32_t w;` above p
-#   var w: Int32 = 7
-# Returns the value, a ValueBad once the error is reported, or None if no
-# declaration has the name.
-def value_on_demand(id_str, ti):
-	decl = cmodule.decl_table.get(id_str)
-	if decl == None:
-		return None
-
-	# no ValueBad goes into the table for it: the definition would then
-	# find its name taken (BUG#153)
-	if decl.state == DECL_RESOLVING:
-		error("'%s' depends on itself: %s" % (id_str, " -> ".join(cycle_chain(decl))), ti)
-		return ValueBad(ti=ti)
-
-	if decl.state != DECL_UNRESOLVED:
-		return None
-	assert not cmodule.headers_done, "%s unresolved in phase B" % decl
-
-	if not decl.kind in ('const', 'var'):
-		return None
-
-	resolve_decl(decl, define_decl)
-	return csymtab.value_get(id_str)
 
 
 
@@ -2992,7 +2869,7 @@ def def_type_common(x, nt):
 	#   type A = B
 	#   type B = A   ->   'A' depends on itself: A -> B -> A
 	if ty.is_incompleted():
-		error_incompleted_type(ty, x['type']['ti'])
+		resolver.error_incompleted_type(cmodule, ty, x['type']['ti'])
 		ty = TypeBad(x['ti'])
 
 	is_open_record = False
@@ -3916,7 +3793,7 @@ def process_module(idStr, sourcename, ast):
 		i += 1
 
 
-	collect_decls(ast, cmodule)
+	resolver.collect_decls(ast, cmodule)
 	declare_decls()
 	def_phase2(ast)
 
@@ -3993,15 +3870,15 @@ def decl_context(decl):
 		cmodule, csymtab, cdef, cfunc, loop_depth = saved
 
 
-# what resolving a declaration means, for resolver.resolve_decl
+# what resolving a declaration means, for resolver.define
 def define_decl(decl):
 	if decl.kind == 'func':
-		resolve_header(decl, define_func_header)
+		resolver.resolve_header(decl)
 	with decl_context(decl):
 		return def_global(decl.x)
 
 
-# the header of a function, for resolver.resolve_header
+# the header of a function, for resolver.define_header
 def define_func_header(decl):
 	global cdef
 	with decl_context(decl):
@@ -4011,24 +3888,13 @@ def define_func_header(decl):
 			build_func_type(decl.x, fn)
 
 
-# Phase A resolves every header: constants, types, variables, function
-# signatures; phase B the bodies of the functions.  A body thus sees every
-# global name, a variable below it too:
-#   func reset () -> Unit { counter = 0 }
-#   var counter: Int32 = 0
-# A body may still be resolved in phase A, on demand: a compile-time call
-# needs it (func_body_on_demand).
-def def_phase2(ast):
-	for decl in cmodule.decls:
-		if decl.kind == 'func':
-			resolve_header(decl, define_func_header)
-		else:
-			resolve_decl(decl, define_decl)
+resolver.define = define_decl
+resolver.define_header = define_func_header
 
-	cmodule.headers_done = True
-	for decl in cmodule.decls:
-		if decl.kind == 'func':
-			resolve_decl(decl, define_decl)
+
+# the headers first, then the bodies: resolver.resolve_module
+def def_phase2(ast):
+	resolver.resolve_module(cmodule)
 
 	# defs in source order, whatever order the declarations were resolved
 	# in: -mbackend=modest prints the module back from them

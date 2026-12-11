@@ -17,6 +17,7 @@ Quick orientation for working on this codebase without re-reading everything.
 | Value-level compile-time ops | `src/value/*.py` |
 | Error reporting | `src/error.py` — use `error(msg, ti)` / `warn(msg, ti)` |
 | Symbol table | `src/symtab.py` — `symtab.value_get(id)`, `symtab.type_get(id)` |
+| Order of global definitions, cycles | `src/resolver.py` — resolution on demand, phases A/B, `*_on_demand` hooks |
 
 ## Common tasks
 
@@ -53,6 +54,7 @@ source.modest
   └─ lexer.py        → token list
   └─ parser.py       → AST (nested Python dicts)
   └─ semantic.py     → HLIR (typed Python objects: Stmt*, Value*, Type*)
+       ├─ resolver.py (when each global definition is resolved)
        ├─ symtab.py  (scope stack for type/value lookup)
        └─ type.py    (type checking helpers)
   └─ backend/c11.py  → .c  (walks HLIR, prints C)

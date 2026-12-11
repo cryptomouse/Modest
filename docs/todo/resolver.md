@@ -207,7 +207,7 @@ Each step ends with the whole suite green.
    walk of the AST, so the order of `defs` no longer follows the order of
    resolution.  The output of the whole suite is byte for byte the same.
 2. **Constants on demand**, with cycle errors.  Done:
-   `value_on_demand` (`semantic.py`) is called on a miss in the symbol
+   `value_on_demand` (now in `resolver.py`) is called on a miss in the symbol
    table; an `unresolved` constant is resolved there, one still
    `resolving` is a cycle (`'a' depends on itself: a -> b -> a`, the
    chain from `resolver.resolving`).  A global `var` used above its
@@ -301,6 +301,17 @@ Each closed bug gets its regression test, per `tests/README.md`.
   a cycle error, though C would accept them.  The output of the suite did
   not move.  Tests: `tests/lang/def/var/init_sees_below.modest`,
   `reject_cycle.modest`.
+- **`src/resolver.py` holds the order.**  Done: the hooks
+  (`value_on_demand`, `type_on_demand`, `func_header_on_demand`,
+  `func_body_on_demand`, `error_incompleted_type`, `defined_below`), the
+  lookups of a declaration (`value_decl`, `func_decl`, `type_decl`), the
+  cycle message (`error_cycle`) and the two phases (`resolve_module`)
+  moved there from `semantic.py`; each takes the module.  The phase-B
+  `assert` lives in `resolve_decl` / `resolve_header` only.  `semantic.py`
+  keeps what a definition means: `define_decl` and `define_func_header`,
+  registered as `resolver.define` / `resolver.define_header`,
+  `decl_context`, `declare_decls`, `type_on_demand_off`.  The output of
+  the suite did not move.
 
 
 ## Risks
