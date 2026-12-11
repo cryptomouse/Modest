@@ -490,7 +490,8 @@ def do_field(x, ctx, default_access_level=HLIR_ACCESS_LEVEL_PRIVATE):
 		error("unsuitable type", x['ti'])
 
 	if field_type.is_incompleted():
-		error("using of an incompleted type", x['type']['ti'] if x['type'] != None else x['ti'])
+		error_incompleted_type(field_type, x['type']['ti'] if x['type'] != None else x['ti'])
+		field_type = TypeBad(x['ti'])
 
 	# get_access_level тут не подходит: в локальном контексте он вернет
 	# LOCAL, затерев явный модификатор поля
@@ -589,11 +590,55 @@ def do_type_named(x, anno, ctx):
 	if cdef != None and t.is_incompleted():
 		cdef.deps.append(t)
 
+	if t.is_incompleted() and not type_on_demand_off:
+		type_on_demand(t)
+
 	definition = getattr(t, 'definition', None)
 	if definition != None:
 		check_deprecated(definition, "type", x['ti'])
 
 	return t
+
+
+# set by do_type_pointer for the named type it points to
+type_on_demand_off = False
+
+
+# The prototype of a module's type not resolved yet is filled there and
+# then, wherever the type stands (the object stays, nt.update fills it):
+#   type Arr = [lengthof(Q)]Int32   // resolves Q
+#   type Q = [3]Int32
+# One still resolving stays a prototype: a pointer to it needs no more
+#   type N = {next: *N}
+def type_on_demand(t):
+	decl = type_decl(t)
+	if decl != None and decl.state == DECL_UNRESOLVED:
+		resolve_decl(decl, define_decl)
+
+
+# the declaration whose prototype `t` is, if it is one of this module
+def type_decl(t):
+	definition = getattr(t, 'definition', None)
+	if definition == None or definition.module != cmodule:
+		return None
+	decl = cmodule.decl_table.get(definition.id.str)
+	if decl == None or decl.kind != 'type':
+		return None
+	if cmodule.symtab.type_get(decl.name) is not t:
+		return None
+	return decl
+
+
+# Where a type is needed whole (a field, an array element, a result),
+# a prototype left incomplete is one still resolving: a cycle
+#   type A = {b: B}
+#   type B = {a: A}   ->   'A' depends on itself: A -> B -> A
+def error_incompleted_type(t, ti):
+	decl = type_decl(t)
+	if decl != None and decl.state == DECL_RESOLVING:
+		error("'%s' depends on itself: %s" % (decl.name, " -> ".join(cycle_chain(decl))), ti)
+	else:
+		error("using of an incompleted type", ti)
 
 
 def change_type_layout(t, layout, ti):
@@ -625,7 +670,17 @@ def change_type_layout(t, layout, ti):
 
 
 def do_type_pointer(x, anno, ctx):
-	to = do_type(x['to'], ctx=ctx)
+	global type_on_demand_off
+	# a pointer needs no more than the prototype, and resolving the type
+	# behind it would make a cycle out of nothing:
+	#   type L = {head: *M}   // M -> L, while L is resolving
+	#   type M = {l: L}
+	prev = type_on_demand_off
+	type_on_demand_off = x['to']['kind'] == 'named'
+	try:
+		to = do_type(x['to'], ctx=ctx)
+	finally:
+		type_on_demand_off = prev
 	return TypePointer(to, ti=x['ti'])
 
 
@@ -633,7 +688,8 @@ def do_type_array(x, anno, ctx):
 	of = do_type(x['of'], ctx=ctx)
 
 	if of.is_incompleted():
-		error("using of an incompleted type", x['of']['ti'])
+		error_incompleted_type(of, x['of']['ti'])
+		return TypeBad(x['ti'])
 	elif of.is_opaque():
 		error("array of an extern type, use a pointer", x['of']['ti'])
 
@@ -751,7 +807,7 @@ def do_type_func(x, anno, func_id="_", *, ctx):
 	check_no_vla(to, "a function type", x['to']['ti'])
 
 	if to.is_incompleted():
-		error("using of an incompleted type", x['to']['ti'])
+		error_incompleted_type(to, x['to']['ti'])
 
 	if to.is_opaque():
 		error_extern_type_value(to, x['to']['ti'])
@@ -2849,6 +2905,13 @@ def def_type_common(x, nt):
 	cdef = definition
 
 	ty = do_type(x['type'], ctx=ctx)
+
+	# an alias of a type still resolving is the cycle itself:
+	#   type A = B
+	#   type B = A   ->   'A' depends on itself: A -> B -> A
+	if ty.is_incompleted():
+		error_incompleted_type(ty, x['type']['ti'])
+		ty = TypeBad(x['ti'])
 
 	is_open_record = False
 	if ty.is_record():

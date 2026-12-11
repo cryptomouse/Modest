@@ -30,6 +30,16 @@ type <#identifier#> = <#type_expression#>
     }
     ```
 
+- A module-level type may be used above its definition anywhere, also
+    where it is needed whole: `type Arr = [lengthof(Three)]Int32` above
+    `type Three = [3]Int32` is fine.  A type that holds itself other than
+    through a pointer is an error, which names the chain:
+
+    ```modest
+    type A = {b: B}  // error: 'A' depends on itself: A -> B -> A
+    type B = {a: A}
+    ```
+
 - Type definitions are allowed inside function bodies; the name is then
     local to the body.
 - A module-level type may not take the name of a builtin type (`Bool`,

@@ -1,6 +1,6 @@
 # Semantic: resolving declarations on demand
 
-Plan (2026-12-11).  Status: steps 0–2 done.
+Plan (2026-12-11).  Status: steps 0–3 done.
 
 `semantic.py` walks a module in two fixed passes, but definitions need each
 other in a different order than the one it walks them in.  This page is the
@@ -215,8 +215,20 @@ Each step ends with the whole suite green.
    module's table: this closes BUG#153.  Tests:
    `tests/lang/def/const/forward_use.modest`, `reject_cycle.modest`,
    `reject_var_above_def.modest`.
-3. **Types on demand.**  Prototypes stay, `def_type1` stops filling
-   anything; `rec dep!` becomes the cycle error.
+3. **Types on demand.**  Done: `do_type_named` fills the prototype of a
+   module's type not resolved yet (`type_on_demand`); prototypes stay, the
+   object is the same.  The named type behind a pointer is *not* resolved
+   on demand (`type_on_demand_off`, set by `do_type_pointer`): in
+   `type L = {head: *M}` resolving `M`, which holds `L`, would make a
+   cycle out of nothing.  Where a type is needed whole (a field, an
+   array element, a result, the right side of an alias), a prototype
+   still `resolving` is the cycle error with its chain
+   (`error_incompleted_type`), and the type turns `TypeBad`, so nothing
+   follows from it.  An alias cycle (`type A = B`, `type B = A`), accepted
+   in silence before (and a crash with more types around), is an error
+   now.  `rec dep!` in `def_type_common` is kept as a safety net: none of the
+   cases tried reaches it any more (variants not checked).  Tests: `tests/lang/def/type/forward_use.modest`,
+   `reject_cycle.modest`.
 4. **Function signatures on demand.**  Remove
    `value_update_incompleted_type`; closes BUG#152.
 5. **Remove `def_phase1`** and the `ValueBad` placeholder in the module's
