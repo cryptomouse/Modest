@@ -701,7 +701,8 @@ func f (x: [n]Int32) -> Int32 {
 - Calling `f` below its definition, or `n` from an imported module, works.
 - The fix is to build a signature where it stands, not where it is first
   needed: the symbol table as of the definition, or signatures completed in
-  source order before any body is looked into.
+  source order before any body is looked into — step 4 of
+  [the resolver plan](todo/resolver.md).
 - No reproducer in the suite.
 
 
@@ -720,4 +721,6 @@ const a = 8          // error: redefinition of 'a'
   nothing follows.
 - The first error is the right one (a constant is used only below its
   definition); the second sends the reader to a line that is fine.
+- The placeholder goes away with `def_phase1`, step 5 of
+  [the resolver plan](todo/resolver.md).
 - No reproducer in the suite.
