@@ -19,6 +19,9 @@ class Decl:
 		self.module = module      # the module it is resolved in
 		self.state = DECL_UNRESOLVED
 		self.df = None            # the StmtDef*; None if it went bad
+		# a function's header (its signature) is resolved apart from the
+		# body: a caller needs the one, nobody asks for the other
+		self.header_state = DECL_UNRESOLVED
 
 
 	def __str__(self):
@@ -58,10 +61,27 @@ def resolve_decl(decl, define):
 	return decl.df
 
 
+# define_header(decl) builds the header of a function declaration
+def resolve_header(decl, define_header):
+	if decl.header_state == DECL_RESOLVED:
+		return
+	assert decl.header_state == DECL_UNRESOLVED, "cycle through the header of %s" % decl
+
+	decl.header_state = DECL_RESOLVING
+	resolving.append(decl)
+	try:
+		define_header(decl)
+	finally:
+		resolving.pop()
+	decl.header_state = DECL_RESOLVED
+
+
 # For a lookup that met `decl` still resolving, the names from it to the
 # lookup and back:
 #   const a = b
 #   const b = a   ->   a -> b -> a
+# A function is on the stack twice while its header is built from its own
+# resolution; the chain starts at the inner one.
 def cycle_chain(decl):
-	i = resolving.index(decl)
+	i = len(resolving) - 1 - resolving[::-1].index(decl)
 	return [d.name for d in resolving[i:]] + [decl.name]

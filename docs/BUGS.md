@@ -671,36 +671,3 @@ func cRetI3 () -> I3        // C returns {1, 2, 3}, Modest reads {1, 3, garbage}
   (`EXPECTED-FAIL(llvm)`) — libc `div()`, the only case a test can reach
   without a C source of its own.  The runner's `LINK` takes Modest
   sources only, so a parameter and a big result are not covered yet.
-
-
-## BUG#152: A function called before its definition gets its signature built at the call
-
-```modest
-func g () -> Int32 {
-	const n = 8
-	var a: [4]Int32
-	return f(a)          // error: cannot implicitly construct `[n]Int32` from `[4]Int32`
-}
-
-const n = 4
-
-func f (x: [n]Int32) -> Int32 {
-	return x[0]
-}
-```
-
-- `def_phase1` gives `f` an incomplete type, and when `g` reaches `f(a)`
-  first, `do_value_named` asks `value_update_incompleted_type` to finish
-  it — which runs `do_type` on `f`'s parameters there and then, in `g`'s
-  scope.  `n` in `f`'s signature finds `g`'s local `n = 8`, not the
-  global `n = 4`.
-- Without the local `n` it works now: the global constant is resolved on
-  demand (step 2 of [the resolver plan](todo/resolver.md)); before, it
-  was not defined yet at `g`'s place in the file.
-- Anything in a signature that names a value is open to it: an array
-  size, and once annotation arguments are evaluated, an annotation
-  argument too (`x: @fraction(n) Fixed32`).
-- Calling `f` below its definition works.
-- The fix is to build a signature in its own context, not in the
-  caller's — step 4 of the resolver plan.
-- No reproducer in the suite.

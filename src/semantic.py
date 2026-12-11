@@ -104,7 +104,7 @@ from value.cons import value_cons, value_cons_implicit, value_cons_implicit_chec
 
 
 from symtab import Symtab
-from resolver import collect_decls, resolve_decl, cycle_chain, DECL_UNRESOLVED, DECL_RESOLVING
+from resolver import collect_decls, resolve_decl, resolve_header, cycle_chain, DECL_UNRESOLVED, DECL_RESOLVING
 from bits import nbits_for_num, nbytes_for_bits
 from real import float_max, float_overflows, str_fractional
 
@@ -598,6 +598,35 @@ def do_type_named(x, anno, ctx):
 		check_deprecated(definition, "type", x['ti'])
 
 	return t
+
+
+# The header of a module's function not built yet: its signature is built
+# there and then, in the function's own context.  Returns False once a
+# cycle is reported:
+#   const n = f()
+#   func f (x: [n]Int32) -> Int32   ->   'f' depends on itself: f -> n -> f
+def func_header_on_demand(v, ti):
+	decl = func_decl(v)
+	if decl == None:
+		return True
+	if decl.header_state == DECL_RESOLVING:
+		error("'%s' depends on itself: %s" % (decl.name, " -> ".join(cycle_chain(decl))), ti)
+		return False
+	resolve_header(decl, define_func_header)
+	return True
+
+
+# the declaration whose value `v` is, if it is a function of this module
+def func_decl(v):
+	definition = getattr(v, 'definition', None)
+	if definition == None or definition.module != cmodule:
+		return None
+	decl = cmodule.decl_table.get(definition.id.str)
+	if decl == None or decl.kind != 'func':
+		return None
+	if cmodule.symtab.value_get(decl.name) is not v:
+		return None
+	return decl
 
 
 # set by do_type_pointer for the named type it points to
@@ -1519,6 +1548,10 @@ def do_value_call(x, ctx):
 	if ftype.is_pointer():
 		ftype = ftype.to
 
+	# a function with a bad signature: reported at the signature
+	if ftype.is_bad():
+		return ValueBad(ti=x['ti'])
+
 	if not ftype.is_func():
 		error("expected function or pointer to function", x['ti'])
 		return ValueBad(ti=x['ti'])
@@ -2109,16 +2142,18 @@ def do_value_named(x, ctx):
 	check_deprecated(v, "value", x['ti'])
 
 	if v.type.is_incompleted():
-		v_upd = value_update_incompleted_type(cmodule, v, v.id.str)
-
-		if v_upd == None:
+		# a function whose header is not built yet: build it in its own
+		# context, not in the caller's (BUG#152)
+		if not func_header_on_demand(v, x['ti']):
+			return ValueBad(ti=x['ti'])
+		if v.type.is_incompleted():
 			error("use of incomplete value", x['ti'])
 			return ValueBad(ti=x['ti'])
 
-		cdef.deps.append(v_upd)
+		cdef.deps.append(v)
 		if cfunc != None:
-			cfunc.definition.deps.append(v_upd)
-		return v_upd
+			cfunc.definition.deps.append(v)
+		return v
 
 	if isinstance(v, ValueConst) and v.is_param():
 		v.usecnt += 1
@@ -3391,18 +3426,10 @@ def def_func2(x, ast_annos):
 	df = fn.definition
 	cdef = df
 
+	# a global function has its header built already (define_decl);
+	# a nested one is built here
 	if fn.type.is_incompleted():
-		xt = x['type']
-		if xt['kind'] == 'func':
-			ft = do_type_func(xt, anno=[], ctx=None)
-		else:
-			# experimental: `func name: FuncType { ... }` — signature borrowed
-			# from a named function type instead of spelled out inline
-			ft = do_type(xt, ctx=None)
-			if not ft.is_bad() and not ft.is_func():
-				error("expected a function type", xt['ti'])
-				ft = TypeBad(xt['ti'])
-		fn.change_type(ft)
+		build_func_type(x, fn)
 		if fn.type.is_incompleted():
 			cdef = prev_cdef
 			return StmtBad(x['ti'])
@@ -3496,6 +3523,26 @@ def def_func2(x, ast_annos):
 #		info("pure function", x['ti'])
 
 	return df
+
+
+
+def build_func_type(x, fn):
+	xt = x['type']
+	if xt['kind'] == 'func':
+		ft = do_type_func(xt, anno=[], ctx=None)
+	else:
+		# experimental: `func name: FuncType { ... }` — signature borrowed
+		# from a named function type instead of spelled out inline
+		ft = do_type(xt, ctx=None)
+		if not ft.is_bad() and not ft.is_func():
+			error("expected a function type", xt['ti'])
+			ft = TypeBad(xt['ti'])
+	# a bad parameter or result is reported already; the function is then
+	# bad as a whole, and its calls and body stay quiet
+	if ft.is_func():
+		if ft.to.is_bad() or any(p.type.is_bad() for p in ft.params):
+			ft = TypeBad(xt['ti'])
+	fn.change_type(ft)
 
 
 
@@ -3840,24 +3887,6 @@ def process_module(idStr, sourcename, ast):
 
 
 
-def value_update_incompleted_type(module, v, idStr):
-	#print("value_update_incompleted_type('%s', '%s')" % (module.id, idStr))
-
-	for x in module.ast:
-		if x['isa'] != 'ast_definition':
-			continue
-
-		if x['id']['str'] != idStr:
-			continue
-
-		#v = csymtab.value_get(idStr)
-		t = do_type(x['type'], ctx=None)
-		v.type.update(t)
-
-		return v
-
-
-
 def get_access_level(x, default=HLIR_ACCESS_LEVEL_PRIVATE):
 	if is_local_context():
 		return HLIR_ACCESS_LEVEL_LOCAL
@@ -3914,8 +3943,20 @@ def decl_context(decl):
 
 # what resolving a declaration means, for resolver.resolve_decl
 def define_decl(decl):
+	if decl.kind == 'func':
+		resolve_header(decl, define_func_header)
 	with decl_context(decl):
 		return def_global(decl.x)
+
+
+# the header of a function, for resolver.resolve_header
+def define_func_header(decl):
+	global cdef
+	with decl_context(decl):
+		fn = csymtab.value_get(decl.name)
+		if fn.type.is_incompleted():
+			cdef = fn.definition
+			build_func_type(decl.x, fn)
 
 
 def def_phase2(ast):

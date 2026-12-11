@@ -1,6 +1,6 @@
 # Semantic: resolving declarations on demand
 
-Plan (2026-12-11).  Status: steps 0–3 done.
+Plan (2026-12-11).  Status: steps 0–4 done.
 
 `semantic.py` walks a module in two fixed passes, but definitions need each
 other in a different order than the one it walks them in.  This page is the
@@ -229,8 +229,18 @@ Each step ends with the whole suite green.
    now.  `rec dep!` in `def_type_common` is kept as a safety net: none of the
    cases tried reaches it any more (variants not checked).  Tests: `tests/lang/def/type/forward_use.modest`,
    `reject_cycle.modest`.
-4. **Function signatures on demand.**  Remove
-   `value_update_incompleted_type`; closes BUG#152.
+4. **Function signatures on demand.**  Done: a `Decl` has a
+   `header_state` of its own; `resolve_header` builds a function's
+   signature (`define_func_header` -> `build_func_type`) in the
+   function's context, from `define_decl` before the body, or from
+   `do_value_named` (`func_header_on_demand`) when a function is met with
+   its type still incomplete.  `value_update_incompleted_type` is gone;
+   BUG#152 is closed.  A function on the stack twice (body, then header)
+   makes `cycle_chain` start at the innermost entry.  A bad parameter or
+   result makes the whole signature `TypeBad`, and a call of such a
+   function stays quiet, so a cycle through a signature is one error.
+   Tests: `tests/lang/def/func/signature_own_scope.modest`,
+   `reject_signature_cycle.modest`.
 5. **Remove `def_phase1`** and the `ValueBad` placeholder in the module's
    table (BUG#153 is closed by step 2 already).  `@deprecated` is read with the header, so its
    message may be a constant.
