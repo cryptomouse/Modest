@@ -626,8 +626,13 @@ def llvm_gep(v: LLValue, object_type: Type, indexes, result_type: Type, et: Type
 			index = docast(index, typeNat32)
 		indexes32.append(index)
 
+	# an address, as the register below is; without the flag the next field
+	# of a global took it for a record by value (BUG#154):
+	#   var p = &recs[1].x   ->   extractvalue outside a function
 	if is_global_context():
-		return LLValue.inline_gep(result_type, v, indexes32, object_type)
+		gep = LLValue.inline_gep(result_type, v, indexes32, object_type)
+		gep.is_adr = True
+		return gep
 
 	rv = reg_new(result_type, is_adr=True)
 	instr_add(LInstrGEP(rv.reg, ltype(et), lop(v), [lop(i) for i in indexes32]))

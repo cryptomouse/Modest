@@ -1324,8 +1324,18 @@ def do_value_ref(x, ctx):
 
 	nv = ValueRef(v, ti=ti)
 
+	# the address of a part of a global is a link-time constant too, unless
+	# the path reads a value: a runtime index or a pointer stepped through
+	#   &table[1], &rec.y   ->   linktime
+	#   &table[i], &gp[1]   ->   runtime (reads i, gp)
+	root = v
+	while root.is_access_record() or (root.is_index() and not root.index.is_runtime()):
+		if root.left.type.is_pointer():
+			break
+		root = root.left
+
 	nv.stage = HLIR_VALUE_STAGE_RUNTIME
-	if v.is_global():
+	if root.is_global():
 		nv.stage = HLIR_VALUE_STAGE_LINKTIME
 
 	return nv
@@ -3282,6 +3292,14 @@ def def_var_global(x, ast_annos):
 
 	df.value.storage_class = HLIR_VALUE_STORAGE_CLASS_GLOBAL
 	df.value.is_initialized = True
+
+	# the value of a variable is not a constant, its address is:
+	#   var a: Int32 = v   // C: static int32_t a = v;  - clang refuses
+	#   var p = &v
+	iv = df.init_value
+	if not iv.is_undefined() and not iv.is_bad() and iv.is_runtime():
+		error("a global initializer must be a compile-time expression", iv.ti)
+
 	deprecated_ast_annos_to_attribute(df.value, ast_annos)
 	return df
 

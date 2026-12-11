@@ -26,7 +26,10 @@ var <#id1#>, <#id2#>, ... : <#type_expression#>                      // several 
   the zero out explicitly, use `= 0`, `= []` (arrays), `= {}`
   (records).
 - A global initializer must be a compile-time expression. Local initializers
-  may be arbitrary runtime values.
+  may be arbitrary runtime values.  The address of a global variable, or
+  of its part at constant indices, is one (`&w`, `&table[1]`, `&rec.y`);
+  its value is not (`var a = w` is an error), nor is an address that
+  reads a value on the way (`&table[i]`, `&ptr[1]`).
 - A global variable is visible in the whole module, above its definition
   too: in a function body and in a global initializer (`var p = &w` above
   `var w`).  Two global variables whose initializers name each other are a

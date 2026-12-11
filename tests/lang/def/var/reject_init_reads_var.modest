@@ -1,13 +1,37 @@
 // TEST: reject
-// EXPECTED-FAIL: BUG#154 a global initializer reads the value of a global variable
+// EXPECT-ERROR: reject_init_reads_var.modest:23:
+// EXPECT-ERROR: a global initializer must be a compile-time expression
+// EXPECT-ERROR: reject_init_reads_var.modest:24:
+// EXPECT-ERROR: reject_init_reads_var.modest:25:
+// EXPECT-ERROR: reject_init_reads_var.modest:26:
+// EXPECT-ERROR: reject_init_reads_var.modest:27:
+// EXPECT-ERROR: reject_init_reads_var.modest:28:
+// EXPECT-ERROR: reject_init_reads_var.modest:29:
+// EXPECT-ERROR-COUNT: 7
 //
 // A global initializer is a compile-time expression; the value of another
-// global variable is not one (its address is).  The C output does not
-// compile:
+// global variable is not one (its address is).  Each line below reads a
+// value: of v, of the index i, of the pointer gp.  Before, the C output
+// did not compile and the LLVM backend crashed:
 //   static int32_t a = v;   // error: initializer element is not a compile-time constant
+// Guards BUG#154 (fixed 2026-12-11).
+
+type R = {x: Int32, y: Int32}
 
 var v: Int32 = 1
+var i: Int32 = 1
 var a: Int32 = v
+var b: Int32 = v + 1
+var c: [2]Int32 = [v, 1]
+var d: R = {x = v, y = 2}
+var e = &table[i]
+var f = &gp[1]
+var g = &rp.y
+
+var table: [3]Int32 = [1, 2, 3]
+var gp: *[3]Int32 = &table
+var rec: R = {x = 1, y = 2}
+var rp: *R = &rec
 
 
 func main () -> Int32 {

@@ -1,0 +1,44 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: init_address_of_part
+//
+// The address of a part of a global is a link-time constant, as the
+// address of the whole one is, while the path reads no value (no runtime
+// index, no pointer stepped through):
+//   var py = &rec.y   ->   static int32_t *py = &rec.y;
+// Guards BUG#154 (fixed 2026-12-11).
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type R = {x: Int32, y: Int32}
+
+const two = 2
+
+var table: [3]Int32 = [1, 2, 3]
+var grid: [2][3]Int32 = [[1, 2, 3], [4, 5, 6]]
+var rec: R = {x = 1, y = 2}
+var recs: [2]R = [{x = 1, y = 2}, {x = 3, y = 4}]
+
+var pt = &table[two]
+var pg = &grid[1][two]
+var py = &rec.y
+var pr = &recs[1].x
+
+
+func main () -> Int {
+	*pt = 30
+	*pg = 60
+	*py = 20
+	*pr = 33
+	if table[2] != 30 or grid[1][2] != 60 or rec.y != 20 or recs[1].x != 33 {
+		printf("a pointer does not point into its global\n")
+		return exitFailure
+	}
+	printf("passed: init_address_of_part\n")
+	return exitSuccess
+}
+
