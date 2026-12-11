@@ -671,3 +671,53 @@ func cRetI3 () -> I3        // C returns {1, 2, 3}, Modest reads {1, 3, garbage}
   (`EXPECTED-FAIL(llvm)`) — libc `div()`, the only case a test can reach
   without a C source of its own.  The runner's `LINK` takes Modest
   sources only, so a parameter and a big result are not covered yet.
+
+
+## BUG#152: A function called before its definition gets its signature built at the call
+
+```modest
+func g () -> Int32 {
+	var a: [4]Int32
+	return f(a)          // error: undefined value 'n'
+}
+
+const n = 4
+
+func f (x: [n]Int32) -> Int32 {
+	return x[0]
+}
+```
+
+- A constant can be used only below its definition, and `n` is above `f`.
+  The signature still fails: `def_phase1` gives `f` an incomplete type,
+  and when `g` reaches `f(a)` first, `do_value_named` asks
+  `value_update_incompleted_type` to finish it — which runs `do_type` on
+  `f`'s parameters there and then, at `g`'s place in the file, where `n` is
+  not defined yet.  The second error, `expected array, pointer to array,
+  or string`, follows from the first.
+- Anything in a signature that names a constant breaks the same way: an
+  array size, and once annotation arguments are evaluated, an annotation
+  argument too (`x: @fraction(n) Fixed32`).
+- Calling `f` below its definition, or `n` from an imported module, works.
+- The fix is to build a signature where it stands, not where it is first
+  needed: the symbol table as of the definition, or signatures completed in
+  source order before any body is looked into.
+- No reproducer in the suite.
+
+
+## BUG#153: An undefined global value is followed by a false `redefinition`
+
+```modest
+const b = a          // error: undefined value 'a'
+const a = 8          // error: redefinition of 'a'
+```
+
+- `do_value_named` reports the undefined name and then adds a `ValueBad`
+  under it to the symbol table, so that later uses of the name stay quiet.
+  At the top level that table is the module's, and when the real
+  definition comes it finds the name taken.  The code says as much: "(wrong!)".
+- Inside a function the placeholder goes to the function's table and
+  nothing follows.
+- The first error is the right one (a constant is used only below its
+  definition); the second sends the reader to a line that is fine.
+- No reproducer in the suite.
