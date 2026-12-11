@@ -267,12 +267,22 @@ Each closed bug gets its regression test, per `tests/README.md`.
 
 ## Open questions
 
-- **A compile-time call needs the body.**  `const c1 = sum(1, c0)` with
-  `sum` below its use still fails with `expected immediate value`: the
-  call folds only if `sum` is pure, and that is known once its body is
-  resolved (`func_is_pure`, in `def_func2`).  A signature on demand does
-  not help; a pure function's body is part of what a compile-time caller
-  needs, so it has to be resolved on demand as well.
+- **A compile-time call needs the body.**  Done: `ct_call` resolves the
+  whole function on demand (`func_body_on_demand`) before it looks at
+  `is_pure`, so `const c1 = sum(1, c0)` with `sum` below folds, and a call
+  folds the same wherever the function stands (before, only a function
+  above its call did).  A cycle through the body
+  (`const k = f()`, `f` returning `k + 1`) is one error: the call turns
+  bad once the body has reported it.  Tests:
+  `tests/lang/def/func/ct_call_forward.modest`,
+  `reject_ct_call_cycle.modest`.
+
+  Left: when the body is resolved first and a constant in it calls the
+  function back (`func f` returning `k`, `const k = f()` below), the call
+  is from inside the body being resolved, so it stays a run-time call and
+  `k` gets `expected immediate value` rather than the cycle.  `ct_call`
+  cannot tell that the call has to be constant: mutual recursion at run
+  time looks the same.
 - **Global variables on demand.**  A `var` above its use is an error for
   now.  Resolving it on demand is easy in `semantic.py`, but the C backend
   orders its output by `deps`, and a `var` is not one (`do_dep` in

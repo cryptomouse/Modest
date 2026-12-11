@@ -621,6 +621,15 @@ def func_header_on_demand(v, ti):
 	return True
 
 
+# A function of this module not resolved yet is resolved whole, body and
+# all.  One still resolving stays as it is: a call from its own body is a
+# call at run time
+def func_body_on_demand(fn):
+	decl = func_decl(fn)
+	if decl != None and decl.state == DECL_UNRESOLVED:
+		resolve_decl(decl, define_decl)
+
+
 # the declaration whose value `v` is, if it is a function of this module
 def func_decl(v):
 	definition = getattr(v, 'definition', None)
@@ -1721,7 +1730,17 @@ def ct_call(fn, args, ti):
 
 	if isinstance(fn, ValueAccessModule):
 		fn = fn.value
-	if not isinstance(fn, ValueFunc) or not fn.is_pure:
+	if not isinstance(fn, ValueFunc):
+		return None
+	# whether it is pure is known once its body is resolved:
+	#   const c1 = sum(1, c0)   // resolves the body of sum, below
+	# an error there (a cycle back to the caller) is reported already, and
+	# the call is bad, not a run-time call that the caller rejects again
+	errcnt0 = get_errcnt()
+	func_body_on_demand(fn)
+	if not fn.is_pure:
+		if get_errcnt() != errcnt0:
+			return ValueBad(ti=ti)
 		return None
 
 	# пока что только скаляры: свертка записей и массивов - следующий шаг

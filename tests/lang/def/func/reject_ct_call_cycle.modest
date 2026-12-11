@@ -1,0 +1,20 @@
+// TEST: reject
+// EXPECT-ERROR: 'k' depends on itself: k -> f -> k
+// EXPECT-ERROR-COUNT: 1
+//
+// The body of `f` is resolved on demand to fold the call, and it needs
+// `k`, still resolving: a cycle.  The call is then bad, so `k` does not
+// add an error of its own:
+//   const k = f()   ->   expected immediate value
+
+const k = f()
+
+func f () -> Int32 {
+	return k + 1
+}
+
+
+func main () -> Int32 {
+	return 0
+}
+

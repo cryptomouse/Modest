@@ -1,0 +1,40 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: ct_call_forward
+//
+// A call of a pure function folds at compile time wherever the function
+// stands: its body is resolved on demand, since whether it is pure is
+// known only from the body.  Before, a function below its call was not
+// known to be pure yet:
+//   const c1 = sum(1, c0)   ->   error: expected immediate value
+//   func sum (a: Int32, b: Int32) -> Int32 { return a + b }
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+const c0 = 10
+const c1 = sum(1, c0)
+
+type Ta = [c1]Int32
+
+
+func main () -> Int {
+	if lengthof(Ta) != 11 or twice(c1) != 22 {
+		return exitFailure
+	}
+	printf("passed: ct_call_forward\n")
+	return exitSuccess
+}
+
+
+func sum (a: Int32, b: Int32) -> Int32 {
+	return a + b
+}
+
+func twice (x: Int32) -> Int32 {
+	return sum(x, x)
+}
+
