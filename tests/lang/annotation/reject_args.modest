@@ -1,0 +1,47 @@
+// TEST: reject
+// BACKENDS: c11
+// EXPECT-ERROR: @fraction expects an argument
+// EXPECT-ERROR: expected integer literal
+// EXPECT-ERROR: unknown argument 'bits' in @fraction
+// EXPECT-ERROR: @fraction: arguments after the first must be named
+// EXPECT-ERROR: @layout expects an argument
+// EXPECT-ERROR: expected string literal
+// EXPECT-ERROR: @alignment expects an argument
+// EXPECT-ERROR: expected integer constant
+// EXPECT-ERROR: duplicate argument 'alignment' in @section
+// EXPECT-ERROR-COUNT: 9
+//
+// The arguments of an annotation are checked before they are used: at
+// most one unnamed argument, first, the rest key=value.  Each of these
+// used to crash the compiler with a Python traceback instead:
+//   @fraction            ->  IndexError
+//   @fraction("x")       ->  ValueError from int()
+//   @alignment("a")      ->  TypeError in the C backend
+// `@fraction(bits=16)` was silently taken as `@fraction` with no N.
+// Flags with arguments - see `reject_flag_args.modest`.
+
+include "libc/ctypes64"
+
+
+type NoFraction = @fraction Fixed32
+type StrFraction = @fraction("x") Fixed32
+type NamedFraction = @fraction(bits=16) Fixed32
+type TwoFractions = @fraction(16, 8) Fixed32
+
+type NoLayout = @layout {a: Int32, b: Int32}
+type NumLayout = @layout(5) {a: Int32, b: Int32}
+
+@alignment
+var noAlignment: Int32
+
+@alignment("a")
+var strAlignment: Int32
+
+@section("__DATA,.d", alignment=4, alignment=8)
+var twiceAlignment: Int32
+
+
+func main () -> Int {
+	return 0
+}
+

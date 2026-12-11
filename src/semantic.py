@@ -25,6 +25,10 @@ from parser import (
 	AST_VALUE_OP_VA_START, AST_VALUE_OP_VA_ARG, AST_VALUE_OP_VA_COPY, AST_VALUE_OP_VA_END,
 )
 from common import settings
+from annotations import (
+	pop_anno, pop_annos, ast_annos_to_attributes, ast_annos_not_allowed, reject_unknown_annos,
+	deprecated_ast_annos_to_attribute, def_set_output_names, OUTPUT_NAME_KEYS,
+)
 
 from value.bool import value_bool_create
 from value.integer import value_integer_create
@@ -49,15 +53,6 @@ def is_local_entity(x):
 	if hasattr(x, 'definition') and x.definition != None:
 		return x.definition.module == cmodule
 	return True
-
-
-
-# Аннотация есть в ast объекте
-def getAnno(x, aname):
-	for a in x['annos']:
-		if a['kind'] == aname:
-			return a
-	return None
 
 
 
@@ -503,7 +498,7 @@ def do_field(x, ctx, default_access_level=HLIR_ACCESS_LEVEL_PRIVATE):
 	f = Field(id, field_type, init_value=init_value, access_level = access_level, ti=x['ti'])
 	# @alias у поля - имя поля в выводе, по тем же правилам, что у определений
 	ast_annos = x['annos'].copy()
-	def_set_output_names(f, pop_annos(ast_annos, 'alias'))
+	def_set_output_names(f, pop_annos(ast_annos, 'alias', OUTPUT_NAME_KEYS))
 	f.add_atts(ast_annos)
 	f.nl = x['nl']
 	return f
@@ -717,23 +712,6 @@ def do_type_record(x, anno, ctx):
 	return t
 
 
-def pop_anno(alist, anno):
-	for a in alist:
-		if a['kind'] == anno:
-			alist.remove(a)
-			return a
-
-
-# Снимает все аннотации вида anno (их может быть несколько)
-def pop_annos(alist, anno):
-	res = []
-	a = pop_anno(alist, anno)
-	while a != None:
-		res.append(a)
-		a = pop_anno(alist, anno)
-	return res
-
-
 # VLA бывает только типом самой переменной, константы или локального
 # типа (и значения: конструирование, sizeof) - там его границы снимаются
 # при объявлении. Внутри поля записи, параметра или варианта их снять
@@ -779,22 +757,6 @@ def do_type_func(x, anno, func_id="_", *, ctx):
 		error("forbidden retval type", x['to']['ti'])
 
 	return TypeFunc(params, to, x['arghack'], ti=x['ti'])
-
-
-def ast_annos_to_attributes(x, ast_annos, allowed):
-	for anno in allowed:
-		a = pop_anno(ast_annos, anno)
-		if a:
-			x.addAttribute(anno, {})
-
-
-def ast_annos_not_allowed(ast_annos, not_allowed, for_what):
-	for kind in not_allowed:
-		# снимаем все, иначе дубль дойдет до общей проверки:
-		#   @section(".a") @section(".b")  ->  "annotation 'section' not defined"
-		annos = pop_annos(ast_annos, kind)
-		if annos != []:
-			error("@%s is not allowed on a %s" % (kind, for_what), annos[0]['ti'])
 
 
 def do_type(x, ctx):
@@ -847,21 +809,28 @@ def append_common_type_annos(t, ast_annos):
 		t = t.copy()
 		t.definition = None
 
-		layout_anno = pop_anno(ast_annos, 'layout')
+		layout_anno = pop_anno(ast_annos, 'layout', keys=(None,))
 		if layout_anno != None:
-			layout = layout_anno['args'][0]['value']['str']
-			t = change_type_layout(t, layout, ti=layout_anno['ti'])
+			layout = layout_anno.str()
+			if layout != None:
+				t = change_type_layout(t, layout, ti=layout_anno.ti)
 
 		branded_anno = pop_anno(ast_annos, 'branded')
 		if branded_anno:
 			t.brand = get_brand()
 
-		fraction_anno = pop_anno(ast_annos, 'fraction')
+		fraction_anno = pop_anno(ast_annos, 'fraction', keys=(None,))
 		if fraction_anno:
-			t.fraction = int(fraction_anno['args'][0]['value']['str'])
+			fraction = fraction_anno.int()
+			if fraction != None:
+				t.fraction = fraction
+
+		# N пока теряется (BUG#71), но без него @alignment не пишут
+		alignment_anno = pop_anno(ast_annos, 'alignment', keys=(None,))
+		if alignment_anno and alignment_anno.value() != None:
+			t.addAttribute('alignment', {})
 
 		allowed_annotations = (
-			'alignment',
 			'unused',
 			'public',
 			'register',
@@ -870,9 +839,7 @@ def append_common_type_annos(t, ast_annos):
 		)
 		ast_annos_to_attributes(t, ast_annos, allowed_annotations)
 
-	if ast_annos != []:
-		for a in ast_annos:
-			error("annotation '%s' not defined\n" % a['kind'], a['ti'])
+	reject_unknown_annos(ast_annos)
 
 	return t
 
@@ -2762,9 +2729,7 @@ def do_stmt(x):
 	# vanish from the program without a word
 	else: assert False, "unhandled statement kind '%s'" % k
 
-	if ast_annos != []:
-		for a in ast_annos:
-			error("annotation '%s' not defined\n" % a['kind'], a['ti'])
+	reject_unknown_annos(ast_annos)
 
 	assert(s != None)
 	s.nl = x['nl']
@@ -3570,11 +3535,10 @@ def do_import(x):
 
 	cmodule.imports[_as] = y
 
-	annotations = x['annos']
-	for annotation in annotations:
-		if annotation['kind'] == 'cinclude':
-			a0 = annotation['args'][0] # get KV first arg
-			cinclude = a0['value']['str']
+	cinclude_anno = pop_anno(x['annos'].copy(), 'cinclude', keys=(None,))
+	if cinclude_anno != None:
+		cinclude = cinclude_anno.str()
+		if cinclude != None:
 			y.cinclude = cinclude
 
 	return y
@@ -3878,10 +3842,10 @@ def def_phase2(ast):
 
 			# handle common annotations for all definitions
 
-			extern_annos = pop_annos(ast_annos, 'extern')
-			alias_annos = pop_annos(ast_annos, 'alias')
+			extern_annos = pop_annos(ast_annos, 'extern', OUTPUT_NAME_KEYS)
+			alias_annos = pop_annos(ast_annos, 'alias', OUTPUT_NAME_KEYS)
 			if extern_annos != [] and alias_annos != []:
-				error("@extern and @alias cannot be used together", alias_annos[0]['ti'])
+				error("@extern and @alias cannot be used together", alias_annos[0].ti)
 			elif extern_annos != []:
 				def_add_annotation_extern(df, extern_annos, x)
 			elif alias_annos != []:
@@ -3890,9 +3854,7 @@ def def_phase2(ast):
 			allowed_annos = ('c_no_print', 'used', 'unused')
 			ast_annos_to_attributes(df, ast_annos, allowed_annos)
 
-			if ast_annos != []:
-				for a in ast_annos:
-					error("annotation '%s' not defined\n" % a['kind'], a['ti'])
+			reject_unknown_annos(ast_annos)
 
 
 			if get_access_level(x) == HLIR_ACCESS_LEVEL_PUBLIC or df.is_stmt_def_type():
@@ -3981,11 +3943,6 @@ def def_has_body(df, x):
 	return True
 
 
-# Бэкенды (из -mbackend), у которых есть выходные имена символов
-OUTPUT_NAME_BACKENDS = ['c11', 'llvm']
-
-
-
 # @alignment(N) и @section("name", alignment=N) на определении. Именованный
 # alignment= - сокращение для отдельной @alignment, ради одной аннотации там,
 # где нужны обе:
@@ -4004,84 +3961,33 @@ def def_set_placement(df, ast_annos):
 			for a in annos[1:]:
 				ast_annos.remove(a)
 
-	section_anno = pop_anno(ast_annos, 'section')
+	section_anno = pop_anno(ast_annos, 'section', keys=(None, 'alignment'))
 	if section_anno != None:
-		args = section_anno['args']
-		if args == [] or args[0]['key'] != None or args[0]['value']['kind'] != AST_VALUE_STRING:
-			error("@section expects the section name as its first argument", section_anno['ti'])
-		else:
-			df.addAttribute("section", do_value(args[0]['value'], ctx=None))
-			for arg in args[1:]:
-				if arg['key'] == None:
-					error("@section: arguments after the name must be named, like alignment=16", arg['ti'])
-				elif arg['key']['str'] == 'alignment':
-					alignment = do_value(arg['value'], ctx=None)
-				else:
-					error("unknown argument '%s' in @section" % arg['key']['str'], arg['ti'])
+		if section_anno.str(what="the section name") != None:
+			df.addAttribute("section", do_value(section_anno.value(), ctx=None))
+		if section_anno.has('alignment'):
+			alignment = do_alignment(section_anno.value('alignment'))
 
-	alignment_anno = pop_anno(ast_annos, 'alignment')
+	alignment_anno = pop_anno(ast_annos, 'alignment', keys=(None,))
 	if alignment_anno != None:
-		alignment = do_value(alignment_anno['args'][0]['value'], ctx=None)
+		x = alignment_anno.value()
+		if x != None:
+			alignment = do_alignment(x)
 
 	if alignment != None:
 		df.addAttribute("alignment", alignment)
 
 
-# Разбирает @alias/@extern: ("name") или ("name", backend="c11"|"llvm").
-# Первый аргумент - имя, остальные только именованные.
-# Возвращает (name, backend) - backend None, если имя общее, - или None
-def parse_output_name(a):
-	kind = a['kind']
-	args = a['args']
-	if args == [] or args[0]['key'] != None or args[0]['value']['kind'] != AST_VALUE_STRING:
-		error("@%s expects the symbol name as its first argument" % kind, a['ti'])
+# N из @alignment(N) - литерал или константа, но обязательно целое:
+#   @alignment("a") var x: Int32  ->  expected integer constant
+def do_alignment(x):
+	v = do_value(x, ctx=None)
+	if v.is_bad():
 		return None
-
-	name = args[0]['value']['str']
-	backend = None
-	for arg in args[1:]:
-		if arg['key'] == None:
-			error("@%s: arguments after the name must be named, like backend=\"llvm\"" % kind, arg['ti'])
-			return None
-
-		key = arg['key']['str']
-		if key == 'backend':
-			v = arg['value']
-			if v['kind'] != AST_VALUE_STRING or v['str'] not in OUTPUT_NAME_BACKENDS:
-				error("unknown backend in @%s, expected \"c11\" or \"llvm\"" % kind, v['ti'])
-				return None
-			backend = v['str']
-		else:
-			error("unknown argument '%s' in @%s" % (key, kind), arg['ti'])
-			return None
-
-	return (name, backend)
-
-
-# Общая часть @alias и @extern: каждая аннотация задает имя для своего
-# бэкенда (или общее), повторяться для одного и того же они не могут
-def def_set_output_names(x, ast_annos):
-	seen = []
-	for a in ast_annos:
-		r = parse_output_name(a)
-		if r == None:
-			continue
-
-		name, backend = r
-		if backend in seen:
-			if backend == None:
-				error("duplicate @%s without a backend" % a['kind'], a['ti'])
-			else:
-				error("duplicate @%s for backend '%s'" % (a['kind'], backend), a['ti'])
-			continue
-		seen.append(backend)
-
-		if backend == None:
-			x.id.common = name
-		elif backend == 'c11':
-			x.id.c_alias = name
-		elif backend == 'llvm':
-			x.id.llvm_alias = name
+	if not v.type.is_integral() or not v.is_immediate():
+		error("expected integer constant", x['ti'])
+		return None
+	return v
 
 
 def def_add_annotation_alias(x, ast_annos, ast):
@@ -4089,7 +3995,7 @@ def def_add_annotation_alias(x, ast_annos, ast):
 	# @alias("name", backend="llvm")  - для одного; таких может быть несколько
 	# @alias переименовывает то, что определено здесь
 	if not def_has_body(x, ast):
-		error("@alias on a declaration, use @extern for a symbol defined elsewhere", ast_annos[0]['ti'])
+		error("@alias on a declaration, use @extern for a symbol defined elsewhere", ast_annos[0].ti)
 		return
 
 	def_set_output_names(x, ast_annos)
@@ -4103,16 +4009,16 @@ def def_add_annotation_extern(x, ast_annos, ast):
 	if def_has_body(x, ast):
 		# у var это уже отловил def_var_common ("initializer in extern variable definition")
 		if not x.is_stmt_def_var():
-			error("@extern on a definition, use @alias to rename a symbol defined here", ast_annos[0]['ti'])
+			error("@extern on a definition, use @alias to rename a symbol defined here", ast_annos[0].ti)
 		return
 
 	add_att(x, "extern")
 	x.id.common = x.id.str
 
 	# голый @extern имени не задает
-	named = [a for a in ast_annos if a['args'] != []]
+	named = [a for a in ast_annos if a.args != {}]
 	if len(named) < len(ast_annos) and len(ast_annos) > 1:
-		error("bare @extern together with a named one", ast_annos[0]['ti'])
+		error("bare @extern together with a named one", ast_annos[0].ti)
 	def_set_output_names(x, named)
 
 
@@ -4218,21 +4124,6 @@ def value_lvalue_root(v):
 	while v.is_index() or v.is_access_record() or v.is_slice():
 		v = v.left
 	return v
-
-
-def deprecated_ast_annos_to_attribute(x, ast_annos):
-	# Значение атрибута - необязательное сообщение из @deprecated("...")
-	a = pop_anno(ast_annos, 'deprecated')
-	if a == None:
-		return
-	msg = None
-	if len(a['args']) > 0:
-		arg = a['args'][0]['value']
-		if arg['kind'] == AST_VALUE_STRING:
-			msg = arg['str']
-		else:
-			error("expected string literal", arg['ti'])
-	x.addAttribute('deprecated', msg)
 
 
 def check_deprecated(entity, what, ti):

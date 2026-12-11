@@ -1,7 +1,7 @@
 // TEST: reject
 // BACKENDS: c11
-// EXPECT-ERROR: @extern: arguments after the name must be named
-// EXPECT-ERROR: @alias: arguments after the name must be named
+// EXPECT-ERROR: @extern: arguments after the first must be named
+// EXPECT-ERROR: @alias: arguments after the first must be named
 // EXPECT-ERROR: @alias expects the symbol name as its first argument
 // EXPECT-ERROR: unknown backend in @alias
 // EXPECT-ERROR: unknown argument 'abi' in @alias

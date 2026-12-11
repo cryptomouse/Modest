@@ -1,7 +1,7 @@
 // TEST: reject
 // BACKENDS: c11
 // EXPECT-ERROR: @section expects the section name as its first argument
-// EXPECT-ERROR: @section: arguments after the name must be named
+// EXPECT-ERROR: @section: arguments after the first must be named
 // EXPECT-ERROR: unknown argument 'align' in @section
 // EXPECT-ERROR-COUNT: 3
 //

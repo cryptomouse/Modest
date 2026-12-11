@@ -1,0 +1,30 @@
+// TEST: reject
+// BACKENDS: c11
+// EXPECT-ERROR: @alignment expects an argument
+// EXPECT-ERROR: @branded takes no arguments
+// EXPECT-ERROR: @volatile takes no arguments
+// EXPECT-ERROR: @used takes no arguments
+// EXPECT-ERROR-COUNT: 4
+//
+// A flag annotation takes no arguments; one written anyway used to be
+// dropped without a word, the flag kept:
+//   @used(1) var x: Int32   ->   as if `@used`
+// `@alignment` on a type is not a flag: its N is required, even though
+// it is not honoured yet (BUG#71).
+
+include "libc/ctypes64"
+
+
+type NoAlignment = @alignment {a: Word8}
+
+type BrandedArg = @branded(5) Int32
+type VolatileArg = @volatile(x=1) Int32
+
+@used(1)
+var usedArg: Int32
+
+
+func main () -> Int {
+	return 0
+}
+
