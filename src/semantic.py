@@ -3357,7 +3357,7 @@ def def_func2(x, ast_annos):
 	df = fn.definition
 	cdef = df
 
-	# a global function has its signature built already (define_decl);
+	# a global function has its signature built already (define_entry);
 	# a nested one is built here
 	if fn.type.is_incompleted():
 		build_func_type(x, fn)
@@ -3798,8 +3798,8 @@ def process_module(idStr, sourcename, ast):
 		i += 1
 
 
-	# phase B: the declarations and their prototypes
-	resolver.collect_decls(ast, cmodule)
+	# phase B: the entries and the prototypes
+	resolver.collect_entries(ast, cmodule)
 	create_type_and_func_prototypes()
 
 	# phase C: the outlines
@@ -3808,17 +3808,17 @@ def process_module(idStr, sourcename, ast):
 	# phase D: the bodies
 	resolver.resolve_bodies(cmodule)
 
-	# defs in source order, whatever order the declarations were resolved
-	# in: -mbackend=modest prints the module back from them.  module.decls
+	# defs in source order, whatever order the definitions were resolved
+	# in: -mbackend=modest prints the module back from them.  module.entries
 	# holds the definitions in that order too.
-	decls = iter(cmodule.decls)
+	entries = iter(cmodule.entries)
 	for x in ast[i:]:
 		isa = x['isa']
 		if isa == 'ast_definition':
-			decl = next(decls)
-			assert decl.ast is x
-			if decl.df != None:
-				cmodule.defs.append(decl.df)
+			entry = next(entries)
+			assert entry.ast is x
+			if entry.df != None:
+				cmodule.defs.append(entry.df)
 		elif isa == 'ast_comment':
 			cmodule.defs.append(do_stmt_comment(x))
 		# ast_directive: done in phase A, the parser keeps them at the head
@@ -3863,29 +3863,29 @@ def new_def_type(x, nt):
 # fill them on demand.
 def create_type_and_func_prototypes():
 	protos = []
-	for decl in cmodule.decls:
-		if decl.kind == 'type':
-			definition = def_type1(decl.ast, read_deprecated=False)
-			protos.append((decl, definition))
-		elif decl.kind == 'func':
-			definition = def_func1(decl.ast, read_deprecated=False)
-			protos.append((decl, definition.value))
+	for entry in cmodule.entries:
+		if entry.kind == 'type':
+			definition = def_type1(entry.ast, read_deprecated=False)
+			protos.append((entry, definition))
+		elif entry.kind == 'func':
+			definition = def_func1(entry.ast, read_deprecated=False)
+			protos.append((entry, definition.value))
 		else:
 			continue
-		definition.decl = decl
+		definition.entry = entry
 
 	# @deprecated applies to every use, the ones above the definition too,
 	# so it is read before any is resolved - but after every prototype is
 	# in place: its message may name a constant, resolved on demand
 	#   @deprecated(why) type Old = Int32   // why: const why = "use New"
-	for decl, target in protos:
+	for entry, target in protos:
 		ctx = save_context()
-		enter_decl(decl)
-		deprecated_ast_annos_to_attribute(target, decl.ast['annos'])
+		enter_entry(entry)
+		deprecated_ast_annos_to_attribute(target, entry.ast['annos'])
 		restore_context(ctx)
 
 
-# A declaration may be resolved from the middle of another one; it must not
+# A definition may be resolved from the middle of another one; it must not
 # see that one's state, nor leave its own behind:
 #   const c1 = sum(1, c0)   // sum's signature is built with cdef = sum, not c1
 def save_context():
@@ -3897,39 +3897,39 @@ def restore_context(ctx):
 	cmodule, csymtab, cdef, cfunc, loop_depth = ctx
 
 
-def enter_decl(decl):
+def enter_entry(entry):
 	global cmodule, csymtab, cdef, cfunc, loop_depth
-	cmodule = decl.module
-	csymtab = decl.module.symtab
+	cmodule = entry.module
+	csymtab = entry.module.symtab
 	cdef = None
 	cfunc = None
 	loop_depth = 0
 
 
-# what resolving a declaration means, for resolver.define
-def define_decl(decl):
-	if decl.kind == 'func':
-		resolver.resolve_signature(decl)
+# what resolving an entry means, for resolver.define
+def define_entry(entry):
+	if entry.kind == 'func':
+		resolver.resolve_signature(entry)
 	ctx = save_context()
-	enter_decl(decl)
-	df = def_global(decl.ast)
+	enter_entry(entry)
+	df = def_global(entry.ast)
 	restore_context(ctx)
 	return df
 
 
 # the signature of a function, for resolver.define_signature
-def define_func_signature(decl):
+def define_func_signature(entry):
 	global cdef
 	ctx = save_context()
-	enter_decl(decl)
-	fn = csymtab.value_get(decl.name)
+	enter_entry(entry)
+	fn = csymtab.value_get(entry.name)
 	if fn.type.is_incompleted():
 		cdef = fn.definition
-		build_func_type(decl.ast, fn)
+		build_func_type(entry.ast, fn)
 	restore_context(ctx)
 
 
-resolver.define = define_decl
+resolver.define = define_entry
 resolver.define_signature = define_func_signature
 
 

@@ -1,56 +1,61 @@
-# Resolution of a module's global declarations on demand: a declaration is
+# Resolution of a module's global definitions on demand: a definition is
 # resolved when it is first needed, not where it stands in the file (see
 # docs/todo/resolver.md).
 #
-# This module knows when and in what order a declaration is resolved;
+# This module knows when and in what order a definition is resolved;
 # what resolving it means is semantic.py's, registered in `define` and
 # `define_signature`, so that this module does not import it.  The hooks
 # (*_on_demand) are called by semantic.py where a lookup meets a
-# declaration of the current module that is not resolved yet.
+# definition of the current module that is not resolved yet.
+#
+# A ResolveEntry is the record of one global definition: its AST and its
+# state of resolution.  Not a "declaration" in the sense of the language
+# (`type T` with @extern, defined elsewhere): every global one has an
+# entry, with a body or without.
 
 from error import error
 from hlir import ValueBad
 
 
-DECL_UNRESOLVED = 'unresolved'
-DECL_RESOLVING = 'resolving'
-DECL_RESOLVED = 'resolved'
+ENTRY_UNRESOLVED = 'unresolved'
+ENTRY_RESOLVING = 'resolving'
+ENTRY_RESOLVED = 'resolved'
 
 
-# define(decl) -> the definition, or None if it went bad
+# define(entry) -> the definition, or None if it went bad
 define = None
-# define_signature(decl) builds the signature of a function declaration
+# define_signature(entry) builds the signature of a function
 define_signature = None
 
 
-class Decl:
+class ResolveEntry:
 	def __init__(self, x, module):
 		self.ast = x              # ast_definition
 		self.kind = x['kind']     # type, const, func, var
 		self.name = x['id']['str']
 		self.module = module      # the module it is resolved in
-		self.index = len(module.decls)  # its place in the file
-		self.state = DECL_UNRESOLVED
+		self.index = len(module.entries)  # its place in the file
+		self.state = ENTRY_UNRESOLVED
 		self.df = None            # the StmtDef*; None if it went bad
 		# a function's signature is resolved apart from its body: a
 		# caller needs the one, nobody asks for the other
-		self.signature_state = DECL_UNRESOLVED
+		self.signature_state = ENTRY_UNRESOLVED
 
 
 	def __str__(self):
-		return "Decl(%s %s, %s)" % (self.kind, self.name, self.state)
+		return "ResolveEntry(%s %s, %s)" % (self.kind, self.name, self.state)
 
 
-def collect_decls(ast, module):
+def collect_entries(ast, module):
 	for x in ast:
 		if x['isa'] != 'ast_definition':
 			continue
-		decl = Decl(x, module)
-		module.decls.append(decl)
+		entry = ResolveEntry(x, module)
+		module.entries.append(entry)
 		# a second definition of the name stays out of the table:
 		# resolving it reports the redefinition
-		if not decl.name in module.decl_table:
-			module.decl_table[decl.name] = decl
+		if not entry.name in module.entry_table:
+			module.entry_table[entry.name] = entry
 
 
 # Phases C and D of process_module (semantic.py; A and B, the directives
@@ -65,61 +70,61 @@ def collect_decls(ast, module):
 
 # phase C: разрешаем константы, типы, переменные и сигнатуры функций
 def resolve_outlines(module):
-	for decl in module.decls:
-		if decl.kind == 'func':
-			resolve_signature(decl)
+	for entry in module.entries:
+		if entry.kind == 'func':
+			resolve_signature(entry)
 		else:
-			resolve_decl(decl)
+			resolve_entry(entry)
 	module.outlines_done = True
 
 
 # phase D: разрешаем тела функций
 def resolve_bodies(module):
 	assert module.outlines_done, "phase D before phase C"
-	for decl in module.decls:
-		if decl.kind == 'func':
-			resolve_decl(decl)
+	for entry in module.entries:
+		if entry.kind == 'func':
+			resolve_entry(entry)
 
 
-# the declarations being resolved, the outermost first
+# the entries being resolved, the outermost first
 resolving = []
 
 
-def resolve_decl(decl):
-	if decl.state == DECL_RESOLVED:
-		return decl.df
-	assert decl.state == DECL_UNRESOLVED, "cycle through %s" % decl
+def resolve_entry(entry):
+	if entry.state == ENTRY_RESOLVED:
+		return entry.df
+	assert entry.state == ENTRY_UNRESOLVED, "cycle through %s" % entry
 	# phase D resolves the bodies only: whatever else a body needs is
 	# resolved already
-	assert decl.kind == 'func' or not decl.module.outlines_done, \
-		"%s unresolved in phase D" % decl
+	assert entry.kind == 'func' or not entry.module.outlines_done, \
+		"%s unresolved in phase D" % entry
 
-	decl.state = DECL_RESOLVING
-	resolving.append(decl)
-	decl.df = define(decl)
-	if decl.df != None:
+	entry.state = ENTRY_RESOLVING
+	resolving.append(entry)
+	entry.df = define(entry)
+	if entry.df != None:
 		# a type and a function have it since their prototype
-		decl.df.decl = decl
+		entry.df.entry = entry
 	resolving.pop()
-	decl.state = DECL_RESOLVED
-	return decl.df
+	entry.state = ENTRY_RESOLVED
+	return entry.df
 
 
-def resolve_signature(decl):
-	if decl.signature_state == DECL_RESOLVED:
+def resolve_signature(entry):
+	if entry.signature_state == ENTRY_RESOLVED:
 		return
-	assert decl.signature_state == DECL_UNRESOLVED, "cycle through the signature of %s" % decl
-	assert not decl.module.outlines_done, "%s: signature unresolved in phase D" % decl
+	assert entry.signature_state == ENTRY_UNRESOLVED, "cycle through the signature of %s" % entry
+	assert not entry.module.outlines_done, "%s: signature unresolved in phase D" % entry
 
-	decl.signature_state = DECL_RESOLVING
-	resolving.append(decl)
-	define_signature(decl)
+	entry.signature_state = ENTRY_RESOLVING
+	resolving.append(entry)
+	define_signature(entry)
 	resolving.pop()
-	decl.signature_state = DECL_RESOLVED
+	entry.signature_state = ENTRY_RESOLVED
 
 
-# the declaration being resolved now, the innermost; None outside of any
-def current_decl():
+# the entry being resolved now, the innermost; None outside of any
+def current_entry():
 	return resolving[-1] if resolving else None
 
 
@@ -127,7 +132,7 @@ def current_decl():
 # Hooks
 #
 
-# A miss in the symbol table that names a global declaration not resolved
+# A miss in the symbol table that names a global definition not resolved
 # yet.  A constant or a variable is resolved there and then, wherever it
 # stands:
 #   const b = a + 1   // resolves a
@@ -135,22 +140,22 @@ def current_decl():
 #   var p = &w        // resolves w; C gets `static int32_t w;` above p
 #   var w: Int32 = 7
 # Returns the value, a ValueBad once the error is reported, or None if no
-# declaration has the name.
+# definition has the name.
 def value_on_demand(module, name, ti):
-	decl = module.decl_table.get(name)
-	if decl == None:
+	entry = module.entry_table.get(name)
+	if entry == None:
 		return None
 
 	# no ValueBad goes into the table for it: the definition would then
 	# find its name taken (BUG#153)
-	if decl.state == DECL_RESOLVING:
-		error_cycle(decl, ti)
+	if entry.state == ENTRY_RESOLVING:
+		error_cycle(entry, ti)
 		return ValueBad(ti=ti)
 
-	if decl.state != DECL_UNRESOLVED or not decl.kind in ('const', 'var'):
+	if entry.state != ENTRY_UNRESOLVED or not entry.kind in ('const', 'var'):
 		return None
 
-	resolve_decl(decl)
+	resolve_entry(entry)
 	return module.symtab.value_get(name)
 
 
@@ -161,9 +166,9 @@ def value_on_demand(module, name, ti):
 # One still resolving stays a prototype: a pointer to it needs no more
 #   type N = {next: *N}
 def type_on_demand(module, t):
-	decl = type_decl(module, t)
-	if decl != None and decl.state == DECL_UNRESOLVED:
-		resolve_decl(decl)
+	entry = type_entry(module, t)
+	if entry != None and entry.state == ENTRY_UNRESOLVED:
+		resolve_entry(entry)
 
 
 # The signature of a module's function not built yet is built
@@ -172,13 +177,13 @@ def type_on_demand(module, t):
 #   const n = f()
 #   func f (x: [n]Int32) -> Int32   ->   'f' depends on itself: f -> n -> f
 def func_signature_on_demand(module, v, ti):
-	decl = func_decl(module, v)
-	if decl == None:
+	entry = func_entry(module, v)
+	if entry == None:
 		return True
-	if decl.signature_state == DECL_RESOLVING:
-		error_cycle(decl, ti)
+	if entry.signature_state == ENTRY_RESOLVING:
+		error_cycle(entry, ti)
 		return False
-	resolve_signature(decl)
+	resolve_signature(entry)
 	return True
 
 
@@ -186,9 +191,9 @@ def func_signature_on_demand(module, v, ti):
 # all.  One still resolving stays as it is: a call from its own body is a
 # call at run time
 def func_body_on_demand(module, fn):
-	decl = func_decl(module, fn)
-	if decl != None and decl.state == DECL_UNRESOLVED:
-		resolve_decl(decl)
+	entry = func_entry(module, fn)
+	if entry != None and entry.state == ENTRY_UNRESOLVED:
+		resolve_entry(entry)
 
 
 # Where a type is needed whole (a field, an array element, a result),
@@ -196,66 +201,66 @@ def func_body_on_demand(module, fn):
 #   type A = {b: B}
 #   type B = {a: A}   ->   'A' depends on itself: A -> B -> A
 def error_incompleted_type(module, t, ti):
-	decl = type_decl(module, t)
-	if decl != None and decl.state == DECL_RESOLVING:
-		error_cycle(decl, ti)
+	entry = type_entry(module, t)
+	if entry != None and entry.state == ENTRY_RESOLVING:
+		error_cycle(entry, ti)
 	else:
 		error("using of an incompleted type", ti)
 
 
-# `v` is a function or a global variable defined below the declaration
+# `v` is a function or a global variable defined below the definition
 # being resolved: the C backend prints the definitions in source order,
 # so it needs a declaration before the use
 def defined_below(module, v):
-	decl = value_decl(module, v, ('func', 'var'))
-	cur = current_decl()
-	return decl != None and cur != None and decl.index > cur.index
+	entry = value_entry(module, v, ('func', 'var'))
+	cur = current_entry()
+	return entry != None and cur != None and entry.index > cur.index
 
 
 #
-# The declaration of a value or a type
+# The entry of a value or a type
 #
 
-# the declaration whose value `v` is, if it is one of `kinds` of `module`
-def value_decl(module, v, kinds):
-	decl = decl_of(getattr(v, 'definition', None), module)
-	if decl == None or not decl.kind in kinds:
+# the entry whose value `v` is, if it is one of `kinds` of `module`
+def value_entry(module, v, kinds):
+	entry = entry_of(getattr(v, 'definition', None), module)
+	if entry == None or not entry.kind in kinds:
 		return None
-	return decl
+	return entry
 
 
-def func_decl(module, v):
-	return value_decl(module, v, ('func',))
+def func_entry(module, v):
+	return value_entry(module, v, ('func',))
 
 
-# the declaration whose prototype `t` is, if it is a type of `module`
-def type_decl(module, t):
-	decl = decl_of(getattr(t, 'definition', None), module)
-	if decl == None or decl.kind != 'type':
+# the entry whose prototype `t` is, if it is a type of `module`
+def type_entry(module, t):
+	entry = entry_of(getattr(t, 'definition', None), module)
+	if entry == None or entry.kind != 'type':
 		return None
-	return decl
+	return entry
 
 
-# A global definition of `module` knows its Decl (set by its prototype
-# or by resolve_decl); a local one, a builtin or an imported one has none
-def decl_of(definition, module):
-	decl = getattr(definition, 'decl', None)
-	if decl == None or decl.module != module:
+# A global definition of `module` knows its ResolveEntry (set by its prototype
+# or by resolve_entry); a local one, a builtin or an imported one has none
+def entry_of(definition, module):
+	entry = getattr(definition, 'entry', None)
+	if entry == None or entry.module != module:
 		return None
-	return decl
+	return entry
 
 
-# For a lookup that met `decl` still resolving, the names from it to the
+# For a lookup that met `entry` still resolving, the names from it to the
 # lookup and back:
 #   const a = b
 #   const b = a   ->   a -> b -> a
 # A function is on the stack twice while its signature is built from its
 # own resolution; the chain starts at the inner one.
-def cycle_chain(decl):
-	i = len(resolving) - 1 - resolving[::-1].index(decl)
-	return [d.name for d in resolving[i:]] + [decl.name]
+def cycle_chain(entry):
+	i = len(resolving) - 1 - resolving[::-1].index(entry)
+	return [d.name for d in resolving[i:]] + [entry.name]
 
 
-def error_cycle(decl, ti):
-	error("'%s' depends on itself: %s" % (decl.name, " -> ".join(cycle_chain(decl))), ti)
+def error_cycle(entry, ti):
+	error("'%s' depends on itself: %s" % (entry.name, " -> ".join(cycle_chain(entry))), ti)
 

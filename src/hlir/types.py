@@ -186,8 +186,8 @@ class Module:
 		self.symtab = symtab
 		self.source_abspath = None
 		self.defs = defs
-		self.decls = []       # global Decl (src/resolver.py), in source order
-		self.decl_table = {}  # name -> its first Decl
+		self.entries = []      # global ResolveEntry (src/resolver.py), in source order
+		self.entry_table = {}  # name -> its first ResolveEntry
 		self.outlines_done = False  # phase D: only function bodies are left
 		self.attributes = {}
 		self.helpers = []  #
@@ -414,8 +414,8 @@ class StmtDef(Stmt):
 		# they mean is in attributes, along with what the compiler adds
 		# on its own (`nonstatic` on main) — that must not be printed
 		self.annotations = []
-		# a global one's Decl (src/resolver.py); None for a local one
-		self.decl = None
+		# a global one's ResolveEntry (src/resolver.py); None for a local one
+		self.entry = None
 
 
 class StmtDefType(StmtDef):
