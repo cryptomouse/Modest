@@ -53,21 +53,29 @@ def collect_decls(ast, module):
 			module.decl_table[decl.name] = decl
 
 
-# Phase A resolves every outline: constants, types, variables, function
-# signatures; phase B the bodies of the functions.  A body thus sees every
-# global name, a variable below it too:
+# Phases C and D of process_module (semantic.py; A and B, the directives
+# and the prototypes, are before).  Phase C resolves every outline:
+# constants, types, variables, function signatures; phase D the bodies of
+# the functions.  A body thus sees every global name, a variable below it
+# too:
 #   func reset () -> Unit { counter = 0 }
 #   var counter: Int32 = 0
-# A body may still be resolved in phase A, on demand: a compile-time call
+# A body may still be resolved in phase C, on demand: a compile-time call
 # needs it (func_body_on_demand).
-def resolve_module(module):
+
+# phase C: разрешаем константы, типы, переменные и сигнатуры функций
+def resolve_outlines(module):
 	for decl in module.decls:
 		if decl.kind == 'func':
 			resolve_signature(decl)
 		else:
 			resolve_decl(decl)
-
 	module.outlines_done = True
+
+
+# phase D: разрешаем тела функций
+def resolve_bodies(module):
+	assert module.outlines_done, "phase D before phase C"
 	for decl in module.decls:
 		if decl.kind == 'func':
 			resolve_decl(decl)
@@ -81,10 +89,10 @@ def resolve_decl(decl):
 	if decl.state == DECL_RESOLVED:
 		return decl.df
 	assert decl.state == DECL_UNRESOLVED, "cycle through %s" % decl
-	# phase B resolves the bodies only: whatever else a body needs is
+	# phase D resolves the bodies only: whatever else a body needs is
 	# resolved already
 	assert decl.kind == 'func' or not decl.module.outlines_done, \
-		"%s unresolved in phase B" % decl
+		"%s unresolved in phase D" % decl
 
 	decl.state = DECL_RESOLVING
 	resolving.append(decl)
@@ -98,7 +106,7 @@ def resolve_signature(decl):
 	if decl.signature_state == DECL_RESOLVED:
 		return
 	assert decl.signature_state == DECL_UNRESOLVED, "cycle through the signature of %s" % decl
-	assert not decl.module.outlines_done, "%s: signature unresolved in phase B" % decl
+	assert not decl.module.outlines_done, "%s: signature unresolved in phase D" % decl
 
 	decl.signature_state = DECL_RESOLVING
 	resolving.append(decl)

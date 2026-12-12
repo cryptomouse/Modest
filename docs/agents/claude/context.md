@@ -17,7 +17,7 @@ Quick orientation for working on this codebase without re-reading everything.
 | Value-level compile-time ops | `src/value/*.py` |
 | Error reporting | `src/error.py` — use `error(msg, ti)` / `warn(msg, ti)` |
 | Symbol table | `src/symtab.py` — `symtab.value_get(id)`, `symtab.type_get(id)` |
-| Order of global definitions, cycles | `src/resolver.py` — resolution on demand, phases A/B, `*_on_demand` hooks |
+| Order of global definitions, cycles | `src/resolver.py` — resolution on demand, phases C/D of `process_module`, `*_on_demand` hooks |
 
 ## Common tasks
 

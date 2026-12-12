@@ -3689,7 +3689,7 @@ def do_directive_pragma(x) -> StmtDirective | None:
 # that -mbackend=modest prints the head of a file back as it was written:
 #   pragma do_not_include  // why
 #   include "libc/stdio"
-# All of them are placed in step 0 of translate(): the parser refuses a
+# All of them are placed in phase A of process_module: the parser refuses a
 # directive below a definition, so the head of the file is all there is.
 def add_top_level_directive(y, x):
 	y.nl = x['nl']
@@ -3773,7 +3773,7 @@ def process_module(idStr, sourcename, ast):
 	import_builtin.addAttribute('no_print')
 	cmodule.imports["builtin"] = import_builtin
 
-	# 0. do imports & directives
+	# phase A: imports & directives
 	i = 0
 	while i < len(ast):
 		x = ast[i]
@@ -3805,9 +3805,30 @@ def process_module(idStr, sourcename, ast):
 		i += 1
 
 
+	# phase B: the declarations and their prototypes
 	resolver.collect_decls(ast, cmodule)
 	declare_decls()
-	def_phase2(ast[i:])
+
+	# phase C: the outlines
+	resolver.resolve_outlines(cmodule)
+
+	# phase D: the bodies
+	resolver.resolve_bodies(cmodule)
+
+	# defs in source order, whatever order the declarations were resolved
+	# in: -mbackend=modest prints the module back from them.  module.decls
+	# holds the definitions in that order too.
+	decls = iter(cmodule.decls)
+	for x in ast[i:]:
+		isa = x['isa']
+		if isa == 'ast_definition':
+			decl = next(decls)
+			assert decl.ast is x
+			if decl.df != None:
+				cmodule.defs.append(decl.df)
+		elif isa == 'ast_comment':
+			cmodule.defs.append(do_stmt_comment(x))
+		# ast_directive: done in phase A, the parser keeps them at the head
 
 	m = cmodule
 
@@ -3912,29 +3933,6 @@ def define_func_signature(decl):
 
 resolver.define = define_decl
 resolver.define_signature = define_func_signature
-
-
-# the outlines first, then the bodies: resolver.resolve_module.
-# `ast` is the module past its head of directives and comments, which
-# step 0 of translate() has placed already.
-def def_phase2(ast):
-	resolver.resolve_module(cmodule)
-
-	# defs in source order, whatever order the declarations were resolved
-	# in: -mbackend=modest prints the module back from them.  module.decls
-	# holds the definitions in that order too.
-	decls = iter(cmodule.decls)
-	for x in ast:
-		isa = x['isa']
-		if isa == 'ast_definition':
-			decl = next(decls)
-			assert decl.ast is x
-			if decl.df != None:
-				cmodule.defs.append(decl.df)
-		elif isa == 'ast_comment':
-			cmodule.defs.append(do_stmt_comment(x))
-		# ast_directive: done in step 0 of translate(), the parser keeps
-		# them at the head
 
 
 # Returns the definition, or None if it went bad
