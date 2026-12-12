@@ -1,16 +1,21 @@
-# Semantic: resolving declarations on demand
+# Semantic: resolving definitions on demand
 
-Plan (2026-12-11).  Status: steps 0–6, phase B and global variables on demand done.
+Plan (2026-12-11).  Status: steps 0–7, the phases and global variables on
+demand done.
 
-`semantic.py` walks a module in two fixed passes, but definitions need each
-other in a different order than the one it walks them in.  This page is the
-plan for replacing the passes with resolution on demand: a declaration is
+`semantic.py` walked a module in two fixed passes, but definitions need each
+other in a different order than the one it walked them in.  This page is the
+plan for replacing the passes with resolution on demand: a definition is
 resolved when something first needs it, wherever that is in the file.
+
+*Declaration* keeps its meaning of the language here: a name defined
+elsewhere (`type T` with `@extern`).  The record the resolver keeps of each
+item of a module is an *entity*.
 
 
 ## The problem
 
-Today a module goes through:
+Before the resolver a module went through:
 
 1. **step 0** of `translate()` — imports and directives;
 2. **`def_phase1`** — every global type gets an empty `Type(...)` prototype
@@ -19,9 +24,9 @@ Today a module goes through:
 3. **`def_phase2`** — every definition, in source order, completely.
 
 Order in the file and order of need differ, and each place where they
-meet has its own patch:
+met had its own patch:
 
-| Symptom | Patch it has now |
+| Symptom | Patch it had |
 |---|---|
 | a function called above its definition gets its signature built at the call site, where constants above `f` may still be missing (BUG#152) | `value_update_incompleted_type` re-runs `do_type` on the signature from the caller |
 | an undefined global name is followed by a false `redefinition` (BUG#153) | `do_value_named` registers a `ValueBad` placeholder in the module's table |
@@ -41,8 +46,8 @@ when an argument is evaluated depends on which pass reads the annotation.
 
 All directives (`module`, `import`, `include`, `pragma`) stand at the
 head of the file, before the first definition, and act on the whole
-module.  They are done once, in step 0 of `translate()`, before any
-declaration is collected:
+module.  They are resolved first, in phase A of `process_module`, before
+any definition:
 
 ```modest
 pragma prefix "p"     // fine: the head of the file
@@ -61,43 +66,56 @@ the file would otherwise rename the definitions above it.
 Directives scoped to a part of a file ("regions") are a later question;
 until then `global_prefix` is one per module.
 
-### Declarations
+### Entities
 
-Before anything is resolved, every global definition of the module goes
-into a declaration table: name → the AST, the context it was written in
-(see below), and a state:
+Before anything is resolved, the module goes into a list of entities
+(`Module.entities`, source order): every directive, global definition and
+comment.  An `Entity` (`src/resolver.py`) holds its AST, the HLIR made of
+it (`hlir`, what goes into `defs`) and a state:
 
 ```
 unresolved  ->  resolving  ->  resolved
 ```
 
+The definitions also go into `Module.entity_table`: name → its first
+entity.  A directive or a comment has no name, so no lookup meets it.
+
 ### Resolution on demand
 
-A lookup of a global name that finds an `unresolved` declaration resolves
-it there and then, in the declaration's own context, and returns the
-result.  The result is cached: a second lookup gets it as is.
+A lookup of a global name that finds an `unresolved` entity resolves it
+there and then, in the entity's own context, and returns the result.  The result is cached: a second lookup gets it as is.
 
 The hook is a miss in the module's symbol table: local tables and the
 builtin one stay as they are (`Symtab.value_get` / `type_get` walk
 `parent` up to the module, `src/symtab.py`).
 
-### Two phases
+### Phases
 
-After step 0 (directives), a module goes through two phases:
+`process_module` (`src/semantic.py`) takes a module through four phases;
+the order lives in `src/resolver.py`, what resolving an entity means in
+`semantic.py` (`define_entity`):
 
-- **Phase A — outlines.**  Walk the declarations in source order and
-  resolve the outline (see below) of each one still `unresolved`.  A name
-  met on the way that is `unresolved` too is resolved on demand, then the
-  walk goes on; a declaration already resolved that way is skipped.
-  Source order only says where to start.
-- **Phase B — bodies.**  Walk the declarations in source order again and
-  resolve the bodies: function statements, global `var` initializers.
+- **Phase A — entities and directives.**  `collect_entities`, then
+  `resolve_directives`: the imports (an imported module goes through its
+  own phases A–D) and the pragmas.
+- **Phase B — prototypes.**  `create_type_and_func_prototypes`: every
+  type gets an empty `Type` and every function a `ValueFunc` with an
+  incomplete type, so a pointer or a lookup has an object to hold before
+  the definition is resolved; `@deprecated` is read here.
+- **Phase C — outlines.**  `resolve_outlines`: walk the entities in
+  source order and resolve the outline (see below) of each one still
+  `unresolved`.  A name met on the way that is `unresolved` too is
+  resolved on demand, then the walk goes on; an entity already resolved
+  that way is skipped.  Source order only says where to start.  A comment
+  is resolved in its turn: its `StmtComment`.
+- **Phase D — bodies.**  `resolve_bodies`: walk the entities in source
+  order again and resolve the bodies of the functions.
 
 ```modest
-const c1 = sum(1, c0)       // A: c1 -> sum (signature), c0 -> c1 done
-const c0 = 10               // A: already resolved, skipped
+const c1 = sum(1, c0)       // C: c1 -> sum (signature), c0 -> c1 done
+const c0 = 10               // C: already resolved, skipped
 func sum (a: Int32, b: Int32) -> Int32 {
-	return a + b            // B
+	return a + b            // D
 }
 ```
 
@@ -105,13 +123,13 @@ func sum (a: Int32, b: Int32) -> Int32 {
 The call of `sum` folds only once the body of `sum` is resolved, which
 this example does not do yet: see [Open questions](#open-questions).)
 
-In phase B every outline is resolved, so a lookup that finds an
-`unresolved` declaration there is a compiler bug: an `assert`, not an
+In phase D every outline is resolved, so a lookup that finds an
+`unresolved` entity there is a compiler bug: an `assert`, not an
 error.  It is what catches an outline that was missed.
 
 ### Outline and body
 
-A declaration resolves its *outline*: what a user of the name needs to
+A definition resolves its *outline*: what a user of the name needs to
 know.
 
 | Kind | Outline | Body |
@@ -119,16 +137,17 @@ know.
 | `const` | type and value (it is used by value) | — |
 | `type` | the type, its annotations | — |
 | `func` | signature, annotations | statements |
-| `var` | type, annotations, placement | initializer |
+| `var` | type, annotations, placement, initializer | — |
 
 Nobody asks for a body, so bodies need no resolution on demand: they are
-walked in phase B, once every outline is resolved.  This is what
+walked in phase D, once every outline is resolved (a compile-time call is
+the exception: [Open questions](#open-questions)).  This is what
 removes `value_update_incompleted_type` — a signature is always built where
 it stands.
 
 ### Cycles
 
-A lookup that finds a declaration `resolving` is a cycle.  Not every cycle
+A lookup that finds an entity `resolving` is a cycle.  Not every cycle
 is an error:
 
 ```modest
@@ -142,31 +161,34 @@ const b = a
 A pointer (and a function type) to a type being resolved gets its
 prototype, as today: the prototype object stays, only its filling moves
 (`nt.update(...)` in `def_type_common`).  Anything that needs the size or
-the value is a cycle, reported with the chain: `a -> b -> a`.  This
+the value is a cycle, reported with the chain: `a -> b -> a`, read from
+the stack of the entities being resolved.  Each module has its own stack
+(`Module.resolving`): an import stays `resolving` while the module it
+brings goes through its phases, and a cycle never leaves a module.  This
 replaces the `rec dep!` check in `def_type_common`.
 
-### Context of a declaration
+### Context of an entity
 
 `semantic.py` keeps its state in module globals: `cmodule`, `csymtab`,
-`cdef`, `cfunc`, `loop_depth`, `global_prefix`.  A declaration resolved
+`cdef`, `cfunc`, `loop_depth`, `global_prefix`.  A definition resolved
 from the middle of another one must not see that one's state, so it runs
-with its own and restores the caller's afterwards:
+with its own and restores the caller's afterwards (`save_context`,
+`enter_entity`, `restore_context`):
 
-- `cmodule`, `csymtab` — the module's (a global declaration);
-- `cdef` — the declaration itself, `cfunc` — none, `loop_depth` — 0.
+- `cmodule`, `csymtab` — the module's (a global definition);
+- `cdef` — none until the definition sets its own, `cfunc` — none,
+  `loop_depth` — 0.
 
-`global_prefix` is not part of it: directives are done before any
-declaration (see [Directives](#directives)), so it is the module's.
-
-Today `prev_cdef` saves part of this by hand in several places; one
-`with`-style helper should do all of it.
+`global_prefix` is not part of it: directives are resolved before any
+definition (see [Directives](#directives)), so it is the module's.
 
 ### What does not change
 
 - **Local scope** stays sequential: inside a body a name is visible below
   its definition only.
 - **`cmodule.defs` stays in source order.**  The `modest` backend prints
-  the module back from it, comments included.  The order a declaration
+  the module back from it, comments included; it is built from the
+  entities, in their order, once all are resolved.  The order an entity
   was resolved in is not the order it is printed in; the C backend already
   orders its output by `deps` (`src/backend/c11.py`, `do_deps`), and the
   resolver gives it those dependencies as it goes.
@@ -188,6 +210,13 @@ in finished code, a warning can come later.
 ## Steps
 
 Each step ends with the whole suite green.
+
+> Steps 0–6 and the [Open questions](#open-questions) use the names of
+> their time.  Step 7 renamed them: `Decl` → `Entity`, `decls` /
+> `decl_table` → `entities` / `entity_table`, `resolve_decl` →
+> `resolve_entity`, `define_decl` → `define_entity`, `declare_decls` →
+> `create_type_and_func_prototypes`; `def_phase2` and `resolve_module`
+> are gone, their phases A / B are C / D now.
 
 0. **Directives at the head only.**  Done: the parser refuses a directive
    after a definition (`tests/lang/import/reject_directive_after_def.modest`);
@@ -261,6 +290,19 @@ Each step ends with the whole suite green.
    `Value` the backends read.  `pragma` arguments stay literals: they
    are done in step 0, before any declaration is collected.  Tests:
    `tests/lang/annotation/const_args.modest`, `reject_const_args.modest`.
+7. **Entities and phases A–D** (2026-12-12).  Done: the module is one
+   list of entities — directives, definitions and comments — and
+   `cmodule.defs` is built from it, with no walk of the AST beside it.
+   `process_module` names its four phases ([Phases](#phases));
+   `resolve_module` split into `resolve_outlines` and `resolve_bodies`,
+   and `def_phase2` went into `process_module`.  A definition knows its
+   entity (`StmtDef.entity`), so the lookups of the hooks (`entity_of`)
+   no longer go through the name and the symbol table, and the hooks
+   alone decide by the entity's state whether to resolve.
+   `type_on_demand_off` gave way to a parameter: `do_type(...,
+   on_demand=False)` from `do_type_pointer`.  The stack of the entities
+   being resolved moved into the module (`Module.resolving`).  The output
+   of the suite did not move.
 
 Each closed bug gets its regression test, per `tests/README.md`.
 
@@ -318,11 +360,11 @@ Each closed bug gets its regression test, per `tests/README.md`.
 
 - **Hidden order dependence.**  Code that relies on "everything above is
   done" without saying so.  The suite catches most of it; a debug mode
-  that resolves the declarations in *reverse* source order would catch the
+  that resolves the entities in *reverse* source order would catch the
   rest — whatever breaks there depends on the walk.
 - **Global state.**  A missed global in the context helper shows up as a
   dependency recorded on the wrong definition, or a loop/function state
-  leaking into a declaration resolved from inside a body.
+  leaking into a definition resolved from inside a body.
 - **Error order.**  Diagnostics come in resolution order, not file order;
   tests with several `EXPECT-ERROR` lines match them in order.
 - **Size.**  The largest change to `semantic.py` so far; steps 1–5 touch
