@@ -189,7 +189,7 @@ class Module:
 		self.entities = []      # Entity (src/resolver.py), in source order
 		self.entity_table = {}  # name -> its first Entity
 		self.resolving = []     # the entities being resolved, the outermost first
-		self.outlines_done = False  # phase D: only function bodies are left
+		self.outlines_done = False  # phase E: only function bodies are left
 		self.attributes = {}
 		self.helpers = []  #
 

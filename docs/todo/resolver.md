@@ -46,7 +46,7 @@ when an argument is evaluated depends on which pass reads the annotation.
 
 All directives (`module`, `import`, `include`, `pragma`) stand at the
 head of the file, before the first definition, and act on the whole
-module.  They are resolved first, in phase A of `process_module`, before
+module.  They are resolved first, in phase B of `process_module`, before
 any definition:
 
 ```modest
@@ -91,31 +91,32 @@ builtin one stay as they are (`Symtab.value_get` / `type_get` walk
 
 ### Phases
 
-`process_module` (`src/semantic.py`) takes a module through four phases;
+`process_module` (`src/semantic.py`) takes a module through five phases;
 the order lives in `src/resolver.py`, what resolving an entity means in
 `semantic.py` (`define_entity`):
 
-- **Phase A — entities and directives.**  `collect_entities`, then
-  `resolve_directives`: the imports (an imported module goes through its
-  own phases A–D) and the pragmas.
-- **Phase B — prototypes.**  `create_type_and_func_prototypes`: every
+- **Phase A — entities.**  `collect_entities`: a record for every
+  directive, definition and comment; no semantics yet.
+- **Phase B — directives.**  `resolve_directives`: the imports (an
+  imported module goes through its own phases A–E) and the pragmas.
+- **Phase C — prototypes.**  `create_type_and_func_prototypes`: every
   type gets an empty `Type` and every function a `ValueFunc` with an
   incomplete type, so a pointer or a lookup has an object to hold before
   the definition is resolved; `@deprecated` is read here.
-- **Phase C — outlines.**  `resolve_outlines`: walk the entities in
+- **Phase D — outlines.**  `resolve_outlines`: walk the entities in
   source order and resolve the outline (see below) of each one still
   `unresolved`.  A name met on the way that is `unresolved` too is
   resolved on demand, then the walk goes on; an entity already resolved
   that way is skipped.  Source order only says where to start.  A comment
   is resolved in its turn: its `StmtComment`.
-- **Phase D — bodies.**  `resolve_bodies`: walk the entities in source
+- **Phase E — bodies.**  `resolve_bodies`: walk the entities in source
   order again and resolve the bodies of the functions.
 
 ```modest
-const c1 = sum(1, c0)       // C: c1 -> sum (signature), c0 -> c1 done
-const c0 = 10               // C: already resolved, skipped
+const c1 = sum(1, c0)       // D: c1 -> sum (signature), c0 -> c1 done
+const c0 = 10               // D: already resolved, skipped
 func sum (a: Int32, b: Int32) -> Int32 {
-	return a + b            // D
+	return a + b            // E
 }
 ```
 
@@ -123,7 +124,7 @@ func sum (a: Int32, b: Int32) -> Int32 {
 The call of `sum` folds only once the body of `sum` is resolved, which
 this example does not do yet: see [Open questions](#open-questions).)
 
-In phase D every outline is resolved, so a lookup that finds an
+In phase E every outline is resolved, so a lookup that finds an
 `unresolved` entity there is a compiler bug: an `assert`, not an
 error.  It is what catches an outline that was missed.
 
@@ -140,7 +141,7 @@ know.
 | `var` | type, annotations, placement, initializer | — |
 
 Nobody asks for a body, so bodies need no resolution on demand: they are
-walked in phase D, once every outline is resolved (a compile-time call is
+walked in phase E, once every outline is resolved (a compile-time call is
 the exception: [Open questions](#open-questions)).  This is what
 removes `value_update_incompleted_type` — a signature is always built where
 it stands.
@@ -216,7 +217,7 @@ Each step ends with the whole suite green.
 > `decl_table` → `entities` / `entity_table`, `resolve_decl` →
 > `resolve_entity`, `define_decl` → `define_entity`, `declare_decls` →
 > `create_type_and_func_prototypes`; `def_phase2` and `resolve_module`
-> are gone, their phases A / B are C / D now.
+> are gone, their phases A / B are D / E now.
 
 0. **Directives at the head only.**  Done: the parser refuses a directive
    after a definition (`tests/lang/import/reject_directive_after_def.modest`);
@@ -290,10 +291,10 @@ Each step ends with the whole suite green.
    `Value` the backends read.  `pragma` arguments stay literals: they
    are done in step 0, before any declaration is collected.  Tests:
    `tests/lang/annotation/const_args.modest`, `reject_const_args.modest`.
-7. **Entities and phases A–D** (2026-12-12).  Done: the module is one
+7. **Entities and phases A–E** (2026-12-12).  Done: the module is one
    list of entities — directives, definitions and comments — and
    `cmodule.defs` is built from it, with no walk of the AST beside it.
-   `process_module` names its four phases ([Phases](#phases));
+   `process_module` names its five phases ([Phases](#phases));
    `resolve_module` split into `resolve_outlines` and `resolve_bodies`,
    and `def_phase2` went into `process_module`.  A definition knows its
    entity (`StmtDef.entity`), so the lookups of the hooks (`entity_of`)

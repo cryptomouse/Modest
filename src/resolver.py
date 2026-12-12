@@ -10,9 +10,9 @@
 #
 # An Entity is one item of the module, in source order: a directive, a
 # global definition or a comment.  It holds its AST, the HLIR made of it
-# and its state of resolution.  The directives are resolved first, in
-# phase A; a comment has nothing to look up, it is resolved in its turn in
-# phase C.  Not a "declaration" in the sense of the language (`type T`
+# and its state of resolution.  The entities are collected in phase A and
+# the directives resolved in phase B, before any definition; a comment has
+# nothing to look up, it is resolved in its turn in phase D.  Not a "declaration" in the sense of the language (`type T`
 # with @extern, defined elsewhere): every global definition is an entity,
 # with a body or without.
 
@@ -70,7 +70,7 @@ def collect_entities(ast, module):
 			module.entity_table[entity.name] = entity
 
 
-# Phase A of process_module (semantic.py) resolves the directives: the
+# Phase B of process_module (semantic.py) resolves the directives: the
 # imports, the pragmas.  Every definition needs them, so they go first
 def resolve_directives(module):
 	for entity in module.entities:
@@ -78,17 +78,17 @@ def resolve_directives(module):
 			resolve_entity(entity)
 
 
-# Phases C and D (phase B, the prototypes, is before).  Phase C resolves
+# Phases D and E (phase C, the prototypes, is before).  Phase D resolves
 # every outline (the directives are resolved already):
-# constants, types, variables, function signatures; phase D the bodies of
+# constants, types, variables, function signatures; phase E the bodies of
 # the functions.  A body thus sees every global name, a variable below it
 # too:
 #   func reset () -> Unit { counter = 0 }
 #   var counter: Int32 = 0
-# A body may still be resolved in phase C, on demand: a compile-time call
+# A body may still be resolved in phase D, on demand: a compile-time call
 # needs it (func_body_on_demand).
 
-# phase C: разрешаем константы, типы, переменные и сигнатуры функций
+# phase D: разрешаем константы, типы, переменные и сигнатуры функций
 def resolve_outlines(module):
 	for entity in module.entities:
 		if entity.kind == 'func':
@@ -98,9 +98,9 @@ def resolve_outlines(module):
 	module.outlines_done = True
 
 
-# phase D: разрешаем тела функций
+# phase E: разрешаем тела функций
 def resolve_bodies(module):
-	assert module.outlines_done, "phase D before phase C"
+	assert module.outlines_done, "phase E before phase D"
 	for entity in module.entities:
 		if entity.kind == 'func':
 			resolve_entity(entity)
@@ -110,10 +110,10 @@ def resolve_entity(entity):
 	if entity.state == ENTITY_RESOLVED:
 		return entity.hlir
 	assert entity.state == ENTITY_UNRESOLVED, "cycle through %s" % entity
-	# phase D resolves the bodies only: whatever else a body needs is
+	# phase E resolves the bodies only: whatever else a body needs is
 	# resolved already
 	assert entity.kind == 'func' or not entity.module.outlines_done, \
-		"%s unresolved in phase D" % entity
+		"%s unresolved in phase E" % entity
 
 	entity.state = ENTITY_RESOLVING
 	entity.module.resolving.append(entity)
@@ -130,7 +130,7 @@ def resolve_signature(entity):
 	if entity.signature_state == ENTITY_RESOLVED:
 		return
 	assert entity.signature_state == ENTITY_UNRESOLVED, "cycle through the signature of %s" % entity
-	assert not entity.module.outlines_done, "%s: signature unresolved in phase D" % entity
+	assert not entity.module.outlines_done, "%s: signature unresolved in phase E" % entity
 
 	entity.signature_state = ENTITY_RESOLVING
 	entity.module.resolving.append(entity)
@@ -140,7 +140,7 @@ def resolve_signature(entity):
 
 
 # The entity of `module` being resolved now, the innermost; None outside
-# of any.  Each module has its own stack: an import in phase A stays
+# of any.  Each module has its own stack: an import in phase B stays
 # resolving while the module it brings goes through all its phases, and
 # that module's entities must not be compared with the importer's
 #   a.modest: import "b"   // index 0 in a, under b's whole resolution

@@ -3682,7 +3682,7 @@ def do_directive_pragma(x) -> StmtDirective | None:
 # that -mbackend=modest prints the head of a file back as it was written:
 #   pragma do_not_include  // why
 #   include "libc/stdio"
-# All of them are resolved in phase A of process_module: the parser refuses
+# All of them are resolved in phase B of process_module: the parser refuses
 # a directive below a definition, so the head of the file is all there is.
 # Returns its StmtImport / StmtDirective*, or None if there is nothing to
 # print (`module`, `pragma feature`) or it went bad.
@@ -3787,17 +3787,19 @@ def process_module(idStr, sourcename, ast):
 	import_builtin.addAttribute('no_print')
 	cmodule.imports["builtin"] = import_builtin
 
-	# phase A: the entities, then the imports & directives
+	# phase A: the entities
 	resolver.collect_entities(ast, cmodule)
+
+	# phase B: the imports & directives
 	resolver.resolve_directives(cmodule)
 
-	# phase B: the prototypes
+	# phase C: the prototypes
 	create_type_and_func_prototypes()
 
-	# phase C: the outlines
+	# phase D: the outlines
 	resolver.resolve_outlines(cmodule)
 
-	# phase D: the bodies
+	# phase E: the bodies
 	resolver.resolve_bodies(cmodule)
 
 	# defs in source order, whatever order the entities were resolved in:
