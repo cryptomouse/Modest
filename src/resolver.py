@@ -25,7 +25,7 @@ define_signature = None
 
 class Decl:
 	def __init__(self, x, module):
-		self.x = x                # ast_definition
+		self.ast = x              # ast_definition
 		self.kind = x['kind']     # type, const, func, var
 		self.name = x['id']['str']
 		self.module = module      # the module it is resolved in
@@ -110,21 +110,6 @@ def resolve_signature(decl):
 # the declaration being resolved now, the innermost; None outside of any
 def current_decl():
 	return resolving[-1] if resolving else None
-
-
-# For a lookup that met `decl` still resolving, the names from it to the
-# lookup and back:
-#   const a = b
-#   const b = a   ->   a -> b -> a
-# A function is on the stack twice while its signature is built from its
-# own resolution; the chain starts at the inner one.
-def cycle_chain(decl):
-	i = len(resolving) - 1 - resolving[::-1].index(decl)
-	return [d.name for d in resolving[i:]] + [decl.name]
-
-
-def error_cycle(decl, ti):
-	error("'%s' depends on itself: %s" % (decl.name, " -> ".join(cycle_chain(decl))), ti)
 
 
 #
@@ -248,3 +233,20 @@ def type_decl(module, t):
 	if module.symtab.type_get(decl.name) is not t:
 		return None
 	return decl
+
+
+
+# For a lookup that met `decl` still resolving, the names from it to the
+# lookup and back:
+#   const a = b
+#   const b = a   ->   a -> b -> a
+# A function is on the stack twice while its signature is built from its
+# own resolution; the chain starts at the inner one.
+def cycle_chain(decl):
+	i = len(resolving) - 1 - resolving[::-1].index(decl)
+	return [d.name for d in resolving[i:]] + [decl.name]
+
+
+def error_cycle(decl, ti):
+	error("'%s' depends on itself: %s" % (decl.name, " -> ".join(cycle_chain(decl))), ti)
+

@@ -1,7 +1,5 @@
-
 target datalayout = "e-m:o-i64:64-i128:128-n32:64-S128"
-target triple = "arm64-apple-macosx27.0.0"
-
+target triple = "arm64-apple-macosx27.2.0"
 
 %Unit = type i1
 %Bool = type i1
@@ -33,16 +31,13 @@ target triple = "arm64-apple-macosx27.0.0"
 %Str8 = type [0 x %Char8]
 %Str16 = type [0 x %Char16]
 %Str32 = type [0 x %Char32]
-%__VA_List = type i8*
-declare void @llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)
-declare void @llvm.memmove.p0.p0.i32(i8*, i8*, i32, i1)
-declare void @llvm.memset.p0.i32(i8*, i8, i32, i1)
+%__VA_List = type ptr
 
-declare i8* @llvm.stacksave()
-
-declare void @llvm.stackrestore(i8*)
-
-
+declare void @llvm.memcpy.p0.p0.i32(ptr, ptr, i32, i1)
+declare void @llvm.memmove.p0.p0.i32(ptr, ptr, i32, i1)
+declare void @llvm.memset.p0.i32(ptr, i8, i32, i1)
+declare ptr @llvm.stacksave()
+declare void @llvm.stackrestore(ptr)
 
 define internal %Fixed32 @__fixed32_mul(%Fixed32 %a, %Fixed32 %b, i8 %f) {
 	%1 = sext %Fixed32 %a to i64
@@ -112,6 +107,7 @@ define internal %Fixed64 @__fixed64_div(%Fixed64 %a, %Fixed64 %b, i8 %f) {
 	ret %Fixed64 %14
 }
 
+
 ; MODULE: lib
 
 ; -- print includes --
@@ -124,20 +120,19 @@ define internal %Fixed64 @__fixed64_div(%Fixed64 %a, %Fixed64 %b, i8 %f) {
 ; -- end print imports 'lib' --
 ; -- strings --
 ; -- endstrings --
-%lib_Celsius = type %Fixed32;
-%lib_LocalInt = type %Int32;
+%lib_Celsius = type %Fixed32
+%lib_LocalInt = type %Int32
 @lib_x = global %lib_LocalInt 0
-%lib_Int = type %lib_LocalInt;
-%lib_Y = type %lib_Int;
+%lib_Int = type %lib_LocalInt
+%lib_Y = type %lib_Int
 %lib_X = type {
 	%lib_LocalInt,
 	%lib_LocalInt,
 	%lib_LocalInt
-};
+}
 
 
 
 ; public func f (p: {x: LocalInt}) -> Unit {
 
 ; }
-

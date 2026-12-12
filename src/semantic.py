@@ -3851,9 +3851,9 @@ def declare_decls():
 	protos = []
 	for decl in cmodule.decls:
 		if decl.kind == 'type':
-			protos.append((decl, def_type1(decl.x, read_deprecated=False)))
+			protos.append((decl, def_type1(decl.ast, read_deprecated=False)))
 		elif decl.kind == 'func':
-			protos.append((decl, def_func1(decl.x, read_deprecated=False).value))
+			protos.append((decl, def_func1(decl.ast, read_deprecated=False).value))
 
 	# @deprecated applies to every use, the ones above the definition too,
 	# so it is read before any is resolved - but after every prototype is
@@ -3862,7 +3862,7 @@ def declare_decls():
 	for decl, target in protos:
 		ctx = save_context()
 		enter_decl(decl)
-		deprecated_ast_annos_to_attribute(target, decl.x['annos'])
+		deprecated_ast_annos_to_attribute(target, decl.ast['annos'])
 		restore_context(ctx)
 
 
@@ -3893,7 +3893,7 @@ def define_decl(decl):
 		resolver.resolve_signature(decl)
 	ctx = save_context()
 	enter_decl(decl)
-	df = def_global(decl.x)
+	df = def_global(decl.ast)
 	restore_context(ctx)
 	return df
 
@@ -3906,7 +3906,7 @@ def define_func_signature(decl):
 	fn = csymtab.value_get(decl.name)
 	if fn.type.is_incompleted():
 		cdef = fn.definition
-		build_func_type(decl.x, fn)
+		build_func_type(decl.ast, fn)
 	restore_context(ctx)
 
 
@@ -3928,7 +3928,7 @@ def def_phase2(ast):
 		isa = x['isa']
 		if isa == 'ast_definition':
 			decl = next(decls)
-			assert decl.x is x
+			assert decl.ast is x
 			if decl.df != None:
 				cmodule.defs.append(decl.df)
 		elif isa == 'ast_comment':
