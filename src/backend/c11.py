@@ -1461,6 +1461,13 @@ def do_cvalue_index(x, ctx):
 				ts = do_ctype(left.type)
 				lx = CValueCast(ts, lx)
 
+	# поле-массив константной записи semantic свернул в литерал, и
+	# do_cvalue_access напечатал голый список инициализаторов; приводим
+	# здесь, а не там - `int32_t x[3] = (int32_t [3]){...}` не C
+	#   box.a[i]  ->  {7, 8, 9}[i]  ->  ((int32_t [3]){7, 8, 9})[i]
+	elif isinstance(lx, CValueArray):
+		lx = CValueCast(do_ctype(left.type), lx)
+
 	if left.type.is_pointer_to_array():
 		if POINTER_TO_ARRAY_RELAX:
 			if left.is_param():

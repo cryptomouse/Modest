@@ -98,8 +98,6 @@ const version: Nat32 = 0x0102
 >
 > - Without `@used` a private symbol nobody refers to may still be dropped
 >   by the optimizer, as a private `var` would be.
-> - `box.a[i]` on a record constant still fails in C (BUG#150), with or
->   without a symbol.
 
 ## Examples
 
