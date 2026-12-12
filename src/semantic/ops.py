@@ -11,12 +11,13 @@ from value.fixed import fixed_from_number, fixed_to_number
 from value.cons import value_cons_implicit
 from bits import nbits_for_num
 from real import float_max, float_overflows, str_fractional
+from . import expr, util
 
 
 def do_value_shift(x, ctx):
-	op = hlir_op_of_ast[x['kind']]  # HLIR_VALUE_OP_SHL | HLIR_VALUE_OP_SHR
-	left = do_rvalue(x['left'], ctx=ctx)
-	right = do_rvalue(x['right'], ctx=ctx)
+	op = expr.hlir_op_of_ast[x['kind']]  # HLIR_VALUE_OP_SHL | HLIR_VALUE_OP_SHR
+	left = expr.do_rvalue(x['left'], ctx=ctx)
+	right = expr.do_rvalue(x['right'], ctx=ctx)
 	return do_value_shift_op(op, left, right, x['ti'])
 
 
@@ -93,9 +94,9 @@ def is_spelled(t):
 
 
 def do_value_bin(x, ctx):
-	op = hlir_op_of_ast[x['kind']]
-	l = do_rvalue(x['left'], ctx=ctx)
-	r = do_rvalue(x['right'], ctx=ctx)
+	op = expr.hlir_op_of_ast[x['kind']]
+	l = expr.do_rvalue(x['left'], ctx=ctx)
+	r = expr.do_rvalue(x['right'], ctx=ctx)
 	return do_value_bin_op(op, l, r, x['ti'], ctx=ctx)
 
 
@@ -150,7 +151,7 @@ def do_value_bin_op(op, l, r, ti, ctx):
 
 	if (op in EQ_OPS) or (op in RELATIONAL_OPS):
 		if t.is_aggregate():
-			cmodule_use('use_memcmp')
+			util.cmodule_use('use_memcmp')
 		t = typeBool
 
 
@@ -249,8 +250,8 @@ def do_bin_immediate(op, l, r, ti):
 	# свертка расходится с run time: -10 / 3 это -3, а не -4, и
 	# -10 % 3 это -1, а не 2
 	if l.type.is_integral():
-		if op == HLIR_VALUE_OP_DIV: return python_div(l.asset, r.asset)
-		if op == HLIR_VALUE_OP_REM: return python_rem(op, l.asset, r.asset)
+		if op == HLIR_VALUE_OP_DIV: return util.python_div(l.asset, r.asset)
+		if op == HLIR_VALUE_OP_REM: return util.python_rem(op, l.asset, r.asset)
 
 
 	asset = None
@@ -273,7 +274,7 @@ def do_value_unary_check(v, op, ctx):
 
 # `not` - только Bool, `~` - только WordX: две разные операции (docs/lang/value/unary.md)
 def do_value_not(x, ctx):
-	v = do_rvalue(x['value'], ctx=ctx)
+	v = expr.do_rvalue(x['value'], ctx=ctx)
 	return do_value_not_op(v, x['ti'], ctx=ctx)
 
 
@@ -296,7 +297,7 @@ def do_value_not_op(v, ti, ctx):
 
 
 def do_value_bitwise_not(x, ctx):
-	v = do_rvalue(x['value'], ctx=ctx)
+	v = expr.do_rvalue(x['value'], ctx=ctx)
 	return do_value_bitwise_not_op(v, x['ti'], ctx=ctx)
 
 
@@ -340,7 +341,7 @@ def do_value_bitwise_not_op(v, ti, ctx):
 # (Word32 ~0x0F это 0x000000F0), десятичный получает ширину по значению
 def value_integer_bits(nv, num, v):
 	if is_spelled(v.type):
-		nv.change_type(type_integer_spelled(v.type.width, ti=nv.ti))
+		nv.change_type(expr.type_integer_spelled(v.type.width, ti=nv.ti))
 	else:
 		nv.change_type(value_integer_create(num, ti=nv.ti).type)
 	nv.set_asset(num)
@@ -349,7 +350,7 @@ def value_integer_bits(nv, num, v):
 
 
 def do_value_neg(x, ctx):
-	v = do_rvalue(x['value'], ctx=ctx)
+	v = expr.do_rvalue(x['value'], ctx=ctx)
 	return do_value_neg_op(v, x['ti'], ctx=ctx)
 
 
@@ -397,7 +398,7 @@ def do_value_neg_op(v, ti, ctx):
 
 
 def do_value_pos(x, ctx):
-	v = do_rvalue(x['value'], ctx=ctx)
+	v = expr.do_rvalue(x['value'], ctx=ctx)
 	return do_value_pos_op(v, x['ti'], ctx=ctx)
 
 
@@ -429,8 +430,3 @@ def do_value_pos_op(v, ti, ctx):
 		nv.change_type(nt)
 
 	return nv
-
-
-# sibling modules last: see __init__.py
-from .util import cmodule_use, python_div, python_rem
-from .expr import do_rvalue, hlir_op_of_ast, type_integer_spelled

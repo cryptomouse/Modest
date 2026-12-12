@@ -19,7 +19,7 @@ the back-edges are listed [below](#cycles-and-deferred-imports)).
               │                     backend/llvm.py
               │                     backend/modest.py
               ▼                               │
-  layer 4   lexer.py  parser.py  symtab.py  value/*.py
+  layer 4   lexer.py  parser.py  value/*.py
               │                               │
               ▼                               │
   layer 3   error.py ◄────────────────────────┘
@@ -85,7 +85,6 @@ error) and on `hlir` — but only for `TokenInfo` / `TextInfo`.
 | :-- | :-- | :-- |
 | `lexer.py` | `Lexer` rule engine + the `CmLexer` rule table. Newlines are tokens; capitalized identifiers get their own token class, so the parser can tell types from values lexically. | `CmLexer().run(filename)` → `[(class, text, TokenInfo)]` |
 | `parser.py` | Recursive descent with backtracking (`getpos` / `setpos`). Precedence is the call chain `expr_value_1` (loosest) … `expr_value_8` (postfix). Emits plain dicts, not classes. | `Parser().parse(tokens)` → AST |
-| `symtab.py` | A scope chain with two namespaces per scope — `types` and `values` — and parent lookup. 53 lines, no logic beyond that. | `Symtab(parent)`, `type_get`, `value_get`, `type_add`, `value_add` |
 | `value/*.py` | Compile-time semantics per type: is a construction legal, and what does it produce. | see below |
 
 `parser.py` does **not** import `lexer.py` — it consumes the token list
@@ -115,18 +114,19 @@ type kind to its handler, and exports `value_cons_implicit`,
 ### Layer 5 — `semantic/` and the backends
 
 **`semantic/`** — the translator, and by far the largest package
-(~4 300 lines in eleven modules; the map is in `semantic/__init__.py`).
+(~4 900 lines in fifteen modules, with `symtab`, `resolver` and
+`annotations`; the map is in `semantic/__init__.py`).
 Its mutable state — current module, symtab, definition, the `typeSys*`
 types — lives in `semantic/state.py`. It owns:
 
 | Area | Module | Functions |
 | :-- | :-- | :-- |
 | Startup | `builtin` | `init()` — reads `settings`, arms `types.init(pointer_width)`, picks the target-dependent `typeSys*` types, builds the `builtin`, `builtin/target` and `builtin/compiler` modules via `create_builtin_module()` |
-| Driving | `module` | `translate(abspath)` — lex → parse → `process_module` |
-| Module processing | `module` | `collect_entities` (`src/resolver.py`) puts the module, its directives, definitions and comments, into a list of `Entity`; `resolver.resolve_directives` does the imports and the pragmas; `create_type_and_func_prototypes` gives types and functions their prototypes; `resolver.resolve_outlines` resolves the headers (constants, types, variables, function signatures) in source order, then `resolver.resolve_bodies` the function bodies, and a lookup resolves a definition on demand, wherever it stands (see [the resolver plan](../todo/resolver.md)) |
-| Node translation | `typeexpr`, `ops`, `expr`, `call`, `stmt`, `definition` | one `do_*` per AST kind: `do_type_*`, `do_value_*`, `do_stmt_*`, `def_*` |
-| Modules | `module` | `do_import`, `get_import_abspath`, the `modules` cache and `import_stack` |
-| Decoration | `attrs`, `module`, `definition` | `add_att`, `def_set_placement`, `do_directive_pragma`, unused-symbol checks |
+| Driving | `toplevel` | `translate(abspath)` — lex → parse → `process_module` |
+| Module processing | `toplevel` | `collect_entities` (`semantic/resolver.py`) puts the module, its directives, definitions and comments, into a list of `Entity`; `resolver.resolve_directives` does the imports and the pragmas; `create_type_and_func_prototypes` gives types and functions their prototypes; `resolver.resolve_outlines` resolves the headers (constants, types, variables, function signatures) in source order, then `resolver.resolve_bodies` the function bodies, and a lookup resolves a definition on demand, wherever it stands (see [the resolver plan](../todo/resolver.md)) |
+| Node translation | `typeexpr`, `ops`, `expr`, `call`, `statement`, `define` | one `do_*` per AST kind: `do_type_*`, `do_value_*`, `do_stmt_*`, `def_*` |
+| Modules | `toplevel` | `do_import`, `get_import_abspath`, the `modules` cache and `import_stack` |
+| Decoration | `attrs`, `toplevel`, `define` | `add_att`, `def_set_placement`, `do_directive_pragma`, unused-symbol checks |
 
 **`backend/*`** — each backend is a plugin with a two-function contract:
 
@@ -161,10 +161,9 @@ semantic.init() → semantic.translate(src) → error gate → backend.init() �
 | Module | Imports |
 | :-- | :-- |
 | `main.py` | `error`, `semantic`, `common` (+ `backend.*` dynamically) |
-| `semantic` | `hlir`, `error`, `lexer`, `parser`, `symtab`, `common`, `bits`, `real`, `value.{bool,integer,rational,string,array,record,word,cons}` |
+| `semantic` | `hlir`, `error`, `lexer`, `parser`, `common`, `bits`, `real`, `value.{bool,integer,rational,string,array,record,word,cons}` |
 | `lexer.py` | `error`, `hlir` |
 | `parser.py` | `hlir`, `error` |
-| `symtab.py` | `hlir` |
 | `error.py` | `common`, `hlir` |
 | `hlir/types.py` | `bits`, `real` |
 | `hlir/defs.py` | `hlir.types`, `bits` |
@@ -215,12 +214,12 @@ error counters are process-wide.
 | Change | Modules touched, in order |
 | :-- | :-- |
 | New token | `lexer.py` |
-| New syntax | `lexer.py` → `parser.py` (+ dispatch in `stmt_block`) → `semantic/stmt.py` → new `Stmt*` in `hlir/types.py` → every backend |
+| New syntax | `lexer.py` → `parser.py` (+ dispatch in `stmt_block`) → `semantic/statement.py` → new `Stmt*` in `hlir/types.py` → every backend |
 | New operator | `hlir/types.py` (op constant + per-type op tuple) → `parser.py` → `semantic/ops.py` `do_value_bin_op` → `value/*.py` → backends |
 | New builtin type | `hlir/defs.py` (factory + singleton) → `semantic/builtin.py` `init` / `create_builtin_module` → `value/<t>.py` → `value/cons.py` → backends |
 | Conversion rule | `value/cons.py` + the target type's `value/<t>.py` |
 | New annotation | `semantic/attrs.py` → backend handling |
-| New pragma | `semantic/module.py` `do_directive_pragma` |
+| New pragma | `semantic/toplevel.py` `do_directive_pragma` |
 | New backend | one file in `src/backend/` exporting `init(settings)` and `run(module, outname)`; nothing else changes |
 | C output shape | `backend/c11.py`, or the external `cshape` package |
 

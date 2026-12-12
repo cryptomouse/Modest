@@ -13,8 +13,8 @@ from value.float import value_float_create
 from value.string import value_string_create
 from value.record import value_record_create
 from value.cons import value_cons_implicit
-from symtab import Symtab
 from . import state
+from .symtab import Symtab
 
 
 def init():
@@ -278,5 +278,3 @@ def create_builtin_module():
 	builtin_symtab.type_add('Nat', mn, is_public=True)
 
 	return builtin_module
-
-

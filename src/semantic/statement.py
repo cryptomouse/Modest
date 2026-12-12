@@ -1,21 +1,18 @@
-# src/semantic/stmt.py
+# src/semantic/statement.py
 #
 # Statements inside function bodies.
 
 from hlir import *
 from error import *
-from annotations import (
-	ast_annos_to_attributes, ast_annos_not_allowed, reject_unknown_annos,
-)
-from symtab import Symtab
-from . import state
+from . import annotations, call, define, expr, ops, state, util
+from .symtab import Symtab
 
 
 def do_stmt_let(x, ast_annos):
-	if id_already_used(x['id']['str'], shallow=True):
+	if util.id_already_used(x['id']['str'], shallow=True):
 		error("redefinition of '%s'" % x['id']['str'], x['id']['ti'])
 
-	df = def_const_common(x, ast_annos)
+	df = define.def_const_common(x, ast_annos)
 
 	if df.is_stmt_bad():
 		return df
@@ -25,7 +22,7 @@ def do_stmt_let(x, ast_annos):
 
 	df.value.storage_class = HLIR_VALUE_STORAGE_CLASS_LOCAL
 
-	ast_annos_to_attributes(df.value, ast_annos, ('cbyvalue',))
+	annotations.ast_annos_to_attributes(df.value, ast_annos, ('cbyvalue',))
 
 	return df
 
@@ -37,28 +34,28 @@ def do_stmt_const(x, ast_annos):
 def do_stmt_var(x, ast_annos):
 	#info("do_stmt_var", x['ti'])
 
-	if id_already_used(x['id']['str'], shallow=True):
+	if util.id_already_used(x['id']['str'], shallow=True):
 		error("redefinition of '%s'" % x['id']['str'], x['id']['ti'])
 
 	# Секция - свойство символа в объектном файле, у локальной переменной
 	# его нет (clang: "'section' attribute only applies to functions,
 	# global variables...")
-	ast_annos_not_allowed(ast_annos, ('section', 'weak'), 'local variable')
+	annotations.ast_annos_not_allowed(ast_annos, ('section', 'weak'), 'local variable')
 
-	df = def_var_common(x, ast_annos=ast_annos)
+	df = define.def_var_common(x, ast_annos=ast_annos)
 
 	if df.is_stmt_bad():
 		return df
 
 	df.value.storage_class = HLIR_VALUE_STORAGE_CLASS_LOCAL
 
-	ast_annos_to_attributes(df, ast_annos, ('static',))
+	annotations.ast_annos_to_attributes(df, ast_annos, ('static',))
 
 	return df
 
 
 def do_stmt_if(x):
-	cond = do_rvalue_bool(x['cond'], ctx=None)
+	cond = expr.do_rvalue_bool(x['cond'], ctx=None)
 	if cond.is_bad():
 		return StmtBad(x['ti'])
 
@@ -77,7 +74,7 @@ def do_stmt_if(x):
 
 
 def do_stmt_while(x):
-	cond = do_rvalue_bool(x['cond'], ctx=None)
+	cond = expr.do_rvalue_bool(x['cond'], ctx=None)
 	if cond.is_bad():
 		return StmtBad(x['ti'])
 
@@ -98,8 +95,8 @@ def do_stmt_return(x):
 	# (!) in return statement retval can be None (!)
 	retval = None
 	if x['value'] != None:
-		rv = do_rvalue(x['value'], ctx=None)
-		retval = transmission(func_ret_type, rv, rv.ti)
+		rv = expr.do_rvalue(x['value'], ctx=None)
+		retval = call.transmission(func_ret_type, rv, rv.ti)
 	elif not func_ret_type.is_unit():
 		error("expected return value", x['ti'])
 
@@ -113,9 +110,9 @@ def do_stmt_type(x):
 		return StmtBad(x['ti'])
 
 	nt = Type(x['ti'])
-	definition = new_def_type(x, nt)
+	definition = define.new_def_type(x, nt)
 	nt.id = definition.id
-	df = def_type_common(x, nt)
+	df = define.def_type_common(x, nt)
 	if df == None or df.is_stmt_bad():
 		# плохой тип тоже регистрируем, иначе `var a: L` ниже - еще
 		# одна ошибка "undefined type"
@@ -132,7 +129,7 @@ def do_stmt_type(x):
 def do_stmt_func(x):
 	symtab_before = state.csymtab
 	state.csymtab = state.cmodule.symtab
-	df = def_func2(x, ast_annos=[])
+	df = define.def_func2(x, ast_annos=[])
 	state.csymtab = symtab_before
 	state.cfunc.funcs.append(df)
 	return df
@@ -153,8 +150,8 @@ def do_stmt_break(x):
 
 
 def do_stmt_assign(x):
-	l = do_value(x['left'], ctx=None)
-	r = do_rvalue(x['right'], ctx=None)
+	l = expr.do_value(x['left'], ctx=None)
+	r = expr.do_rvalue(x['right'], ctx=None)
 
 	if l.is_bad() or r.is_bad():
 		return StmtBad(x['ti'])
@@ -172,9 +169,9 @@ def do_stmt_assign(x):
 	elif l.is_index() or l.is_access_record() or l.is_slice():
 		# FIXIT: Пока считаем что если мы присвоили что то элементу массива или записи
 		# значит их (массив/запись) можно считать инициализированными, но это конечно полуправда
-		value_lvalue_root(l).is_initialized = True
+		util.value_lvalue_root(l).is_initialized = True
 
-	r = transmission(l.type, r, x['ti'])
+	r = call.transmission(l.type, r, x['ti'])
 	return StmtAssign(l, r, ti=x['ti'])
 
 
@@ -183,9 +180,9 @@ def do_stmt_assign(x):
 # The `x op y` stays in the statement, and its left operand is the lvalue
 # itself - backends read the place they write through it, once
 def do_stmt_assign_op(x):
-	op = hlir_op_of_ast[x['op']]
-	l = do_value(x['left'], ctx=None)
-	r = do_rvalue(x['right'], ctx=None)
+	op = expr.hlir_op_of_ast[x['op']]
+	l = expr.do_value(x['left'], ctx=None)
+	r = expr.do_rvalue(x['right'], ctx=None)
 
 	if l.is_bad() or r.is_bad():
 		return StmtBad(x['ti'])
@@ -208,9 +205,9 @@ def do_stmt_assign_op(x):
 		return StmtBad(x['ti'])
 
 	if op in [HLIR_VALUE_OP_SHL, HLIR_VALUE_OP_SHR]:
-		v = do_value_shift_op(op, l, r, x['ti'])
+		v = ops.do_value_shift_op(op, l, r, x['ti'])
 	else:
-		v = do_value_bin_op(op, l, r, x['ti'], ctx=None)
+		v = ops.do_value_bin_op(op, l, r, x['ti'], ctx=None)
 
 	if v.is_bad():
 		return StmtBad(x['ti'])
@@ -225,7 +222,7 @@ def do_stmt_assign_op(x):
 
 
 def do_stmt_value(x):
-	v = do_rvalue(x['value'], ctx=None)
+	v = expr.do_rvalue(x['value'], ctx=None)
 
 	if v.is_bad():
 		return StmtBad(x['ti'])
@@ -269,7 +266,7 @@ def do_stmt_asm(x):
 	xargs = x['args']
 	ti = x['ti']
 
-	asm_text = do_rvalue(xargs[0]['value'], ctx=None)
+	asm_text = expr.do_rvalue(xargs[0]['value'], ctx=None)
 
 	outputs = []
 	inputs = []
@@ -278,23 +275,23 @@ def do_stmt_asm(x):
 	if len(xargs) > 1:
 		for c in xargs[1]['value']['items']:
 			items = c['value']['items']
-			spec = do_rvalue(items[0]['value'], ctx=None)
-			val = do_value(items[1]['value'], ctx=None)
-			value_lvalue_root(val).is_initialized = True
+			spec = expr.do_rvalue(items[0]['value'], ctx=None)
+			val = expr.do_value(items[1]['value'], ctx=None)
+			util.value_lvalue_root(val).is_initialized = True
 			pair = (spec, val)
 			outputs.append(pair)
 
 	if len(xargs) > 2:
 		for c in xargs[2]['value']['items']:
 			items = c['value']['items']
-			spec = do_rvalue(items[0]['value'], ctx=None)
-			val = do_rvalue(items[1]['value'], ctx=None)
+			spec = expr.do_rvalue(items[0]['value'], ctx=None)
+			val = expr.do_rvalue(items[1]['value'], ctx=None)
 			pair = (spec, val)
 			inputs.append(pair)
 
 	if len(xargs) > 3:
 		for c in xargs[3]['value']['items']:
-			spec = do_rvalue(c['value'], ctx=None)
+			spec = expr.do_rvalue(c['value'], ctx=None)
 			clobbers.append(spec)
 
 	return StmtAsm(asm_text, outputs, inputs, clobbers, ti)
@@ -327,7 +324,7 @@ def do_stmt(x):
 	# vanish from the program without a word
 	else: assert False, "unhandled statement kind '%s'" % k
 
-	reject_unknown_annos(ast_annos)
+	annotations.reject_unknown_annos(ast_annos)
 
 	assert(s != None)
 	s.nl = x['nl']
@@ -362,13 +359,3 @@ def do_stmt_block(x):
 	state.csymtab = state.csymtab.parent_get()
 
 	return block
-
-
-# sibling modules last: see __init__.py
-from .util import id_already_used, value_lvalue_root
-from .ops import do_value_bin_op, do_value_shift_op
-from .expr import do_rvalue, do_rvalue_bool, do_value, hlir_op_of_ast
-from .call import transmission
-from .definition import (
-	def_const_common, def_func2, def_type_common, def_var_common, new_def_type,
-)

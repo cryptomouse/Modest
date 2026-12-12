@@ -5,7 +5,7 @@
 from hlir import *
 from error import *
 from parser import AST_VALUE_UNDEFINED
-from annotations import pop_anno, def_set_output_names
+from . import annotations, expr
 
 
 # example: path = "value.type"
@@ -63,14 +63,14 @@ def def_set_placement(df, ast_annos):
 			for a in annos[1:]:
 				ast_annos.remove(a)
 
-	section_anno = pop_anno(ast_annos, 'section', keys=(None, 'alignment'))
+	section_anno = annotations.pop_anno(ast_annos, 'section', keys=(None, 'alignment'))
 	if section_anno != None:
 		if section_anno.str(what="the section name") != None:
-			df.addAttribute("section", do_value(section_anno.value(), ctx=None))
+			df.addAttribute("section", expr.do_value(section_anno.value(), ctx=None))
 		if section_anno.has('alignment'):
 			alignment = do_alignment(section_anno.value('alignment'))
 
-	alignment_anno = pop_anno(ast_annos, 'alignment', keys=(None,))
+	alignment_anno = annotations.pop_anno(ast_annos, 'alignment', keys=(None,))
 	if alignment_anno != None:
 		x = alignment_anno.value()
 		if x != None:
@@ -83,7 +83,7 @@ def def_set_placement(df, ast_annos):
 # N из @alignment(N) - литерал или константа, но обязательно целое:
 #   @alignment("a") var x: Int32  ->  expected integer constant
 def do_alignment(x):
-	v = do_value(x, ctx=None)
+	v = expr.do_value(x, ctx=None)
 	if v.is_bad():
 		return None
 	if not v.type.is_integral() or not v.is_immediate():
@@ -100,7 +100,7 @@ def def_add_annotation_alias(x, ast_annos, ast):
 		error("@alias on a declaration, use @extern for a symbol defined elsewhere", ast_annos[0].ti)
 		return
 
-	def_set_output_names(x, ast_annos)
+	annotations.def_set_output_names(x, ast_annos)
 
 
 def def_add_annotation_extern(x, ast_annos, ast):
@@ -121,7 +121,7 @@ def def_add_annotation_extern(x, ast_annos, ast):
 	named = [a for a in ast_annos if a.args != {}]
 	if len(named) < len(ast_annos) and len(ast_annos) > 1:
 		error("bare @extern together with a named one", ast_annos[0].ti)
-	def_set_output_names(x, named)
+	annotations.def_set_output_names(x, named)
 
 
 def add_att(x, att):
@@ -215,7 +215,3 @@ def add_att(x, att):
 #
 #		i += 1
 #	return
-
-
-# sibling modules last: see __init__.py
-from .expr import do_value

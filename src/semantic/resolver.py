@@ -1,12 +1,14 @@
+# src/semantic/resolver.py
+#
 # Resolution of a module's global definitions on demand: a definition is
 # resolved when it is first needed, not where it stands in the file (see
 # docs/todo/resolver.md).
 #
 # This module knows when and in what order a definition is resolved;
-# what resolving it means is semantic's (semantic/module.py), registered
-# in `define` and `define_signature`, so that this module does not import
-# it.  The hooks (*_on_demand) are called by semantic where a lookup meets
-# a definition of the current module that is not resolved yet.
+# what resolving it means is toplevel.py's: define_entity and
+# define_func_signature.  The hooks (*_on_demand) are called where a
+# lookup meets a definition of the current module that is not resolved
+# yet.
 #
 # An Entity is one item of the module, in source order: a directive, a
 # global definition or a comment.  It holds its AST, the HLIR made of it
@@ -18,19 +20,12 @@
 
 from error import error
 from hlir import ValueBad
+from . import toplevel
 
 
 ENTITY_UNRESOLVED = 'unresolved'
 ENTITY_RESOLVING = 'resolving'
 ENTITY_RESOLVED = 'resolved'
-
-
-# define(entity) -> its HLIR (StmtDef*, StmtComment, StmtImport, ...), or
-# None if it gives nothing to defs: it went bad, or it is `module` or the
-# header comment
-define = None
-# define_signature(entity) builds the signature of a function
-define_signature = None
 
 
 class Entity:
@@ -70,7 +65,7 @@ def collect_entities(ast, module):
 			module.entity_table[entity.name] = entity
 
 
-# Phase B of process_module (semantic/module.py) resolves the directives: the
+# Phase B of process_module (semantic/toplevel.py) resolves the directives: the
 # imports, the pragmas.  Every definition needs them, so they go first
 def resolve_directives(module):
 	for entity in module.entities:
@@ -117,7 +112,7 @@ def resolve_entity(entity):
 
 	entity.state = ENTITY_RESOLVING
 	entity.module.resolving.append(entity)
-	entity.hlir = define(entity)
+	entity.hlir = toplevel.define_entity(entity)
 	if entity.hlir != None and entity.name != None:
 		# a type and a function have it since their prototype
 		entity.hlir.entity = entity
@@ -134,7 +129,7 @@ def resolve_signature(entity):
 
 	entity.signature_state = ENTITY_RESOLVING
 	entity.module.resolving.append(entity)
-	define_signature(entity)
+	toplevel.define_func_signature(entity)
 	entity.module.resolving.pop()
 	entity.signature_state = ENTITY_RESOLVED
 
@@ -287,4 +282,3 @@ def cycle_chain(entity):
 
 def error_cycle(entity, ti):
 	error("'%s' depends on itself: %s" % (entity.name, " -> ".join(cycle_chain(entity))), ti)
-

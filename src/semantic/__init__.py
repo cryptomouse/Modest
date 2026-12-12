@@ -2,34 +2,32 @@
 #
 # Semantic analysis: AST -> HLIR.
 #
-#   state       mutable state of the pass (current module, symtab, definition...)
-#   util        small shared helpers
-#   builtin     init() and the builtin module
-#   typeexpr    type expressions
-#   ops         operators and their constant folding
-#   expr        value expressions (do_value)
-#   call        calls and compile-time evaluation of pure functions
-#   stmt        statements
-#   definition  type, const, var and func definitions
-#   module      translate, modules, import, directives, entities
-#   attrs       annotations of definitions
+#   state        mutable state of the pass (current module, symtab, definition...)
+#   symtab       scoped symbol tables of types and values
+#   util         small shared helpers
+#   builtin      init() and the builtin module
+#   typeexpr     type expressions
+#   ops          operators and their constant folding
+#   expr         value expressions (do_value)
+#   call         calls and compile-time evaluation of pure functions
+#   statement    statements
+#   define       type, const, var and func definitions
+#   toplevel     translate, modules, import, directives, entities
+#   resolver     when and in what order global definitions are resolved
+#   annotations  annotations as the parser gives them: pop, check, reject
+#   attrs        annotations of definitions
 #
 # The modules call each other in cycles (a type holds a value: array
-# length; a value holds a type: sizeof), so each one imports its siblings
-# at the end, after its own functions are defined.  Whatever module is
-# loaded first, a sibling it pulls in finds in it every name it asks for:
+# length; a value holds a type: sizeof), so a sibling is imported as a
+# module and its functions are looked up at the call:
 #
-#   # typeexpr.py                      # expr.py
-#   def do_type(...): ...              def do_value(...): ...
-#   from .expr import do_value         from .typeexpr import do_type
-
-import annotations
+#   from . import expr                 # typeexpr.py
+#   n = expr.do_value(x['size'], ctx)
+#
+# A name may be imported only from a module that imports nothing of the
+# package (state, symtab): `from .expr import do_value` fails when expr
+# is half-loaded, before its `def do_value` has run.
 
 from .builtin import init
-from .module import translate
+from .toplevel import translate
 from .util import cmodule_use, cmodule_strings_add, is_unsafe_mode
-from .expr import do_value
-
-
-# аргументы аннотаций - константные выражения (annotations.AnnoArgs)
-annotations.eval_value = lambda x: do_value(x, ctx=None)

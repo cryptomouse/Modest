@@ -1,4 +1,4 @@
-# src/semantic/module.py
+# src/semantic/toplevel.py
 #
 # Modules: translate, process_module, import, directives, resolution of entities.
 
@@ -11,13 +11,8 @@ from error import *
 from lexer import CmLexer
 from parser import Parser, AST_VALUE_STRING
 from common import settings
-from annotations import (
-	pop_anno, pop_annos, ast_annos_to_attributes, reject_unknown_annos,
-	deprecated_ast_annos_to_attribute, OUTPUT_NAME_KEYS,
-)
-from symtab import Symtab
-import resolver
-from . import state
+from . import annotations, attrs, define, expr, resolver, state, statement
+from .symtab import Symtab
 
 
 lexer = CmLexer()
@@ -28,7 +23,7 @@ parser = Parser()
 
 def do_import(x):
 
-	import_expr = do_value_immediate_string(x['expr'], ctx=None)
+	import_expr = expr.do_value_immediate_string(x['expr'], ctx=None)
 
 	if import_expr.is_bad():
 		return None
@@ -118,7 +113,7 @@ def do_import(x):
 
 	state.cmodule.imports[_as] = y
 
-	cinclude_anno = pop_anno(x['annos'].copy(), 'cinclude', keys=(None,))
+	cinclude_anno = annotations.pop_anno(x['annos'].copy(), 'cinclude', keys=(None,))
 	if cinclude_anno != None:
 		cinclude = cinclude_anno.str()
 		if cinclude != None:
@@ -200,14 +195,14 @@ def define_directive(x):
 	if y != None:
 		y.nl = x['nl']
 		if x.get('comment') != None:
-			y.comment = do_stmt_comment(x['comment'])
+			y.comment = statement.do_stmt_comment(x['comment'])
 	return y
 
 
 # The comment at the head of the file, above everything, is the module's
 # own: -mbackend=modest prints it first, apart from the defs
 def define_comment(x):
-	y = do_stmt_comment(x)
+	y = statement.do_stmt_comment(x)
 	if x.get('header'):
 		state.cmodule.header_comment = y
 		return None
@@ -264,7 +259,7 @@ def do_directive_module(x):
 		return
 	state.cmodule.name = name
 	if x.get('comment') != None:
-		state.cmodule.header_comment = do_stmt_comment(x['comment'])
+		state.cmodule.header_comment = statement.do_stmt_comment(x['comment'])
 	state.global_prefix = name.replace('/', '_') + '_'
 
 
@@ -327,10 +322,10 @@ def create_type_and_func_prototypes():
 	protos = []
 	for entity in state.cmodule.entities:
 		if entity.kind == 'type':
-			definition = def_type1(entity.ast, read_deprecated=False)
+			definition = define.def_type1(entity.ast, read_deprecated=False)
 			protos.append((entity, definition))
 		elif entity.kind == 'func':
-			definition = def_func1(entity.ast, read_deprecated=False)
+			definition = define.def_func1(entity.ast, read_deprecated=False)
 			protos.append((entity, definition.value))
 		else:
 			continue
@@ -343,7 +338,7 @@ def create_type_and_func_prototypes():
 	for entity, target in protos:
 		ctx = save_context()
 		enter_entity(entity)
-		deprecated_ast_annos_to_attribute(target, entity.ast['annos'])
+		annotations.deprecated_ast_annos_to_attribute(target, entity.ast['annos'])
 		restore_context(ctx)
 
 
@@ -366,7 +361,9 @@ def enter_entity(entity):
 	state.loop_depth = 0
 
 
-# what resolving an entity means, for resolver.define
+# what resolving an entity means, for resolver.resolve_entity: its HLIR
+# (StmtDef*, StmtComment, StmtImport, ...), or None if it gives nothing to
+# defs: it went bad, or it is `module` or the header comment
 def define_entity(entity):
 	if entity.kind == 'directive':
 		return define_directive(entity.ast)
@@ -381,21 +378,15 @@ def define_entity(entity):
 	return df
 
 
-# the signature of a function, for resolver.define_signature
+# the signature of a function, for resolver.resolve_signature
 def define_func_signature(entity):
 	ctx = save_context()
 	enter_entity(entity)
 	fn = state.csymtab.value_get(entity.name)
 	if fn.type.is_incompleted():
 		state.cdef = fn.definition
-		build_func_type(entity.ast, fn)
+		define.build_func_type(entity.ast, fn)
 	restore_context(ctx)
-
-
-resolver.define = define_entity
-
-
-resolver.define_signature = define_func_signature
 
 
 # Returns the definition, or None if it went bad
@@ -409,10 +400,10 @@ def def_global(x):
 		ast_annos = x['annos'].copy()
 
 	df = None
-	if kind == 'type': df = def_type_global(x, ast_annos)
-	elif kind == 'const': df = def_const_global(x, ast_annos)
-	elif kind == 'func': df = def_func2(x, ast_annos)
-	elif kind == 'var': df = def_var_global(x, ast_annos)
+	if kind == 'type': df = define.def_type_global(x, ast_annos)
+	elif kind == 'const': df = define.def_const_global(x, ast_annos)
+	elif kind == 'func': df = define.def_func2(x, ast_annos)
+	elif kind == 'var': df = define.def_var_global(x, ast_annos)
 
 	assert(df != None)
 	if df.is_stmt_bad():
@@ -422,25 +413,25 @@ def def_global(x):
 
 	# handle common annotations for all definitions
 
-	extern_annos = pop_annos(ast_annos, 'extern', OUTPUT_NAME_KEYS)
-	alias_annos = pop_annos(ast_annos, 'alias', OUTPUT_NAME_KEYS)
+	extern_annos = annotations.pop_annos(ast_annos, 'extern', annotations.OUTPUT_NAME_KEYS)
+	alias_annos = annotations.pop_annos(ast_annos, 'alias', annotations.OUTPUT_NAME_KEYS)
 	if extern_annos != [] and alias_annos != []:
 		error("@extern and @alias cannot be used together", alias_annos[0].ti)
 	elif extern_annos != []:
-		def_add_annotation_extern(df, extern_annos, x)
+		attrs.def_add_annotation_extern(df, extern_annos, x)
 	elif alias_annos != []:
-		def_add_annotation_alias(df, alias_annos, x)
+		attrs.def_add_annotation_alias(df, alias_annos, x)
 
 	allowed_annos = ('c_no_print', 'used', 'unused')
-	ast_annos_to_attributes(df, ast_annos, allowed_annos)
+	annotations.ast_annos_to_attributes(df, ast_annos, allowed_annos)
 
-	reject_unknown_annos(ast_annos)
+	annotations.reject_unknown_annos(ast_annos)
 
-	if get_access_level(x) == HLIR_ACCESS_LEVEL_PUBLIC or df.is_stmt_def_type():
+	if define.get_access_level(x) == HLIR_ACCESS_LEVEL_PUBLIC or df.is_stmt_def_type():
 		df.id.prefix = state.global_prefix
 
 	if 'comment' in x and x['comment'] != None:
-		df.comment = do_stmt_comment(x['comment'])
+		df.comment = statement.do_stmt_comment(x['comment'])
 
 	return df
 
@@ -468,13 +459,3 @@ def get_import_abspath(s, ext='.modest'):
 		return None
 
 	return os.path.abspath(full_name)
-
-
-# sibling modules last: see __init__.py
-from .expr import do_value_immediate_string
-from .stmt import do_stmt_comment
-from .definition import (
-	build_func_type, def_const_global, def_func1, def_func2, def_type1,
-	def_type_global, def_var_global, get_access_level,
-)
-from .attrs import def_add_annotation_alias, def_add_annotation_extern

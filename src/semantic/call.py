@@ -5,8 +5,7 @@
 from hlir import *
 from error import *
 from value.cons import value_cons, value_cons_implicit_check, value_cons_default
-import resolver
-from . import state
+from . import expr, ops, resolver, state
 
 
 # проверяет и выполняет приведение при передаче значения
@@ -18,7 +17,7 @@ def transmission(to_type, value, ti):
 
 
 def do_value_call(x, ctx):
-	fn = do_rvalue(x['left'], ctx=ctx)
+	fn = expr.do_rvalue(x['left'], ctx=ctx)
 
 	if fn.is_bad() or fn.is_undefined():
 		return fn
@@ -73,7 +72,7 @@ def do_value_call(x, ctx):
 		a = x['args'][i]
 		if a['key'] != None:
 			break
-		av = do_rvalue(a['value'], ctx=ctx)
+		av = expr.do_rvalue(a['value'], ctx=ctx)
 		arg = do_arg(param, av)
 		sorted_args.append(arg)
 		i += 1
@@ -119,7 +118,7 @@ def do_value_call(x, ctx):
 
 		vx = param.init_value
 		if found:
-			vx = do_rvalue(a['value'], ctx=ctx)
+			vx = expr.do_rvalue(a['value'], ctx=ctx)
 			if vx.stage != HLIR_VALUE_STAGE_COMPILETIME:
 				args_is_ct = False
 		else:
@@ -144,7 +143,7 @@ def do_value_call(x, ctx):
 	while i < nargs:
 		yy = x['args'][i]
 		a = yy['value']
-		arg = do_rvalue(a, ctx=ctx)
+		arg = expr.do_rvalue(a, ctx=ctx)
 
 		if arg.stage != HLIR_VALUE_STAGE_COMPILETIME:
 			args_is_ct = False
@@ -268,7 +267,7 @@ def ct_eval(v, env):
 		r = ct_eval(v.right, env)
 		if l == None or r == None:
 			return None
-		return do_value_bin_op(v.op, l, r, v.ti, ctx=None)
+		return ops.do_value_bin_op(v.op, l, r, v.ti, ctx=None)
 
 	if isinstance(v, (ValueShl, ValueShr)):
 		l = ct_eval(v.left, env)
@@ -276,20 +275,20 @@ def ct_eval(v, env):
 		if l == None or r == None:
 			return None
 		op = HLIR_VALUE_OP_SHL if isinstance(v, ValueShl) else HLIR_VALUE_OP_SHR
-		return do_value_shift_op(op, l, r, v.ti)
+		return ops.do_value_shift_op(op, l, r, v.ti)
 
 	if isinstance(v, (ValueNot, ValueNeg, ValuePos)):
 		a = ct_eval(v.value, env)
 		if a == None:
 			return None
 		if isinstance(v, ValueNeg):
-			return do_value_neg_op(a, v.ti, ctx=None)
+			return ops.do_value_neg_op(a, v.ti, ctx=None)
 		if isinstance(v, ValuePos):
-			return do_value_pos_op(a, v.ti, ctx=None)
+			return ops.do_value_pos_op(a, v.ti, ctx=None)
 		# ValueNot - и `not` над Bool, и `~` над WordX
 		if a.type.is_bool():
-			return do_value_not_op(a, v.ti, ctx=None)
-		return do_value_bitwise_not_op(a, v.ti, ctx=None)
+			return ops.do_value_not_op(a, v.ti, ctx=None)
+		return ops.do_value_bitwise_not_op(a, v.ti, ctx=None)
 
 	if isinstance(v, ValueCons):
 		a = ct_eval(v.value, env)
@@ -313,11 +312,3 @@ def ct_eval(v, env):
 		return ct_call(v.func, args, v.ti)
 
 	return None
-
-
-# sibling modules last: see __init__.py
-from .ops import (
-	do_value_bin_op, do_value_bitwise_not_op, do_value_neg_op, do_value_not_op,
-	do_value_pos_op, do_value_shift_op,
-)
-from .expr import do_rvalue

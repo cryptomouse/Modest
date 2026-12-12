@@ -6,22 +6,17 @@ import copy
 
 from hlir import *
 from error import *
-from annotations import (
-	pop_anno, pop_annos, ast_annos_to_attributes, reject_unknown_annos,
-	def_set_output_names, OUTPUT_NAME_KEYS,
-)
-import resolver
-from . import state
+from . import annotations, define, expr, resolver, state, statement, util
 
 
 # last fiels of record can be zero size array (!)
 # pos - position no
 # offset - real offset (address inside container struct)
 def do_field(x, ctx, default_access_level=HLIR_ACCESS_LEVEL_PRIVATE):
-	id = do_id(x['id'])
-	field_type, init_value, _ = process_field_common(x, ctx=ctx)
+	id = util.do_id(x['id'])
+	field_type, init_value, _ = define.process_field_common(x, ctx=ctx)
 	if field_type.is_opaque():
-		error_extern_type_value(field_type, x['ti'])
+		define.error_extern_type_value(field_type, x['ti'])
 	elif field_type.is_forbidden_field():
 		error("unsuitable type", x['ti'])
 
@@ -37,7 +32,7 @@ def do_field(x, ctx, default_access_level=HLIR_ACCESS_LEVEL_PRIVATE):
 	f = Field(id, field_type, init_value=init_value, access_level = access_level, ti=x['ti'])
 	# @alias у поля - имя поля в выводе, по тем же правилам, что у определений
 	ast_annos = x['annos'].copy()
-	def_set_output_names(f, pop_annos(ast_annos, 'alias', OUTPUT_NAME_KEYS))
+	annotations.def_set_output_names(f, annotations.pop_annos(ast_annos, 'alias', annotations.OUTPUT_NAME_KEYS))
 	f.add_atts(ast_annos)
 	f.nl = x['nl']
 	return f
@@ -93,7 +88,7 @@ def do_type_named(x, anno, ctx, on_demand=True):
 		if t == None:
 			pt = module.private_type_get(id_str)
 			if pt != None:
-				error_not_exported("type", module, left_id_str, id_str, pt, x['ti'])
+				define.error_not_exported("type", module, left_id_str, id_str, pt, x['ti'])
 			else:
 				error("undefined type2", x['ti'])
 			return TypeBad(x['ti'])
@@ -105,12 +100,12 @@ def do_type_named(x, anno, ctx, on_demand=True):
 	else:
 		if id_str in ['Char16', 'Char32', 'Str16', 'Str32']:
 			# включаем в модуле поддержку unicode
-			cmodule_use('use_unicode')
+			util.cmodule_use('use_unicode')
 		elif id_str in ['Fixed32', 'Fixed64']:
 			# (!) не только операции, но и само УПОМИНАНИЕ типа требует
 			# хелпера: в C имя типа это __fixedX, и без typedef объявление
 			# не соберется (var x: Fixed32 без единой операции над ним)
-			cmodule_use('use_fixed_point')
+			util.cmodule_use('use_fixed_point')
 
 		t = state.csymtab.type_get(id_str)
 
@@ -127,7 +122,7 @@ def do_type_named(x, anno, ctx, on_demand=True):
 
 	definition = getattr(t, 'definition', None)
 	if definition != None:
-		check_deprecated(definition, "type", x['ti'])
+		util.check_deprecated(definition, "type", x['ti'])
 
 	return t
 
@@ -178,7 +173,7 @@ def do_type_array(x, anno, ctx):
 	elif of.is_opaque():
 		error("array of an extern type, use a pointer", x['of']['ti'])
 
-	volume = do_rvalue_integral(x['size'], ctx=ctx)
+	volume = expr.do_rvalue_integral(x['size'], ctx=ctx)
 
 	# размер не вычислился - сам тип плохой: массив с bad-размером считался
 	# бы sized (volume не undefined), а volume.asset у него None
@@ -189,7 +184,7 @@ def do_type_array(x, anno, ctx):
 
 	if not volume.is_undefined():
 		if volume.is_runtime():
-			if is_local_context():
+			if util.is_local_context():
 				state.cfunc.addAttribute('stacksave')
 			else:
 				error("non local VLA are forbidden", x['ti'])
@@ -241,10 +236,10 @@ def do_type_record(x, anno, ctx):
 
 		#if 'comments' in field:
 		for comment in ast_field['comments']:
-			field.comments.append(do_stmt_comment(comment))
+			field.comments.append(statement.do_stmt_comment(comment))
 
 		if ast_field['line_comment']:
-			field.line_comment = do_stmt_comment(ast_field['line_comment'])
+			field.line_comment = statement.do_stmt_comment(ast_field['line_comment'])
 
 		check_no_vla(field.type, "a record field", field.ti)
 
@@ -263,7 +258,7 @@ def do_type_record(x, anno, ctx):
 # негде, и размер такого типа не определен. Вне функции VLA уже отверг
 # do_type_array, второй раз об этом не говорим
 def check_no_vla(t, where, ti):
-	if is_local_context() and t.contains_vla():
+	if util.is_local_context() and t.contains_vla():
 		error("VLA in %s is forbidden" % where, ti)
 
 
@@ -296,7 +291,7 @@ def do_type_func(x, anno, func_id="_", *, ctx):
 		resolver.error_incompleted_type(state.cmodule, to, x['to']['ti'])
 
 	if to.is_opaque():
-		error_extern_type_value(to, x['to']['ti'])
+		define.error_extern_type_value(to, x['to']['ti'])
 	elif to.is_forbidden_retval():
 		error("forbidden retval type", x['to']['ti'])
 
@@ -355,24 +350,24 @@ def append_common_type_annos(t, ast_annos):
 		t = t.copy()
 		t.definition = None
 
-		layout_anno = pop_anno(ast_annos, 'layout', keys=(None,))
+		layout_anno = annotations.pop_anno(ast_annos, 'layout', keys=(None,))
 		if layout_anno != None:
 			layout = layout_anno.str()
 			if layout != None:
 				t = change_type_layout(t, layout, ti=layout_anno.ti)
 
-		branded_anno = pop_anno(ast_annos, 'branded')
+		branded_anno = annotations.pop_anno(ast_annos, 'branded')
 		if branded_anno:
 			t.brand = get_brand()
 
-		fraction_anno = pop_anno(ast_annos, 'fraction', keys=(None,))
+		fraction_anno = annotations.pop_anno(ast_annos, 'fraction', keys=(None,))
 		if fraction_anno:
 			fraction = fraction_anno.int()
 			if fraction != None:
 				t.fraction = fraction
 
 		# N пока теряется (BUG#71), но без него @alignment не пишут
-		alignment_anno = pop_anno(ast_annos, 'alignment', keys=(None,))
+		alignment_anno = annotations.pop_anno(ast_annos, 'alignment', keys=(None,))
 		if alignment_anno and alignment_anno.value() != None:
 			t.addAttribute('alignment', {})
 
@@ -383,17 +378,8 @@ def append_common_type_annos(t, ast_annos):
 			'restrict',
 			'volatile'
 		)
-		ast_annos_to_attributes(t, ast_annos, allowed_annotations)
+		annotations.ast_annos_to_attributes(t, ast_annos, allowed_annotations)
 
-	reject_unknown_annos(ast_annos)
+	annotations.reject_unknown_annos(ast_annos)
 
 	return t
-
-
-# sibling modules last: see __init__.py
-from .util import check_deprecated, cmodule_use, do_id, is_local_context
-from .expr import do_rvalue_integral
-from .stmt import do_stmt_comment
-from .definition import (
-	error_extern_type_value, error_not_exported, process_field_common,
-)

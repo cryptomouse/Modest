@@ -29,9 +29,8 @@ from value.string import value_string_create
 from value.array import value_array_create
 from value.record import value_record_create
 from value.cons import value_cons_implicit_check, value_cons_explicit
-import resolver
 from bits import nbits_for_num
-from . import state
+from . import call, define, ops, resolver, state, typeexpr, util
 
 
 def is_good_value_for_ref(v):
@@ -49,7 +48,7 @@ def do_value_ref(x, ctx):
 
 	# FIXIT: Сейчас сам факт того что взяли указатель на переменную считается тем что она инициализирована,
 	# что конечно неверно, но пока так. Однажды нужно придумать как проверить судьбу этого указателя.
-	value_lvalue_root(v).is_initialized = True
+	util.value_lvalue_root(v).is_initialized = True
 
 	if v.is_bad() or v.is_undefined():
 		return v
@@ -93,7 +92,7 @@ def do_value_new(x, ctx):
 		return ValueBad(ti=x['ti'])
 
 	# for C backend, because C cannot do lengthof(x)
-	cmodule_use('use_malloc')
+	util.cmodule_use('use_malloc')
 
 	nv = ValueNew(v)
 	nv.stage = HLIR_VALUE_STAGE_RUNTIME
@@ -144,14 +143,14 @@ def do_value_lengthof_value(x, ctx):
 		return ValueBad(ti=ti)
 
 	# for C backend, because C cannot do lengthof(x)
-	cmodule_use('use_lengthof')
+	util.cmodule_use('use_lengthof')
 
 	return ValueLengthofValue(arg, ti)
 
 
 def do_value_lengthof_type(x, ctx):
 	ti = x['ti']
-	t = do_type(x['type'], ctx=ctx)
+	t = typeexpr.do_type(x['type'], ctx=ctx)
 
 	if t.is_bad(): #or arg.is_undefined():
 		return ValueBad(ti=ti)
@@ -161,7 +160,7 @@ def do_value_lengthof_type(x, ctx):
 		return ValueBad(ti=ti)
 
 	# for C backend, because C cannot do lengthof(x)
-	cmodule_use('use_lengthof')
+	util.cmodule_use('use_lengthof')
 
 	return ValueLengthofType(t, ti)
 
@@ -178,7 +177,7 @@ def do_value_va_start(x, ctx):
 
 def do_value_va_arg(x, ctx):
 	va_list = do_value(x['va_list'], ctx=ctx)
-	type = do_type(x['type'], ctx=ctx)
+	type = typeexpr.do_type(x['type'], ctx=ctx)
 	nv = ValueVaArg(type, va_list, x['ti'])
 	nv.stage = HLIR_VALUE_STAGE_RUNTIME
 	return nv
@@ -406,7 +405,7 @@ def do_value_slice(x, ctx):
 	# строим выражения для C бекенда в частности
 	# тк volume of array должен быть выражением
 	# а для слайса [a:b] это (b - a)
-	slice_volume = do_value_bin_op(HLIR_VALUE_OP_SUB, index_to, index_from, x['ti'], ctx=ctx)
+	slice_volume = ops.do_value_bin_op(HLIR_VALUE_OP_SUB, index_to, index_from, x['ti'], ctx=ctx)
 	type = TypeArray(array_type.of, slice_volume, generic=False, ti=x['ti'])
 	type.slice = True
 	nv = ValueSlice(type, left, index_from, index_to, x['ti'])
@@ -430,11 +429,11 @@ def do_value_access(x, ctx):
 		if xv == None:
 			pv = imp.module.private_value_get(x['right']['str'])
 			if pv != None:
-				error_not_exported("value", imp.module, left['str'], x['right']['str'], pv, x['ti'])
+				define.error_not_exported("value", imp.module, left['str'], x['right']['str'], pv, x['ti'])
 			else:
 				error("unknown value", x['ti'])
 			return ValueBad(ti=x['right']['ti'])
-		nv = ValueAccessModule(xv.type, imp, do_id(x['right']), xv, ti=x['ti'])
+		nv = ValueAccessModule(xv.type, imp, util.do_id(x['right']), xv, ti=x['ti'])
 		return nv
 
 	left = do_value(x['left'], ctx=ctx)
@@ -470,7 +469,7 @@ def acc(left, field_id, ti):
 	# Check access permissions
 
 	# не у всех типов есть 'definition' (его нет у анонимных записей например)
-	if not is_local_entity(record_type):
+	if not util.is_local_entity(record_type):
 		if field.access_level == HLIR_ACCESS_LEVEL_PRIVATE:
 			error("access to private field of record", ti)
 
@@ -494,7 +493,7 @@ def do_value_cons(x, ctx):
 	if v.is_bad():
 		return ValueBad(ti=x['ti'])
 
-	t = do_type(x['type'], ctx=ctx)
+	t = typeexpr.do_type(x['type'], ctx=ctx)
 	if t.is_bad():
 		return ValueBad(ti=x['ti'])
 
@@ -522,7 +521,7 @@ def do_value_named(x, ctx):
 	if v.is_bad():
 		return v
 
-	check_deprecated(v, "value", x['ti'])
+	util.check_deprecated(v, "value", x['ti'])
 
 	# a function whose signature is not built yet: build it in its own
 	# context, not in the caller's (BUG#152)
@@ -602,7 +601,7 @@ def do_value_record(x, ctx):
 		if item['isa'] == 'ast_kv':
 			item_value = do_rvalue(item['value'], ctx=ctx)
 			p = Initializer(
-				do_id(item['key']),
+				util.do_id(item['key']),
 				item_value,
 				ti=item['ti'],
 				nl=item['nl']
@@ -636,7 +635,7 @@ def do_value_integer(x, ctx):
 
 	num = int(s, base)
 	if nbits_for_num(num) > 64:
-		cmodule_use('use_bigint')
+		util.cmodule_use('use_bigint')
 
 	v = value_integer_create(num, ti=x['ti'])
 #	if base == 10:
@@ -674,7 +673,7 @@ def do_value_rational(x, ctx):
 
 
 def do_value_sizeof_type(x, ctx):
-	t = do_type(x['type'], ctx=ctx)
+	t = typeexpr.do_type(x['type'], ctx=ctx)
 	if t.is_func():
 		error("sizeof(<#type_function#>) are forbidden", x['type']['ti'])
 	elif t.is_opaque():
@@ -692,7 +691,7 @@ def do_value_sizeof_value(x, ctx):
 
 
 def do_value_alignof_type(x, ctx):
-	of = do_type(x['type'], ctx=ctx)
+	of = typeexpr.do_type(x['type'], ctx=ctx)
 	if of.is_opaque():
 		error("alignof of an extern type: its alignment is unknown", x['type']['ti'])
 	return ValueAlignofType(of, ti=x['ti'])
@@ -704,8 +703,8 @@ def do_value_alignof_value(x, ctx):
 
 
 def do_value_offsetof(x, ctx):
-	of = do_type(x['type'], ctx=ctx)
-	field_id = do_id(x['field'])
+	of = typeexpr.do_type(x['type'], ctx=ctx)
+	field_id = util.do_id(x['field'])
 	return ValueOffsetof(of, field_id, ti=x['ti'])
 
 
@@ -828,19 +827,19 @@ def do_value(x, ctx):
 	elif k == AST_VALUE_RECORD: v = do_value_record(x, ctx=ctx)
 	elif k == AST_VALUE_ARRAY: v = do_value_array(x, ctx=ctx)
 	elif k == AST_VALUE_OP_CONS: v = do_value_cons(x, ctx=ctx)
-	elif k == AST_VALUE_OP_CALL: v = do_value_call(x, ctx=ctx)
-	elif k in bin_ops: v = do_value_bin(x, ctx=ctx)
+	elif k == AST_VALUE_OP_CALL: v = call.do_value_call(x, ctx=ctx)
+	elif k in bin_ops: v = ops.do_value_bin(x, ctx=ctx)
 	elif k == AST_VALUE_OP_REF: v = do_value_ref(x, ctx=ctx)
-	elif k == AST_VALUE_OP_LOGIC_NOT: v = do_value_not(x, ctx=ctx)
-	elif k == AST_VALUE_OP_BITWISE_NOT: v = do_value_bitwise_not(x, ctx=ctx)
+	elif k == AST_VALUE_OP_LOGIC_NOT: v = ops.do_value_not(x, ctx=ctx)
+	elif k == AST_VALUE_OP_BITWISE_NOT: v = ops.do_value_bitwise_not(x, ctx=ctx)
 	elif k == AST_VALUE_OP_DEREF: v = do_value_deref(x, ctx=ctx)
 	elif k == AST_VALUE_OP_INDEX: v = do_value_index(x, ctx=ctx)
 	elif k == AST_VALUE_OP_SLICE: v = do_value_slice(x, ctx=ctx)
 	elif k == AST_VALUE_OP_ACCESS: v = do_value_access(x, ctx=ctx)
-	elif k == AST_VALUE_OP_NEG: v = do_value_neg(x, ctx=ctx)
-	elif k == AST_VALUE_OP_POS: v = do_value_pos(x, ctx=ctx)
-	elif k == AST_VALUE_OP_SHL: v = do_value_shift(x, ctx=ctx)
-	elif k == AST_VALUE_OP_SHR: v = do_value_shift(x, ctx=ctx)
+	elif k == AST_VALUE_OP_NEG: v = ops.do_value_neg(x, ctx=ctx)
+	elif k == AST_VALUE_OP_POS: v = ops.do_value_pos(x, ctx=ctx)
+	elif k == AST_VALUE_OP_SHL: v = ops.do_value_shift(x, ctx=ctx)
+	elif k == AST_VALUE_OP_SHR: v = ops.do_value_shift(x, ctx=ctx)
 	elif k == AST_VALUE_OP_NEW: v = do_value_new(x, ctx=ctx)  # just experimental
 	elif k == AST_VALUE_OP_UNSAFE: v = do_value_unsafe(x, ctx=ctx)
 	elif k == AST_VALUE_OP_SUBEXPR: v = do_value_subexpr(x, ctx=ctx)
@@ -867,16 +866,3 @@ def do_value(x, ctx):
 	assert(v != None)
 	v.ti = x['ti']
 	return v.add_atts(x['annos'])
-
-
-# sibling modules last: see __init__.py
-from .util import (
-	check_deprecated, cmodule_use, do_id, is_local_entity, value_lvalue_root,
-)
-from .typeexpr import do_type
-from .ops import (
-	do_value_bin, do_value_bin_op, do_value_bitwise_not, do_value_neg,
-	do_value_not, do_value_pos, do_value_shift,
-)
-from .call import do_value_call
-from .definition import error_not_exported

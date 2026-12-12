@@ -1,4 +1,4 @@
-# src/semantic/definition.py
+# src/semantic/define.py
 #
 # Definitions: type, const, var and func, and the checks of their interface.
 
@@ -8,14 +8,11 @@ from hlir import *
 from error import *
 from parser import AST_VALUE_STRING
 from common import settings
-from annotations import (
-	ast_annos_to_attributes, ast_annos_not_allowed,
-	deprecated_ast_annos_to_attribute,
-)
 from value.cons import value_cons_implicit, value_cons_default
-from symtab import Symtab
-import resolver
-from . import state
+from . import (
+	annotations, attrs, expr, resolver, state, statement, typeexpr, util,
+)
+from .symtab import Symtab
 
 
 def def_type1(x, read_deprecated=True):
@@ -35,7 +32,7 @@ def def_type1(x, read_deprecated=True):
 	# deprecated - свойство имени, а не типа: держим его на определении,
 	# чтобы алиасы (type New = Old) его не наследовали
 	if read_deprecated:
-		deprecated_ast_annos_to_attribute(definition, x['annos'])
+		annotations.deprecated_ast_annos_to_attribute(definition, x['annos'])
 	t.id = definition.id
 	return definition
 
@@ -54,7 +51,7 @@ def def_type_common(x, nt):
 	prev_cdef = state.cdef
 	state.cdef = definition
 
-	ty = do_type(x['type'], ctx=ctx)
+	ty = typeexpr.do_type(x['type'], ctx=ctx)
 
 	# an alias of a type still resolving is the cycle itself:
 	#   type A = B
@@ -185,10 +182,10 @@ def process_field_common(x, allow_cons_default=False, *, ctx):
 
 	var_type = None
 	if x['type'] != None:
-		var_type = do_type(x['type'], ctx=ctx)
+		var_type = typeexpr.do_type(x['type'], ctx=ctx)
 	written_type = var_type
 
-	init_value = do_rvalue(x['init_value'], ctx=ctx)
+	init_value = expr.do_rvalue(x['init_value'], ctx=ctx)
 	if var_type != None:
 		init_value = value_cons_implicit(var_type, init_value)
 		if var_type.is_holed():
@@ -286,15 +283,15 @@ def def_const_common(x, ast_annos, is_global=False):
 	# StmtDefConst.needs_symbol); у локальной символа нет, как и у
 	# локальной var с @section
 	if not is_global:
-		ast_annos_not_allowed(ast_annos, ('alignment', 'section'), 'local constant')
+		annotations.ast_annos_not_allowed(ast_annos, ('alignment', 'section'), 'local constant')
 
 	# Значение константы известно на месте использования и подставляется
 	# там, так что определение из другого модуля до этих мест не дойдет:
 	#   @weak const level: Int32 = 1   // level - всегда 1
 	# Переопределяемое значение - это `@weak var`
-	ast_annos_not_allowed(ast_annos, ('weak',), 'constant, its value is known at the use site; use a var')
+	annotations.ast_annos_not_allowed(ast_annos, ('weak',), 'constant, its value is known at the use site; use a var')
 
-	id = do_id(x['id'])
+	id = util.do_id(x['id'])
 	definition = StmtDefConst(id, const_value=None, init_value=None, ti=x['ti'])
 	definition.module = state.cmodule
 	definition.access_level = get_access_level(x)
@@ -338,7 +335,7 @@ def def_const_common(x, ast_annos, is_global=False):
 	if is_global:
 		# пока cdef - сама константа: N из @alignment(N) может быть
 		# другой константой, и она становится зависимостью (как у var)
-		def_set_placement(definition, ast_annos)
+		attrs.def_set_placement(definition, ast_annos)
 
 	state.cdef = prev_cdef
 	return definition
@@ -346,7 +343,7 @@ def def_const_common(x, ast_annos, is_global=False):
 
 def def_var_common(x, ast_annos):
 
-	id = do_id(x['id'])
+	id = util.do_id(x['id'])
 
 	definition = StmtDefVar(id, var_value=None, init_value=None, ti=x['ti'])
 	definition.module = state.cmodule
@@ -403,11 +400,11 @@ def def_var_common(x, ast_annos):
 	# var prev_cdef == None):
 	#   const align = 16
 	#   @alignment(align) var buf: [64]Word8
-	def_set_placement(definition, ast_annos)
+	attrs.def_set_placement(definition, ast_annos)
 
 	state.cdef = prev_cdef
 
-	ast_annos_to_attributes(definition, ast_annos, ('nonstatic', 'weak'))
+	annotations.ast_annos_to_attributes(definition, ast_annos, ('nonstatic', 'weak'))
 
 	#nonstatic_anno = pop_anno(ast_annos, 'nonstatic')
 	#if nonstatic_anno != None:
@@ -423,7 +420,7 @@ def def_var_common(x, ast_annos):
 
 def def_const_global(x, ast_annos):
 
-	if id_already_used(x['id']['str']):
+	if util.id_already_used(x['id']['str']):
 		error("redefinition of '%s'" % x['id']['str'], x['id']['ti'])
 
 	df = def_const_common(x, ast_annos, is_global=True)
@@ -447,15 +444,15 @@ def def_const_global(x, ast_annos):
 				error("@%s needs a constant of a concrete type, like `const k: Int32 = 4`" % a['kind'], a['ti'])
 				break
 
-	ast_annos_to_attributes(df.value, ast_annos, ('cbyvalue',))
-	deprecated_ast_annos_to_attribute(df.value, ast_annos)
+	annotations.ast_annos_to_attributes(df.value, ast_annos, ('cbyvalue',))
+	annotations.deprecated_ast_annos_to_attribute(df.value, ast_annos)
 
 	return df
 
 
 def def_var_global(x, ast_annos):
 
-	if id_already_used(x['id']['str']):
+	if util.id_already_used(x['id']['str']):
 		error("redefinition of '%s'" % x['id']['str'], x['id']['ti'])
 
 	df = def_var_common(x, ast_annos)
@@ -472,7 +469,7 @@ def def_var_global(x, ast_annos):
 	if not iv.is_undefined() and not iv.is_bad() and iv.is_runtime():
 		error("a global initializer must be a compile-time expression", iv.ti)
 
-	deprecated_ast_annos_to_attribute(df.value, ast_annos)
+	annotations.deprecated_ast_annos_to_attribute(df.value, ast_annos)
 	return df
 
 
@@ -496,14 +493,14 @@ def create_params(fn):
 def def_func1(x, read_deprecated=True):
 	is_public = get_access_level(x) == HLIR_ACCESS_LEVEL_PUBLIC
 
-	if id_already_used(x['id']['str'], shallow=True):
+	if util.id_already_used(x['id']['str'], shallow=True):
 		exist = state.csymtab.value_get(x['id']['str'])
 		error("redefinition of '%s'" % x['id']['str'], x['id']['ti'])
 		info("previous definition was here", exist.ti)
 
 	# Create function value with incomplete type
 	t = Type(x['ti'])  # Incomplete type (!)
-	v = ValueFunc(t, do_id(x['id']), x['ti'])
+	v = ValueFunc(t, util.do_id(x['id']), x['ti'])
 
 	definition = StmtDefFunc(v.id, v, None, x['ti'])
 	definition.id = v.id
@@ -516,14 +513,14 @@ def def_func1(x, read_deprecated=True):
 	v.storage_class = HLIR_VALUE_STORAGE_CLASS_GLOBAL
 
 	if read_deprecated:
-		deprecated_ast_annos_to_attribute(v, x['annos'])
+		annotations.deprecated_ast_annos_to_attribute(v, x['annos'])
 
 	return definition
 
 
 def def_func2(x, ast_annos):
 
-	if is_local_context():
+	if util.is_local_context():
 		# this is a nested function
 		def_func1(x)
 
@@ -555,9 +552,9 @@ def def_func2(x, ast_annos):
 		# сворачивается на этапе компиляции (см. func_is_pure, ct_call)
 		'noinline', 'inlinehint', 'inline', 'nonstatic', 'runtime', 'weak'
 	)
-	ast_annos_to_attributes(df, ast_annos, allowed_annos)	
+	annotations.ast_annos_to_attributes(df, ast_annos, allowed_annos)	
 
-	def_set_placement(df, ast_annos)
+	attrs.def_set_placement(df, ast_annos)
 
 
 	if fn.type.is_bad():
@@ -591,12 +588,12 @@ def def_func2(x, ast_annos):
 
 	# for C backend, for #include <stdarg.h>
 	if fn.type.extra_args:
-		cmodule_use('use_va_arg')
+		util.cmodule_use('use_va_arg')
 
 	stmt = None
 
 	if x['stmt'] != None:
-		stmt = do_stmt_block(x['stmt'])
+		stmt = statement.do_stmt_block(x['stmt'])
 		check_block(stmt)
 		check_unused_params(fn)
 
@@ -637,11 +634,11 @@ def def_func2(x, ast_annos):
 def build_func_type(x, fn):
 	xt = x['type']
 	if xt['kind'] == 'func':
-		ft = do_type_func(xt, anno=[], ctx=None)
+		ft = typeexpr.do_type_func(xt, anno=[], ctx=None)
 	else:
 		# experimental: `func name: FuncType { ... }` — signature borrowed
 		# from a named function type instead of spelled out inline
-		ft = do_type(xt, ctx=None)
+		ft = typeexpr.do_type(xt, ctx=None)
 		if not ft.is_bad() and not ft.is_func():
 			error("expected a function type", xt['ti'])
 			ft = TypeBad(xt['ti'])
@@ -693,7 +690,7 @@ def check_block(block):
 
 
 def get_access_level(x, default=HLIR_ACCESS_LEVEL_PRIVATE):
-	if is_local_context():
+	if util.is_local_context():
 		return HLIR_ACCESS_LEVEL_LOCAL
 
 	if x['access_modifier'] == HLIR_ACCESS_LEVEL_UNDEFINED:
@@ -702,17 +699,9 @@ def get_access_level(x, default=HLIR_ACCESS_LEVEL_PRIVATE):
 
 
 def new_def_type(x, nt):
-	definition = StmtDefType(do_id(x['id']), nt, None, x['ti'])
+	definition = StmtDefType(util.do_id(x['id']), nt, None, x['ti'])
 	definition.module = state.cmodule
 	definition.access_level = get_access_level(x)
 	definition.nl = x['nl']
 	nt.definition = definition
 	return definition
-
-
-# sibling modules last: see __init__.py
-from .util import cmodule_use, do_id, id_already_used, is_local_context
-from .typeexpr import do_type, do_type_func
-from .expr import do_rvalue
-from .stmt import do_stmt_block
-from .attrs import def_set_placement

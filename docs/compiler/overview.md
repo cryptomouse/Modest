@@ -37,7 +37,7 @@ The semantic core: AST → HLIR (typed, classed objects from
 
 Key collaborators:
 
-- `src/symtab.py` — scoped symbol tables (types and values);
+- `src/semantic/symtab.py` — scoped symbol tables (types and values);
 - `src/value/*.py` — per-type compile-time operations and the
   construction rules (`cons.py` dispatches `value_cons_implicit` /
   `..._explicit` to the target type's `*_can` / `*_cons` functions —
@@ -69,7 +69,7 @@ pipeline.
 | new operator semantics | `semantic/ops.py` `do_value_bin_op` + `value/*.py` |
 | conversion rules | `value/cons.py` and the target type's `value/*.py` |
 | new annotation | `semantic/attrs.py` + backend handling |
-| new pragma | `semantic/module.py` `do_directive_pragma` |
+| new pragma | `semantic/toplevel.py` `do_directive_pragma` |
 | C output details | `backend/c11.py` |
 | new builtin type | `hlir/defs.py` + registration in `semantic/builtin.py` `init` |
 

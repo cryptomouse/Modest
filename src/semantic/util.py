@@ -57,20 +57,6 @@ def ctxCheck(ctx, key, value):
 	return ctx != None and key in ctx and ctx[key] == value
 
 
-from value.cons import value_cons, value_cons_implicit, value_cons_implicit_check, value_cons_explicit, value_cons_default
-
-
-from symtab import Symtab
-import resolver
-from bits import nbits_for_num, nbytes_for_bits
-from real import float_max, float_overflows, str_fractional
-
-
-# У питона свое видение того как следует делить целые числа
-# аргументы аннотаций - константные выражения (annotations.AnnoArgs)
-import annotations
-
-
 # У питона свое видение того как следует делить целые числа
 def python_div(a, b):
 	# Целочисленное деление с усечением к нулю

@@ -186,7 +186,7 @@ class Module:
 		self.symtab = symtab
 		self.source_abspath = None
 		self.defs = defs
-		self.entities = []      # Entity (src/resolver.py), in source order
+		self.entities = []      # Entity (semantic/resolver.py), in source order
 		self.entity_table = {}  # name -> its first Entity
 		self.resolving = []     # the entities being resolved, the outermost first
 		self.outlines_done = False  # phase E: only function bodies are left
@@ -416,7 +416,7 @@ class StmtDef(Stmt):
 		# they mean is in attributes, along with what the compiler adds
 		# on its own (`nonstatic` on main) — that must not be printed
 		self.annotations = []
-		# a global one's Entity (src/resolver.py); None for a local one
+		# a global one's Entity (semantic/resolver.py); None for a local one
 		self.entity = None
 
 

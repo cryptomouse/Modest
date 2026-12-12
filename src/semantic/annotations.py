@@ -1,9 +1,9 @@
-# src/annotations.py
+# src/semantic/annotations.py
 
 # Аннотации в том виде, в каком их отдает парсер (ast_annotation:
 # kind, args, ti): снять нужные со списка, превратить в атрибуты,
-# отвергнуть лишние. Только то, что обходится без semantic - разбор,
-# которому нужны значения (do_value) или типы, остается там.
+# отвергнуть лишние. Только то, что обходится без типов - разбор,
+# которому они нужны, остается в typeexpr, definition и attrs.
 #
 # Обработчики снимают со списка то, что поняли, сразу с проверенными
 # аргументами; что осталось - ошибка:
@@ -15,6 +15,7 @@
 
 from error import error
 from parser import AST_VALUE_STRING, AST_VALUE_NUMBER
+from . import expr
 
 
 # Бэкенды (из -mbackend), у которых есть выходные имена символов
@@ -22,13 +23,6 @@ OUTPUT_NAME_BACKENDS = ['c11', 'llvm']
 
 # аргументы @extern и @alias: ("name", backend="llvm")
 OUTPUT_NAME_KEYS = (None, 'backend')
-
-
-# Вычисляет аргумент, который не литерал: AST -> Value.  Ставит
-# semantic (do_value), чтобы этот модуль его не импортировал:
-#   const n = 16
-#   type Q = @fraction(n) Fixed32
-eval_value = None
 
 
 # Аргументы аннотации по именам. Безымянный (ключ None) - не больше
@@ -104,8 +98,11 @@ class AnnoArgs:
 		return int(c.asset)
 
 	# the value of a constant expression; None once an error is reported
+	# (an argument need not be a literal:
+	#   const n = 16
+	#   type Q = @fraction(n) Fixed32)
 	def const(self, v):
-		c = eval_value(v)
+		c = expr.do_value(v, ctx=None)
 		if c.is_bad():
 			self.ok = False
 			return None

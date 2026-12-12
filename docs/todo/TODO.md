@@ -214,7 +214,7 @@ var buf: [4096]Byte        // zeroed on entry
 @noinit var buf: [4096]Byte    // name not decided
 ```
 
-Status: the default half landed in `def_var_common` (`src/semantic/definition.py`)
+Status: the default half landed in `def_var_common` (`src/semantic/define.py`)
 — an undefined initializer becomes `var_type.get_default_value()`, and
 every type answers that through `create_zero_literal`. The annotation
 itself is not implemented.

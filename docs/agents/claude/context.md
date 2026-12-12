@@ -8,7 +8,7 @@ Quick orientation for working on this codebase without re-reading everything.
 |------|-----------------|
 | Language syntax / grammar | `docs/EBNF.txt`, `src/lexer.py`, `src/parser.py` |
 | Type system rules | `src/type.py`, `src/hlir/types.py` |
-| Semantic analysis / new statement | `src/semantic/` — one module per area, map in `semantic/__init__.py`; statements in `stmt.py` |
+| Semantic analysis / new statement | `src/semantic/` — one module per area, map in `semantic/__init__.py`; statements in `statement.py` |
 | HLIR node definitions | `src/hlir/types.py` (Types + Values + Stmts all in one file) |
 | Predefined type singletons | `src/hlir/defs.py` |
 | C11 output | `src/backend/c11.py` |
@@ -16,15 +16,15 @@ Quick orientation for working on this codebase without re-reading everything.
 | Modest pretty-print | `src/backend/modest.py` |
 | Value-level compile-time ops | `src/value/*.py` |
 | Error reporting | `src/error.py` — use `error(msg, ti)` / `warn(msg, ti)` |
-| Symbol table | `src/symtab.py` — `symtab.value_get(id)`, `symtab.type_get(id)` |
-| Order of global definitions, cycles | `src/resolver.py` — resolution on demand, phases A–E of `process_module`, `*_on_demand` hooks |
+| Symbol table | `src/semantic/symtab.py` — `symtab.value_get(id)`, `symtab.type_get(id)` |
+| Order of global definitions, cycles | `src/semantic/resolver.py` — resolution on demand, phases A–E of `process_module`, `*_on_demand` hooks |
 
 ## Common tasks
 
 ### Add a new statement (e.g. `foreach`)
 1. Add token(s) in `src/lexer.py`
 2. Parse it in `src/parser.py` → return an AST dict
-3. Translate in `src/semantic/stmt.py` → return a `StmtXxx` HLIR node (define in `src/hlir/types.py`)
+3. Translate in `src/semantic/statement.py` → return a `StmtXxx` HLIR node (define in `src/hlir/types.py`)
 4. Emit in `src/backend/c11.py` and `src/backend/llvm.py`
 
 ### Add a new binary operator
@@ -55,7 +55,7 @@ source.modest
   └─ parser.py       → AST (nested Python dicts)
   └─ semantic/       → HLIR (typed Python objects: Stmt*, Value*, Type*)
        ├─ resolver.py (when each global definition is resolved)
-       ├─ symtab.py  (scope stack for type/value lookup)
+       ├─ symtab.py   (scope stack for type/value lookup)
        └─ type.py    (type checking helpers)
   └─ backend/c11.py  → .c  (walks HLIR, prints C)
   └─ backend/llvm.py → .ll (walks HLIR, prints LLVM IR)
