@@ -197,7 +197,7 @@ def value_cons_default(v):
 
 
 def _select_default_type_for(t):
-	from semantic import typeSysWord, typeSysNat, typeSysInt, typeSysFloat, typeSysChar, typeSysStr, typeSysSize
+	from semantic.state import typeSysWord, typeSysNat, typeSysInt, typeSysFloat, typeSysChar, typeSysStr, typeSysSize
 
 	# ONLY FOR GENERICS
 	if not t.is_generic():

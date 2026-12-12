@@ -3,10 +3,10 @@
 # docs/todo/resolver.md).
 #
 # This module knows when and in what order a definition is resolved;
-# what resolving it means is semantic.py's, registered in `define` and
-# `define_signature`, so that this module does not import it.  The hooks
-# (*_on_demand) are called by semantic.py where a lookup meets a
-# definition of the current module that is not resolved yet.
+# what resolving it means is semantic's (semantic/module.py), registered
+# in `define` and `define_signature`, so that this module does not import
+# it.  The hooks (*_on_demand) are called by semantic where a lookup meets
+# a definition of the current module that is not resolved yet.
 #
 # An Entity is one item of the module, in source order: a directive, a
 # global definition or a comment.  It holds its AST, the HLIR made of it
@@ -70,7 +70,7 @@ def collect_entities(ast, module):
 			module.entity_table[entity.name] = entity
 
 
-# Phase B of process_module (semantic.py) resolves the directives: the
+# Phase B of process_module (semantic/module.py) resolves the directives: the
 # imports, the pragmas.  Every definition needs them, so they go first
 def resolve_directives(module):
 	for entity in module.entities:

@@ -2612,7 +2612,7 @@ class ValueNew(Value):
 # только в рантайме, нести в типе нечего - остаётся Size
 def type_for_size(size, is_runtime, ti=None):
 	if is_runtime:
-		from semantic import typeSysSize
+		from semantic.state import typeSysSize
 		return typeSysSize
 	from .defs import type_size_for
 	return type_size_for(size, ti=ti)

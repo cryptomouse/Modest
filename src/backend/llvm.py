@@ -1855,7 +1855,7 @@ def eval_cons_or(x):
 
 # Тип, в котором считаются размеры VLA
 def vla_size_type():
-	from semantic import typeSysSize
+	from semantic.state import typeSysSize
 	return typeSysSize
 
 

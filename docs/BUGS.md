@@ -193,7 +193,7 @@ struct aligned {
 };
 ```
 
-- The argument is dropped in `anno_to_attribute` (`src/semantic.py:771`),
+- The argument is dropped in `anno_to_attribute` (`src/semantic/`),
   which stores every type annotation as `x.addAttribute(anno, {})` — the
   fact of the attribute and nothing else. `alignment` is the one type
   attribute that carries a number, and `str_gcc_attributes` (in the
@@ -215,7 +215,7 @@ struct aligned {
   said about the same record — the layout it computes has to answer for
   both.
 - `@alignment` on a global `var` is unaffected — it goes through a
-  different path (`def_set_placement`, `src/semantic.py`) that keeps the
+  different path (`def_set_placement`, `src/semantic/attrs.py`) that keeps the
   argument, and both backends read it back.
 - No reproducer in the suite. What is pinned there is the blast radius:
   `tests/lang/type/record/layout.modest` checks that a record asking for 2
@@ -365,7 +365,7 @@ let r: Triple = {c = tick(), b = tick(), a = tick()}   // same
   `c = 0, b = 1, a = 2`. Both backends give the opposite.
 - The frontend sorts the parts into declaration order before anything is
   evaluated, and every backend then evaluates the sorted list: named
-  arguments in the call lowering (`src/semantic.py`, the `process named
+  arguments in the call lowering (`src/semantic/call.py`, the `process named
   args` loop walks the parameters and picks the matching argument for
   each), record fields in `value_record_cons` (`src/value/record.py`,
   walks `t.fields` and looks up the initializer by name).

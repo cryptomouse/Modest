@@ -15,7 +15,7 @@ the back-edges are listed [below](#cycles-and-deferred-imports)).
   layer 6   main.py ──────────────────────────┐  dynamic import:
               │                               │  settings['backend']
               ▼                               ▼
-  layer 5   semantic.py             backend/c11.py   ──► cshape (external)
+  layer 5   semantic/               backend/c11.py   ──► cshape (external)
               │                     backend/llvm.py
               │                     backend/modest.py
               ▼                               │
@@ -104,7 +104,7 @@ directory is uniform:
 `cons.py` is the dispatcher: it holds the one table mapping a target
 type kind to its handler, and exports `value_cons_implicit`,
 `value_cons_implicit_check`, `value_cons_explicit`, `value_cons_default`.
-**This is where the type-conversion rules live** — `semantic.py` asks,
+**This is where the type-conversion rules live** — `semantic` asks,
 `cons.py` routes, the per-type module decides.
 
 `bool` · `integer` · `rational` · `int` · `nat` · `word` · `char` ·
@@ -112,19 +112,21 @@ type kind to its handler, and exports `value_cons_implicit`,
 `variant` · `bad`. Several also export a `value_<t>_create` used by
 `semantic` to build literals.
 
-### Layer 5 — `semantic.py` and the backends
+### Layer 5 — `semantic/` and the backends
 
-**`semantic.py`** — the translator, and by far the largest module
-(3 236 lines). It owns:
+**`semantic/`** — the translator, and by far the largest package
+(~4 300 lines in eleven modules; the map is in `semantic/__init__.py`).
+Its mutable state — current module, symtab, definition, the `typeSys*`
+types — lives in `semantic/state.py`. It owns:
 
-| Area | Functions |
-| :-- | :-- |
-| Startup | `init()` — reads `settings`, arms `types.init(pointer_width)`, picks the target-dependent `typeSys*` types, builds the `builtin`, `builtin/target` and `builtin/compiler` modules via `create_builtin_module()` |
-| Driving | `translate(abspath)` — lex → parse → `process_module` |
-| Module processing | `collect_entities` (`src/resolver.py`) puts the module, its directives, definitions and comments, into a list of `Entity`; `resolver.resolve_directives` does the imports and the pragmas; `create_type_and_func_prototypes` gives types and functions their prototypes; `resolver.resolve_outlines` resolves the headers (constants, types, variables, function signatures) in source order, then `resolver.resolve_bodies` the function bodies, and a lookup resolves a definition on demand, wherever it stands (see [the resolver plan](../todo/resolver.md)) |
-| Node translation | one `do_*` per AST kind: `do_type_*`, `do_value_*`, `do_stmt_*`, `def_*` |
-| Modules | `do_import`, `get_import_abspath`, the `modules` cache and `import_stack` |
-| Decoration | `def_add_annotations`, `do_directive_pragma`, unused-symbol checks |
+| Area | Module | Functions |
+| :-- | :-- | :-- |
+| Startup | `builtin` | `init()` — reads `settings`, arms `types.init(pointer_width)`, picks the target-dependent `typeSys*` types, builds the `builtin`, `builtin/target` and `builtin/compiler` modules via `create_builtin_module()` |
+| Driving | `module` | `translate(abspath)` — lex → parse → `process_module` |
+| Module processing | `module` | `collect_entities` (`src/resolver.py`) puts the module, its directives, definitions and comments, into a list of `Entity`; `resolver.resolve_directives` does the imports and the pragmas; `create_type_and_func_prototypes` gives types and functions their prototypes; `resolver.resolve_outlines` resolves the headers (constants, types, variables, function signatures) in source order, then `resolver.resolve_bodies` the function bodies, and a lookup resolves a definition on demand, wherever it stands (see [the resolver plan](../todo/resolver.md)) |
+| Node translation | `typeexpr`, `ops`, `expr`, `call`, `stmt`, `definition` | one `do_*` per AST kind: `do_type_*`, `do_value_*`, `do_stmt_*`, `def_*` |
+| Modules | `module` | `do_import`, `get_import_abspath`, the `modules` cache and `import_stack` |
+| Decoration | `attrs`, `module`, `definition` | `add_att`, `def_set_placement`, `do_directive_pragma`, unused-symbol checks |
 
 **`backend/*`** — each backend is a plugin with a two-function contract:
 
@@ -159,7 +161,7 @@ semantic.init() → semantic.translate(src) → error gate → backend.init() �
 | Module | Imports |
 | :-- | :-- |
 | `main.py` | `error`, `semantic`, `common` (+ `backend.*` dynamically) |
-| `semantic.py` | `hlir`, `error`, `lexer`, `parser`, `symtab`, `common`, `bits`, `real`, `value.{bool,integer,rational,string,array,record,word,cons}` |
+| `semantic` | `hlir`, `error`, `lexer`, `parser`, `symtab`, `common`, `bits`, `real`, `value.{bool,integer,rational,string,array,record,word,cons}` |
 | `lexer.py` | `error`, `hlir` |
 | `parser.py` | `hlir`, `error` |
 | `symtab.py` | `hlir` |
@@ -181,10 +183,10 @@ function bodies is therefore a map of where the layering is violated:
 
 | Cycle | Back-edge | Why |
 | :-- | :-- | :-- |
-| `hlir.types` ↔ `semantic` | `from semantic import typeSysSize, typeSysInt` | `ValueSizeof*` / `ValueLengthof*` need the target-dependent `Size` and `Int` types, which only exist after `semantic.init()` has read the config |
+| `hlir.types` ↔ `semantic` | `from semantic.state import typeSysSize` | `ValueSizeof*` / `ValueLengthof*` need the target-dependent `Size` and `Int` types, which only exist after `semantic.init()` has read the config |
 | `hlir.types` ↔ `backend.modest` | `from backend.modest import str_type` | rendering a type inside an error message |
 | `hlir.types` ↔ `value.array` / `value.record` | `from value.array import value_array_create` | `create_default_value(t)` must build aggregate defaults |
-| `value.*` ↔ `semantic` | `cmodule_use`, `cmodule_strings_add`, `is_unsafe_mode`, `typeSys*` | compile-time value code needs current-module context and the unsafe-mode flag |
+| `value.*` ↔ `semantic` | `cmodule_use`, `cmodule_strings_add`, `is_unsafe_mode`; `typeSys*` from `semantic.state` | compile-time value code needs current-module context and the unsafe-mode flag |
 
 `hlir.types` also imports `error` lazily, and `value.int` / `value.nat`
 pull `common.settings` at call time.
@@ -199,7 +201,7 @@ globals. Who owns what:
 | `common` | `settings`, `features` | never — set up once by `main` |
 | `error` | `errcnt`, `warncnt`, `verbose_mode`, `log_ind` | never (counters accumulate across input files) |
 | `hlir.types` | `pointer_width`, `brand_cnt` | `types.init(pwidth)` |
-| `semantic` | `cmodule`, `csymtab`, `cdef`, `cfunc`, `modules`, `import_stack`, `typeSys*`, `builtin_module`, `global_prefix`, uid counters | `semantic.init()` per input file |
+| `semantic.state` | `cmodule`, `csymtab`, `cdef`, `cfunc`, `modules`, `import_stack`, `typeSys*`, `builtin_module`, `global_prefix` (uid counters stay in `semantic/typeexpr.py`) | `semantic.init()` per input file |
 | `backend.c11` | `csettings`, context stack | `init(settings)` |
 | `backend.llvm` | target strings, register counter, locals stack, output handle | `init(settings)` + `run()` |
 | `backend.modest` | `cmodule`, indent level, output handle | `run()` |
@@ -213,12 +215,12 @@ error counters are process-wide.
 | Change | Modules touched, in order |
 | :-- | :-- |
 | New token | `lexer.py` |
-| New syntax | `lexer.py` → `parser.py` (+ dispatch in `stmt_block`) → `semantic.py` → new `Stmt*` in `hlir/types.py` → every backend |
-| New operator | `hlir/types.py` (op constant + per-type op tuple) → `parser.py` → `semantic.py` `do_value_bin_op` → `value/*.py` → backends |
-| New builtin type | `hlir/defs.py` (factory + singleton) → `semantic.py` `init` / `create_builtin_module` → `value/<t>.py` → `value/cons.py` → backends |
+| New syntax | `lexer.py` → `parser.py` (+ dispatch in `stmt_block`) → `semantic/stmt.py` → new `Stmt*` in `hlir/types.py` → every backend |
+| New operator | `hlir/types.py` (op constant + per-type op tuple) → `parser.py` → `semantic/ops.py` `do_value_bin_op` → `value/*.py` → backends |
+| New builtin type | `hlir/defs.py` (factory + singleton) → `semantic/builtin.py` `init` / `create_builtin_module` → `value/<t>.py` → `value/cons.py` → backends |
 | Conversion rule | `value/cons.py` + the target type's `value/<t>.py` |
-| New annotation | `semantic.py` `def_add_annotations` → backend handling |
-| New pragma | `semantic.py` `do_directive_pragma` |
+| New annotation | `semantic/attrs.py` → backend handling |
+| New pragma | `semantic/module.py` `do_directive_pragma` |
 | New backend | one file in `src/backend/` exporting `init(settings)` and `run(module, outname)`; nothing else changes |
 | C output shape | `backend/c11.py`, or the external `cshape` package |
 
@@ -228,7 +230,7 @@ error counters are process-wide.
   lexer-level concepts. That single detail is what forces the
   `error → hlir` edge; moving them to their own layer-1 module would
   drop `error` to the foundation layer and shorten the graph.
-- **`semantic.py` is the only module that knows the target.** Everything
+- **`semantic` is the only package that knows the target.** Everything
   target-dependent (`typeSys*`, widths) is resolved there, which is why
   `hlir` and `value/` have to reach back into it.
 - **The backend contract is genuinely narrow** (two functions, one

@@ -254,7 +254,7 @@ def generic_array_items_as_asset(v, ti):
 	items = []
 	i = 0
 	while i < volume.asset:
-		index = value_cons_implicit_check(semantic.typeSysInt, value_integer_create(i, ti=ti))
+		index = value_cons_implicit_check(semantic.state.typeSysInt, value_integer_create(i, ti=ti))
 		item = ValueIndex(v.type.of, v, index, ti=ti)
 		item.is_initialized = v.is_initialized
 		item.stage = HLIR_VALUE_STAGE_RUNTIME

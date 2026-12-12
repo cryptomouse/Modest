@@ -25,7 +25,7 @@ OUTPUT_NAME_KEYS = (None, 'backend')
 
 
 # Вычисляет аргумент, который не литерал: AST -> Value.  Ставит
-# semantic.py (do_value), чтобы этот модуль его не импортировал:
+# semantic (do_value), чтобы этот модуль его не импортировал:
 #   const n = 16
 #   type Q = @fraction(n) Fixed32
 eval_value = None

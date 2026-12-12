@@ -214,7 +214,7 @@ var buf: [4096]Byte        // zeroed on entry
 @noinit var buf: [4096]Byte    // name not decided
 ```
 
-Status: the default half landed in `def_var_common` (`src/semantic.py`)
+Status: the default half landed in `def_var_common` (`src/semantic/definition.py`)
 — an undefined initializer becomes `var_type.get_default_value()`, and
 every type answers that through `create_zero_literal`. The annotation
 itself is not implemented.
@@ -279,9 +279,9 @@ as deprecated; every use site gets a warning.
 
 Status: not implemented — the annotation is rejected with
 `annotation 'deprecated' not defined`. The use-site half already exists
-(`semantic.py`: `using a deprecated type` / `using a deprecated value`
+(`semantic/util.py`: `using a deprecated type` / `using a deprecated value`
 fire on `hasAttribute("deprecated")`), but nothing turns the annotation
-into the attribute: the definition loop in `semantic.py` maps only
+into the attribute: the definition loop in `semantic/` maps only
 `extern`, `alias`, `c_no_print`, `used`, `unused` and reports everything else. To do:
 `anno_to_attribute(df, annos, 'deprecated')` there (and for types in
 `def_type_global`), plus a test per definition kind. When done, return

@@ -8,7 +8,7 @@ Quick orientation for working on this codebase without re-reading everything.
 |------|-----------------|
 | Language syntax / grammar | `docs/EBNF.txt`, `src/lexer.py`, `src/parser.py` |
 | Type system rules | `src/type.py`, `src/hlir/types.py` |
-| Semantic analysis / new statement | `src/semantic.py` |
+| Semantic analysis / new statement | `src/semantic/` — one module per area, map in `semantic/__init__.py`; statements in `stmt.py` |
 | HLIR node definitions | `src/hlir/types.py` (Types + Values + Stmts all in one file) |
 | Predefined type singletons | `src/hlir/defs.py` |
 | C11 output | `src/backend/c11.py` |
@@ -24,14 +24,14 @@ Quick orientation for working on this codebase without re-reading everything.
 ### Add a new statement (e.g. `foreach`)
 1. Add token(s) in `src/lexer.py`
 2. Parse it in `src/parser.py` → return an AST dict
-3. Translate in `src/semantic.py` → return a `StmtXxx` HLIR node (define in `src/hlir/types.py`)
+3. Translate in `src/semantic/stmt.py` → return a `StmtXxx` HLIR node (define in `src/hlir/types.py`)
 4. Emit in `src/backend/c11.py` and `src/backend/llvm.py`
 
 ### Add a new binary operator
 1. Add `HLIR_VALUE_OP_XXX` constant in `src/hlir/types.py`
 2. Add it to the allowed ops tuple for the relevant types (e.g. `INT_OPS`)
 3. Parse in `src/parser.py` (find `parse_binary` or similar)
-4. Translate in `src/semantic.py` → return `ValueBin(type, op, left, right, ti)`
+4. Translate in `src/semantic/ops.py` (`do_value_bin_op`) → return `ValueBin(type, op, left, right, ti)`
 5. Emit in both backends
 6. For an `op=` form: lex the token (`src/lexer.py`), map it in
    `assign_op_of_token` (`src/parser.py`) and `c_assign_op_token`
@@ -40,7 +40,7 @@ Quick orientation for working on this codebase without re-reading everything.
 ### Add a new builtin type
 1. Add `type_xxx_create(width)` in `src/hlir/defs.py`
 2. Add a singleton (`typeXxx = ...`) in `defs.py`
-3. Register in `src/semantic.py` initial symbol table setup
+3. Register in `src/semantic/builtin.py` (`init`)
 
 ### Fix a type-check error
 - Type equality: `Type.eq(a, b)` — structural, brand-aware
@@ -53,7 +53,7 @@ Quick orientation for working on this codebase without re-reading everything.
 source.modest
   └─ lexer.py        → token list
   └─ parser.py       → AST (nested Python dicts)
-  └─ semantic.py     → HLIR (typed Python objects: Stmt*, Value*, Type*)
+  └─ semantic/       → HLIR (typed Python objects: Stmt*, Value*, Type*)
        ├─ resolver.py (when each global definition is resolved)
        ├─ symtab.py  (scope stack for type/value lookup)
        └─ type.py    (type checking helpers)
@@ -68,7 +68,7 @@ source.modest
 - `generic=True` on a type = compile-time-only (Integer, Rational, GenericArray, etc.)
 - `stage`: `COMPILETIME` = known at compile time, `RUNTIME` = not
 - `is_lvalue` on Value = can appear on left side of assignment
-- Backends never call `error()` — all errors come from `semantic.py`
+- Backends never call `error()` — all errors come from `semantic/`
 - `Id` has per-backend aliases: `id.c`, `id.llvm`, `id.cm` — set all three when creating a new named entity
 - A comment about a tricky problem shows a **micro-example** (Modest, C or
   LLVM IR, 1–3 lines, often before → after) rather than retelling the code

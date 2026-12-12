@@ -266,7 +266,7 @@ def type_select_nat(sz):
 
 # Ширина по значению - минимально необходимая (15 - 4 бита, 511 - 9), без
 # округления до 8/16/32: так же ее считает и свертка арифметики. У hex-литерала
-# ширина своя - по записи (hex_literal_width в semantic.py)
+# ширина своя - по записи (hex_literal_width в semantic/expr.py)
 def type_integer_for(num, unsigned=False, ti=None):
 	required_width = nbits_for_num(num)
 	return type_integer_create(width=required_width, unsigned=unsigned, ti=ti)

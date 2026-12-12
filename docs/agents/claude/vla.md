@@ -39,7 +39,7 @@ lengthof(a)     // 10, а не 0
 
 ## Семантика: что запрещено и где
 
-`src/semantic.py`, `src/value/array.py`, `src/hlir/types.py`
+`src/semantic/`, `src/value/array.py`, `src/hlir/types.py`
 
 - **Только локально.** `do_type_array`: длина времени исполнения вне
   функции даёт `non local VLA are forbidden`. Это касается module-level
