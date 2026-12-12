@@ -3807,7 +3807,7 @@ def process_module(idStr, sourcename, ast):
 
 	# phase B: the declarations and their prototypes
 	resolver.collect_decls(ast, cmodule)
-	declare_decls()
+	create_type_and_func_prototypes()
 
 	# phase C: the outlines
 	resolver.resolve_outlines(cmodule)
@@ -3868,7 +3868,7 @@ def new_def_type(x, nt):
 # Every global type gets its prototype, every function its value with an
 # incomplete type: a pointer needs no more than that, and the lookups
 # fill them on demand.
-def declare_decls():
+def create_type_and_func_prototypes():
 	protos = []
 	for decl in cmodule.decls:
 		if decl.kind == 'type':
