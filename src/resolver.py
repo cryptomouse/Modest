@@ -97,6 +97,9 @@ def resolve_decl(decl):
 	decl.state = DECL_RESOLVING
 	resolving.append(decl)
 	decl.df = define(decl)
+	if decl.df != None:
+		# a type and a function have it since their prototype
+		decl.df.decl = decl
 	resolving.pop()
 	decl.state = DECL_RESOLVED
 	return decl.df
@@ -215,13 +218,8 @@ def defined_below(module, v):
 
 # the declaration whose value `v` is, if it is one of `kinds` of `module`
 def value_decl(module, v, kinds):
-	definition = getattr(v, 'definition', None)
-	if definition == None or getattr(definition, 'module', None) != module:
-		return None
-	decl = module.decl_table.get(definition.id.str)
+	decl = decl_of(getattr(v, 'definition', None), module)
 	if decl == None or not decl.kind in kinds:
-		return None
-	if module.symtab.value_get(decl.name) is not v:
 		return None
 	return decl
 
@@ -232,16 +230,19 @@ def func_decl(module, v):
 
 # the declaration whose prototype `t` is, if it is a type of `module`
 def type_decl(module, t):
-	definition = getattr(t, 'definition', None)
-	if definition == None or definition.module != module:
-		return None
-	decl = module.decl_table.get(definition.id.str)
+	decl = decl_of(getattr(t, 'definition', None), module)
 	if decl == None or decl.kind != 'type':
-		return None
-	if module.symtab.type_get(decl.name) is not t:
 		return None
 	return decl
 
+
+# A global definition of `module` knows its Decl (set by its prototype
+# or by resolve_decl); a local one, a builtin or an imported one has none
+def decl_of(definition, module):
+	decl = getattr(definition, 'decl', None)
+	if decl == None or decl.module != module:
+		return None
+	return decl
 
 
 # For a lookup that met `decl` still resolving, the names from it to the

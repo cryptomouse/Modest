@@ -536,7 +536,7 @@ def do_field(x, ctx, default_access_level=HLIR_ACCESS_LEVEL_PRIVATE):
 #	return mod
 
 
-def do_type_named(x, anno, ctx):
+def do_type_named(x, anno, ctx, on_demand=True):
 	global cmodule, csymtab
 	id = x['id']
 	id_str = id['str']
@@ -594,7 +594,7 @@ def do_type_named(x, anno, ctx):
 	if cdef != None and t.is_incompleted():
 		cdef.deps.append(t)
 
-	if t.is_incompleted() and not type_on_demand_off:
+	if on_demand:
 		resolver.type_on_demand(cmodule, t)
 
 	definition = getattr(t, 'definition', None)
@@ -602,10 +602,6 @@ def do_type_named(x, anno, ctx):
 		check_deprecated(definition, "type", x['ti'])
 
 	return t
-
-
-# set by do_type_pointer for the named type it points to
-type_on_demand_off = False
 
 
 def change_type_layout(t, layout, ti):
@@ -637,15 +633,11 @@ def change_type_layout(t, layout, ti):
 
 
 def do_type_pointer(x, anno, ctx):
-	global type_on_demand_off
 	# a pointer needs no more than the prototype, and resolving the type
 	# behind it would make a cycle out of nothing:
 	#   type L = {head: *M}   // M -> L, while L is resolving
 	#   type M = {l: L}
-	prev = type_on_demand_off
-	type_on_demand_off = x['to']['kind'] == 'named'
-	to = do_type(x['to'], ctx=ctx)
-	type_on_demand_off = prev
+	to = do_type(x['to'], ctx=ctx, on_demand=False)
 	return TypePointer(to, ti=x['ti'])
 
 
@@ -782,13 +774,15 @@ def do_type_func(x, anno, func_id="_", *, ctx):
 	return TypeFunc(params, to, x['arghack'], ti=x['ti'])
 
 
-def do_type(x, ctx):
+# on_demand=False: a named type stays a prototype if it is not resolved
+# yet (see do_type_pointer)
+def do_type(x, ctx, on_demand=True):
 	t = None
 
 	ast_annos = copy.copy(x['annos'])
 
 	k = x['kind']
-	if k == 'named': t = do_type_named(x, ast_annos, ctx=ctx)
+	if k == 'named': t = do_type_named(x, ast_annos, ctx=ctx, on_demand=on_demand)
 	elif k == 'func': t = do_type_func(x, ast_annos, ctx=ctx)
 	elif k == 'pointer': t = do_type_pointer(x, ast_annos, ctx=ctx)
 	elif k == 'array': t = do_type_array(x, ast_annos, ctx=ctx)
@@ -2095,14 +2089,13 @@ def do_value_named(x, ctx):
 
 	check_deprecated(v, "value", x['ti'])
 
+	# a function whose signature is not built yet: build it in its own
+	# context, not in the caller's (BUG#152)
+	if not resolver.func_signature_on_demand(cmodule, v, x['ti']):
+		return ValueBad(ti=x['ti'])
 	if v.type.is_incompleted():
-		# a function whose signature is not built yet: build it in its own
-		# context, not in the caller's (BUG#152)
-		if not resolver.func_signature_on_demand(cmodule, v, x['ti']):
-			return ValueBad(ti=x['ti'])
-		if v.type.is_incompleted():
-			error("use of incomplete value", x['ti'])
-			return ValueBad(ti=x['ti'])
+		error("use of incomplete value", x['ti'])
+		return ValueBad(ti=x['ti'])
 
 	# the C backend prints the definitions in source order, and declares
 	# before its use one that comes below it:
@@ -3872,9 +3865,14 @@ def create_type_and_func_prototypes():
 	protos = []
 	for decl in cmodule.decls:
 		if decl.kind == 'type':
-			protos.append((decl, def_type1(decl.ast, read_deprecated=False)))
+			definition = def_type1(decl.ast, read_deprecated=False)
+			protos.append((decl, definition))
 		elif decl.kind == 'func':
-			protos.append((decl, def_func1(decl.ast, read_deprecated=False).value))
+			definition = def_func1(decl.ast, read_deprecated=False)
+			protos.append((decl, definition.value))
+		else:
+			continue
+		definition.decl = decl
 
 	# @deprecated applies to every use, the ones above the definition too,
 	# so it is read before any is resolved - but after every prototype is

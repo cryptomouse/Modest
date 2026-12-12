@@ -414,6 +414,8 @@ class StmtDef(Stmt):
 		# they mean is in attributes, along with what the compiler adds
 		# on its own (`nonstatic` on main) — that must not be printed
 		self.annotations = []
+		# a global one's Decl (src/resolver.py); None for a local one
+		self.decl = None
 
 
 class StmtDefType(StmtDef):
