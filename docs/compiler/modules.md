@@ -121,7 +121,7 @@ type kind to its handler, and exports `value_cons_implicit`,
 | :-- | :-- |
 | Startup | `init()` — reads `settings`, arms `types.init(pointer_width)`, picks the target-dependent `typeSys*` types, builds the `builtin`, `builtin/target` and `builtin/compiler` modules via `create_builtin_module()` |
 | Driving | `translate(abspath)` — lex → parse → `process_module` |
-| Module processing | `collect_entries` (`src/resolver.py`) puts every module-level definition into a table of `ResolveEntry`; `create_type_and_func_prototypes` gives types and functions their prototypes; `resolver.resolve_outlines` resolves the headers (constants, types, variables, function signatures) in source order, then `resolver.resolve_bodies` the function bodies, and a lookup resolves a definition on demand, wherever it stands (see [the resolver plan](../todo/resolver.md)) |
+| Module processing | `collect_entities` (`src/resolver.py`) puts the module's body, its definitions and the comments between them, into a list of `Entity`; `create_type_and_func_prototypes` gives types and functions their prototypes; `resolver.resolve_outlines` resolves the headers (constants, types, variables, function signatures) in source order, then `resolver.resolve_bodies` the function bodies, and a lookup resolves a definition on demand, wherever it stands (see [the resolver plan](../todo/resolver.md)) |
 | Node translation | one `do_*` per AST kind: `do_type_*`, `do_value_*`, `do_stmt_*`, `def_*` |
 | Modules | `do_import`, `get_import_abspath`, the `modules` cache and `import_stack` |
 | Decoration | `def_add_annotations`, `do_directive_pragma`, unused-symbol checks |

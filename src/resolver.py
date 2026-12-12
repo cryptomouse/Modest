@@ -8,54 +8,62 @@
 # (*_on_demand) are called by semantic.py where a lookup meets a
 # definition of the current module that is not resolved yet.
 #
-# A ResolveEntry is the record of one global definition: its AST and its
-# state of resolution.  Not a "declaration" in the sense of the language
-# (`type T` with @extern, defined elsewhere): every global one has an
-# entry, with a body or without.
+# An Entity is one item of the module's body, in source order: a global
+# definition or a comment between them.  It holds its AST, the HLIR made
+# of it and its state of resolution; a comment has nothing to look up, it
+# is resolved in its turn in phase C.  Not a "declaration" in the sense of
+# the language (`type T` with @extern, defined elsewhere): every global
+# definition is an entity, with a body or without.
 
 from error import error
 from hlir import ValueBad
 
 
-ENTRY_UNRESOLVED = 'unresolved'
-ENTRY_RESOLVING = 'resolving'
-ENTRY_RESOLVED = 'resolved'
+ENTITY_UNRESOLVED = 'unresolved'
+ENTITY_RESOLVING = 'resolving'
+ENTITY_RESOLVED = 'resolved'
 
 
-# define(entry) -> the definition, or None if it went bad
+# define(entity) -> its HLIR (StmtDef*, StmtComment), or None if it went bad
 define = None
-# define_signature(entry) builds the signature of a function
+# define_signature(entity) builds the signature of a function
 define_signature = None
 
 
-class ResolveEntry:
+class Entity:
 	def __init__(self, x, module):
-		self.ast = x              # ast_definition
-		self.kind = x['kind']     # type, const, func, var
-		self.name = x['id']['str']
+		self.ast = x              # ast_definition, ast_comment
+		self.kind = entity_kind(x)  # type, const, func, var, comment
+		self.name = x['id']['str'] if self.kind != 'comment' else None
 		self.module = module      # the module it is resolved in
-		self.index = len(module.entries)  # its place in the file
-		self.state = ENTRY_UNRESOLVED
-		self.df = None            # the StmtDef*; None if it went bad
+		self.index = len(module.entities)  # its place in the file
+		self.state = ENTITY_UNRESOLVED
+		self.hlir = None          # StmtDef*, StmtComment; None if it went bad
 		# a function's signature is resolved apart from its body: a
 		# caller needs the one, nobody asks for the other
-		self.signature_state = ENTRY_UNRESOLVED
+		self.signature_state = ENTITY_UNRESOLVED
 
 
 	def __str__(self):
-		return "ResolveEntry(%s %s, %s)" % (self.kind, self.name, self.state)
+		return "Entity(%s %s, %s)" % (self.kind, self.name, self.state)
 
 
-def collect_entries(ast, module):
+def entity_kind(x):
+	if x['isa'] == 'ast_comment':
+		return 'comment'
+	assert x['isa'] == 'ast_definition', x['isa']
+	return x['kind']
+
+
+# `ast` is the module's body: past its head of directives (phase A)
+def collect_entities(ast, module):
 	for x in ast:
-		if x['isa'] != 'ast_definition':
-			continue
-		entry = ResolveEntry(x, module)
-		module.entries.append(entry)
-		# a second definition of the name stays out of the table:
-		# resolving it reports the redefinition
-		if not entry.name in module.entry_table:
-			module.entry_table[entry.name] = entry
+		entity = Entity(x, module)
+		module.entities.append(entity)
+		# a comment has no name; a second definition of the name stays out
+		# of the table: resolving it reports the redefinition
+		if entity.name != None and not entity.name in module.entity_table:
+			module.entity_table[entity.name] = entity
 
 
 # Phases C and D of process_module (semantic.py; A and B, the directives
@@ -70,61 +78,61 @@ def collect_entries(ast, module):
 
 # phase C: разрешаем константы, типы, переменные и сигнатуры функций
 def resolve_outlines(module):
-	for entry in module.entries:
-		if entry.kind == 'func':
-			resolve_signature(entry)
+	for entity in module.entities:
+		if entity.kind == 'func':
+			resolve_signature(entity)
 		else:
-			resolve_entry(entry)
+			resolve_entity(entity)
 	module.outlines_done = True
 
 
 # phase D: разрешаем тела функций
 def resolve_bodies(module):
 	assert module.outlines_done, "phase D before phase C"
-	for entry in module.entries:
-		if entry.kind == 'func':
-			resolve_entry(entry)
+	for entity in module.entities:
+		if entity.kind == 'func':
+			resolve_entity(entity)
 
 
-# the entries being resolved, the outermost first
+# the entities being resolved, the outermost first
 resolving = []
 
 
-def resolve_entry(entry):
-	if entry.state == ENTRY_RESOLVED:
-		return entry.df
-	assert entry.state == ENTRY_UNRESOLVED, "cycle through %s" % entry
+def resolve_entity(entity):
+	if entity.state == ENTITY_RESOLVED:
+		return entity.hlir
+	assert entity.state == ENTITY_UNRESOLVED, "cycle through %s" % entity
 	# phase D resolves the bodies only: whatever else a body needs is
 	# resolved already
-	assert entry.kind == 'func' or not entry.module.outlines_done, \
-		"%s unresolved in phase D" % entry
+	assert entity.kind == 'func' or not entity.module.outlines_done, \
+		"%s unresolved in phase D" % entity
 
-	entry.state = ENTRY_RESOLVING
-	resolving.append(entry)
-	entry.df = define(entry)
-	if entry.df != None:
+	entity.state = ENTITY_RESOLVING
+	resolving.append(entity)
+	entity.hlir = define(entity)
+	if entity.hlir != None and entity.name != None:
 		# a type and a function have it since their prototype
-		entry.df.entry = entry
+		entity.hlir.entity = entity
 	resolving.pop()
-	entry.state = ENTRY_RESOLVED
-	return entry.df
+	entity.state = ENTITY_RESOLVED
+	return entity.hlir
 
 
-def resolve_signature(entry):
-	if entry.signature_state == ENTRY_RESOLVED:
+def resolve_signature(entity):
+	if entity.signature_state == ENTITY_RESOLVED:
 		return
-	assert entry.signature_state == ENTRY_UNRESOLVED, "cycle through the signature of %s" % entry
-	assert not entry.module.outlines_done, "%s: signature unresolved in phase D" % entry
+	assert entity.signature_state == ENTITY_UNRESOLVED, "cycle through the signature of %s" % entity
+	assert not entity.module.outlines_done, "%s: signature unresolved in phase D" % entity
 
-	entry.signature_state = ENTRY_RESOLVING
-	resolving.append(entry)
-	define_signature(entry)
+	entity.signature_state = ENTITY_RESOLVING
+	resolving.append(entity)
+	define_signature(entity)
 	resolving.pop()
-	entry.signature_state = ENTRY_RESOLVED
+	entity.signature_state = ENTITY_RESOLVED
 
 
-# the entry being resolved now, the innermost; None outside of any
-def current_entry():
+# the entity being resolved now, the innermost; None outside of any
+def current_entity():
 	return resolving[-1] if resolving else None
 
 
@@ -142,20 +150,20 @@ def current_entry():
 # Returns the value, a ValueBad once the error is reported, or None if no
 # definition has the name.
 def value_on_demand(module, name, ti):
-	entry = module.entry_table.get(name)
-	if entry == None:
+	entity = module.entity_table.get(name)
+	if entity == None:
 		return None
 
 	# no ValueBad goes into the table for it: the definition would then
 	# find its name taken (BUG#153)
-	if entry.state == ENTRY_RESOLVING:
-		error_cycle(entry, ti)
+	if entity.state == ENTITY_RESOLVING:
+		error_cycle(entity, ti)
 		return ValueBad(ti=ti)
 
-	if entry.state != ENTRY_UNRESOLVED or not entry.kind in ('const', 'var'):
+	if entity.state != ENTITY_UNRESOLVED or not entity.kind in ('const', 'var'):
 		return None
 
-	resolve_entry(entry)
+	resolve_entity(entity)
 	return module.symtab.value_get(name)
 
 
@@ -166,9 +174,9 @@ def value_on_demand(module, name, ti):
 # One still resolving stays a prototype: a pointer to it needs no more
 #   type N = {next: *N}
 def type_on_demand(module, t):
-	entry = type_entry(module, t)
-	if entry != None and entry.state == ENTRY_UNRESOLVED:
-		resolve_entry(entry)
+	entity = type_entity(module, t)
+	if entity != None and entity.state == ENTITY_UNRESOLVED:
+		resolve_entity(entity)
 
 
 # The signature of a module's function not built yet is built
@@ -177,13 +185,13 @@ def type_on_demand(module, t):
 #   const n = f()
 #   func f (x: [n]Int32) -> Int32   ->   'f' depends on itself: f -> n -> f
 def func_signature_on_demand(module, v, ti):
-	entry = func_entry(module, v)
-	if entry == None:
+	entity = func_entity(module, v)
+	if entity == None:
 		return True
-	if entry.signature_state == ENTRY_RESOLVING:
-		error_cycle(entry, ti)
+	if entity.signature_state == ENTITY_RESOLVING:
+		error_cycle(entity, ti)
 		return False
-	resolve_signature(entry)
+	resolve_signature(entity)
 	return True
 
 
@@ -191,9 +199,9 @@ def func_signature_on_demand(module, v, ti):
 # all.  One still resolving stays as it is: a call from its own body is a
 # call at run time
 def func_body_on_demand(module, fn):
-	entry = func_entry(module, fn)
-	if entry != None and entry.state == ENTRY_UNRESOLVED:
-		resolve_entry(entry)
+	entity = func_entity(module, fn)
+	if entity != None and entity.state == ENTITY_UNRESOLVED:
+		resolve_entity(entity)
 
 
 # Where a type is needed whole (a field, an array element, a result),
@@ -201,9 +209,9 @@ def func_body_on_demand(module, fn):
 #   type A = {b: B}
 #   type B = {a: A}   ->   'A' depends on itself: A -> B -> A
 def error_incompleted_type(module, t, ti):
-	entry = type_entry(module, t)
-	if entry != None and entry.state == ENTRY_RESOLVING:
-		error_cycle(entry, ti)
+	entity = type_entity(module, t)
+	if entity != None and entity.state == ENTITY_RESOLVING:
+		error_cycle(entity, ti)
 	else:
 		error("using of an incompleted type", ti)
 
@@ -212,55 +220,55 @@ def error_incompleted_type(module, t, ti):
 # being resolved: the C backend prints the definitions in source order,
 # so it needs a declaration before the use
 def defined_below(module, v):
-	entry = value_entry(module, v, ('func', 'var'))
-	cur = current_entry()
-	return entry != None and cur != None and entry.index > cur.index
+	entity = value_entity(module, v, ('func', 'var'))
+	cur = current_entity()
+	return entity != None and cur != None and entity.index > cur.index
 
 
 #
-# The entry of a value or a type
+# The entity of a value or a type
 #
 
-# the entry whose value `v` is, if it is one of `kinds` of `module`
-def value_entry(module, v, kinds):
-	entry = entry_of(getattr(v, 'definition', None), module)
-	if entry == None or not entry.kind in kinds:
+# the entity whose value `v` is, if it is one of `kinds` of `module`
+def value_entity(module, v, kinds):
+	entity = entity_of(getattr(v, 'definition', None), module)
+	if entity == None or not entity.kind in kinds:
 		return None
-	return entry
+	return entity
 
 
-def func_entry(module, v):
-	return value_entry(module, v, ('func',))
+def func_entity(module, v):
+	return value_entity(module, v, ('func',))
 
 
-# the entry whose prototype `t` is, if it is a type of `module`
-def type_entry(module, t):
-	entry = entry_of(getattr(t, 'definition', None), module)
-	if entry == None or entry.kind != 'type':
+# the entity whose prototype `t` is, if it is a type of `module`
+def type_entity(module, t):
+	entity = entity_of(getattr(t, 'definition', None), module)
+	if entity == None or entity.kind != 'type':
 		return None
-	return entry
+	return entity
 
 
-# A global definition of `module` knows its ResolveEntry (set by its prototype
-# or by resolve_entry); a local one, a builtin or an imported one has none
-def entry_of(definition, module):
-	entry = getattr(definition, 'entry', None)
-	if entry == None or entry.module != module:
+# A global definition of `module` knows its Entity (set by its prototype
+# or by resolve_entity); a local one, a builtin or an imported one has none
+def entity_of(definition, module):
+	entity = getattr(definition, 'entity', None)
+	if entity == None or entity.module != module:
 		return None
-	return entry
+	return entity
 
 
-# For a lookup that met `entry` still resolving, the names from it to the
+# For a lookup that met `entity` still resolving, the names from it to the
 # lookup and back:
 #   const a = b
 #   const b = a   ->   a -> b -> a
 # A function is on the stack twice while its signature is built from its
 # own resolution; the chain starts at the inner one.
-def cycle_chain(entry):
-	i = len(resolving) - 1 - resolving[::-1].index(entry)
-	return [d.name for d in resolving[i:]] + [entry.name]
+def cycle_chain(entity):
+	i = len(resolving) - 1 - resolving[::-1].index(entity)
+	return [d.name for d in resolving[i:]] + [entity.name]
 
 
-def error_cycle(entry, ti):
-	error("'%s' depends on itself: %s" % (entry.name, " -> ".join(cycle_chain(entry))), ti)
+def error_cycle(entity, ti):
+	error("'%s' depends on itself: %s" % (entity.name, " -> ".join(cycle_chain(entity))), ti)
 

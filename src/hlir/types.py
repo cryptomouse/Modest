@@ -186,15 +186,20 @@ class Module:
 		self.symtab = symtab
 		self.source_abspath = None
 		self.defs = defs
-		self.entries = []      # global ResolveEntry (src/resolver.py), in source order
-		self.entry_table = {}  # name -> its first ResolveEntry
+		self.entities = []      # Entity (src/resolver.py) of the body, in source order
+		self.entity_table = {}  # name -> its first Entity
 		self.outlines_done = False  # phase D: only function bodies are left
 		self.attributes = {}
 		self.helpers = []  #
 
 
+	def __str__(self):
+		return "`Module(\"%s\")`" % self.id
+
+
 	def hasAttribute(self, a):
 		return a in self.attributes
+
 
 	def addAttribute(self, a, v=None):
 		if not self.hasAttribute(a):
@@ -203,10 +208,6 @@ class Module:
 	def delAttribute(self, a):
 		if self.hasAttribute(a):
 			self.attributes.pop(a)
-
-
-	def __str__(self):
-		return "`Module(\"%s\")`" % self.id
 
 
 	def type_add(self, id_str, t, is_public=False):
@@ -414,8 +415,8 @@ class StmtDef(Stmt):
 		# they mean is in attributes, along with what the compiler adds
 		# on its own (`nonstatic` on main) — that must not be printed
 		self.annotations = []
-		# a global one's ResolveEntry (src/resolver.py); None for a local one
-		self.entry = None
+		# a global one's Entity (src/resolver.py); None for a local one
+		self.entity = None
 
 
 class StmtDefType(StmtDef):

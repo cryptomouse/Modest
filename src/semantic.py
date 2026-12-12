@@ -3357,7 +3357,7 @@ def def_func2(x, ast_annos):
 	df = fn.definition
 	cdef = df
 
-	# a global function has its signature built already (define_entry);
+	# a global function has its signature built already (define_entity);
 	# a nested one is built here
 	if fn.type.is_incompleted():
 		build_func_type(x, fn)
@@ -3798,8 +3798,8 @@ def process_module(idStr, sourcename, ast):
 		i += 1
 
 
-	# phase B: the entries and the prototypes
-	resolver.collect_entries(ast, cmodule)
+	# phase B: the entities and the prototypes
+	resolver.collect_entities(ast[i:], cmodule)
 	create_type_and_func_prototypes()
 
 	# phase C: the outlines
@@ -3808,20 +3808,11 @@ def process_module(idStr, sourcename, ast):
 	# phase D: the bodies
 	resolver.resolve_bodies(cmodule)
 
-	# defs in source order, whatever order the definitions were resolved
-	# in: -mbackend=modest prints the module back from them.  module.entries
-	# holds the definitions in that order too.
-	entries = iter(cmodule.entries)
-	for x in ast[i:]:
-		isa = x['isa']
-		if isa == 'ast_definition':
-			entry = next(entries)
-			assert entry.ast is x
-			if entry.df != None:
-				cmodule.defs.append(entry.df)
-		elif isa == 'ast_comment':
-			cmodule.defs.append(do_stmt_comment(x))
-		# ast_directive: done in phase A, the parser keeps them at the head
+	# defs in source order, whatever order the entities were resolved in:
+	# -mbackend=modest prints the module back from them
+	for entity in cmodule.entities:
+		if entity.hlir != None:
+			cmodule.defs.append(entity.hlir)
 
 	m = cmodule
 
@@ -3863,25 +3854,25 @@ def new_def_type(x, nt):
 # fill them on demand.
 def create_type_and_func_prototypes():
 	protos = []
-	for entry in cmodule.entries:
-		if entry.kind == 'type':
-			definition = def_type1(entry.ast, read_deprecated=False)
-			protos.append((entry, definition))
-		elif entry.kind == 'func':
-			definition = def_func1(entry.ast, read_deprecated=False)
-			protos.append((entry, definition.value))
+	for entity in cmodule.entities:
+		if entity.kind == 'type':
+			definition = def_type1(entity.ast, read_deprecated=False)
+			protos.append((entity, definition))
+		elif entity.kind == 'func':
+			definition = def_func1(entity.ast, read_deprecated=False)
+			protos.append((entity, definition.value))
 		else:
 			continue
-		definition.entry = entry
+		definition.entity = entity
 
 	# @deprecated applies to every use, the ones above the definition too,
 	# so it is read before any is resolved - but after every prototype is
 	# in place: its message may name a constant, resolved on demand
 	#   @deprecated(why) type Old = Int32   // why: const why = "use New"
-	for entry, target in protos:
+	for entity, target in protos:
 		ctx = save_context()
-		enter_entry(entry)
-		deprecated_ast_annos_to_attribute(target, entry.ast['annos'])
+		enter_entity(entity)
+		deprecated_ast_annos_to_attribute(target, entity.ast['annos'])
 		restore_context(ctx)
 
 
@@ -3897,39 +3888,41 @@ def restore_context(ctx):
 	cmodule, csymtab, cdef, cfunc, loop_depth = ctx
 
 
-def enter_entry(entry):
+def enter_entity(entity):
 	global cmodule, csymtab, cdef, cfunc, loop_depth
-	cmodule = entry.module
-	csymtab = entry.module.symtab
+	cmodule = entity.module
+	csymtab = entity.module.symtab
 	cdef = None
 	cfunc = None
 	loop_depth = 0
 
 
-# what resolving an entry means, for resolver.define
-def define_entry(entry):
-	if entry.kind == 'func':
-		resolver.resolve_signature(entry)
+# what resolving an entity means, for resolver.define
+def define_entity(entity):
+	if entity.kind == 'comment':
+		return do_stmt_comment(entity.ast)
+	if entity.kind == 'func':
+		resolver.resolve_signature(entity)
 	ctx = save_context()
-	enter_entry(entry)
-	df = def_global(entry.ast)
+	enter_entity(entity)
+	df = def_global(entity.ast)
 	restore_context(ctx)
 	return df
 
 
 # the signature of a function, for resolver.define_signature
-def define_func_signature(entry):
+def define_func_signature(entity):
 	global cdef
 	ctx = save_context()
-	enter_entry(entry)
-	fn = csymtab.value_get(entry.name)
+	enter_entity(entity)
+	fn = csymtab.value_get(entity.name)
 	if fn.type.is_incompleted():
 		cdef = fn.definition
-		build_func_type(entry.ast, fn)
+		build_func_type(entity.ast, fn)
 	restore_context(ctx)
 
 
-resolver.define = define_entry
+resolver.define = define_entity
 resolver.define_signature = define_func_signature
 
 
