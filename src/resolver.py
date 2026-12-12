@@ -8,12 +8,13 @@
 # (*_on_demand) are called by semantic.py where a lookup meets a
 # definition of the current module that is not resolved yet.
 #
-# An Entity is one item of the module's body, in source order: a global
-# definition or a comment between them.  It holds its AST, the HLIR made
-# of it and its state of resolution; a comment has nothing to look up, it
-# is resolved in its turn in phase C.  Not a "declaration" in the sense of
-# the language (`type T` with @extern, defined elsewhere): every global
-# definition is an entity, with a body or without.
+# An Entity is one item of the module, in source order: a directive, a
+# global definition or a comment.  It holds its AST, the HLIR made of it
+# and its state of resolution.  The directives are resolved first, in
+# phase A; a comment has nothing to look up, it is resolved in its turn in
+# phase C.  Not a "declaration" in the sense of the language (`type T`
+# with @extern, defined elsewhere): every global definition is an entity,
+# with a body or without.
 
 from error import error
 from hlir import ValueBad
@@ -24,7 +25,9 @@ ENTITY_RESOLVING = 'resolving'
 ENTITY_RESOLVED = 'resolved'
 
 
-# define(entity) -> its HLIR (StmtDef*, StmtComment), or None if it went bad
+# define(entity) -> its HLIR (StmtDef*, StmtComment, StmtImport, ...), or
+# None if it gives nothing to defs: it went bad, or it is `module` or the
+# header comment
 define = None
 # define_signature(entity) builds the signature of a function
 define_signature = None
@@ -32,13 +35,13 @@ define_signature = None
 
 class Entity:
 	def __init__(self, x, module):
-		self.ast = x              # ast_definition, ast_comment
-		self.kind = entity_kind(x)  # type, const, func, var, comment
-		self.name = x['id']['str'] if self.kind != 'comment' else None
+		self.ast = x              # ast_definition, ast_comment, ast_directive
+		self.kind = entity_kind(x)  # type, const, func, var, comment, directive
+		self.name = x['id']['str'] if x['isa'] == 'ast_definition' else None
 		self.module = module      # the module it is resolved in
 		self.index = len(module.entities)  # its place in the file
 		self.state = ENTITY_UNRESOLVED
-		self.hlir = None          # StmtDef*, StmtComment; None if it went bad
+		self.hlir = None          # what goes into defs; None if nothing
 		# a function's signature is resolved apart from its body: a
 		# caller needs the one, nobody asks for the other
 		self.signature_state = ENTITY_UNRESOLVED
@@ -51,23 +54,32 @@ class Entity:
 def entity_kind(x):
 	if x['isa'] == 'ast_comment':
 		return 'comment'
+	if x['isa'] == 'ast_directive':
+		return 'directive'
 	assert x['isa'] == 'ast_definition', x['isa']
 	return x['kind']
 
 
-# `ast` is the module's body: past its head of directives (phase A)
 def collect_entities(ast, module):
 	for x in ast:
 		entity = Entity(x, module)
 		module.entities.append(entity)
-		# a comment has no name; a second definition of the name stays out
-		# of the table: resolving it reports the redefinition
+		# a comment or a directive has no name; a second definition of the
+		# name stays out of the table: resolving it reports the redefinition
 		if entity.name != None and not entity.name in module.entity_table:
 			module.entity_table[entity.name] = entity
 
 
-# Phases C and D of process_module (semantic.py; A and B, the directives
-# and the prototypes, are before).  Phase C resolves every outline:
+# Phase A of process_module (semantic.py) resolves the directives: the
+# imports, the pragmas.  Every definition needs them, so they go first
+def resolve_directives(module):
+	for entity in module.entities:
+		if entity.kind == 'directive':
+			resolve_entity(entity)
+
+
+# Phases C and D (phase B, the prototypes, is before).  Phase C resolves
+# every outline (the directives are resolved already):
 # constants, types, variables, function signatures; phase D the bodies of
 # the functions.  A body thus sees every global name, a variable below it
 # too:
@@ -94,10 +106,6 @@ def resolve_bodies(module):
 			resolve_entity(entity)
 
 
-# the entities being resolved, the outermost first
-resolving = []
-
-
 def resolve_entity(entity):
 	if entity.state == ENTITY_RESOLVED:
 		return entity.hlir
@@ -108,12 +116,12 @@ def resolve_entity(entity):
 		"%s unresolved in phase D" % entity
 
 	entity.state = ENTITY_RESOLVING
-	resolving.append(entity)
+	entity.module.resolving.append(entity)
 	entity.hlir = define(entity)
 	if entity.hlir != None and entity.name != None:
 		# a type and a function have it since their prototype
 		entity.hlir.entity = entity
-	resolving.pop()
+	entity.module.resolving.pop()
 	entity.state = ENTITY_RESOLVED
 	return entity.hlir
 
@@ -125,15 +133,19 @@ def resolve_signature(entity):
 	assert not entity.module.outlines_done, "%s: signature unresolved in phase D" % entity
 
 	entity.signature_state = ENTITY_RESOLVING
-	resolving.append(entity)
+	entity.module.resolving.append(entity)
 	define_signature(entity)
-	resolving.pop()
+	entity.module.resolving.pop()
 	entity.signature_state = ENTITY_RESOLVED
 
 
-# the entity being resolved now, the innermost; None outside of any
-def current_entity():
-	return resolving[-1] if resolving else None
+# The entity of `module` being resolved now, the innermost; None outside
+# of any.  Each module has its own stack: an import in phase A stays
+# resolving while the module it brings goes through all its phases, and
+# that module's entities must not be compared with the importer's
+#   a.modest: import "b"   // index 0 in a, under b's whole resolution
+def current_entity(module):
+	return module.resolving[-1] if module.resolving else None
 
 
 #
@@ -219,9 +231,11 @@ def error_incompleted_type(module, t, ti):
 # `v` is a function or a global variable defined below the definition
 # being resolved: the C backend prints the definitions in source order,
 # so it needs a declaration before the use
+# Сущность определена ниже текущей сущности, которая разрешается:
+# (C-бэкенду нужно объявление перед использованием)
 def defined_below(module, v):
 	entity = value_entity(module, v, ('func', 'var'))
-	cur = current_entity()
+	cur = current_entity(module)
 	return entity != None and cur != None and entity.index > cur.index
 
 
@@ -263,8 +277,10 @@ def entity_of(definition, module):
 #   const a = b
 #   const b = a   ->   a -> b -> a
 # A function is on the stack twice while its signature is built from its
-# own resolution; the chain starts at the inner one.
+# own resolution; the chain starts at the inner one.  A cycle never leaves
+# a module: an import is complete before its importer uses it.
 def cycle_chain(entity):
+	resolving = entity.module.resolving
 	i = len(resolving) - 1 - resolving[::-1].index(entity)
 	return [d.name for d in resolving[i:]] + [entity.name]
 

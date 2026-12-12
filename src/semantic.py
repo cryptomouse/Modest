@@ -3682,13 +3682,34 @@ def do_directive_pragma(x) -> StmtDirective | None:
 # that -mbackend=modest prints the head of a file back as it was written:
 #   pragma do_not_include  // why
 #   include "libc/stdio"
-# All of them are placed in phase A of process_module: the parser refuses a
-# directive below a definition, so the head of the file is all there is.
-def add_top_level_directive(y, x):
-	y.nl = x['nl']
-	if x.get('comment') != None:
-		y.comment = do_stmt_comment(x['comment'])
-	cmodule.defs.append(y)
+# All of them are resolved in phase A of process_module: the parser refuses
+# a directive below a definition, so the head of the file is all there is.
+# Returns its StmtImport / StmtDirective*, or None if there is nothing to
+# print (`module`, `pragma feature`) or it went bad.
+def define_directive(x):
+	y = None
+	if x['kind'] == 'module':
+		do_directive_module(x)
+	elif x['kind'] in ('import', 'include'):
+		y = do_import(x)
+	elif x['kind'] == 'pragma':
+		y = do_directive(x)
+
+	if y != None:
+		y.nl = x['nl']
+		if x.get('comment') != None:
+			y.comment = do_stmt_comment(x['comment'])
+	return y
+
+
+# The comment at the head of the file, above everything, is the module's
+# own: -mbackend=modest prints it first, apart from the defs
+def define_comment(x):
+	y = do_stmt_comment(x)
+	if x.get('header'):
+		cmodule.header_comment = y
+		return None
+	return y
 
 
 def translate(abspath):
@@ -3766,40 +3787,11 @@ def process_module(idStr, sourcename, ast):
 	import_builtin.addAttribute('no_print')
 	cmodule.imports["builtin"] = import_builtin
 
-	# phase A: imports & directives
-	i = 0
-	while i < len(ast):
-		x = ast[i]
-		isa = x['isa']
-		y = None
-		if isa == 'ast_directive':
-			y = None
-			if x['kind'] == 'module':
-				do_directive_module(x)
-			elif x['kind'] == 'import':
-				y = do_import(x)
-			elif x['kind'] == 'include':
-				y = do_import(x)
-			elif x['kind'] == 'pragma':
-				y = do_directive(x)
+	# phase A: the entities, then the imports & directives
+	resolver.collect_entities(ast, cmodule)
+	resolver.resolve_directives(cmodule)
 
-			if y != None:
-				add_top_level_directive(y, x)
-		elif isa == 'ast_comment':
-			# a comment between the imports stays between them
-			y = do_stmt_comment(x)
-			if x.get('header'):
-				cmodule.header_comment = y
-			else:
-				cmodule.defs.append(y)
-		else:
-			break
-
-		i += 1
-
-
-	# phase B: the entities and the prototypes
-	resolver.collect_entities(ast[i:], cmodule)
+	# phase B: the prototypes
 	create_type_and_func_prototypes()
 
 	# phase C: the outlines
@@ -3899,8 +3891,10 @@ def enter_entity(entity):
 
 # what resolving an entity means, for resolver.define
 def define_entity(entity):
+	if entity.kind == 'directive':
+		return define_directive(entity.ast)
 	if entity.kind == 'comment':
-		return do_stmt_comment(entity.ast)
+		return define_comment(entity.ast)
 	if entity.kind == 'func':
 		resolver.resolve_signature(entity)
 	ctx = save_context()

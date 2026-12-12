@@ -186,8 +186,9 @@ class Module:
 		self.symtab = symtab
 		self.source_abspath = None
 		self.defs = defs
-		self.entities = []      # Entity (src/resolver.py) of the body, in source order
+		self.entities = []      # Entity (src/resolver.py), in source order
 		self.entity_table = {}  # name -> its first Entity
+		self.resolving = []     # the entities being resolved, the outermost first
 		self.outlines_done = False  # phase D: only function bodies are left
 		self.attributes = {}
 		self.helpers = []  #
