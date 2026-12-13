@@ -195,17 +195,6 @@ typeFloat64 = type_float_create(width=64)
 typeFixed32 = type_fixed_create(width=32)
 typeFixed64 = type_fixed_create(width=64)
 
-
-
-# type Nil = Generic(*Unit)
-typeNil = TypePointer(to=typeUnit)
-typeNil.generic = True
-
-# type FreePointer = *Unit
-typeFreePointer = TypePointer(to=typeUnit)
-typeFreePointer.generic = True
-# не нужно делать decl тк нет собственного имени у этого типа
-
 undefinedVolume = ValueUndefined(typeNat64, ti=None)
 typeStr8 = TypeArray(typeChar8, undefinedVolume, ti=None)
 typeStr8.id = Id('Str8')

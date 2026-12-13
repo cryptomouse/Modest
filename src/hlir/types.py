@@ -607,7 +607,11 @@ NUMBER_BITWISE_OPS = BITWISE_OPS
 NUMBER_OPS = CONS_OP + EQ_OPS + RELATIONAL_OPS + ARITHMETICAL_OPS + REM_OP + NUMBER_BITWISE_OPS
 RATIONAL_OPS = CONS_OP + EQ_OPS + RELATIONAL_OPS + ARITHMETICAL_OPS
 
-pointer_width = 32
+# Ширину указателя задаёт конфиг, до init() её нет. Указатель, созданный
+# при импорте, падает на int(None), а не остаётся молча 32-битным:
+#   typeFreePointer = TypePointer(to=typeUnit)   # при импорте hlir/defs.py
+#   sizeof(Ptr) == 4 при pointer_width = 64
+pointer_width = None
 
 # Типы цели: их ширины задаёт конфиг, так что появляются они только в
 # init(). Читать через модуль - `from hlir import *` копирует None:
@@ -620,14 +624,24 @@ typeSysFloat = None
 typeSysStr = None
 typeSysSize = None
 
+# type Nil = Generic(*Unit)
+typeNil = None
+
+# type Ptr = *Unit (generic: неявно приводится к любому указателю)
+typeFreePointer = None
+
 
 def init(pwidth, word_width, char_width, int_width, size_width):
 	global pointer_width
 	global typeSysWord, typeSysChar, typeSysInt, typeSysFloat, typeSysStr, typeSysSize
-	from .defs import typeFloat64, type_word_create, type_select_char, type_select_int, type_select_nat
+	global typeNil, typeFreePointer
+	from .defs import typeUnit, typeFloat64, type_word_create, type_select_char, type_select_int, type_select_nat
 
 	# до первого TypePointer: его ширина берётся отсюда
 	pointer_width = pwidth
+
+	typeNil = TypePointer(to=typeUnit, generic=True)
+	typeFreePointer = TypePointer(to=typeUnit, generic=True)
 
 	typeSysWord = type_word_create(word_width)
 	typeSysChar = type_select_char(char_width)

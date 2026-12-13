@@ -87,14 +87,14 @@ def init():
 	typeStr16.definition = builtin_type_definition(typeStr16)
 	typeStr32.definition = builtin_type_definition(typeStr32)
 
-	state.builtinSymtab.type_add('Ptr', typeFreePointer)
-	typeFreePointer.definition = builtin_type_definition(typeFreePointer, Id('Ptr'))
+	state.builtinSymtab.type_add('Ptr', types.typeFreePointer)
+	types.typeFreePointer.definition = builtin_type_definition(types.typeFreePointer, Id('Ptr'))
 
 	state.builtinSymtab.type_add('__VA_List', type__VA_List)
 	type__VA_List.definition = builtin_type_definition(type__VA_List, Id('__VA_List'))
 
 
-	state.builtinSymtab.value_add('nil', ValueLiteral(typeNil, 0, ti=builtin_ti))
+	state.builtinSymtab.value_add('nil', ValueLiteral(types.typeNil, 0, ti=builtin_ti))
 	state.builtinSymtab.value_add('true', value_bool_create(1, ti=builtin_ti))
 	state.builtinSymtab.value_add('false', value_bool_create(0, ti=builtin_ti))
 

@@ -67,7 +67,7 @@ computation.
 
 | File | Responsibility |
 | :-- | :-- |
-| `types.py` | Every HLIR class: `Entity` base, `Module`, `Id`, `Field`, `Initializer`, ~25 `Stmt*`, ~13 `Type*`, ~40 `Value*`, the `HLIR_*` constants, plus `TokenInfo` / `TextInfo`, `types.init(...)` with the target-dependent `typeSys*` types and `pointer_width`, and the `@branded` counter. |
+| `types.py` | Every HLIR class: `Entity` base, `Module`, `Id`, `Field`, `Initializer`, ~25 `Stmt*`, ~13 `Type*`, ~40 `Value*`, the `HLIR_*` constants, plus `TokenInfo` / `TextInfo`, `types.init(...)` with `pointer_width` and the types that depend on it or on the target (`typeSys*`, `typeNil`, `typeFreePointer`), and the `@branded` counter. |
 | `defs.py` | Target-independent builtins: factories (`type_int_create`, `type_nat_create`, `type_float_create`, …), singletons (`typeBool`, `typeUnit`, `typeInteger`, `typeNil`, `typeByte`, `type__VA_List`, `builtin_ti`), selectors (`type_select_int/nat/char`, `type_integer_for`), literals (`value_integer_create`, `value_bool_create`, `value_string_create`, `value_rational_create`). |
 | `__init__.py` | Re-exports both, so `from hlir import *` is the single entry. |
 
@@ -209,7 +209,7 @@ globals. Who owns what:
 | :-- | :-- | :-- |
 | `settings` | `_settings`, `_features` | never — set up once by `main` |
 | `error` | `errcnt`, `warncnt`, `verbose_mode`, `log_ind` | never (counters accumulate across input files) |
-| `hlir.types` | `pointer_width`, `typeSys*`, `brand_cnt` | `types.init(...)` |
+| `hlir.types` | `pointer_width`, `typeSys*`, `typeNil`, `typeFreePointer`, `brand_cnt` | `types.init(...)` |
 | `semantic.state` | `cmodule`, `csymtab`, `cdef`, `cfunc`, `modules`, `import_stack`, `builtin_module`, `global_prefix` (uid counters stay in `semantic/typeexpr.py`) | `semantic.init()` per input file |
 | `backend.c11` | `csettings`, context stack | `init(settings)` |
 | `backend.llvm` | target strings, register counter, locals stack, output handle | `init(settings)` + `run()` |
