@@ -9,7 +9,6 @@ from error import *
 from . import annotations, define, expr, resolver, state, statement, util
 
 
-# last fiels of record can be zero size array (!)
 # pos - position no
 # offset - real offset (address inside container struct)
 def do_field(x, ctx, default_access_level=HLIR_ACCESS_LEVEL_PRIVATE):

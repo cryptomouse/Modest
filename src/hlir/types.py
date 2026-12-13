@@ -1250,10 +1250,10 @@ class Type(Entity):
 		#if self.is_unit(): return True
 		# [2][]Int32 has no size either, not just []Int32
 		if self.is_holed(): return True
-		# only the outer level may be empty, as a flexible tail:
-		#   a: [0]Int32      ->   int32_t a[0];       // GNU, still a tail
-		#   a: [2][0]Int32   ->   int32_t a[2][0];    // nothing to hold
-		if self.is_array() and self.of.has_empty_level(): return True
+		# a zero length at any level, a flexible tail included:
+		#   a: [0]Int32   ->   struct r r = {0};   // clang: no elements
+		# the tail may come back once something needs it
+		if self.has_empty_level(): return True
 		return False
 
 

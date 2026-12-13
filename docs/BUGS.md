@@ -693,29 +693,3 @@ var c: [2][2]Int32 = [[], []]     // the same
   type from the target, and stored as they are, `let a = [[], []]`, they
   are `[2][0]` and refused (`unsuitable type`, empty level).
 - Not covered by a test yet.
-
-## BUG#159: A zero-length array `[0]T` is accepted as any field and as a parameter
-
-```modest
-type R = {a: [0]Int32, b: Int32}   // not the last field: accepted
-type F = (p: [0]Int32) -> Int32    // a parameter: accepted
-```
-
-- `docs/lang/type/record.md` allows `[0]T` only as the last field of a
-  record (a flexible array member), and only with `-f unsafe`.  Neither
-  is checked: `Type.is_forbidden_field` (`src/hlir/types.py`) lets an
-  outer `[0]T` through in any field, and parameters go through the same
-  check.  `-f unsafe` is not read anywhere: `features` in
-  `src/common.py` knows `paranoid`, `nofp`, `no-h-file`, `no-c-file`.
-- C11 breaks on the field once a value of the record is made: the
-  default initializer starts on the empty member,
-  `struct r_r r = {0};` -> `initializer for aggregate with no elements
-  requires explicit braces`.  LLVM takes it, a field zero bytes wide.
-- The parameter is dead weight, as a variable of `[0]T` is refused: no
-  argument can be made for it.  The function still compiles, to
-  `int32_t p[0]; memcpy(p, _p, sizeof(int32_t [0]));` in C, a GNU
-  extension.
-- To decide: whether the tail needs `-f unsafe` at all (`pragma unsafe`
-  is deprecated, `unsafe(...)` at the use site replaced it), and so what
-  the check should ask for besides the position.
-- Not covered by a test yet.

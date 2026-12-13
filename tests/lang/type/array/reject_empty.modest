@@ -1,0 +1,42 @@
+// TEST: reject
+// BACKENDS: c11, llvm, modest
+// EXPECT-ERROR: unsuitable type
+// EXPECT-ERROR: unsuitable type
+// EXPECT-ERROR: unsuitable type
+// EXPECT-ERROR: forbidden param type
+// EXPECT-ERROR: forbidden retval type
+// EXPECT-ERROR: unsuitable type
+// EXPECT-ERROR: unsuitable type
+// EXPECT-ERROR-COUNT: 7
+//
+// A zero-length array `[0]T` holds nothing and is refused wherever
+// storage is made: a record field, wherever it stands, a parameter, a
+// result, a variable.  A field used to be let through in any position,
+// and C broke on the record as soon as a value of it was made:
+//
+//   type R = {a: [0]Int32, b: Int32}   ->   struct r r = {0};
+//                                           // clang: no elements
+//
+// The last field included: a flexible tail may come back once something
+// needs it.  Behind a pointer nothing is stored, so `*[0]T` is fine.
+//
+// Guards BUG#159 (fixed 2026-12-13).
+
+include "libc/ctypes64"
+
+
+type Head = {a: [0]Int32, n: Int32}
+type Tail = {n: Int32, a: [0]Int32}
+type Sum = (p: [0]Int32) -> Int32
+type Make = () -> [0]Int32
+
+type Allowed = {p: *[0]Int32}
+
+var table: [0]Int32
+
+
+func main () -> Int {
+	var local: [0]Int32
+	return 0
+}
+

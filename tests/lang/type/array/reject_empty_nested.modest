@@ -21,10 +21,8 @@
 //   var a: [2][0]Int32   ->   int32_t a[2][0] = {0};   // clang refuses it
 //                        ->   alloca [2 x [0 x i32]]   // sizeof(a) == 0
 //
-// The outer level may still be empty in a record, as its flexible tail,
-// and behind a pointer nothing is stored at all.  Whether such arrays
-// should become ordinary values is a question for later; until then they
-// are refused.
+// Behind a pointer nothing is stored, so `*[2][0]T` is fine.  The outer
+// level alone, `[0]T`, is in `reject_empty.modest`.
 //
 // Guards BUG#158 (fixed 2026-12-13).
 
@@ -35,7 +33,6 @@ type Rows = {n: Int32, a: [2][0]Int32}
 type Sum = (p: [2][0]Int32) -> Int32
 type Make = () -> [2][0]Int32
 
-type Tail = {n: Int32, a: [0]Int32}
 type Allowed = {p: *[2][0]Int32}
 
 var table: [2][0]Int32
