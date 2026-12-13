@@ -180,7 +180,7 @@ semantic.init() → semantic.translate(src) → error gate → backend.init() �
 
 ### Cycles and deferred imports
 
-Three cycles exist. All are broken the same way — a function-local
+Two cycles exist. Both are broken the same way — a function-local
 `import` at the point of use. Grepping for `from … import` *inside*
 function bodies is therefore a map of where the layering is violated:
 
@@ -188,7 +188,6 @@ function bodies is therefore a map of where the layering is violated:
 | :-- | :-- | :-- |
 | `hlir.types` ↔ `semantic` | `from semantic.state import typeSysSize` | `ValueSizeof*` / `ValueLengthof*` need the target-dependent `Size` and `Int` types, which only exist after `semantic.init()` has read the config |
 | `hlir.types` ↔ `backend.modest` | `from backend.modest import str_type` | rendering a type inside an error message |
-| `hlir.types` ↔ `semantic.cons` | `from semantic.cons import value_array_create` | `create_default_value(t)` must build aggregate defaults; the backends call it too, so through it they run the construction rules |
 
 `hlir.types` also imports `error` lazily, and `semantic.cons.int` /
 `.nat` pull `common.settings` at call time. Inside a package the same

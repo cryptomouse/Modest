@@ -1,0 +1,38 @@
+// TEST: reject
+// EXPECTED-FAIL: BUG#155 an array of unsized arrays is accepted as storage
+// EXPECT-ERROR: unsuitable type
+// EXPECT-ERROR: unsuitable type
+// EXPECT-ERROR: forbidden param type
+// EXPECT-ERROR: forbidden retval type
+// EXPECT-ERROR: variable of unsized array type requires an initializer
+// EXPECT-ERROR: variable of unsized array type requires an initializer
+// EXPECT-ERROR-COUNT: 6
+//
+// `[N][]T` is N rows of unknown length, so it has no size, just as `[]T`
+// has none, and is refused wherever `[]T` is: a record field, a
+// parameter, a result, a variable without an initializer.  Otherwise the
+// backend has nothing to write down:
+//
+//   a: [2][]Int32   ->   int32_t a[2][];   // clang refuses it
+//
+// An initializer gives the rows their length, as it gives `[]T` its own,
+// and behind a pointer no length is needed.
+
+include "libc/ctypes64"
+
+
+type Rows = {a: [2][]Int32}
+type Sum = (p: [2][]Int32) -> Int32
+type Make = () -> [2][]Int32
+
+type Allowed = {p: *[2][]Int32}
+
+var table: [2][]Int32
+
+
+func main () -> Int {
+	var local: [2][]Int32
+	var filled: [2][]Int32 = [[1, 2], [3, 4]]
+	return 0
+}
+

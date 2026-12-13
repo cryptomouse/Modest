@@ -359,7 +359,7 @@
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
 | [hlir/types.py:2197](../src/hlir/types.py#L2197) | info | `print` | `msg` |
-| [hlir/types.py:2706](../src/hlir/types.py#L2706) | error | `__init__` | `"undefined field '%s'" % field_id.str` |
+| [hlir/types.py:2728](../src/hlir/types.py#L2728) | error | `__init__` | `"undefined field '%s'" % field_id.str` |
 
 ### src/semantic/cons/char.py
 

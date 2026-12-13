@@ -2301,22 +2301,44 @@ class ValueRecord(Value):
 		return True
 
 
+# Значение типа t по умолчанию.  Составное - в той же форме, что фронтенд
+# строит для написанного руками `T {}` / `T []`: явное конструирование из
+# пустого generic-литерала, asset уже заполнен.  По этой форме его узнают
+# бэкенды (is_default_literal в llvm.py)
+#	Cell {}     ->  ValueCons(Cell, {}),     asset [n = 7, m = 0]
+#	[3]Nat8 []  ->  ValueCons([3]Nat8, []),  asset [0, 0, 0]
+# Собираем сами, не правилами конструирования (semantic/cons): HLIR лежит
+# ниже semantic, а бэкенды зовут эту функцию, когда semantic уже отработал
 def create_default_value(t, ti):
 	assert(isinstance(t, Type))
 	assert(ti != None)
 
-	# Составной литерал строим ровно так же, как его строит фронтенд для
-	# написанного руками `T {}` / `T []`: сперва generic-значение, затем
-	# явное приведение к t (именно явное: у branded-типа своя марка, и
-	# неявно из generic-литерала он не конструируется).  Бэкендам такая
-	# форма уже знакома
 	if t.is_array():
-		from semantic.cons import value_array_create, value_cons_explicit
-		return value_cons_explicit(t, value_array_create(None, items=[], ti=ti), ti)
+		from .defs import builtin_ti, value_integer_create
+		volume = value_integer_create(0, ti=builtin_ti)
+		empty = ValueArray(TypeArray(TypeUndefined(ti), volume=volume, generic=True, ti=ti), items=[], ti=ti)
+		nv = ValueCons(t, t, empty, 'explicit', ti=ti)
+		items = []
+		if t.is_sized_array() and not t.is_runtime_sized():
+			items = [create_default_value(t.of, ti) for _ in range(t.volume.asset)]
+		nv.set_asset(items)
+		return nv
 
 	if t.is_record():
-		from semantic.cons import value_record_create, value_cons_explicit
-		return value_cons_explicit(t, value_record_create(None, initializers=[], ti=ti), ti)
+		empty = ValueRecord(TypeRecord([], generic=True, ti=ti), initializers=[], ti=ti)
+		nv = ValueCons(t, t, empty, 'explicit', ti=ti)
+		# поле generic-записи помечается implicit (см. Initializer)
+		implicit = t.is_generic()
+		items = []
+		for field in t.fields:
+			iv = field.init_value
+			if iv == None or iv.is_undefined():
+				iv = create_default_value(field.type, ti)
+			ni = Initializer(field.id, iv, ti=ti, nl=1)
+			ni.implicit = implicit
+			items.append(ni)
+		nv.set_asset(items)
+		return nv
 
 	return ValueLiteral(t, asset=0, ti=ti)
 
