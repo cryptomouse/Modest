@@ -11,7 +11,7 @@ from error import *
 from lexer import CmLexer
 from parser import Parser, AST_VALUE_STRING
 from settings import get_setting
-from . import annotations, attrs, define, expr, resolver, state, statement
+from . import annotations, attributes, define, expr, resolver, state, statement
 from .symtab import Symtab
 
 
@@ -338,7 +338,7 @@ def create_type_and_func_prototypes():
 	for entity, target in protos:
 		ctx = save_context()
 		enter_entity(entity)
-		annotations.deprecated_ast_annos_to_attribute(target, entity.ast['annos'])
+		attributes.def_set_deprecated(target, entity.ast['annos'])
 		restore_context(ctx)
 
 
@@ -413,14 +413,7 @@ def def_global(x):
 
 	# handle common annotations for all definitions
 
-	extern_annos = annotations.pop_annos(ast_annos, 'extern', annotations.OUTPUT_NAME_KEYS)
-	alias_annos = annotations.pop_annos(ast_annos, 'alias', annotations.OUTPUT_NAME_KEYS)
-	if extern_annos != [] and alias_annos != []:
-		error("@extern and @alias cannot be used together", alias_annos[0].ti)
-	elif extern_annos != []:
-		attrs.def_add_annotation_extern(df, extern_annos, x)
-	elif alias_annos != []:
-		attrs.def_add_annotation_alias(df, alias_annos, x)
+	attributes.def_set_linkage(df, ast_annos, x)
 
 	allowed_annos = ('c_no_print', 'used', 'unused')
 	annotations.ast_annos_to_attributes(df, ast_annos, allowed_annos)

@@ -1,9 +1,10 @@
 # src/semantic/annotations.py
 
-# Аннотации в том виде, в каком их отдает парсер (ast_annotation:
-# kind, args, ti): снять нужные со списка, превратить в атрибуты,
-# отвергнуть лишние. Только то, что обходится без типов - разбор,
-# которому они нужны, остается в typeexpr, definition и attrs.
+# Механизм аннотаций в том виде, в каком их отдает парсер
+# (ast_annotation: kind, args, ti): снять нужную со списка, разобрать
+# ее аргументы, превратить флаги в атрибуты, отвергнуть лишние. Что
+# значит конкретная аннотация - не здесь: аннотации определений
+# разбирает attributes, аннотации типов - typeexpr.
 #
 # Обработчики снимают со списка то, что поняли, сразу с проверенными
 # аргументами; что осталось - ошибка:
@@ -16,13 +17,6 @@
 from error import error
 from parser import AST_VALUE_STRING, AST_VALUE_NUMBER
 from . import expr
-
-
-# Бэкенды (из -mbackend), у которых есть выходные имена символов
-OUTPUT_NAME_BACKENDS = ['c11', 'llvm']
-
-# аргументы @extern и @alias: ("name", backend="llvm")
-OUTPUT_NAME_KEYS = (None, 'backend')
 
 
 # Аргументы аннотации по именам. Безымянный (ключ None) - не больше
@@ -89,13 +83,27 @@ class AnnoArgs:
 			if s[0:2] == '0x':
 				return int(s[2:], 16)
 			return int(s, 10)
+		c = self.integral(v)
+		if c == None:
+			return None
+		return int(c.asset)
+
+	# то же, но Value - для атрибута, который бэкенд читает через .asset:
+	#   @alignment(16)  ->  addAttribute('alignment', <Value 16>)
+	def int_value(self, key=None, what=None, required=True):
+		v = self.value(key, what, required)
+		if v == None:
+			return None
+		return self.integral(v)
+
+	def integral(self, v):
 		c = self.const(v)
 		if c == None:
 			return None
 		if not c.type.is_integral():
 			self.error("expected integer constant", v['ti'])
 			return None
-		return int(c.asset)
+		return c
 
 	# the value of a constant expression; None once an error is reported
 	# (an argument need not be a literal:
@@ -135,31 +143,29 @@ def anno_args(a, keys=()):
 	return res
 
 
-# Снимает AST аннотации kind со списка, без разбора аргументов
-def take_anno(alist, kind):
-	for a in alist:
-		if a['kind'] == kind:
-			alist.remove(a)
-			return a
+# Снимает со списка все аннотации kind, без разбора аргументов
+def take_annos(alist, kind):
+	res = [a for a in alist if a['kind'] == kind]
+	alist[:] = [a for a in alist if a['kind'] != kind]
+	return res
 
 
 # Снимает аннотацию kind и разбирает ее аргументы (keys - как у
-# anno_args); None, если ее нет
+# anno_args); None, если ее нет. Повтор - ошибка, и копии снимаются
+# тоже, иначе лишняя дойдет до общей проверки:
+#   @used @used  ->  "duplicate @used", а не "annotation 'used' not defined"
 def pop_anno(alist, kind, keys=()):
-	a = take_anno(alist, kind)
-	if a == None:
+	annos = take_annos(alist, kind)
+	if annos == []:
 		return None
-	return anno_args(a, keys)
+	if len(annos) > 1:
+		error("duplicate @%s" % kind, annos[1]['ti'])
+	return anno_args(annos[0], keys)
 
 
-# Снимает все аннотации kind (их может быть несколько)
+# Снимает все аннотации kind - для тех, что могут повторяться (@alias)
 def pop_annos(alist, kind, keys=()):
-	res = []
-	a = pop_anno(alist, kind, keys)
-	while a != None:
-		res.append(a)
-		a = pop_anno(alist, kind, keys)
-	return res
+	return [anno_args(a, keys) for a in take_annos(alist, kind)]
 
 
 def ast_annos_to_attributes(x, ast_annos, allowed):
@@ -171,14 +177,8 @@ def ast_annos_to_attributes(x, ast_annos, allowed):
 
 def ast_annos_not_allowed(ast_annos, not_allowed, for_what):
 	for kind in not_allowed:
-		# снимаем все, иначе дубль дойдет до общей проверки:
-		#   @section(".a") @section(".b")  ->  "annotation 'section' not defined"
 		# аргументы не разбираем: аннотации тут не место в любом виде
-		annos = []
-		a = take_anno(ast_annos, kind)
-		while a != None:
-			annos.append(a)
-			a = take_anno(ast_annos, kind)
+		annos = take_annos(ast_annos, kind)
 		if annos != []:
 			error("@%s is not allowed on a %s" % (kind, for_what), annos[0]['ti'])
 
@@ -187,53 +187,3 @@ def ast_annos_not_allowed(ast_annos, not_allowed, for_what):
 def reject_unknown_annos(ast_annos):
 	for a in ast_annos:
 		error("annotation '%s' not defined\n" % a['kind'], a['ti'])
-
-
-def deprecated_ast_annos_to_attribute(x, ast_annos):
-	# Значение атрибута - необязательное сообщение из @deprecated("...")
-	a = pop_anno(ast_annos, 'deprecated', keys=(None,))
-	if a == None:
-		return
-	x.addAttribute('deprecated', a.str(required=False))
-
-
-# Разбирает @alias/@extern: ("name") или ("name", backend="c11"|"llvm").
-# args - pop_annos(..., keys=OUTPUT_NAME_KEYS).
-# Возвращает (name, backend) - backend None, если имя общее, - или None
-def parse_output_name(args):
-	name = args.str(what="the symbol name")
-	backend = args.str('backend', required=False)
-	if not args.ok:
-		return None
-
-	if backend != None and backend not in OUTPUT_NAME_BACKENDS:
-		error("unknown backend in @%s, expected \"c11\" or \"llvm\"" % args.kind, args.value('backend')['ti'])
-		return None
-
-	return (name, backend)
-
-
-# Общая часть @alias и @extern: каждая аннотация задает имя для своего
-# бэкенда (или общее), повторяться для одного и того же они не могут
-def def_set_output_names(x, ast_annos):
-	seen = []
-	for a in ast_annos:
-		r = parse_output_name(a)
-		if r == None:
-			continue
-
-		name, backend = r
-		if backend in seen:
-			if backend == None:
-				error("duplicate @%s without a backend" % a.kind, a.ti)
-			else:
-				error("duplicate @%s for backend '%s'" % (a.kind, backend), a.ti)
-			continue
-		seen.append(backend)
-
-		if backend == None:
-			x.id.common = name
-		elif backend == 'c11':
-			x.id.c_alias = name
-		elif backend == 'llvm':
-			x.id.llvm_alias = name

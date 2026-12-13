@@ -6,10 +6,10 @@ import re
 
 from hlir import *
 from error import *
-from parser import AST_VALUE_STRING
+from parser import AST_VALUE_STRING, AST_VALUE_UNDEFINED
 from settings import get_setting
 from . import (
-	annotations, attrs, expr, resolver, state, statement, typeexpr, util,
+	annotations, attributes, expr, resolver, state, statement, typeexpr, util,
 )
 from .cons import value_cons_implicit, value_cons_default
 from .symtab import Symtab
@@ -32,7 +32,7 @@ def def_type1(x, read_deprecated=True):
 	# deprecated - свойство имени, а не типа: держим его на определении,
 	# чтобы алиасы (type New = Old) его не наследовали
 	if read_deprecated:
-		annotations.deprecated_ast_annos_to_attribute(definition, x['annos'])
+		attributes.def_set_deprecated(definition, x['annos'])
 	t.id = definition.id
 	return definition
 
@@ -152,7 +152,7 @@ def error_extern_type_value(t, ti):
 
 
 # `@extern type T` - тип определен снаружи: известно только имя.
-# Сам @extern (выходное имя) разбирает def_add_annotation_extern
+# Сам @extern (выходное имя) разбирает attributes.def_set_extern
 def def_type_extern(x, nt, ast_annos):
 	if not any(a['kind'] == 'extern' for a in ast_annos):
 		error("type declaration without @extern, expected '='", x['ti'])
@@ -335,7 +335,7 @@ def def_const_common(x, ast_annos, is_global=False):
 	if is_global:
 		# пока cdef - сама константа: N из @alignment(N) может быть
 		# другой константой, и она становится зависимостью (как у var)
-		attrs.def_set_placement(definition, ast_annos)
+		attributes.def_set_placement(definition, ast_annos)
 
 	state.cdef = prev_cdef
 	return definition
@@ -406,7 +406,7 @@ def def_var_common(x, ast_annos):
 	# var prev_cdef == None):
 	#   const align = 16
 	#   @alignment(align) var buf: [64]Word8
-	attrs.def_set_placement(definition, ast_annos)
+	attributes.def_set_placement(definition, ast_annos)
 
 	state.cdef = prev_cdef
 
@@ -451,7 +451,7 @@ def def_const_global(x, ast_annos):
 				break
 
 	annotations.ast_annos_to_attributes(df.value, ast_annos, ('cbyvalue',))
-	annotations.deprecated_ast_annos_to_attribute(df.value, ast_annos)
+	attributes.def_set_deprecated(df.value, ast_annos)
 
 	return df
 
@@ -475,7 +475,7 @@ def def_var_global(x, ast_annos):
 	if not iv.is_undefined() and not iv.is_bad() and iv.is_runtime():
 		error("a global initializer must be a compile-time expression", iv.ti)
 
-	annotations.deprecated_ast_annos_to_attribute(df.value, ast_annos)
+	attributes.def_set_deprecated(df.value, ast_annos)
 	return df
 
 
@@ -519,7 +519,7 @@ def def_func1(x, read_deprecated=True):
 	v.storage_class = HLIR_VALUE_STORAGE_CLASS_GLOBAL
 
 	if read_deprecated:
-		annotations.deprecated_ast_annos_to_attribute(v, x['annos'])
+		attributes.def_set_deprecated(v, x['annos'])
 
 	return definition
 
@@ -560,7 +560,7 @@ def def_func2(x, ast_annos):
 	)
 	annotations.ast_annos_to_attributes(df, ast_annos, allowed_annos)	
 
-	attrs.def_set_placement(df, ast_annos)
+	attributes.def_set_placement(df, ast_annos)
 
 
 	if fn.type.is_bad():
@@ -693,6 +693,20 @@ def check_block(block):
 	for stmt in block.stmts:
 	#	check_stmt(stmt)
 		pass
+
+
+# Есть ли у определения тело: у функции - блок, у var/const - инициализатор,
+# у типа - всегда (правая часть). Без тела это декларация.
+# Смотрим в AST: var без инициализатора к этому моменту уже получил
+# значение по умолчанию
+def def_has_body(df, x):
+	if df.is_stmt_def_func():
+		return df.stmt != None
+	if df.is_stmt_def_var() or df.is_stmt_def_const():
+		return x['init_value']['kind'] != AST_VALUE_UNDEFINED
+	if df.is_stmt_def_type():
+		return not x['is_decl']
+	return True
 
 
 def get_access_level(x, default=HLIR_ACCESS_LEVEL_PRIVATE):

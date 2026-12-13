@@ -111,7 +111,7 @@ Its mutable state — current module, symtab, definition — lives in
 | Node translation | `typeexpr`, `ops`, `expr`, `call`, `statement`, `define` | one `do_*` per AST kind: `do_type_*`, `do_value_*`, `do_stmt_*`, `def_*` |
 | Construction `T v` | `cons/` | `value_cons_implicit`, `value_cons_implicit_check`, `value_cons_explicit`, `value_cons_default`; the literals `value_array_create`, `value_record_create` |
 | Modules | `toplevel` | `do_import`, `get_import_abspath`, the `modules` cache and `import_stack` |
-| Decoration | `attrs`, `toplevel`, `define` | `add_att`, `def_set_placement`, `do_directive_pragma`, unused-symbol checks |
+| Decoration | `annotations`, `attributes`, `toplevel`, `define` | `pop_anno`, `reject_unknown_annos` (the mechanism); `def_set_placement`, `def_set_linkage`, `def_set_deprecated` (definitions); `do_directive_pragma`, unused-symbol checks |
 
 **`semantic/cons/`** — the construction rules. Every type module
 exposes the same pair, which is the reason this package is uniform:
@@ -228,7 +228,7 @@ error counters are process-wide.
 | New operator | `hlir/types.py` (op constant + per-type op tuple) → `parser.py` → `semantic/ops.py` `do_value_bin_op` → `semantic/cons/` → backends |
 | New builtin type | `hlir/defs.py` (factory + singleton) → `semantic/builtin.py` `init` / `create_builtin_module` → `semantic/cons/<t>.py` → `semantic/cons/cons.py` → backends |
 | Conversion rule | `semantic/cons/cons.py` + the target type's `semantic/cons/<t>.py` |
-| New annotation | `semantic/attrs.py` → backend handling |
+| New annotation | `semantic/attributes.py` (definition) or `semantic/typeexpr.py` (type) → backend handling |
 | New pragma | `semantic/toplevel.py` `do_directive_pragma` |
 | New backend | one file in `src/backend/` exporting `init(settings)` and `run(module, outname)`; nothing else changes |
 | C output shape | `backend/c11.py`, or the external `cshape` package |

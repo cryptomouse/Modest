@@ -215,7 +215,7 @@ struct aligned {
   said about the same record — the layout it computes has to answer for
   both.
 - `@alignment` on a global `var` is unaffected — it goes through a
-  different path (`def_set_placement`, `src/semantic/attrs.py`) that keeps the
+  different path (`def_set_placement`, `src/semantic/attributes.py`) that keeps the
   argument, and both backends read it back.
 - No reproducer in the suite. What is pinned there is the blast radius:
   `tests/lang/type/record/layout.modest` checks that a record asking for 2

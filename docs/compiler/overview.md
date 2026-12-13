@@ -68,7 +68,7 @@ pipeline.
 | new syntax | `parser.py` (+ statement dispatch in `stmt_block`) |
 | new operator semantics | `semantic/ops.py` `do_value_bin_op` + `semantic/cons/` |
 | conversion rules | `semantic/cons/cons.py` and the target type's module in `semantic/cons/` |
-| new annotation | `semantic/attrs.py` + backend handling |
+| new annotation | `semantic/attributes.py` (definition) or `semantic/typeexpr.py` (type) + backend handling |
 | new pragma | `semantic/toplevel.py` `do_directive_pragma` |
 | C output details | `backend/c11.py` |
 | new builtin type | `hlir/defs.py` + registration in `semantic/builtin.py` `init` + its rules in `semantic/cons/` |

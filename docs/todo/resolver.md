@@ -287,8 +287,8 @@ Each step ends with the whole suite green.
    to `do_value`).  A string constant typed `Str8` comes as an array of
    chars and is joined back.  The errors are `expected string constant`,
    `expected integer constant`, `expected constant` (not known at compile
-   time).  `do_alignment` keeps its own evaluation: its result is a
-   `Value` the backends read.  `pragma` arguments stay literals: they
+   time).  `@alignment` takes `.int_value()`: the same check, but the
+   result is a `Value` the backends read.  `pragma` arguments stay literals: they
    are done in step 0, before any declaration is collected.  Tests:
    `tests/lang/annotation/const_args.modest`, `reject_const_args.modest`.
 7. **Entities and phases A–E** (2026-12-12).  Done: the module is one

@@ -6,7 +6,7 @@ import copy
 
 from hlir import *
 from error import *
-from . import annotations, define, expr, resolver, state, statement, util
+from . import annotations, attributes, define, expr, resolver, state, statement, util
 
 
 # pos - position no
@@ -29,9 +29,8 @@ def do_field(x, ctx, default_access_level=HLIR_ACCESS_LEVEL_PRIVATE):
 	if access_level == HLIR_ACCESS_LEVEL_UNDEFINED:
 		access_level = default_access_level
 	f = Field(id, field_type, init_value=init_value, access_level = access_level, ti=x['ti'])
-	# @alias у поля - имя поля в выводе, по тем же правилам, что у определений
 	ast_annos = x['annos'].copy()
-	annotations.def_set_output_names(f, annotations.pop_annos(ast_annos, 'alias', annotations.OUTPUT_NAME_KEYS))
+	attributes.field_set_alias(f, ast_annos)
 	f.add_atts(ast_annos)
 	f.nl = x['nl']
 	return f
@@ -367,7 +366,7 @@ def append_common_type_annos(t, ast_annos):
 
 		# N пока теряется (BUG#71), но без него @alignment не пишут
 		alignment_anno = annotations.pop_anno(ast_annos, 'alignment', keys=(None,))
-		if alignment_anno and alignment_anno.value() != None:
+		if alignment_anno and alignment_anno.int_value() != None:
 			t.addAttribute('alignment', {})
 
 		allowed_annotations = (

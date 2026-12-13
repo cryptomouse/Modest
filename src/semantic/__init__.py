@@ -16,8 +16,8 @@
 #   define       type, const, var and func definitions
 #   toplevel     translate, modules, import, directives, entities
 #   resolver     when and in what order global definitions are resolved
-#   annotations  annotations as the parser gives them: pop, check, reject
-#   attrs        annotations of definitions
+#   annotations  the mechanism: pop an annotation, parse its arguments, reject the rest
+#   attributes   what the annotations of definitions mean: placement, alias/extern, deprecated
 #
 # The modules call each other in cycles (a type holds a value: array
 # length; a value holds a type: sizeof), so a sibling is imported as a

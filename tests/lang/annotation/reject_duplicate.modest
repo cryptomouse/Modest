@@ -1,0 +1,39 @@
+// TEST: reject
+// BACKENDS: c11
+// EXPECT-ERROR: duplicate @deprecated
+// EXPECT-ERROR: duplicate @fraction
+// EXPECT-ERROR: expected integer constant
+// EXPECT-ERROR: duplicate @used
+// EXPECT-ERROR: duplicate @inline
+// EXPECT-ERROR-COUNT: 5
+//
+// An annotation written twice gives one error, on the copy.  Only
+// @section and @alignment of a definition used to catch it; any other
+// left the copy behind for the final check, which then misreported it:
+//   @used @used var x: Int32  ->  annotation 'used' not defined
+// @alignment on a type takes the same integer N as on a definition,
+// even though it is not honoured yet (BUG#71); a string was let through.
+
+include "libc/ctypes64"
+
+
+@deprecated @deprecated("use New")
+type Old = Int32
+
+type Q = @fraction(8) @fraction(16) Fixed32
+type Aligned = @alignment("a") {a: Word8}
+
+@used @used
+var twiceUsed: Int32
+
+
+@inline @inline
+func twiceInline () -> Int32 {
+	return 1
+}
+
+
+func main () -> Int {
+	return 0
+}
+
