@@ -7,6 +7,8 @@
 #   util         small shared helpers
 #   builtin      init() and the builtin module
 #   typeexpr     type expressions
+#   cons/        construction `T v`: may a value become a T, and what it
+#                becomes (one module per kind of type)
 #   ops          operators and their constant folding
 #   expr         value expressions (do_value)
 #   call         calls and compile-time evaluation of pure functions
@@ -24,10 +26,10 @@
 #   from . import expr                 # typeexpr.py
 #   n = expr.do_value(x['size'], ctx)
 #
-# A name may be imported only from a module that imports nothing of the
-# package (state, symtab): `from .expr import do_value` fails when expr
-# is half-loaded, before its `def do_value` has run.
+# A name may be imported only from a module that no cycle passes
+# through: state, symtab, util and cons/, which import nothing of the
+# package but state and util.  `from .expr import do_value` fails when
+# expr is half-loaded, before its `def do_value` has run.
 
 from .builtin import init
 from .toplevel import translate
-from .util import cmodule_use, cmodule_strings_add, is_unsafe_mode

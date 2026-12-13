@@ -1,6 +1,7 @@
 
 from hlir import *
 from error import info, warning, error
+from .. import util
 
 
 
@@ -66,7 +67,7 @@ def value_record_can(to, from_type, method, ti):
 		if field_dst == None:
 			return False  # No field with that name
 
-		from value.cons import cons_can
+		from .cons import cons_can
 		if not cons_can(field_dst.type, field_src.type, method=method, ti=field_src.ti):
 			return False  # Field type not equal
 
@@ -125,8 +126,7 @@ def value_record_cons(t, v, method, ti):
 	if not v.type.is_generic(): #and not v.is_immediate():
 		if t.uid != v.type.uid or t.brand != v.type.brand:
 			# Если это реально разные типы-записи то да нужен будет raw cast (по крайней мере в C)
-			from semantic import cmodule_use
-			cmodule_use('use_raw_cast')
+			util.cmodule_use('use_raw_cast')
 
 	# литерал записи всегда имеет тип Generic(Array)
 	# это позволяет конструировать из него разные записи

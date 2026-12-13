@@ -93,7 +93,7 @@ record the literal finally becomes (BUG#146). On the way there the items
 take a common generic type, and the omitted field holds the generic
 default `0` marked as implicit (`Initializer.implicit`); converting to the
 concrete record drops the mark and takes the field's own default
-(`value_record_cons`, `src/value/record.py`). A run-time `let` stores the
+(`value_record_cons`, `src/semantic/cons/record.py`). A run-time `let` stores the
 generic value as it is, and the mark does not survive memory:
 
 ```modest

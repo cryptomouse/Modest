@@ -4,8 +4,8 @@
 
 from hlir import *
 from error import *
-from value.cons import value_cons, value_cons_implicit_check, value_cons_default
 from . import expr, ops, resolver, state
+from .cons import value_cons, value_cons_implicit_check, value_cons_default
 
 
 # проверяет и выполняет приведение при передаче значения

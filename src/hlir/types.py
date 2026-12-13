@@ -1860,7 +1860,7 @@ class Value(Entity):
 				elif t.is_nat() or t.is_word():
 					a = pack_int(int(a), width=t.width, signed=False)
 				elif t.is_fixed():
-					# у FixedX asset это сырое хранилище (см. value/fixed.py)
+					# у FixedX asset это сырое хранилище (см. real.py)
 					a = pack_int(int(a), width=t.width, signed=True)
 				elif t.is_float():
 					a = pack_float(a, t.width)
@@ -2311,13 +2311,11 @@ def create_default_value(t, ti):
 	# неявно из generic-литерала он не конструируется).  Бэкендам такая
 	# форма уже знакома
 	if t.is_array():
-		from value.array import value_array_create
-		from value.cons import value_cons_explicit
+		from semantic.cons import value_array_create, value_cons_explicit
 		return value_cons_explicit(t, value_array_create(None, items=[], ti=ti), ti)
 
 	if t.is_record():
-		from value.record import value_record_create
-		from value.cons import value_cons_explicit
+		from semantic.cons import value_record_create, value_cons_explicit
 		return value_cons_explicit(t, value_record_create(None, initializers=[], ti=ti), ti)
 
 	return ValueLiteral(t, asset=0, ti=ti)
@@ -2378,7 +2376,7 @@ def _vla_literal_type(t, rows):
 		if of == None:
 			return None
 
-	from value.integer import value_integer_create
+	from .defs import value_integer_create
 	return TypeArray(of, volume=value_integer_create(length, ti=t.ti), ti=t.ti)
 
 

@@ -39,7 +39,7 @@ lengthof(a)     // 10, а не 0
 
 ## Семантика: что запрещено и где
 
-`src/semantic/`, `src/value/array.py`, `src/hlir/types.py`
+`src/semantic/` (с `cons/array.py`), `src/hlir/types.py`
 
 - **Только локально.** `do_type_array`: длина времени исполнения вне
   функции даёт `non local VLA are forbidden`. Это касается module-level
@@ -52,7 +52,7 @@ lengthof(a)     // 10, а не 0
   (`[i][j]T`) и указатель на VLA (`*[n]T`) — можно.
 - **VLA и фиксированный массив — разные типы.** `eq_array`: если у одного
   длина известна при компиляции, а у другого нет — типы не равны (кроме
-  срезов, см. `slice`). `_array_widening_can` (`src/value/array.py`) не
+  срезов, см. `slice`). `_array_widening_can` (`src/semantic/cons/array.py`) не
   дает расширять массив из VLA или в VLA. Копировать их друг в друга
   нельзя — только через срез.
 - **Литерал в VLA разрешён.** `value_array_cons` приводит элементы к типу

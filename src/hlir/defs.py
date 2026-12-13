@@ -1,4 +1,5 @@
 
+from fractions import Fraction
 from .types import *
 from bits import align_bits_up, nbits_for_num
 
@@ -278,5 +279,35 @@ def type_integer_for(num, unsigned=False, ti=None):
 # конструируется в любой Nat*, который её вмещает
 def type_size_for(num, ti=None):
 	return type_integer_for(num, unsigned=True, ti=ti)
+
+
+def value_bool_create(val, ti=None):
+	return ValueLiteral(typeBool, val, ti)
+
+
+def value_integer_create(num, ti=None):
+	t = type_integer_for(Fraction(num), ti=ti)
+	v = ValueLiteral(t, asset=num, ti=ti)
+	return v
+
+
+def value_rational_create(x, ti=None):
+	t = type_rational_create(ti=ti)
+	v = ValueLiteral(t, asset=Fraction(x), ti=ti)
+	return v
+
+
+def value_string_create(string, ti=None):
+	max_char_width = 8
+	for c in string:
+		cc = ord(c)
+		n = nbits_for_num(cc)
+		max_char_width = max(max_char_width, n)
+
+	if ti == None:
+		ti = builtin_ti
+
+	string_type = type_string_create(max_char_width, len(string), ti)
+	return ValueLiteral(string_type, string, ti)
 
 

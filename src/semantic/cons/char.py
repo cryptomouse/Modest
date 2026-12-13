@@ -1,18 +1,7 @@
 
 from hlir import *
 from error import info, warning, error
-from bits import nbits_for_num
 from unicode import utf32_chars_to_utfx_cc
-
-
-
-def value_char_create(char_code, _type=None, ti=None):
-	if _type == None:
-		# if type not specified, set type as GenericChar
-		char_width = nbits_for_num(char_code)
-		_type = type.type_char(char_width, ti=ti)
-		_type.generic = True
-	return ValueLiteral(_type, char_code, ti)
 
 
 
@@ -71,7 +60,6 @@ def utf32_chars_to_utfx_char_values(str_asset, char_type, ti):
 	# List[char_code] -> List[value_char]
 	char_values = []
 	for cc in char_codes:
-		char_value = value_char_create(cc, char_type, ti)
-		char_values.append(char_value)
+		char_values.append(ValueLiteral(char_type, cc, ti))
 	return char_values
 

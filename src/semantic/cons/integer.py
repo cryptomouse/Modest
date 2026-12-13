@@ -4,15 +4,7 @@ from error import info, error
 from bits import nbits_for_num
 from hlir.defs import type_integer_for, type_integer_create
 from fractions import Fraction
-from real import float_special
-from .fixed import fixed_to_number
-
-
-
-def value_integer_create(num, ti=None):
-	t = type_integer_for(Fraction(num), ti=ti)
-	v = ValueLiteral(t, asset=num, ti=ti)
-	return v
+from real import float_special, fixed_to_number
 
 
 # Из конкретного типа - только явно и только константу (проверка значения -

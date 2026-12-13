@@ -1194,7 +1194,7 @@ def do_reval(x: Value) -> LLValue:
 # из типа и уходит аргументом в хелпер (см. fixed_helpers_impl) - то же
 # разделение, что у do_cvalue_fixed_bin в backend/c11.py, только там
 # известное на этапе компиляции выражение уходит в макрос, а здесь такое
-# выражение до бэкенда не доходит: его свернул value/fixed.py
+# выражение до бэкенда не доходит: его свернул semantic/ops.py
 def llvm_eval_fixed_bin(x: Value, l: LLValue, r: LLValue) -> LLValue:
 	type = x.type
 	op = 'mul' if x.op == HLIR_VALUE_OP_MUL else 'div'
@@ -1962,7 +1962,7 @@ def do_eval_cons_pointer_to_array(x: Value) -> LLValue:
 
 # FixedX хранится как целое, умноженное на 2^fraction, и asset у
 # значения с типом FixedX это уже готовое хранилище: масштаб посчитан
-# на этапе свертки (см. value/fixed.py), здесь только печатаем число
+# на этапе свертки (см. semantic/cons/fixed.py), здесь только печатаем число
 def do_eval_cons_fixed(x: Value) -> LLValue:
 	return LLValue.num(x.type, x.asset)
 
@@ -4363,7 +4363,7 @@ ne:
 # Зеркало __fixedX_mul/__fixedX_div из backend/c11.py: те же имена, та же
 # арифметика, только напечатанная инструкциями - рантайм-библиотеки у этого
 # бэкенда нет. Округление к ближайшему, половина - от нуля, чтобы результат
-# совпал со сверткой констант (см. value/fixed.py).
+# совпал со сверткой констант (см. round_half_away в real.py).
 #
 # Делим, а не сдвигаем: sdiv у отрицательных отбрасывает дробь к нулю, а
 # ashr - к минус бесконечности, и половина ушла бы вниз, а не от нуля.

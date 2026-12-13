@@ -14,7 +14,8 @@ Quick orientation for working on this codebase without re-reading everything.
 | C11 output | `src/backend/c11.py` |
 | LLVM IR output | `src/backend/llvm.py` |
 | Modest pretty-print | `src/backend/modest.py` |
-| Value-level compile-time ops | `src/value/*.py` |
+| Construction `T v`: conversion rules, their constant folding | `src/semantic/cons/` — the table in `cons.py`, one module per kind of type |
+| Literal factories (`value_integer_create`, …) | `src/hlir/defs.py` |
 | Error reporting | `src/error.py` — use `error(msg, ti)` / `warn(msg, ti)` |
 | Symbol table | `src/semantic/symtab.py` — `symtab.value_get(id)`, `symtab.type_get(id)` |
 | Order of global definitions, cycles | `src/semantic/resolver.py` — resolution on demand, phases A–E of `process_module`, `*_on_demand` hooks |
@@ -41,6 +42,9 @@ Quick orientation for working on this codebase without re-reading everything.
 1. Add `type_xxx_create(width)` in `src/hlir/defs.py`
 2. Add a singleton (`typeXxx = ...`) in `defs.py`
 3. Register in `src/semantic/builtin.py` (`init`)
+4. Its construction rules: `value_xxx_can` / `value_xxx_cons` in
+   `src/semantic/cons/xxx.py`, and a row for them in both tables of
+   `src/semantic/cons/cons.py` (`cons_can`, `value_cons`)
 
 ### Fix a type-check error
 - Type equality: `Type.eq(a, b)` — structural, brand-aware

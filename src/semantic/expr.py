@@ -23,14 +23,12 @@ from parser import (
 	AST_VALUE_OP_DEFINED_VALUE, AST_VALUE_OP_VA_START, AST_VALUE_OP_VA_ARG,
 	AST_VALUE_OP_VA_COPY, AST_VALUE_OP_VA_END,
 )
-from value.integer import value_integer_create
-from value.rational import value_rational_create
-from value.string import value_string_create
-from value.array import value_array_create
-from value.record import value_record_create
-from value.cons import value_cons_implicit_check, value_cons_explicit
 from bits import nbits_for_num
 from . import call, define, ops, resolver, state, typeexpr, util
+from .cons import (
+	value_cons_implicit_check, value_cons_explicit, value_array_create,
+	value_record_create,
+)
 
 
 def is_good_value_for_ref(v):

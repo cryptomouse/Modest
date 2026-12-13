@@ -2,8 +2,7 @@
 from hlir import *
 from common import settings
 from error import info, warning, error
-from real import float_max, float_overflows, str_fractional, bits_to_float
-from .fixed import fixed_to_number
+from real import float_max, float_overflows, str_fractional, bits_to_float, fixed_to_number
 
 
 

@@ -3,6 +3,7 @@ from hlir import *
 from error import info, warning, error
 from bits import nbits_for_num
 from .int import is_fractional, frac_to_int, frac_special_to_int
+from .. import util
 
 
 
@@ -80,8 +81,7 @@ def value_nat_cons(t, v, method, ti):
 		info("attempt to construct `%s` from `%s`" % (t.to_str(), v.type.to_str()), ti)
 
 	if v.type.is_signed():
-		from semantic import cmodule_use
-		cmodule_use('use_abs')
+		util.cmodule_use('use_abs')
 
 	nv = ValueCons(t, t, v, method, ti=ti)
 

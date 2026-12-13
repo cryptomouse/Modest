@@ -15,8 +15,7 @@ from .array import value_array_can, value_array_cons
 from .pointer import value_pointer_can, value_pointer_cons
 from .variant import value_variant_can, value_variant_cons
 from .bad import value_bad_can, value_bad_cons
-
-from bits import align_bits_up
+from .. import state, util
 
 
 # can be implicitly constructed value with type a from type b?
@@ -47,8 +46,7 @@ def cons_can(to, from_type, method, ti):
 		if from_type.is_va_list():
 			return True
 
-		from semantic import is_unsafe_mode
-		if is_unsafe_mode():
+		if util.is_unsafe_mode():
 			method = 'unsafe'
 
 	checker = None
@@ -197,8 +195,6 @@ def value_cons_default(v):
 
 
 def _select_default_type_for(t):
-	from semantic.state import typeSysWord, typeSysNat, typeSysInt, typeSysFloat, typeSysChar, typeSysStr, typeSysSize
-
 	# ONLY FOR GENERICS
 	if not t.is_generic():
 		return None
@@ -208,23 +204,23 @@ def _select_default_type_for(t):
 		# и её тип по умолчанию - Size: там, где ширину выбирать не из чего
 		# (`var x = sizeof(T)`, extra-аргумент), она ведёт себя как раньше
 		if t.is_unsigned():
-			return typeSysSize
-		return typeSysInt
+			return state.typeSysSize
+		return state.typeSysInt
 
 	elif t.is_string():
-		return typeSysStr
+		return state.typeSysStr
 
 	elif t.is_float():
-		return typeSysFloat
+		return state.typeSysFloat
 
 	elif t.is_char():
-		return typeSysChar
+		return state.typeSysChar
 
 	elif t.is_word():
-		return typeSysWord
+		return state.typeSysWord
 
 	elif t.is_rational():
-		return typeSysFloat
+		return state.typeSysFloat
 
 	elif t.is_array():
 		item_type = t.of
@@ -265,8 +261,7 @@ def value_cons(t, v, method, ti):
 			nv.stage = HLIR_VALUE_STAGE_RUNTIME
 			return nv
 
-		from semantic import is_unsafe_mode
-		if is_unsafe_mode():
+		if util.is_unsafe_mode():
 			method = 'unsafe'
 
 	constructor = None
@@ -285,7 +280,7 @@ def value_cons(t, v, method, ti):
 	elif t.is_variant(): constructor = value_variant_cons
 	elif t.is_bad(): constructor = value_bad_cons
 	else:
-		assert False, "unknown type kind '%s'" % t['kind']
+		assert False, "unknown type kind '%s'" % type(t).__name__
 
 	if constructor == None:
 		return None

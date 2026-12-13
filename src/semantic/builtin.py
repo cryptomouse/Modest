@@ -8,12 +8,8 @@ import decimal
 from hlir import *
 from error import *
 from common import settings
-from value.bool import value_bool_create
-from value.float import value_float_create
-from value.string import value_string_create
-from value.record import value_record_create
-from value.cons import value_cons_implicit
 from . import state
+from .cons import value_cons_implicit, value_float_create, value_record_create
 from .symtab import Symtab
 
 

@@ -8,10 +8,10 @@ from hlir import *
 from error import *
 from parser import AST_VALUE_STRING
 from common import settings
-from value.cons import value_cons_implicit, value_cons_default
 from . import (
 	annotations, attrs, expr, resolver, state, statement, typeexpr, util,
 )
+from .cons import value_cons_implicit, value_cons_default
 from .symtab import Symtab
 
 

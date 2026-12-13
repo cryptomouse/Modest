@@ -38,8 +38,8 @@ The semantic core: AST → HLIR (typed, classed objects from
 Key collaborators:
 
 - `src/semantic/symtab.py` — scoped symbol tables (types and values);
-- `src/value/*.py` — per-type compile-time operations and the
-  construction rules (`cons.py` dispatches `value_cons_implicit` /
+- `src/semantic/cons/` — the construction rules, one module per kind
+  of type (`cons.py` dispatches `value_cons_implicit` /
   `..._explicit` to the target type's `*_can` / `*_cons` functions —
   **this is where the type-conversion rules live**);
 - `src/error.py` — diagnostics with source highlighting; categories:
@@ -66,12 +66,12 @@ pipeline.
 | Task | Start at |
 | :-- | :-- |
 | new syntax | `parser.py` (+ statement dispatch in `stmt_block`) |
-| new operator semantics | `semantic/ops.py` `do_value_bin_op` + `value/*.py` |
-| conversion rules | `value/cons.py` and the target type's `value/*.py` |
+| new operator semantics | `semantic/ops.py` `do_value_bin_op` + `semantic/cons/` |
+| conversion rules | `semantic/cons/cons.py` and the target type's module in `semantic/cons/` |
 | new annotation | `semantic/attrs.py` + backend handling |
 | new pragma | `semantic/toplevel.py` `do_directive_pragma` |
 | C output details | `backend/c11.py` |
-| new builtin type | `hlir/defs.py` + registration in `semantic/builtin.py` `init` |
+| new builtin type | `hlir/defs.py` + registration in `semantic/builtin.py` `init` + its rules in `semantic/cons/` |
 
 A task-oriented index lives in
 [../agents/claude/context.md](../agents/claude/context.md).

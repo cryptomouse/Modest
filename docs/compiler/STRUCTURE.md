@@ -30,8 +30,34 @@ described in [README.md](./README.md).
 | `common.py` | Global `settings` dict and `features` list (populated from config) |
 | `error.py` | Error reporting: `error()`, `warning()`, `info()`, `fatal()` with colored output |
 | `bits.py` | Integers on the target: alignment, bit widths, zero-extension, packing |
-| `real.py` | Reals on the target: IEEE 754 rounding, range limits, literal printing |
+| `real.py` | Reals on the target: IEEE 754 rounding, range limits, literal printing, the `FixedX` scale |
 | `unicode.py` | Unicode handling: UTF-8/16/32 conversion |
+
+### `src/semantic/cons/` — Construction Rules
+
+Construction `T v`: may a value of one type become a `T`, and what it
+becomes then. One module per kind of the target type, each with the same
+pair `value_<t>_can` / `value_<t>_cons`:
+
+| File | Type | Purpose |
+|------|------|---------|
+| `__init__.py` | — | What the rest of the compiler imports from the package |
+| `cons.py` | — | The dispatcher: picks the pair by the kind of the target type |
+| `bool.py` | Bool | Only from `Bool` |
+| `integer.py` | Integer | Generic integer: only from a compile-time constant |
+| `rational.py` | Rational | Generic rational: only from a compile-time constant |
+| `int.py` | IntX | Signed integers: range check of constants, fraction dropped toward zero |
+| `nat.py` | NatX | Unsigned integers: range check, `abs()` of a signed source |
+| `word.py` | WordX | Bit patterns: zero-extension, the IEEE 754 bits of a `FloatX` |
+| `float.py` | FloatX | Range check, a `WordX` read as bits; the generic `Float` literal |
+| `fixed.py` | FixedX | Constants scaled on folding (the scale itself is in `real.py`) |
+| `char.py` | CharX | From a one-character string, a `CharX`, an integer or a `WordX`; string → character values (UTF-8/16/32) |
+| `string.py` | String | Concatenation of string literals |
+| `array.py` | Array | Array literals and their generic type, widening, concatenation |
+| `record.py` | Record | Record literals and their generic type, field defaults |
+| `pointer.py` | Pointer | `Nil`, `FreePointer`, `*[n]T` ↔ `*[]T`, string literal → `*[]CharX` |
+| `variant.py` | Variant | From one of the variant's types |
+| `bad.py` | Bad | Error sentinel: constructs from anything, gives `ValueBad` |
 
 ### `src/hlir/` — High-Level Intermediate Representation
 
@@ -39,7 +65,7 @@ described in [README.md](./README.md).
 |------|---------|
 | `__init__.py` | Package exports (re-exports from types + defs) |
 | `types.py` | All HLIR class definitions: `Type*`, `Value*`, `Stmt*`, `Module`, `Id`, `Field`, op constants |
-| `defs.py` | Predefined type singletons (`typeInt8`…`typeFloat64`, `typeBool`, `typeUnit`, etc.) and factory functions |
+| `defs.py` | Predefined type singletons (`typeInt8`…`typeFloat64`, `typeBool`, `typeUnit`, etc.), factory functions for types and literals (`value_integer_create`, …) |
 
 ### `src/backend/` — Code Generation
 
@@ -56,28 +82,6 @@ a standalone, dependency-free C AST + printer (`CType*`/`CValue*`/`CStmt*`
 → C11 text) split out of this repo so it can be reused outside Modest.
 Installed from PyPI as an ordinary dependency (see `requirements.txt`);
 `bootstrap.sh` / `bootstrap.bat` pull it into the project's venv.
-
-### `src/value/` — Compile-Time Value Operations
-
-Implements compile-time evaluation and type construction per type:
-
-| File | Type | Purpose |
-|------|------|---------|
-| `bool.py` | Bool | Boolean value operations |
-| `integer.py` | Integer | Generic integer literal creation and conversion |
-| `int.py` | Int | Signed integer operations |
-| `nat.py` | Nat | Unsigned integer operations |
-| `word.py` | Word | Bitwise word operations |
-| `float.py` | Float | Floating-point operations |
-| `fixed.py` | Fixed | Fixed-point operations |
-| `rational.py` | Rational | Rational number (float literal) operations |
-| `char.py` | Char | Character handling (UTF-8/16/32) |
-| `string.py` | String | String value operations |
-| `array.py` | Array | Array creation and element access |
-| `record.py` | Record | Record (struct) value creation |
-| `pointer.py` | Pointer | Pointer dereference and conversions |
-| `cons.py` | — | Type construction dispatcher (routes to the right type handler) |
-| `bad.py` | Bad | Error/bad value creation |
 
 
 ## `cfg/` — Configuration

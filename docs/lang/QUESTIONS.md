@@ -600,7 +600,7 @@ bit reinterpretation only under `unsafe`.
 - [`value/cons.md`](./value/cons.md) — the `IntY → NatX` rule
 - [`CHEATSHEET.md`](../CHEATSHEET.md) — the conversion table and the
   notes under it
-- `value_nat_cons` (`src/value/nat.py`) — the generic-only check
+- `value_nat_cons` (`src/semantic/cons/nat.py`) — the generic-only check
 - the `abs()` emitted by both backends for `IntY → NatX` (option C)
 
 ### Related

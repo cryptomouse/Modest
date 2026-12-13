@@ -3,10 +3,6 @@ from hlir import *
 from error import info, warning, error
 
 
-def value_bool_create(val, ti=None):
-	return ValueLiteral(typeBool, val, ti)
-
-
 def value_bool_can(to, from_type, method, ti):
 	#info("bool_can", ti)
 	return from_type.is_bool()

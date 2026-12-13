@@ -19,7 +19,7 @@ the back-edges are listed [below](#cycles-and-deferred-imports)).
               │                     backend/llvm.py
               │                     backend/modest.py
               ▼                               │
-  layer 4   lexer.py  parser.py  value/*.py
+  layer 4   lexer.py  parser.py
               │                               │
               ▼                               │
   layer 3   error.py ◄────────────────────────┘
@@ -35,8 +35,8 @@ Two things are worth reading off this picture:
 
 - **`hlir` is the hub.** Every module above layer 2 does
   `from hlir import *`. It is the shared vocabulary — change a field
-  name there and all four consumers (semantic, the three backends,
-  value/) move with it.
+  name there and all four consumers (semantic and the three backends)
+  move with it.
 - **The backends are leaves.** Nothing imports them statically; `main`
   loads one by name. Adding a fourth backend touches no existing
   module. (One exception: `hlir/types.py` reaches into
@@ -50,20 +50,20 @@ Two things are worth reading off this picture:
 | :-- | :-- | :-- |
 | `common.py` | Global configuration. Two mutable objects, filled by `main` from `cfg/*.toml`, `--config` and `-m` / `-f` flags. | `settings` (dict), `features` (list) |
 | `bits.py` | Integers on the target machine: alignment, bit widths, zero-extension, fixed-width packing. | `align_to`, `align_bits_up`, `nbits_for_num`, `nbytes_for_bits`, `int_zext`, `pack_int` |
-| `real.py` | Reals on the target machine: IEEE 754 rounding, range limits, literal printing. | `pack_float`, `float_max`, `float_overflows`, `float_special`, `str_fractional` |
+| `real.py` | Reals on the target machine: IEEE 754 rounding, range limits, literal printing, the `FixedX` scale. | `pack_float`, `float_max`, `float_overflows`, `float_special`, `str_fractional`, `fixed_from_number`, `fixed_to_number` |
 | `unicode.py` | Both encoding directions: UTF-32 ↔ UTF-8/16/32 code units. | `chars_to_utf8/16/32`, `utf32_chars_to_utfx_cc`, `utfx_chars_to_utf32_chars` |
 
 > `bits` and `real` are one model cut along the kind of number: what a
-> value looks like on the target machine. Almost every `value/*` module
-> needs only `bits`; both halves are needed by `semantic`, `hlir/types`
-> and two of the backends.
+> value looks like on the target machine (`real` holds the `FixedX`
+> scale too). Both halves are needed by `semantic`, `hlir/types` and
+> two of the backends.
 
 ### Layer 2 — `hlir/` — the data model
 
 | File | Responsibility |
 | :-- | :-- |
 | `types.py` | Every HLIR class: `Entity` base, `Module`, `Id`, `Field`, `Initializer`, ~25 `Stmt*`, ~13 `Type*`, ~40 `Value*`, the `HLIR_*` constants, plus `TokenInfo` / `TextInfo`, `types.init(pointer_width)` and the `@branded` counter. |
-| `defs.py` | Target-independent builtins: factories (`type_int_create`, `type_nat_create`, `type_float_create`, …), singletons (`typeBool`, `typeUnit`, `typeInteger`, `typeNil`, `typeByte`, `type__VA_List`, `builtin_ti`), selectors (`type_select_int/nat/char`, `type_integer_for`). |
+| `defs.py` | Target-independent builtins: factories (`type_int_create`, `type_nat_create`, `type_float_create`, …), singletons (`typeBool`, `typeUnit`, `typeInteger`, `typeNil`, `typeByte`, `type__VA_List`, `builtin_ti`), selectors (`type_select_int/nat/char`, `type_integer_for`), literals (`value_integer_create`, `value_bool_create`, `value_string_create`, `value_rational_create`). |
 | `__init__.py` | Re-exports both, so `from hlir import *` is the single entry. |
 
 Depends only on `bits` and `real`. Field-level documentation:
@@ -79,43 +79,22 @@ verbose `log` / `log_push` / `log_pop` trace used by `semantic`.
 Depends on `common` (the `paranoid` feature promotes info → warning →
 error) and on `hlir` — but only for `TokenInfo` / `TextInfo`.
 
-### Layer 4 — front end and compile-time values
+### Layer 4 — front end
 
 | Module | Responsibility | Entry point |
 | :-- | :-- | :-- |
 | `lexer.py` | `Lexer` rule engine + the `CmLexer` rule table. Newlines are tokens; capitalized identifiers get their own token class, so the parser can tell types from values lexically. | `CmLexer().run(filename)` → `[(class, text, TokenInfo)]` |
 | `parser.py` | Recursive descent with backtracking (`getpos` / `setpos`). Precedence is the call chain `expr_value_1` (loosest) … `expr_value_8` (postfix). Emits plain dicts, not classes. | `Parser().parse(tokens)` → AST |
-| `value/*.py` | Compile-time semantics per type: is a construction legal, and what does it produce. | see below |
 
 `parser.py` does **not** import `lexer.py` — it consumes the token list
 structurally. The two are coupled only through the token tuple shape.
 
-#### `value/` — the construction rules
-
-Every type module exposes the same pair, which is the reason this
-directory is uniform:
-
-| Function | Question it answers |
-| :-- | :-- |
-| `value_<t>_can(to, from_type, method, ti)` | may a value of `from_type` become a `<t>` under this method? |
-| `value_<t>_cons(t, v, method, ti)` | do it — fold literals, widen, warn, or emit a runtime conversion |
-
-`cons.py` is the dispatcher: it holds the one table mapping a target
-type kind to its handler, and exports `value_cons_implicit`,
-`value_cons_implicit_check`, `value_cons_explicit`, `value_cons_default`.
-**This is where the type-conversion rules live** — `semantic` asks,
-`cons.py` routes, the per-type module decides.
-
-`bool` · `integer` · `rational` · `int` · `nat` · `word` · `char` ·
-`float` · `fixed` · `string` · `array` · `record` · `pointer` ·
-`variant` · `bad`. Several also export a `value_<t>_create` used by
-`semantic` to build literals.
-
 ### Layer 5 — `semantic/` and the backends
 
 **`semantic/`** — the translator, and by far the largest package
-(~4 900 lines in fifteen modules, with `symtab`, `resolver` and
-`annotations`; the map is in `semantic/__init__.py`).
+(~6 400 lines: fifteen modules, with `symtab`, `resolver` and
+`annotations`, and the `cons/` subpackage; the map is in
+`semantic/__init__.py`).
 Its mutable state — current module, symtab, definition, the `typeSys*`
 types — lives in `semantic/state.py`. It owns:
 
@@ -125,8 +104,34 @@ types — lives in `semantic/state.py`. It owns:
 | Driving | `toplevel` | `translate(abspath)` — lex → parse → `process_module` |
 | Module processing | `toplevel` | `collect_entities` (`semantic/resolver.py`) puts the module, its directives, definitions and comments, into a list of `Entity`; `resolver.resolve_directives` does the imports and the pragmas; `create_type_and_func_prototypes` gives types and functions their prototypes; `resolver.resolve_outlines` resolves the headers (constants, types, variables, function signatures) in source order, then `resolver.resolve_bodies` the function bodies, and a lookup resolves a definition on demand, wherever it stands (see [the resolver plan](../todo/resolver.md)) |
 | Node translation | `typeexpr`, `ops`, `expr`, `call`, `statement`, `define` | one `do_*` per AST kind: `do_type_*`, `do_value_*`, `do_stmt_*`, `def_*` |
+| Construction `T v` | `cons/` | `value_cons_implicit`, `value_cons_implicit_check`, `value_cons_explicit`, `value_cons_default`; the literals `value_array_create`, `value_record_create` |
 | Modules | `toplevel` | `do_import`, `get_import_abspath`, the `modules` cache and `import_stack` |
 | Decoration | `attrs`, `toplevel`, `define` | `add_att`, `def_set_placement`, `do_directive_pragma`, unused-symbol checks |
+
+**`semantic/cons/`** — the construction rules. Every type module
+exposes the same pair, which is the reason this package is uniform:
+
+| Function | Question it answers |
+| :-- | :-- |
+| `value_<t>_can(to, from_type, method, ti)` | may a value of `from_type` become a `<t>` under this method? |
+| `value_<t>_cons(t, v, method, ti)` | do it — fold literals, widen, warn, or emit a runtime conversion |
+
+`cons.py` is the dispatcher: it holds the one table mapping a target
+type kind to its handler, and exports `value_cons_implicit`,
+`value_cons_implicit_check`, `value_cons_explicit`, `value_cons_default`.
+**This is where the type-conversion rules live** — the rest of
+`semantic` asks, `cons.py` routes, the per-type module decides.
+`__init__.py` re-exports what the rest of the compiler imports.
+
+`bool` · `integer` · `rational` · `int` · `nat` · `word` · `char` ·
+`float` · `fixed` · `string` · `array` · `record` · `pointer` ·
+`variant` · `bad`. `array`, `record` and `float` also build literals
+(`value_array_create`, `value_record_create`, `value_float_create`);
+the plain ones come from the factories in `hlir/defs.py`.
+
+The package imports nothing of `semantic` but `state` and `util`, so no
+import cycle passes through it, and the rest of `semantic` imports its
+names directly (`from .cons import value_cons_implicit`).
 
 **`backend/*`** — each backend is a plugin with a two-function contract:
 
@@ -161,14 +166,13 @@ semantic.init() → semantic.translate(src) → error gate → backend.init() �
 | Module | Imports |
 | :-- | :-- |
 | `main.py` | `error`, `semantic`, `common` (+ `backend.*` dynamically) |
-| `semantic` | `hlir`, `error`, `lexer`, `parser`, `common`, `bits`, `real`, `value.{bool,integer,rational,string,array,record,word,cons}` |
+| `semantic` | `hlir`, `error`, `lexer`, `parser`, `common`, `bits`, `real`, `unicode` |
+| `semantic/cons/` | `hlir`, `error`, `common`, `bits`, `real`, `unicode` + `semantic.state`, `semantic.util` |
 | `lexer.py` | `error`, `hlir` |
 | `parser.py` | `hlir`, `error` |
 | `error.py` | `common`, `hlir` |
 | `hlir/types.py` | `bits`, `real` |
 | `hlir/defs.py` | `hlir.types`, `bits` |
-| `value/cons.py` | `hlir`, `error`, `bits` + all sibling `value.*` modules |
-| `value/*.py` | `hlir`, `error`, and some of `bits`, `real`, `unicode`, `common`, `value.char`, `hlir.defs` |
 | `backend/c11.py` | `hlir`, `error`, `bits`, `real`, `unicode`, `common`, **`cshape`** |
 | `backend/llvm.py` | `hlir`, `error`, `bits`, `real` |
 | `backend/modest.py` | `hlir`, `error`, `real` |
@@ -176,7 +180,7 @@ semantic.init() → semantic.translate(src) → error gate → backend.init() �
 
 ### Cycles and deferred imports
 
-Four cycles exist. All are broken the same way — a function-local
+Three cycles exist. All are broken the same way — a function-local
 `import` at the point of use. Grepping for `from … import` *inside*
 function bodies is therefore a map of where the layering is violated:
 
@@ -184,11 +188,13 @@ function bodies is therefore a map of where the layering is violated:
 | :-- | :-- | :-- |
 | `hlir.types` ↔ `semantic` | `from semantic.state import typeSysSize` | `ValueSizeof*` / `ValueLengthof*` need the target-dependent `Size` and `Int` types, which only exist after `semantic.init()` has read the config |
 | `hlir.types` ↔ `backend.modest` | `from backend.modest import str_type` | rendering a type inside an error message |
-| `hlir.types` ↔ `value.array` / `value.record` | `from value.array import value_array_create` | `create_default_value(t)` must build aggregate defaults |
-| `value.*` ↔ `semantic` | `cmodule_use`, `cmodule_strings_add`, `is_unsafe_mode`; `typeSys*` from `semantic.state` | compile-time value code needs current-module context and the unsafe-mode flag |
+| `hlir.types` ↔ `semantic.cons` | `from semantic.cons import value_array_create` | `create_default_value(t)` must build aggregate defaults; the backends call it too, so through it they run the construction rules |
 
-`hlir.types` also imports `error` lazily, and `value.int` / `value.nat`
-pull `common.settings` at call time.
+`hlir.types` also imports `error` lazily, and `semantic.cons.int` /
+`.nat` pull `common.settings` at call time. Inside a package the same
+trick breaks the inner cycles: `hlir.types` reaches `hlir.defs`, and in
+`semantic/cons/` `array` and `record` reach the dispatcher `cons.py`,
+which imports them to fill its table.
 
 ## State ownership
 
@@ -215,9 +221,9 @@ error counters are process-wide.
 | :-- | :-- |
 | New token | `lexer.py` |
 | New syntax | `lexer.py` → `parser.py` (+ dispatch in `stmt_block`) → `semantic/statement.py` → new `Stmt*` in `hlir/types.py` → every backend |
-| New operator | `hlir/types.py` (op constant + per-type op tuple) → `parser.py` → `semantic/ops.py` `do_value_bin_op` → `value/*.py` → backends |
-| New builtin type | `hlir/defs.py` (factory + singleton) → `semantic/builtin.py` `init` / `create_builtin_module` → `value/<t>.py` → `value/cons.py` → backends |
-| Conversion rule | `value/cons.py` + the target type's `value/<t>.py` |
+| New operator | `hlir/types.py` (op constant + per-type op tuple) → `parser.py` → `semantic/ops.py` `do_value_bin_op` → `semantic/cons/` → backends |
+| New builtin type | `hlir/defs.py` (factory + singleton) → `semantic/builtin.py` `init` / `create_builtin_module` → `semantic/cons/<t>.py` → `semantic/cons/cons.py` → backends |
+| Conversion rule | `semantic/cons/cons.py` + the target type's `semantic/cons/<t>.py` |
 | New annotation | `semantic/attrs.py` → backend handling |
 | New pragma | `semantic/toplevel.py` `do_directive_pragma` |
 | New backend | one file in `src/backend/` exporting `init(settings)` and `run(module, outname)`; nothing else changes |
@@ -231,8 +237,8 @@ error counters are process-wide.
   drop `error` to the foundation layer and shorten the graph.
 - **`semantic` is the only package that knows the target.** Everything
   target-dependent (`typeSys*`, widths) is resolved there, which is why
-  `hlir` and `value/` have to reach back into it.
+  `hlir` has to reach back into it.
 - **The backend contract is genuinely narrow** (two functions, one
   argument each) — the cleanest seam in the compiler.
-- **`cons.py` is the second clean seam**: 15 type modules behind one
-  uniform `can` / `cons` pair.
+- **`semantic/cons/` is the second clean seam**: 14 kinds of type
+  behind one uniform `can` / `cons` pair.

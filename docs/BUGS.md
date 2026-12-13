@@ -44,8 +44,8 @@ Constant folding of `FixedX` is implemented: literals, `const`s, arithmetic
 between them, array elements, `@fraction(N)` and every construction into and
 out of `FixedX` apply the scale. A `FixedX` value stores the number multiplied
 by `2^fraction`; the `asset` of an HLIR value with a `FixedX` type is that raw
-storage, and `src/value/fixed.py` is the only place the scale is applied or
-removed. Rounding is to the nearest representable step, a half step going away
+storage, and `fixed_from_number` / `fixed_to_number` in `src/real.py` are the
+only place the scale is applied or removed. Rounding is to the nearest representable step, a half step going away
 from zero. Covered by `tests/lang/type/fixed/comptime.modest`.
 
 Run-time arithmetic and construction apply and remove the scale too, in both
@@ -316,9 +316,9 @@ func main () -> Int {
   still read correctly off its own (correct) evaluation, so nothing here
   corrupts a result the way BUG#73 did. Also unaffected: record *literals*
   (`{tag = .., len = ..}`) go through `value_record_cons`
-  (`src/value/record.py:107`) instead, which resolves each field's value
+  (`src/semantic/cons/record.py`) instead, which resolves each field's value
   once at HLIR level and only ever emits it once.
-- Fix belongs above the backend split, in `value/record.py` or wherever the
+- Fix belongs above the backend split, in `semantic/cons/record.py` or wherever the
   `ValueCons` for a layout-mismatched record is built: bind the source to a
   temporary once (a `let`-like synthetic local, or a compiler-internal
   `ValueVar`) and have every field's `ValueAccessRecord` read off that
@@ -367,7 +367,7 @@ let r: Triple = {c = tick(), b = tick(), a = tick()}   // same
   evaluated, and every backend then evaluates the sorted list: named
   arguments in the call lowering (`src/semantic/call.py`, the `process named
   args` loop walks the parameters and picks the matching argument for
-  each), record fields in `value_record_cons` (`src/value/record.py`,
+  each), record fields in `value_record_cons` (`src/semantic/cons/record.py`,
   walks `t.fields` and looks up the initializer by name).
 - The C backend prints the record literal in the written order
   (`{.c = tick(), .b = tick(), .a = tick()}`), but C leaves the order of

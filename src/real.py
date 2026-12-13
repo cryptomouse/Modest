@@ -1,4 +1,4 @@
-# Вещественное на целевой машине: IEEE 754 и печать литерала.
+# Вещественное на целевой машине: IEEE 754, FixedX и печать литерала.
 # Целое - в bits.py.
 
 import math
@@ -151,6 +151,42 @@ def float_to_bits(val, width):
 def bits_to_float(bits, width):
 	ffmt, ifmt = FLOAT_BITS_FMT[width]
 	return struct.unpack(ffmt, struct.pack(ifmt, bits & (2**width - 1)))[0]
+
+
+# FixedX хранит число, умноженное на 2^fraction: asset значения с типом
+# FixedX это ВСЕГДА сырое хранилище (целое), а не математическое значение.
+# Через эту границу переводят ровно две функции ниже, и только они -
+# см. docs/lang/type/base.md
+
+
+# Округление к ближайшему, половина - от нуля.
+# Симметрично для отрицательных (в отличие от round(), который
+# округляет половину к четному: round(0.5) == 0, round(1.5) == 2)
+def round_half_away(q):
+	n, d = q.numerator, q.denominator
+	if n >= 0:
+		return (2 * n + d) // (2 * d)
+	return -((-2 * n + d) // (2 * d))
+
+
+# точное значение -> сырое хранилище FixedX
+def fixed_from_number(x, fraction):
+	return round_half_away(to_fraction(x) * (1 << fraction))
+
+
+# сырое хранилище FixedX -> точное значение
+def fixed_to_number(a, fraction):
+	return Fraction(int(a), 1 << fraction)
+
+
+# asset бывает Fraction (Rational), int (IntX/NatX/Integer)
+# или float (FloatX)
+def to_fraction(x):
+	if isinstance(x, Fraction):
+		return x
+	if isinstance(x, int):
+		return Fraction(x)
+	return Fraction(float(x))
 
 
 #def unpak_float_to_hex(fval, width):

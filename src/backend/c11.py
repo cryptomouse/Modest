@@ -1340,7 +1340,7 @@ def do_cvalue_cons_fixed(x, ctx):
 		return CValueCall(CValueIdentifier("FIXED%d" % type.width), args)
 
 	if x.is_immediate():
-		# масштаб посчитан на этапе свертки (см. value/fixed.py),
+		# масштаб посчитан на этапе свертки (см. semantic/cons/fixed.py),
 		# здесь печатаем готовое хранилище
 		cv = do_cvalue_fixed(type, x, ctx)
 		# с -fnofp сюда уходит и то, что иначе напечатал бы FIXEDX():

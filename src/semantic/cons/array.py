@@ -2,6 +2,7 @@
 from hlir import *
 from error import info, warning, error
 from .char import utf32_chars_to_utfx_char_values
+from .. import state
 
 
 # def select_common_type(values, ti):
@@ -47,7 +48,6 @@ def value_array_create(t, items, ti):
 
 	items = implicit_cons_list(items, item_type)
 
-	from .integer import value_integer_create
 	array_volume = value_integer_create(length, ti=builtin_ti)
 	array_type = TypeArray(item_type, volume=array_volume, ti=ti)
 	array_type.generic = True
@@ -132,7 +132,6 @@ def _resolve(t1, t2):
 	if t1.is_array():
 
 		if t2.is_string():
-			from .integer import value_integer_create
 			volume = value_integer_create(t2.length, ti=builtin_ti)
 			t2 = TypeArray(t1.of, volume=volume, ti=None)
 
@@ -208,7 +207,6 @@ def value_array_cons(t, v, method, ti):
 		if not Type.eq(result_type.of, v.type.of):
 			v_asset = generic_array_items_as_asset(v, ti)
 
-	size = 0
 	if v_asset != None:
 		items = []
 
@@ -216,7 +214,6 @@ def value_array_cons(t, v, method, ti):
 			from .cons import value_cons_implicit_check
 			casted_item = value_cons_implicit_check(result_type.of, item)
 			casted_item.nl = item.nl
-			size += casted_item.type.get_size()
 			items.append(casted_item)
 
 		if t.is_sized_array() and not t.is_runtime_sized():
@@ -229,7 +226,6 @@ def value_array_cons(t, v, method, ti):
 
 		nv.set_asset(items)
 
-	nv.type.size = size
 	return nv
 
 
@@ -248,13 +244,11 @@ def generic_array_items_as_asset(v, ti):
 	volume = v.type.volume
 	assert volume != None and volume.is_immediate()
 
-	from .integer import value_integer_create
 	from .cons import value_cons_implicit_check
-	import semantic
 	items = []
 	i = 0
 	while i < volume.asset:
-		index = value_cons_implicit_check(semantic.state.typeSysInt, value_integer_create(i, ti=ti))
+		index = value_cons_implicit_check(state.typeSysInt, value_integer_create(i, ti=ti))
 		item = ValueIndex(v.type.of, v, index, ti=ti)
 		item.is_initialized = v.is_initialized
 		item.stage = HLIR_VALUE_STAGE_RUNTIME
@@ -267,7 +261,6 @@ def generic_array_items_as_asset(v, ti):
 def value_array_concat(l, r, ti):
 	items = l.asset + r.asset
 	length = len(items)
-	from .integer import value_integer_create
 	str_array_volume = value_integer_create(length, ti=builtin_ti)
 	item_type = Type.select_common_type(l.type.of, r.type.of, ti)
 

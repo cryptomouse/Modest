@@ -3,15 +3,8 @@ from hlir import *
 from error import info, error
 from bits import nbits_for_num
 from fractions import Fraction
-from hlir.defs import type_rational_create
 from .integer import generic_from_const
 
-
-
-def value_rational_create(x, ti=None):
-	t = type_rational_create(ti=ti)
-	v = ValueLiteral(t, asset=Fraction(x), ti=ti)
-	return v
 
 
 # Из конкретного типа - только явно и только константу (см. value_integer_can).

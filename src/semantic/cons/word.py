@@ -6,14 +6,6 @@ from real import float_to_bits
 
 
 
-def value_word_create(num, ti=None):
-	required_width = nbits_for_num(num)
-	t = type_word_create(required_width, ti=ti)
-	t.generic = True
-	v = ValueLiteral(t, asset=num, ti=ti)
-	return v
-
-
 def value_word_can(to, from_type, method, ti):
 	# Неявно литерал входит в WordX, только если его ширина - у hex-литерала
 	# ширина записи - не больше: 0x000F в Word8 не входит. Явная конструкция

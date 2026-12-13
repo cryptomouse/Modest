@@ -4,14 +4,10 @@
 
 from hlir import *
 from error import *
-from value.integer import value_integer_create
-from value.string import value_string_concat
-from value.array import value_array_concat
-from value.fixed import fixed_from_number, fixed_to_number
-from value.cons import value_cons_implicit
 from bits import nbits_for_num
-from real import float_max, float_overflows, str_fractional
+from real import float_max, float_overflows, str_fractional, fixed_from_number, fixed_to_number
 from . import expr, util
+from .cons import value_cons_implicit, value_array_concat, value_string_concat
 
 
 def do_value_shift(x, ctx):
