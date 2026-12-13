@@ -1,0 +1,79 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: let
+// EXPECT-OUT: passed: fixed type
+// EXPECT-OUT: passed: nested
+//
+// An empty row `[]` in an array literal is the shortest row, and is
+// zero-filled like any short one.  Its element type is unknown,
+// `[0]Undefined`, so it takes the type of the other rows, or of the
+// target when all the rows are empty:
+//
+//   [[1], []]                    ->   [2][1]Integer, a[1][0] == 0
+//   var c: [2][2]Int32 = [[], []]     // all zeros
+//
+// Both used to crash the compiler.  Empty rows with nothing to take the
+// type from are in `reject_literal_empty_rows.modest`.
+//
+// Guards BUG#157 (fixed 2026-12-13).
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+func main () -> Int {
+	let a = [[1], []]
+	let d = [[], [5, 6]]
+
+	if lengthof(a) != 2 or lengthof(a[0]) != 1 or a[0][0] != 1 or a[1][0] != 0 {
+		printf("failed: let [[1], []]\n")
+		return exitFailure
+	}
+
+	if lengthof(d[0]) != 2 or d[0][0] != 0 or d[0][1] != 0 or d[1][1] != 6 {
+		printf("failed: let [[], [5, 6]]\n")
+		return exitFailure
+	}
+
+	printf("passed: let\n")
+
+	var b: [2][2]Int32 = [[1], []]
+	var c: [2][2]Int32 = [[], []]
+
+	if b[0][0] != 1 or b[0][1] != 0 or b[1][0] != 0 or b[1][1] != 0 {
+		printf("failed: [2][2]Int32 = [[1], []]\n")
+		return exitFailure
+	}
+
+	if c[0][0] != 0 or c[0][1] != 0 or c[1][0] != 0 or c[1][1] != 0 {
+		printf("failed: [2][2]Int32 = [[], []]\n")
+		return exitFailure
+	}
+
+	printf("passed: fixed type\n")
+
+	var e: [2][1][2]Int32 = [[[]], [[7, 8]]]
+	var f: [2][1][2]Int32 = [[[]], [[]]]
+	let g = [[[1]], [[]], []]
+
+	if e[0][0][0] != 0 or e[0][0][1] != 0 or e[1][0][0] != 7 or e[1][0][1] != 8 {
+		printf("failed: [2][1][2]Int32 = [[[]], [[7, 8]]]\n")
+		return exitFailure
+	}
+
+	if f[0][0][0] != 0 or f[1][0][1] != 0 {
+		printf("failed: [2][1][2]Int32 = [[[]], [[]]]\n")
+		return exitFailure
+	}
+
+	if lengthof(g) != 3 or lengthof(g[2]) != 1 or g[0][0][0] != 1 or g[1][0][0] != 0 or g[2][0][0] != 0 {
+		printf("failed: let [[[1]], [[]], []]\n")
+		return exitFailure
+	}
+
+	printf("passed: nested\n")
+	return exitSuccess
+}
+

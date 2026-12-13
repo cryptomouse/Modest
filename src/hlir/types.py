@@ -1202,6 +1202,9 @@ class Type(Entity):
 		elif a.is_string(): return True
 		elif a.is_va_list(): return True
 		elif a.is_opaque(): return a.origin is b.origin
+		# тип элементов двух разных пустых литералов неизвестен - и не один и тот же:
+		#   [[], []]: [0]Undefined != [0]Undefined
+		elif a.is_undefined(): return False
 		else: assert(False)
 		return False
 
@@ -1304,6 +1307,16 @@ class Type(Entity):
 		if a.is_bad(): return b
 		if b.is_bad(): return a
 
+		# Undefined - тип элементов пустого литерала [], взять его неоткуда;
+		# он уступает любому, и раньше проверки на generic (сам он не generic):
+		#   [[1], []]: Integer, Undefined -> Integer, а не Undefined
+		# Два Undefined не равны друг другу, общего типа у них нет
+		if a.is_undefined() != b.is_undefined():
+			if a.is_undefined(): return b
+			if b.is_undefined(): return a
+		if a.is_undefined() and b.is_undefined():
+			return None
+
 		if Type.eq(a, b):
 			return a
 
@@ -1316,12 +1329,6 @@ class Type(Entity):
 		if a.is_generic() != b.is_generic():
 			if a.is_generic(): return b
 			if b.is_generic(): return a
-
-		if a.is_undefined() != b.is_undefined():
-			if a.is_undefined(): return b
-			if b.is_undefined(): return a
-		if a.is_undefined() and b.is_undefined():
-			return None
 
 		# 22.0 / 7 - Rational поглощает Integer
 		if a.is_generic() and b.is_generic():
@@ -1453,6 +1460,10 @@ class Type(Entity):
 		# общий тип элементов, а не тип одной из строк, длина - большая
 		# (короткая строка дополнится хвостом по умолчанию):
 		#   [[{m = 1}], [{}, {}]] -> [2]{m}, а не [2]{} (тогда {m = 1} не влез бы)
+		# Оба пустые - тип элементов так и остается неизвестным:
+		#   [[], []] -> [2][0]Undefined
+		if a.of.is_undefined() and b.of.is_undefined():
+			return b if a.volume.asset < b.volume.asset else a
 		of = Type.select_common_type(a.of, b.of, ti)
 		if of == None or of.is_bad():
 			return of
