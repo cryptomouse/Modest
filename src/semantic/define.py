@@ -379,8 +379,14 @@ def def_var_common(x, ast_annos):
 	if is_extern:
 		if not init_value.is_undefined():
 			error("initializer in extern variable definition", init_value.ti)
+		# only the outer length may come from outside:
+		#   []Int32    ->  extern int32_t a[];       // ok
+		#   [2][]Int32 ->  extern int32_t a[2][];    // incomplete element type
+		if var_type.is_array() and var_type.of.is_holed():
+			error("extern variable of array of unsized arrays type", x['ti'])
 	else:
-		if var_type.is_unsized_array() and init_value.is_undefined():
+		# [2][]Int32 needs the initializer too: it gives the rows their length
+		if var_type.is_holed() and init_value.is_undefined():
 			error("variable of unsized array type requires an initializer", x['ti'])
 
 	if init_value.is_undefined():

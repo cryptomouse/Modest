@@ -1238,7 +1238,8 @@ class Type(Entity):
 		if self.is_func(): return True
 		if self.is_opaque(): return True
 		#if self.is_unit(): return True
-		if self.is_unsized_array(): return True
+		# [2][]Int32 has no size either, not just []Int32
+		if self.is_holed(): return True
 		return False
 
 
@@ -1254,7 +1255,7 @@ class Type(Entity):
 			return True
 		if self.is_array():
 			if self.of.is_forbidden_any(): return True
-			if self.is_unsized_array(): return True
+			if self.is_holed(): return True
 			if self.volume.is_immediate() and self.volume.asset == 0: return True
 		return False
 

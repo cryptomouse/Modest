@@ -1,12 +1,12 @@
 // TEST: reject
-// EXPECTED-FAIL: BUG#155 an array of unsized arrays is accepted as storage
 // EXPECT-ERROR: unsuitable type
 // EXPECT-ERROR: unsuitable type
 // EXPECT-ERROR: forbidden param type
 // EXPECT-ERROR: forbidden retval type
 // EXPECT-ERROR: variable of unsized array type requires an initializer
 // EXPECT-ERROR: variable of unsized array type requires an initializer
-// EXPECT-ERROR-COUNT: 6
+// EXPECT-ERROR: variable of unsized array type requires an initializer
+// EXPECT-ERROR-COUNT: 7
 //
 // `[N][]T` is N rows of unknown length, so it has no size, just as `[]T`
 // has none, and is refused wherever `[]T` is: a record field, a
@@ -16,7 +16,12 @@
 //   a: [2][]Int32   ->   int32_t a[2][];   // clang refuses it
 //
 // An initializer gives the rows their length, as it gives `[]T` its own,
-// and behind a pointer no length is needed.
+// and behind a pointer no length is needed.  The hole may sit at any
+// depth: `[3][2][]Int32` is refused as well.  The accepted forms are in
+// `unsized_nested_init.modest`, `@extern` in
+// `reject_unsized_nested_extern.modest`.
+//
+// Guards BUG#155 (fixed 2026-12-13).
 
 include "libc/ctypes64"
 
@@ -32,6 +37,7 @@ var table: [2][]Int32
 
 func main () -> Int {
 	var local: [2][]Int32
+	var deep: [3][2][]Int32
 	var filled: [2][]Int32 = [[1, 2], [3, 4]]
 	return 0
 }

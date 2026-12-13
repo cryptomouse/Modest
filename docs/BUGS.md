@@ -651,31 +651,18 @@ func cRetI3 () -> I3        // C returns {1, 2, 3}, Modest reads {1, 3, garbage}
   without a C source of its own.  The runner's `LINK` takes Modest
   sources only, so a parameter and a big result are not covered yet.
 
-## BUG#155: An array of unsized arrays `[N][]T` is accepted where storage is made
+## BUG#156: An empty literal for `[N][]T` crashes the compiler
 
 ```modest
-type Rows = {a: [2][]Int32}   // accepted; in C: `int32_t a[2][];`
-var table: [2][]Int32         // accepted
-let x = [2][]Int32 []         // AttributeError in _resolve
+let x = [2][]Int32 []                 // AttributeError in _resolve
+var y: [2][]Int32 = []                // the same
 ```
 
-- `[N][]T` is N rows of unknown length: it has no size, just as `[]T`
-  has none, so it has to be refused wherever `[]T` is — a record field, a
-  parameter, a result, a variable without an initializer.  The checks
-  look at the outer level only: `is_unsized_array()` in
-  `Type.is_forbidden_field` (parameters go through it too) and
-  `Type.is_forbidden_retval` (`src/hlir/types.py`), and the check in
-  `def_var_common` (`src/semantic/define.py`) that asks a variable for an
-  initializer.  `Type.is_holed()` asks every level.
-- C refuses the output: `array has incomplete element type`.  LLVM takes
-  `[2 x [0 x i32]]` without a word, a field zero bytes wide; indexing it
-  is refused (`cannot index an array of unsized array`), so it is dead
-  weight rather than a miscompile.
-- With an initializer the type is fine: the rows take their length from
-  it, as `[]T` does, and `var a: [2][]Int32 = [[1, 2], [3, 4]]` is
-  `[2][2]Int32`.  An empty literal gives them no length, and `_resolve`
-  (`src/semantic/cons/array.py`) crashes on it instead of saying so:
-  `'TypeUndefined' object has no attribute 'of'`.
-- Coverage: `tests/lang/type/array/reject_unsized_nested.modest`, marked
-  `EXPECTED-FAIL`.  The empty literal is not covered: what it should give
-  is still to be decided.
+- An initializer gives the rows of `[N][]T` their length, as it gives
+  `[]T` its own: `[[1, 2], [3, 4]]` makes it `[2][2]Int32`.  An empty
+  literal has no rows to take a length from, and `_resolve`
+  (`src/semantic/cons/array.py`) reaches for `.of` of its undefined
+  element type: `'TypeUndefined' object has no attribute 'of'`.
+- What it should give is still to be decided: an error (no length for the
+  rows), or something else.  Either way not a crash.
+- Not covered by a test yet, for that reason.
