@@ -15,7 +15,13 @@ from .symtab import Symtab
 
 def init():
 	#lib_path = get_setting('lib')
-	types.init(get_setting('pointer_width'))
+	types.init(
+		pwidth=int(get_setting('pointer_width')),
+		word_width=int(get_setting('word_width')),
+		char_width=int(get_setting('char_width')),
+		int_width=int(get_setting('integer_width')),
+		size_width=int(get_setting('size_width')),
+	)
 
 
 	# max number of signs after .
@@ -88,36 +94,11 @@ def init():
 	type__VA_List.definition = builtin_type_definition(type__VA_List, Id('__VA_List'))
 
 
-	state.valueNil = ValueLiteral(typeNil, 0, ti=builtin_ti)
-	state.valueTrue = value_bool_create(1, ti=builtin_ti)
-	state.valueFalse = value_bool_create(0, ti=builtin_ti)
+	state.builtinSymtab.value_add('nil', ValueLiteral(typeNil, 0, ti=builtin_ti))
+	state.builtinSymtab.value_add('true', value_bool_create(1, ti=builtin_ti))
+	state.builtinSymtab.value_add('false', value_bool_create(0, ti=builtin_ti))
 
-	state.builtinSymtab.value_add('nil', state.valueNil)
-	state.builtinSymtab.value_add('true', state.valueTrue)
-	state.builtinSymtab.value_add('false', state.valueFalse)
-
-	word_width = int(get_setting('word_width'))
-	state.char_width = int(get_setting('char_width'))
-	state.int_width = int(get_setting('integer_width'))
-	state.float_width = int(get_setting('float_width'))
-	state.pointer_width = int(get_setting('pointer_width'))
-
-	state.typeSysWord = type_word_create(word_width)
-	state.typeSysChar = type_select_char(state.char_width)
-	state.typeSysInt = type_select_int(state.int_width)
-	state.typeSysNat = type_select_nat(state.int_width)
-	state.typeSysFloat = typeFloat64
-
-	state.typeSysSize = type_select_nat(get_setting('size_width')).copy()
-	state.typeSysSize.id = Id('Size')
-	state.typeSysSize.id.c = 'size_t'
-
-	state.builtinSymtab.type_add('Size', state.typeSysSize)
-
-	undefinedVolume = ValueUndefined(state.typeSysNat, ti=None)
-	state.typeSysStr = TypePointer(TypeArray(state.typeSysChar, undefinedVolume))
-
-	state.target_name = str(get_setting('target_name'))
+	state.builtinSymtab.type_add('Size', types.typeSysSize)
 
 	state.builtin_module = create_builtin_module()
 
@@ -236,10 +217,10 @@ def create_builtin_module():
 	add_field(ti, "os", os_)
 	add_field(ti, "abi", abi)
 	add_field(ti, "wordWidth", ValueLiteral(typeInteger, int(get_setting('word_width')), ti=builtin_ti))
-	add_field(ti, "charWidth", ValueLiteral(typeInteger, state.char_width, ti=builtin_ti))
-	add_field(ti, "intWidth", ValueLiteral(typeInteger, state.int_width, ti=builtin_ti))
-	add_field(ti, "floatWidth", ValueLiteral(typeInteger, state.float_width, ti=builtin_ti))
-	add_field(ti, "pointerWidth", ValueLiteral(typeInteger, state.pointer_width, ti=builtin_ti))
+	add_field(ti, "charWidth", ValueLiteral(typeInteger, int(get_setting('char_width')), ti=builtin_ti))
+	add_field(ti, "intWidth", ValueLiteral(typeInteger, int(get_setting('integer_width')), ti=builtin_ti))
+	add_field(ti, "floatWidth", ValueLiteral(typeInteger, int(get_setting('float_width')), ti=builtin_ti))
+	add_field(ti, "pointerWidth", ValueLiteral(typeInteger, int(get_setting('pointer_width')), ti=builtin_ti))
 	add_field(ti, "rationalPrecision", ValueLiteral(typeInteger, int(get_setting('precision')), ti=builtin_ti))
 
 	targetRecord = value_record_create(t=None, initializers=ti, ti=builtin_ti)
@@ -274,3 +255,4 @@ def create_builtin_module():
 	builtin_symtab.type_add('Nat', mn, is_public=True)
 
 	return builtin_module
+

@@ -278,7 +278,7 @@ def do_value_index(x, ctx):
 
 	
 	if index.type.is_generic():
-		index = value_cons_implicit_check(state.typeSysInt, index)
+		index = value_cons_implicit_check(types.typeSysInt, index)
 
 	if not (array_type.is_array() or array_type.is_string()):
 		error("expected array, pointer to array, or string", left.ti)
@@ -864,3 +864,4 @@ def do_value(x, ctx):
 	assert(v != None)
 	v.ti = x['ti']
 	return v.add_atts(x['annos'])
+

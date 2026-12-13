@@ -426,3 +426,4 @@ def do_value_pos_op(v, ti, ctx):
 		nv.change_type(nt)
 
 	return nv
+

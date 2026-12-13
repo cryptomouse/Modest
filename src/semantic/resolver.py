@@ -282,3 +282,4 @@ def cycle_chain(entity):
 
 def error_cycle(entity, ti):
 	error("'%s' depends on itself: %s" % (entity.name, " -> ".join(cycle_chain(entity))), ti)
+

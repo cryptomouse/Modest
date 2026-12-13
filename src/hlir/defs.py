@@ -206,8 +206,7 @@ typeFreePointer = TypePointer(to=typeUnit)
 typeFreePointer.generic = True
 # не нужно делать decl тк нет собственного имени у этого типа
 
-typeSysNat = typeNat64
-undefinedVolume = ValueUndefined(typeSysNat, ti=None)
+undefinedVolume = ValueUndefined(typeNat64, ti=None)
 typeStr8 = TypeArray(typeChar8, undefinedVolume, ti=None)
 typeStr8.id = Id('Str8')
 typeStr8.id.c = None

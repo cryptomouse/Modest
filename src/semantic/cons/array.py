@@ -2,7 +2,6 @@
 from hlir import *
 from error import info, warning, error
 from .char import utf32_chars_to_utfx_char_values
-from .. import state
 
 
 # def select_common_type(values, ti):
@@ -248,7 +247,7 @@ def generic_array_items_as_asset(v, ti):
 	items = []
 	i = 0
 	while i < volume.asset:
-		index = value_cons_implicit_check(state.typeSysInt, value_integer_create(i, ti=ti))
+		index = value_cons_implicit_check(types.typeSysInt, value_integer_create(i, ti=ti))
 		item = ValueIndex(v.type.of, v, index, ti=ti)
 		item.is_initialized = v.is_initialized
 		item.stage = HLIR_VALUE_STAGE_RUNTIME

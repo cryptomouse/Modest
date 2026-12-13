@@ -711,3 +711,4 @@ def new_def_type(x, nt):
 	definition.nl = x['nl']
 	nt.definition = definition
 	return definition
+

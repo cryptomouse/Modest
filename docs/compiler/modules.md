@@ -67,7 +67,7 @@ computation.
 
 | File | Responsibility |
 | :-- | :-- |
-| `types.py` | Every HLIR class: `Entity` base, `Module`, `Id`, `Field`, `Initializer`, ~25 `Stmt*`, ~13 `Type*`, ~40 `Value*`, the `HLIR_*` constants, plus `TokenInfo` / `TextInfo`, `types.init(pointer_width)` and the `@branded` counter. |
+| `types.py` | Every HLIR class: `Entity` base, `Module`, `Id`, `Field`, `Initializer`, ~25 `Stmt*`, ~13 `Type*`, ~40 `Value*`, the `HLIR_*` constants, plus `TokenInfo` / `TextInfo`, `types.init(...)` with the target-dependent `typeSys*` types and `pointer_width`, and the `@branded` counter. |
 | `defs.py` | Target-independent builtins: factories (`type_int_create`, `type_nat_create`, `type_float_create`, …), singletons (`typeBool`, `typeUnit`, `typeInteger`, `typeNil`, `typeByte`, `type__VA_List`, `builtin_ti`), selectors (`type_select_int/nat/char`, `type_integer_for`), literals (`value_integer_create`, `value_bool_create`, `value_string_create`, `value_rational_create`). |
 | `__init__.py` | Re-exports both, so `from hlir import *` is the single entry. |
 
@@ -100,12 +100,12 @@ structurally. The two are coupled only through the token tuple shape.
 (~6 400 lines: fifteen modules, with `symtab`, `resolver` and
 `annotations`, and the `cons/` subpackage; the map is in
 `semantic/__init__.py`).
-Its mutable state — current module, symtab, definition, the `typeSys*`
-types — lives in `semantic/state.py`. It owns:
+Its mutable state — current module, symtab, definition — lives in
+`semantic/state.py`. It owns:
 
 | Area | Module | Functions |
 | :-- | :-- | :-- |
-| Startup | `builtin` | `init()` — reads `settings`, arms `types.init(pointer_width)`, picks the target-dependent `typeSys*` types, builds the `builtin`, `builtin/target` and `builtin/compiler` modules via `create_builtin_module()` |
+| Startup | `builtin` | `init()` — reads `settings`, hands the target widths to `types.init(...)`, which builds the `typeSys*` types, then builds the `builtin`, `builtin/target` and `builtin/compiler` modules via `create_builtin_module()` |
 | Driving | `toplevel` | `translate(abspath)` — lex → parse → `process_module` |
 | Module processing | `toplevel` | `collect_entities` (`semantic/resolver.py`) puts the module, its directives, definitions and comments, into a list of `Entity`; `resolver.resolve_directives` does the imports and the pragmas; `create_type_and_func_prototypes` gives types and functions their prototypes; `resolver.resolve_outlines` resolves the headers (constants, types, variables, function signatures) in source order, then `resolver.resolve_bodies` the function bodies, and a lookup resolves a definition on demand, wherever it stands (see [the resolver plan](../todo/resolver.md)) |
 | Node translation | `typeexpr`, `ops`, `expr`, `call`, `statement`, `define` | one `do_*` per AST kind: `do_type_*`, `do_value_*`, `do_stmt_*`, `def_*` |
@@ -185,13 +185,12 @@ semantic.init() → semantic.translate(src) → error gate → backend.init() �
 
 ### Cycles and deferred imports
 
-Three cycles exist. All are broken the same way — a function-local
+Two cycles exist. All are broken the same way — a function-local
 `import` at the point of use. Grepping for `from … import` *inside*
 function bodies is therefore a map of where the layering is violated:
 
 | Cycle | Back-edge | Why |
 | :-- | :-- | :-- |
-| `hlir.types` ↔ `semantic` | `from semantic.state import typeSysSize` | `ValueSizeof*` / `ValueLengthof*` need the target-dependent `Size` and `Int` types, which only exist after `semantic.init()` has read the config |
 | `hlir.types` ↔ `backend.modest` | `from backend.modest import str_type` | rendering a type inside an error message |
 | `settings` ↔ `error` | `from error import fatal` | `get_setting` of a setting that is set nowhere; `error` itself reads `paranoid` and `encoding` |
 
@@ -210,8 +209,8 @@ globals. Who owns what:
 | :-- | :-- | :-- |
 | `settings` | `_settings`, `_features` | never — set up once by `main` |
 | `error` | `errcnt`, `warncnt`, `verbose_mode`, `log_ind` | never (counters accumulate across input files) |
-| `hlir.types` | `pointer_width`, `brand_cnt` | `types.init(pwidth)` |
-| `semantic.state` | `cmodule`, `csymtab`, `cdef`, `cfunc`, `modules`, `import_stack`, `typeSys*`, `builtin_module`, `global_prefix` (uid counters stay in `semantic/typeexpr.py`) | `semantic.init()` per input file |
+| `hlir.types` | `pointer_width`, `typeSys*`, `brand_cnt` | `types.init(...)` |
+| `semantic.state` | `cmodule`, `csymtab`, `cdef`, `cfunc`, `modules`, `import_stack`, `builtin_module`, `global_prefix` (uid counters stay in `semantic/typeexpr.py`) | `semantic.init()` per input file |
 | `backend.c11` | `csettings`, context stack | `init(settings)` |
 | `backend.llvm` | target strings, register counter, locals stack, output handle | `init(settings)` + `run()` |
 | `backend.modest` | `cmodule`, indent level, output handle | `run()` |
@@ -240,9 +239,10 @@ error counters are process-wide.
   lexer-level concepts. That single detail is what forces the
   `error → hlir` edge; moving them to their own layer-1 module would
   drop `error` to the foundation layer and shorten the graph.
-- **`semantic` is the only package that knows the target.** Everything
-  target-dependent (`typeSys*`, widths) is resolved there, which is why
-  `hlir` has to reach back into it.
+- **`semantic` is the only package that reads the target from
+  `settings`.** `hlir` gets just the widths, through `types.init(...)`,
+  and builds the `typeSys*` types itself, so it never reaches back into
+  `semantic`.
 - **The backend contract is genuinely narrow** (two functions, one
   argument each) — the cleanest seam in the compiler.
 - **`semantic/cons/` is the second clean seam**: 14 kinds of type

@@ -37,22 +37,3 @@ import_stack = []
 # TODO: attribute 'unsafe' for cast operation
 unsafe_mode = False
 
-
-typeSysWord = None
-typeSysChar = None
-typeSysInt = None
-typeSysNat = None
-typeSysFloat = None
-typeSysStr = None
-typeSysSize = None
-
-valueNil = None
-valueTrue = None
-valueFalse = None
-
-
-target_name = "<unknown>"
-char_width = 0
-int_width = 0
-float_width = 0
-pointer_width = 0

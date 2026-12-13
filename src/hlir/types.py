@@ -608,9 +608,38 @@ NUMBER_OPS = CONS_OP + EQ_OPS + RELATIONAL_OPS + ARITHMETICAL_OPS + REM_OP + NUM
 RATIONAL_OPS = CONS_OP + EQ_OPS + RELATIONAL_OPS + ARITHMETICAL_OPS
 
 pointer_width = 32
-def init(pwidth):
+
+# Типы цели: их ширины задаёт конфиг, так что появляются они только в
+# init(). Читать через модуль - `from hlir import *` копирует None:
+#   types.typeSysInt   # Int32 при integer_width = 32
+#   typeSysInt         # None
+typeSysWord = None
+typeSysChar = None
+typeSysInt = None
+typeSysFloat = None
+typeSysStr = None
+typeSysSize = None
+
+
+def init(pwidth, word_width, char_width, int_width, size_width):
 	global pointer_width
+	global typeSysWord, typeSysChar, typeSysInt, typeSysFloat, typeSysStr, typeSysSize
+	from .defs import typeFloat64, type_word_create, type_select_char, type_select_int, type_select_nat
+
+	# до первого TypePointer: его ширина берётся отсюда
 	pointer_width = pwidth
+
+	typeSysWord = type_word_create(word_width)
+	typeSysChar = type_select_char(char_width)
+	typeSysInt = type_select_int(int_width)
+	typeSysFloat = typeFloat64
+
+	typeSysSize = type_select_nat(size_width).copy()
+	typeSysSize.id = Id('Size')
+	typeSysSize.id.c = 'size_t'
+
+	volume = ValueUndefined(type_select_nat(int_width), ti=None)
+	typeSysStr = TypePointer(TypeArray(typeSysChar, volume))
 
 
 HLIR_TYPE_KIND_UNKNOWN = 0
@@ -2659,7 +2688,6 @@ class ValueNew(Value):
 # только в рантайме, нести в типе нечего - остаётся Size
 def type_for_size(size, is_runtime, ti=None):
 	if is_runtime:
-		from semantic.state import typeSysSize
 		return typeSysSize
 	from .defs import type_size_for
 	return type_size_for(size, ti=ti)
