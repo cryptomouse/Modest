@@ -88,7 +88,7 @@ def markline(line, begin, end):
 
 def str_common_message(mg, color, s, ti):
 	if ti == None:
-		return colorize(mg, color) + s
+		return colorize(mg, color) + s + '\n'
 
 	assert(isinstance(ti, TextInfo))
 	lti = ti.getLeftTokenInfo()

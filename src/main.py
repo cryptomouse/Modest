@@ -48,7 +48,7 @@ def main():
 	if len(files) == 0:
 		script_name = sys.argv[0]
 		print("modest v%s  (%s)" % (VERSION, script_name), flush=True)
-		error.fatal("no input files\n")
+		error.fatal("no input files")
 
 	fdg = args.config
 	if fdg != None:

@@ -66,7 +66,7 @@ def get_setting(path, default=_NO_DEFAULT):
 				return DEFAULTS[path]
 			# error сам импортирует settings — только ленивый импорт
 			from error import fatal
-			fatal("config: setting \"%s\" is not set\n" % path)
+			fatal("config: setting \"%s\" is not set" % path)
 		x = x[k]
 	return x
 
