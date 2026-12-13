@@ -29,6 +29,7 @@ described in [README.md](./README.md).
 | `semantic/` | Translation: AST → HLIR (semantic analysis, type-checked IR); one module per area, map in `semantic/__init__.py` |
 | `settings.py` | Configuration (populated from config): `get_setting` / `set_setting`, `has_feature` / `add_feature` |
 | `error.py` | Error reporting: `error()`, `warning()`, `info()`, `fatal()` with colored output |
+| `ct/` | Compile-time evaluation: `arith.py` folds operations over bare assets (see below) |
 | `utils/` | Foundation helpers: number representation on the target, Unicode (see below) |
 
 ### `src/semantic/cons/` — Construction Rules
@@ -56,6 +57,12 @@ pair `value_<t>_can` / `value_<t>_cons`:
 | `pointer.py` | Pointer | `Nil`, `FreePointer`, `*[n]T` ↔ `*[]T`, string literal → `*[]CharX` |
 | `variant.py` | Variant | From one of the variant's types |
 | `bad.py` | Bad | Error sentinel: constructs from anything, gives `ValueBad` |
+
+### `src/ct/` — Compile-Time Evaluation
+
+| File | Purpose |
+|------|---------|
+| `arith.py` | Operations over bare assets (binary, shift, unary, range check); the type comes in as `Num`, errors as exceptions |
 
 ### `src/utils/` — Foundation Helpers
 

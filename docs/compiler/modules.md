@@ -23,6 +23,7 @@ the back-edges are listed [below](#cycles-and-deferred-imports)).
               │                               │
               ▼                               │
   layer 3   error.py ◄────────────────────────┘
+            ct/ (arith)
               │
               ▼
   layer 2   hlir/  (__init__ → types.py → defs.py)
@@ -83,6 +84,17 @@ verbose `log` / `log_push` / `log_pop` trace used by `semantic`.
 
 Depends on `settings` (the `paranoid` feature promotes info → warning →
 error) and on `hlir` — but only for `TokenInfo` / `TextInfo`.
+
+### Layer 3 — `ct/` — compile-time evaluation
+
+| Module | Responsibility | Public surface |
+| :-- | :-- | :-- |
+| `ct/arith.py` | Operations over bare assets: binary, shift, unary, and the range check. A type comes in as `Num` (kind, width, sign, `FixedX` scale), not as `Type`; errors are exceptions (`ArithError`, `DivByZero`), not `error()` — only the caller knows where to report them. | `Num`, `NUM_*`, `binary`, `shift`, `unary`, `fits`, `div_trunc`, `rem_trunc` |
+
+`semantic/ops.py` folds constants through it, translating `Type` → `Num`
+in `num_of_type`. It is also meant as the arithmetic core of a future VM
+for compile-time calls. Depends on `hlir.types` for the
+`HLIR_VALUE_OP_*` codes only, and on `utils.bits` / `utils.real`.
 
 ### Layer 4 — front end
 
@@ -171,11 +183,12 @@ semantic.init() → semantic.translate(src) → error gate → backend.init() �
 | Module | Imports |
 | :-- | :-- |
 | `main.py` | `error`, `semantic`, `settings` (+ `backend.*` dynamically) |
-| `semantic` | `hlir`, `error`, `lexer`, `parser`, `settings`, `utils.bits`, `utils.real`, `utils.unicode` |
+| `semantic` | `hlir`, `error`, `lexer`, `parser`, `settings`, `ct`, `utils.bits`, `utils.real`, `utils.unicode` |
 | `semantic/cons/` | `hlir`, `error`, `settings`, `utils.bits`, `utils.real`, `utils.unicode` + `semantic.state`, `semantic.util` |
 | `lexer.py` | `error`, `hlir`, `settings` |
 | `parser.py` | `hlir`, `error` |
 | `error.py` | `settings`, `hlir` |
+| `ct/arith.py` | `hlir.types` (op codes), `utils.bits`, `utils.real` |
 | `hlir/types.py` | `utils.bits`, `utils.real` |
 | `hlir/defs.py` | `hlir.types`, `utils.bits` |
 | `backend/c11.py` | `hlir`, `error`, `utils.bits`, `utils.real`, `utils.unicode`, `settings`, **`cshape`** |
@@ -225,7 +238,7 @@ error counters are process-wide.
 | :-- | :-- |
 | New token | `lexer.py` |
 | New syntax | `lexer.py` → `parser.py` (+ dispatch in `stmt_block`) → `semantic/statement.py` → new `Stmt*` in `hlir/types.py` → every backend |
-| New operator | `hlir/types.py` (op constant + per-type op tuple) → `parser.py` → `semantic/ops.py` `do_value_bin_op` → `semantic/cons/` → backends |
+| New operator | `hlir/types.py` (op constant + per-type op tuple) → `parser.py` → `semantic/ops.py` `do_value_bin_op` → `ct/arith.py` (folding) → `semantic/cons/` → backends |
 | New builtin type | `hlir/defs.py` (factory + singleton) → `semantic/builtin.py` `init` / `create_builtin_module` → `semantic/cons/<t>.py` → `semantic/cons/cons.py` → backends |
 | Conversion rule | `semantic/cons/cons.py` + the target type's `semantic/cons/<t>.py` |
 | New annotation | `semantic/attributes.py` (definition) or `semantic/typeexpr.py` (type) → backend handling |

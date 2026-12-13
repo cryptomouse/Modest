@@ -1,6 +1,6 @@
 # src/semantic/util.py
 #
-# Small helpers shared by the whole pass: ctx, the current module, integer division.
+# Small helpers shared by the whole pass: ctx, the current module.
 
 from hlir import *
 from error import *
@@ -55,21 +55,6 @@ def ctxModify(ctx, key, value):
 
 def ctxCheck(ctx, key, value):
 	return ctx != None and key in ctx and ctx[key] == value
-
-
-# У питона свое видение того как следует делить целые числа
-def python_div(a, b):
-	# Целочисленное деление с усечением к нулю
-	if (a < 0) != (b < 0):
-		return -(-a // b)
-	else:
-		return a // b
-
-
-# Целочисленное деление с усечением к нулю и остаток от него
-def python_rem(op, a, b):
-	q = python_div(a, b)
-	return a - (q * b)
 
 
 def cmodule_use(x):

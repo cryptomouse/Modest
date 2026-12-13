@@ -4,8 +4,9 @@
 
 from hlir import *
 from error import *
+from ct import arith
 from utils.bits import nbits_for_num
-from utils.real import float_max, float_overflows, str_fractional, fixed_from_number, fixed_to_number
+from utils.real import float_max, str_fractional
 from . import expr, util
 from .cons import value_cons_implicit, value_array_concat, value_string_concat
 
@@ -39,47 +40,26 @@ def do_value_shift_op(op, left, right, ti):
 			return ValueBad(ti=ti)
 		if left.asset == None or right.asset == None:  # ValueUndefined
 			return ValueBad(type=left.type, ti=ti)
-		mask = (1 << left.type.width) - 1
-		if op == HLIR_VALUE_OP_SHL:
-			num = (left.asset << right.asset) & mask
-			nv = ValueShl(left.type, left, right, ti=ti)
-		else:
-			num = left.asset >> right.asset
-			nv = ValueShr(left.type, left, right, ti=ti)
-		return value_integer_bits(nv, num, left)
+		asset = arith.shift(op, num_of_type(left.type), left.asset, right.asset)
+		return value_integer_bits(value_shift_create(op, left, right, ti), asset, left)
 
-	nv = None
 	asset = None
 	stage = HLIR_VALUE_STAGE_RUNTIME
+	if left.is_immediate() and right.is_immediate():
+		stage = HLIR_VALUE_STAGE_COMPILETIME
+		if left.asset != None and right.asset != None:
+			asset = arith.shift(op, num_of_type(left.type), left.asset, right.asset)
 
-	type = left.type
+	nv = value_shift_create(op, left, right, ti)
+	nv.set_asset(asset)
+	nv.stage = stage
+	return nv
 
+
+def value_shift_create(op, left, right, ti):
 	if op == HLIR_VALUE_OP_SHL:
-		if left.is_immediate() and right.is_immediate():
-			stage = HLIR_VALUE_STAGE_COMPILETIME
-			if left.asset != None and right.asset != None:
-				asset = int(left.asset << right.asset)
-
-		nv = ValueShl(type, left, right, ti=ti)
-		nv.set_asset(asset)
-		nv.stage = stage
-		return nv
-
-
-	else: #if op == HLIR_VALUE_OP_SHR:
-		if left.is_immediate() and right.is_immediate():
-			stage = HLIR_VALUE_STAGE_COMPILETIME
-			if left.asset != None and right.asset != None:
-				asset = int(left.asset >> right.asset)
-
-		nv = ValueShr(type, left, right, ti=ti)
-
-		nv.set_asset(asset)
-		nv.stage = stage
-		return nv
-
-	assert(False)
-	return None
+		return ValueShl(left.type, left, right, ti=ti)
+	return ValueShr(left.type, left, right, ti=ti)
 
 
 BINARY_BITWISE_OPS = (HLIR_VALUE_OP_BITWISE_AND, HLIR_VALUE_OP_BITWISE_OR, HLIR_VALUE_OP_BITWISE_XOR)
@@ -87,6 +67,21 @@ BINARY_BITWISE_OPS = (HLIR_VALUE_OP_BITWISE_AND, HLIR_VALUE_OP_BITWISE_OR, HLIR_
 
 def is_spelled(t):
 	return t.is_integer() and t.spelled
+
+
+# Type -> Num: то, что нужно от типа свертке (ct/arith.py)
+def num_of_type(t):
+	if t.is_integer(): kind = arith.NUM_INTEGER
+	elif t.is_rational(): kind = arith.NUM_RATIONAL
+	elif t.is_int(): kind = arith.NUM_INT
+	elif t.is_nat(): kind = arith.NUM_NAT
+	elif t.is_word(): kind = arith.NUM_WORD
+	elif t.is_fixed(): kind = arith.NUM_FIXED
+	elif t.is_float(): kind = arith.NUM_FLOAT
+	elif t.is_bool(): kind = arith.NUM_BOOL
+	elif t.is_char(): kind = arith.NUM_CHAR
+	else: kind = arith.NUM_OTHER
+	return arith.Num(kind, t.width, t.is_signed(), t.fraction)
 
 
 def do_value_bin(x, ctx):
@@ -177,17 +172,12 @@ def do_value_bin_op(op, l, r, ti, ctx):
 					t.spelled = spelled
 				else:
 					t = type_integer_create(width=need_width, ti=ti)
-			elif t.is_rational():
-				pass  # Rational is arbitrary precision (Fraction), no fixed width to overflow
-			elif t.is_float():
-				# разрядность целой части у FloatX ничего не говорит - диапазон
-				# задает экспонента, поэтому переполнение здесь свое
-				if float_overflows(asset, t.width):
+			elif not arith.fits(num_of_type(t), asset):
+				if t.is_float():
 					error("float overflow", ti)
 					info("`%s` holds at most %s"
 						% (t.to_str(), str_fractional(float_max(t.width), 64)), ti)
-			else:
-				if need_width > t.width or (not t.is_signed() and asset < 0):
+				else:
 					# у FixedX разрядность съедает масштаб, и "integer overflow"
 					# на дробном типе читается странно
 					error("fixed point overflow" if t.is_fixed() else "integer overflow", ti)
@@ -199,66 +189,17 @@ def do_value_bin_op(op, l, r, ti, ctx):
 	return nv
 
 
-def do_bin_immediate_fixed(op, l, r):
-	fraction = l.type.fraction
-	a = fixed_to_number(l.asset, fraction)
-	b = fixed_to_number(r.asset, fraction)
-	if op == HLIR_VALUE_OP_MUL:
-		q = a * b
-	elif op == HLIR_VALUE_OP_DIV:
-		q = a / b
-	# считаем точно и округляем один раз, в конце
-	return fixed_from_number(q, fraction)
-
-
 def do_bin_immediate(op, l, r, ti):
-	ops = {
-		HLIR_VALUE_OP_LOGIC_OR: lambda a, b: a or b,
-		HLIR_VALUE_OP_LOGIC_AND: lambda a, b: a and b,
-		HLIR_VALUE_OP_BITWISE_OR: lambda a, b: a | b,
-		HLIR_VALUE_OP_BITWISE_AND: lambda a, b: a & b,
-		HLIR_VALUE_OP_BITWISE_XOR: lambda a, b: a ^ b,
-		HLIR_VALUE_OP_LT: lambda a, b: a < b,
-		HLIR_VALUE_OP_GT: lambda a, b: a > b,
-		HLIR_VALUE_OP_LE: lambda a, b: a <= b,
-		HLIR_VALUE_OP_GE: lambda a, b: a >= b,
-		HLIR_VALUE_OP_ADD: lambda a, b: a + b,
-		HLIR_VALUE_OP_SUB: lambda a, b: a - b,
-		HLIR_VALUE_OP_MUL: lambda a, b: a * b,
-		HLIR_VALUE_OP_DIV: lambda a, b: a / b,
-		HLIR_VALUE_OP_REM: lambda a, b: a % b,
-	}
+	# asset массива и записи - это Value, их == поэлементный
+	if op in EQ_OPS and l.type.is_aggregate():
+		eq = Value.eq(l, r, ti)
+		return eq if op == HLIR_VALUE_OP_EQ else not eq
 
-	if (op == HLIR_VALUE_OP_DIV) and l.type.is_rational() and (r.asset == 0):
-		error("division by zero", ti)
-		return ValueBad(ti=ti)
-
-	# У FixedX asset это сырое хранилище (значение * 2^fraction).
-	# Для +, -, унарного минуса и сравнений масштаб сокращается сам,
-	# а вот при умножении он возводится в квадрат и при делении исчезает -
-	# эти две операции сворачиваем через точное значение
-	if l.type.is_fixed() and (op in [HLIR_VALUE_OP_MUL, HLIR_VALUE_OP_DIV]):
-		return do_bin_immediate_fixed(op, l, r)
-
-	# У целых '/' усекает к нулю, а '%' это остаток от такого деления
-	# (docs/lang/value/binary.md) - так считают оба backend'а в run time.
-	# В Python и то и другое по полу, и на операндах разных знаков
-	# свертка расходится с run time: -10 / 3 это -3, а не -4, и
-	# -10 % 3 это -1, а не 2
-	if l.type.is_integral():
-		if op == HLIR_VALUE_OP_DIV: return util.python_div(l.asset, r.asset)
-		if op == HLIR_VALUE_OP_REM: return util.python_rem(op, l.asset, r.asset)
-
-
-	asset = None
-	if op in [HLIR_VALUE_OP_EQ, HLIR_VALUE_OP_NE]:
-		asset = Value.eq(l, r, ti)
-		if op == HLIR_VALUE_OP_NE:
-			asset = not asset
-	else:
-		asset = ops[op](l.asset, r.asset)
-
-	return asset
+	try:
+		return arith.binary(op, num_of_type(l.type), l.asset, r.asset)
+	except arith.ArithError as e:
+		error(str(e), ti)
+		return None
 
 
 def do_value_unary_check(v, op, ctx):
@@ -287,7 +228,7 @@ def do_value_not_op(v, ti, ctx):
 	if v.is_immediate():
 		nv.stage = HLIR_VALUE_STAGE_COMPILETIME
 		if v.asset != None:  # for ValueUndefined
-			nv.set_asset(not v.asset)
+			nv.set_asset(arith.unary(HLIR_VALUE_OP_LOGIC_NOT, num_of_type(v.type), v.asset))
 
 	return nv
 
@@ -314,8 +255,8 @@ def do_value_bitwise_not_op(v, ti, ctx):
 		if v.asset < 0:
 			error("expected non-negative integer value", v.ti)
 			return ValueBad(ti=ti)
-		mask = (1 << v.type.width) - 1
-		return value_integer_bits(ValueNot(v.type, v, ti=ti), ~v.asset & mask, v)
+		asset = arith.unary(HLIR_VALUE_OP_BITWISE_NOT, num_of_type(v.type), v.asset)
+		return value_integer_bits(ValueNot(v.type, v, ti=ti), asset, v)
 
 	nv = ValueNot(v.type, v, ti=ti)
 
@@ -323,7 +264,7 @@ def do_value_bitwise_not_op(v, ti, ctx):
 	if v.is_immediate():
 		nv.stage = HLIR_VALUE_STAGE_COMPILETIME
 		if v.asset != None:  # for ValueUndefined
-			nv.set_asset(~v.asset)
+			nv.set_asset(arith.unary(HLIR_VALUE_OP_BITWISE_NOT, num_of_type(v.type), v.asset))
 
 	return nv
 
@@ -378,7 +319,7 @@ def do_value_neg_op(v, ti, ctx):
 	if v.is_immediate():
 		nv.stage = HLIR_VALUE_STAGE_COMPILETIME
 		if v.asset != None:  # for ValueUndefined
-			nv.set_asset(-v.asset)
+			nv.set_asset(arith.unary(HLIR_VALUE_OP_NEG, num_of_type(v.type), v.asset))
 
 		# generic Float (builtin.inf) так и остается generic Float:
 		# у Rational бесконечности не бывает
@@ -416,7 +357,7 @@ def do_value_pos_op(v, ti, ctx):
 	if v.is_immediate():
 		nv.stage = HLIR_VALUE_STAGE_COMPILETIME
 		if v.asset != None:  # for ValueUndefined
-			nv.set_asset(+v.asset)
+			nv.set_asset(arith.unary(HLIR_VALUE_OP_POS, num_of_type(v.type), v.asset))
 
 	if nv.type.is_generic():
 		if isinstance(v.asset, int):

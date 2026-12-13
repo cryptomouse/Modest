@@ -9,7 +9,7 @@
 #   typeexpr     type expressions
 #   cons/        construction `T v`: may a value become a T, and what it
 #                becomes (one module per kind of type)
-#   ops          operators and their constant folding
+#   ops          operators: typing; folding itself is in ct/arith
 #   expr         value expressions (do_value)
 #   call         calls and compile-time evaluation of pure functions
 #   statement    statements
