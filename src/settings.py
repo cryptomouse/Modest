@@ -1,7 +1,10 @@
+# src/settings.py
 
+# Конфигурация компилятора: заполняется в main из cfg/*.toml, --config,
+# -m и -f. Сами словарь и список наружу не отдаются — только через функции.
 
-settings = {}
-features = []
+_settings = {}
+_features = []
 
 
 # значения для путей, которых может не оказаться в конфиге
@@ -14,12 +17,18 @@ DEFAULTS = {
 }
 
 
+# отличает «default не передан» от явного None:
+#   get_setting('lib')        -> fatal, если lib нигде не задан
+#   get_setting('lib', None)  -> None
+_NO_DEFAULT = object()
+
+
 # настройки для бекенда <name>: корневые ключи, общие ключи [backend]
 # и собственная секция [backend.<name>], слитые в один плоский словарь —
 # бекенд читает их все одинаково, как раньше
 def backend_settings(name):
 	cfg = {}
-	for k, v in settings.items():
+	for k, v in _settings.items():
 		if k != 'backend':
 			cfg[k] = v
 	for k, v in get_setting('backend', {}).items():
@@ -31,22 +40,33 @@ def backend_settings(name):
 
 # накладывает config поверх существующих настроек, не затирая
 # вложенные таблицы целиком (переопределяются только те ключи, что заданы)
-def merge_settings(dst, config):
-	for k, v in config.items():
+def merge_settings(config):
+	_merge(_settings, config)
+
+
+def _merge(dst, src):
+	for k, v in src.items():
 		if isinstance(v, dict) and isinstance(dst.get(k), dict):
-			merge_settings(dst[k], v)
+			_merge(dst[k], v)
 		else:
 			dst[k] = v
 
 
 # читает настройку по точечному пути: backend.c11.int_width
 # если путь обрывается (в конфиге нет секции или ключа) — отдаёт default,
-# а без него — значение из DEFAULTS для этого пути
-def get_setting(path, default=None):
-	x = settings
+# без него — значение из DEFAULTS, а если нет и там — fatal: опечатка
+# в имени не должна молча превращаться в None
+def get_setting(path, default=_NO_DEFAULT):
+	x = _settings
 	for k in path.split('.'):
 		if not isinstance(x, dict) or k not in x:
-			return default if default != None else DEFAULTS.get(path)
+			if default is not _NO_DEFAULT:
+				return default
+			if path in DEFAULTS:
+				return DEFAULTS[path]
+			# error сам импортирует settings — только ленивый импорт
+			from error import fatal
+			fatal("config: setting \"%s\" is not set\n" % path)
 		x = x[k]
 	return x
 
@@ -54,9 +74,20 @@ def get_setting(path, default=None):
 # устанавливает настройку по точечному пути: backend.c11.int_width=16
 def set_setting(path, value):
 	keys = path.split('.')
-	d = settings
+	d = _settings
 	for k in keys[:-1]:
 		if not isinstance(d.get(k), dict):
 			d[k] = {}
 		d = d[k]
 	d[keys[-1]] = value
+
+
+# включена ли фича (-f<name>, например -fparanoid)
+def has_feature(name):
+	return name in _features
+
+
+def add_feature(name):
+	if name not in _features:
+		_features.append(name)
+

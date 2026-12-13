@@ -28,7 +28,7 @@ the back-edges are listed [below](#cycles-and-deferred-imports)).
   layer 2   hlir/  (__init__ → types.py → defs.py)
               │
               ▼
-  layer 1   common.py   utils/ (bits, real, unicode)
+  layer 1   settings.py   utils/ (bits, real, unicode)
 ```
 
 Two things are worth reading off this picture:
@@ -47,12 +47,13 @@ Two things are worth reading off this picture:
 ### Layer 1 — foundation (no internal imports)
 
 A module goes into `utils/` only if it imports nothing but the standard
-library. `common.py` qualifies too, but stays outside: it is
-configuration, not computation.
+library. `settings.py` qualifies too (its one import of `error` is
+deferred, see below), but stays outside: it is configuration, not
+computation.
 
 | Module | Responsibility | Public surface |
 | :-- | :-- | :-- |
-| `common.py` | Global configuration. Two mutable objects, filled by `main` from `cfg/*.toml`, `--config` and `-m` / `-f` flags. | `settings` (dict), `features` (list) |
+| `settings.py` | Global configuration, filled by `main` from `cfg/*.toml`, `--config` and `-m` / `-f` flags. The dict and the feature list are private; a setting that is missing from the config and from `DEFAULTS`, read without a default, is a `fatal`. | `get_setting`, `set_setting`, `merge_settings`, `backend_settings`, `has_feature`, `add_feature` |
 | `utils/bits.py` | Integers on the target machine: alignment, bit widths, zero-extension, fixed-width packing. | `align_to`, `align_bits_up`, `nbits_for_num`, `nbytes_for_bits`, `int_zext`, `pack_int` |
 | `utils/real.py` | Reals on the target machine: IEEE 754 rounding, range limits, literal printing, the `FixedX` scale. | `pack_float`, `float_max`, `float_overflows`, `float_special`, `str_fractional`, `fixed_from_number`, `fixed_to_number` |
 | `utils/unicode.py` | Both encoding directions: UTF-32 ↔ UTF-8/16/32 code units. | `chars_to_utf8/16/32`, `utf32_chars_to_utfx_cc`, `utfx_chars_to_utf32_chars` |
@@ -80,7 +81,7 @@ Diagnostics and the error budget: `note` / `info` / `warning` / `error`
 coloring, source-line extraction with caret highlighting, and the
 verbose `log` / `log_push` / `log_pop` trace used by `semantic`.
 
-Depends on `common` (the `paranoid` feature promotes info → warning →
+Depends on `settings` (the `paranoid` feature promotes info → warning →
 error) and on `hlir` — but only for `TokenInfo` / `TextInfo`.
 
 ### Layer 4 — front end
@@ -140,7 +141,7 @@ names directly (`from .cons import value_cons_implicit`).
 **`backend/*`** — each backend is a plugin with a two-function contract:
 
 ```python
-name = get_setting('backend.default')
+name = get_setting('backend.default', None)
 backend = importlib.import_module("backend." + name)
 backend.init(backend_settings(name))         # cache target parameters
 backend.run(module, outname)    # walk the HLIR module, write files
@@ -148,7 +149,7 @@ backend.run(module, outname)    # walk the HLIR module, write files
 
 | Backend | Output | Notes |
 | :-- | :-- | :-- |
-| `c11.py` | `.c` + `.h` | Builds a `cshape` C AST and renders it. Header skipped for `main` or with the `no-h-file` feature. The only backend with an external dependency and the only one reading `common.features`. |
+| `c11.py` | `.c` + `.h` | Builds a `cshape` C AST and renders it. Header skipped for `main` or with the `no-h-file` feature. The only backend with an external dependency and the only one reading features (`has_feature`). |
 | `llvm.py` | `.ll` | Direct textual emission with its own register counter and SSA bookkeeping; takes `target_triple` / `target_datalayout` / `size_width` from settings. |
 | `modest.py` | `.modest` | Pretty-printer. Also exports `str_type`, reused by diagnostics. |
 
@@ -169,22 +170,22 @@ semantic.init() → semantic.translate(src) → error gate → backend.init() �
 
 | Module | Imports |
 | :-- | :-- |
-| `main.py` | `error`, `semantic`, `common` (+ `backend.*` dynamically) |
-| `semantic` | `hlir`, `error`, `lexer`, `parser`, `common`, `utils.bits`, `utils.real`, `utils.unicode` |
-| `semantic/cons/` | `hlir`, `error`, `common`, `utils.bits`, `utils.real`, `utils.unicode` + `semantic.state`, `semantic.util` |
-| `lexer.py` | `error`, `hlir` |
+| `main.py` | `error`, `semantic`, `settings` (+ `backend.*` dynamically) |
+| `semantic` | `hlir`, `error`, `lexer`, `parser`, `settings`, `utils.bits`, `utils.real`, `utils.unicode` |
+| `semantic/cons/` | `hlir`, `error`, `settings`, `utils.bits`, `utils.real`, `utils.unicode` + `semantic.state`, `semantic.util` |
+| `lexer.py` | `error`, `hlir`, `settings` |
 | `parser.py` | `hlir`, `error` |
-| `error.py` | `common`, `hlir` |
+| `error.py` | `settings`, `hlir` |
 | `hlir/types.py` | `utils.bits`, `utils.real` |
 | `hlir/defs.py` | `hlir.types`, `utils.bits` |
-| `backend/c11.py` | `hlir`, `error`, `utils.bits`, `utils.real`, `utils.unicode`, `common`, **`cshape`** |
-| `backend/llvm.py` | `hlir`, `error`, `utils.bits`, `utils.real` |
-| `backend/modest.py` | `hlir`, `error`, `utils.real` |
-| `common.py`, `utils/` | — (stdlib only) |
+| `backend/c11.py` | `hlir`, `error`, `utils.bits`, `utils.real`, `utils.unicode`, `settings`, **`cshape`** |
+| `backend/llvm.py` | `hlir`, `error`, `utils.bits`, `utils.real`, `settings` |
+| `backend/modest.py` | `hlir`, `error`, `utils.real`, `settings` |
+| `settings.py`, `utils/` | — (stdlib only; `error` deferred) |
 
 ### Cycles and deferred imports
 
-Two cycles exist. Both are broken the same way — a function-local
+Three cycles exist. All are broken the same way — a function-local
 `import` at the point of use. Grepping for `from … import` *inside*
 function bodies is therefore a map of where the layering is violated:
 
@@ -192,9 +193,10 @@ function bodies is therefore a map of where the layering is violated:
 | :-- | :-- | :-- |
 | `hlir.types` ↔ `semantic` | `from semantic.state import typeSysSize` | `ValueSizeof*` / `ValueLengthof*` need the target-dependent `Size` and `Int` types, which only exist after `semantic.init()` has read the config |
 | `hlir.types` ↔ `backend.modest` | `from backend.modest import str_type` | rendering a type inside an error message |
+| `settings` ↔ `error` | `from error import fatal` | `get_setting` of a setting that is set nowhere; `error` itself reads `paranoid` and `encoding` |
 
 `hlir.types` also imports `error` lazily, and `semantic.cons.int` /
-`.nat` pull `common.settings` at call time. Inside a package the same
+`.nat` pull `settings.get_setting` at call time. Inside a package the same
 trick breaks the inner cycles: `hlir.types` reaches `hlir.defs`, and in
 `semantic/cons/` `array` and `record` reach the dispatcher `cons.py`,
 which imports them to fill its table.
@@ -206,7 +208,7 @@ globals. Who owns what:
 
 | Owner | State | Reset by |
 | :-- | :-- | :-- |
-| `common` | `settings`, `features` | never — set up once by `main` |
+| `settings` | `_settings`, `_features` | never — set up once by `main` |
 | `error` | `errcnt`, `warncnt`, `verbose_mode`, `log_ind` | never (counters accumulate across input files) |
 | `hlir.types` | `pointer_width`, `brand_cnt` | `types.init(pwidth)` |
 | `semantic.state` | `cmodule`, `csymtab`, `cdef`, `cfunc`, `modules`, `import_stack`, `typeSys*`, `builtin_module`, `global_prefix` (uid counters stay in `semantic/typeexpr.py`) | `semantic.init()` per input file |

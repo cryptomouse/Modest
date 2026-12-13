@@ -38,8 +38,8 @@ def value_nat_can(to, from_type, method, ti):
 		return False
 
 	if from_type.is_pointer():
-		from common import settings
-		return to.width >= int(settings['pointer_width'])
+		from settings import get_setting
+		return to.width >= int(get_setting('pointer_width'))
 
 	return False
 

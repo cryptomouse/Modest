@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass
 
 from hlir import *
-from common import get_setting
+from settings import get_setting
 from error import info, warning, error, fatal
 from utils.bits import align_bits_up
 from pprint import pprint

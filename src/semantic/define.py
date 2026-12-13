@@ -7,7 +7,7 @@ import re
 from hlir import *
 from error import *
 from parser import AST_VALUE_STRING
-from common import settings
+from settings import get_setting
 from . import (
 	annotations, attrs, expr, resolver, state, statement, typeexpr, util,
 )
@@ -360,7 +360,7 @@ def def_var_common(x, ast_annos):
 		pass
 
 	if definition.access_level == HLIR_ACCESS_LEVEL_PUBLIC:
-		if settings['public_vars_forbidden']:
+		if get_setting('public_vars_forbidden'):
 			error("public variables are forbidden", x['ti'])
 		else:
 			pi = check_public_interface(var_type, x['type']['ti'] if x['type'] != None else x['ti'])

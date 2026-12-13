@@ -10,7 +10,7 @@ from hlir import *
 from error import *
 from lexer import CmLexer
 from parser import Parser, AST_VALUE_STRING
-from common import settings
+from settings import get_setting
 from . import annotations, attrs, define, expr, resolver, state, statement
 from .symtab import Symtab
 
@@ -453,7 +453,7 @@ def get_import_abspath(s, ext='.modest'):
 	elif os.path.exists(local_name):
 		full_name = local_name
 	else:
-		full_name = os.path.join(settings['lib'], fname)
+		full_name = os.path.join(get_setting('lib'), fname)
 
 	if not os.path.exists(full_name):
 		return None

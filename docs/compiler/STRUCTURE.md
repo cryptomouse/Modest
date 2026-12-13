@@ -27,7 +27,7 @@ described in [README.md](./README.md).
 | `lexer.py` | Tokenization: source code → tokens with position info |
 | `parser.py` | Syntax analysis: tokens → AST (nested Python dicts) |
 | `semantic/` | Translation: AST → HLIR (semantic analysis, type-checked IR); one module per area, map in `semantic/__init__.py` |
-| `common.py` | Global `settings` dict and `features` list (populated from config) |
+| `settings.py` | Configuration (populated from config): `get_setting` / `set_setting`, `has_feature` / `add_feature` |
 | `error.py` | Error reporting: `error()`, `warning()`, `info()`, `fatal()` with colored output |
 | `utils/` | Foundation helpers: number representation on the target, Unicode (see below) |
 

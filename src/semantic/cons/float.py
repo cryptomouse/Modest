@@ -1,6 +1,6 @@
 
 from hlir import *
-from common import settings
+from settings import get_setting
 from error import info, warning, error
 from utils.real import float_max, float_overflows, str_fractional, bits_to_float, fixed_to_number
 
@@ -8,7 +8,7 @@ from utils.real import float_max, float_overflows, str_fractional, bits_to_float
 
 def value_float_create(val, ti=None):
 	#info("value_float_create", ti)
-	flt_width = int(settings['float_width'])
+	flt_width = int(get_setting('float_width'))
 	typ = type_float_create(width=flt_width, ti=ti)
 	typ.generic = True
 	return ValueLiteral(typ, val, ti)

@@ -11,7 +11,7 @@ from error import info, warning, error, fatal, trace
 from utils.unicode import chars_to_utf32
 from utils.bits import align_bits_up
 from utils.real import str_fractional, float_special, pack_float
-from common import features, get_setting
+from settings import has_feature, get_setting
 from cshape import *
 
 
@@ -26,7 +26,7 @@ FIXED_HEADER = 'fixed.h'
 # обходится без double: литералы печатаются свернутым хранилищем, а не
 # макросом FIXEDX(), и из rt/c/fixed.h вырезается все, что требует FP
 def nofp():
-	return 'nofp' in features
+	return has_feature('nofp')
 
 
 # какой хелпер какой заголовок притягивает
@@ -3638,19 +3638,19 @@ def run(module, _outname):
 		hpath = os.path.join(inc_dir, hname)
 
 
-	if not 'no-h-file' in features:
+	if not has_feature('no-h-file'):
 		if module.id != 'main':
 			hh = do_header(module, hname)
 			dump(hpath + '.h', hh)
 
-	if not 'no-c-file' in features:
+	if not has_feature('no-c-file'):
 		cc = do_cfile(module, hname)
 		dump(_outname + '.c', cc)
 
 	dirs = set()
-	if not 'no-h-file' in features and module.id != 'main':
+	if not has_feature('no-h-file') and module.id != 'main':
 		dirs.add(os.path.dirname(hpath) or '.')
-	if not 'no-c-file' in features:
+	if not has_feature('no-c-file'):
 		dirs.add(os.path.dirname(_outname) or '.')
 	copy_runtime_headers(module, dirs)
 

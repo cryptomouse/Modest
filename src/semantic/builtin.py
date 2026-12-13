@@ -7,20 +7,20 @@ import decimal
 
 from hlir import *
 from error import *
-from common import settings
+from settings import get_setting
 from . import state
 from .cons import value_cons_implicit, value_float_create, value_record_create
 from .symtab import Symtab
 
 
 def init():
-	#lib_path = settings['lib']
-	types.init(settings['pointer_width'])
+	#lib_path = get_setting('lib')
+	types.init(get_setting('pointer_width'))
 
 
 	# max number of signs after .
 	# decimal operation precision
-	decimal.getcontext().prec = settings['precision']
+	decimal.getcontext().prec = get_setting('precision')
 
 	# init main context
 	state.builtinSymtab = Symtab()
@@ -96,11 +96,11 @@ def init():
 	state.builtinSymtab.value_add('true', state.valueTrue)
 	state.builtinSymtab.value_add('false', state.valueFalse)
 
-	word_width = int(settings['word_width'])
-	state.char_width = int(settings['char_width'])
-	state.int_width = int(settings['integer_width'])
-	state.float_width = int(settings['float_width'])
-	state.pointer_width = int(settings['pointer_width'])
+	word_width = int(get_setting('word_width'))
+	state.char_width = int(get_setting('char_width'))
+	state.int_width = int(get_setting('integer_width'))
+	state.float_width = int(get_setting('float_width'))
+	state.pointer_width = int(get_setting('pointer_width'))
 
 	state.typeSysWord = type_word_create(word_width)
 	state.typeSysChar = type_select_char(state.char_width)
@@ -108,7 +108,7 @@ def init():
 	state.typeSysNat = type_select_nat(state.int_width)
 	state.typeSysFloat = typeFloat64
 
-	state.typeSysSize = type_select_nat(settings['size_width']).copy()
+	state.typeSysSize = type_select_nat(get_setting('size_width')).copy()
 	state.typeSysSize.id = Id('Size')
 	state.typeSysSize.id.c = 'size_t'
 
@@ -117,7 +117,7 @@ def init():
 	undefinedVolume = ValueUndefined(state.typeSysNat, ti=None)
 	state.typeSysStr = TypePointer(TypeArray(state.typeSysChar, undefinedVolume))
 
-	state.target_name = str(settings['target_name'])
+	state.target_name = str(get_setting('target_name'))
 
 	state.builtin_module = create_builtin_module()
 
@@ -189,7 +189,7 @@ def create_builtin_module():
 	def add_choices(cfg_key, choices):
 		t = type_string_create(32, 0, ti=builtin_ti)
 		t.brand = get_brand()
-		cfg_value = str(settings.get(cfg_key, ''))
+		cfg_value = str(get_setting(cfg_key, ''))
 		selected = None
 		for field_name, value_str, cfg_name in choices:
 			v = add_field(ti, field_name, value_string_create(value_str), type=t)
@@ -200,7 +200,7 @@ def create_builtin_module():
 			fatal("config: unknown %s = \"%s\" (expected one of %s)" % (cfg_key, cfg_value, known))
 		return selected
 
-	add_field(ti, "name", value_string_create(str(settings['target_name'])))
+	add_field(ti, "name", value_string_create(str(get_setting('target_name'))))
 
 	arch = add_choices('arch', [
 		("archX86", "x86", "x86"),
@@ -235,12 +235,12 @@ def create_builtin_module():
 	add_field(ti, "arch", arch)
 	add_field(ti, "os", os_)
 	add_field(ti, "abi", abi)
-	add_field(ti, "wordWidth", ValueLiteral(typeInteger, int(settings['word_width']), ti=builtin_ti))
+	add_field(ti, "wordWidth", ValueLiteral(typeInteger, int(get_setting('word_width')), ti=builtin_ti))
 	add_field(ti, "charWidth", ValueLiteral(typeInteger, state.char_width, ti=builtin_ti))
 	add_field(ti, "intWidth", ValueLiteral(typeInteger, state.int_width, ti=builtin_ti))
 	add_field(ti, "floatWidth", ValueLiteral(typeInteger, state.float_width, ti=builtin_ti))
 	add_field(ti, "pointerWidth", ValueLiteral(typeInteger, state.pointer_width, ti=builtin_ti))
-	add_field(ti, "rationalPrecision", ValueLiteral(typeInteger, int(settings['precision']), ti=builtin_ti))
+	add_field(ti, "rationalPrecision", ValueLiteral(typeInteger, int(get_setting('precision')), ti=builtin_ti))
 
 	targetRecord = value_record_create(t=None, initializers=ti, ti=builtin_ti)
 	create_const(builtin_symtab, "target", targetRecord)
@@ -258,17 +258,17 @@ def create_builtin_module():
 	# (в запись тип не положить; ширина - word_width/integer_width из cfg)
 	#
 
-	mw = type_word_create(width=int(settings['word_width']))
+	mw = type_word_create(width=int(get_setting('word_width')))
 	mw.definition = StmtDefType("Word", mw, None, ti=builtin_ti)
 	mw.definition.access_level = HLIR_ACCESS_LEVEL_PUBLIC
 	builtin_symtab.type_add('Word', mw, is_public=True)
 
-	mi = type_int_create(width=int(settings['integer_width']))
+	mi = type_int_create(width=int(get_setting('integer_width')))
 	mi.definition = StmtDefType("Int", mi, None, ti=builtin_ti)
 	mi.definition.access_level = HLIR_ACCESS_LEVEL_PUBLIC
 	builtin_symtab.type_add('Int', mi, is_public=True)
 
-	mn = type_nat_create(width=int(settings['integer_width']))
+	mn = type_nat_create(width=int(get_setting('integer_width')))
 	mn.definition = StmtDefType("Nat", mn, None, ti=builtin_ti)
 	mn.definition.access_level = HLIR_ACCESS_LEVEL_PUBLIC
 	builtin_symtab.type_add('Nat', mn, is_public=True)

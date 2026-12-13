@@ -11,7 +11,7 @@ import os
 import json
 
 from hlir import *
-from common import get_setting
+from settings import get_setting
 
 
 # операции, дающие ветвление (для цикломатической сложности)

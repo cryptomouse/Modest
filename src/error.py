@@ -2,7 +2,7 @@
 
 import os
 import sys
-from common import features, get_setting
+from settings import has_feature, get_setting
 from hlir import TokenInfo, TextInfo
 
 # error codes:
@@ -158,7 +158,7 @@ def puterr(s):
 
 
 def info(s, ti=None):
-	if 'paranoid' in features:
+	if has_feature('paranoid'):
 		warning(s, ti)
 		return
 	if not show_info:
@@ -168,7 +168,7 @@ def info(s, ti=None):
 
 
 def warning(s, ti=None):
-	if 'paranoid' in features:
+	if has_feature('paranoid'):
 		error(s, ti)
 		return
 	global warncnt

@@ -8,7 +8,7 @@ import tomllib
 
 import error
 import semantic
-from common import settings, features, merge_settings, get_setting, set_setting, backend_settings
+from settings import merge_settings, get_setting, set_setting, backend_settings, add_feature
 
 from version import *
 
@@ -18,7 +18,7 @@ def main():
 
 	path_lib = os.getenv('MODEST_LIB')
 	if path_lib != None:
-		settings['lib'] = path_lib
+		set_setting('lib', path_lib)
 
 	# Загружаем default config
 	cfg_path = os.path.expandvars("${MODEST_DIR}/cfg/%s.toml" % 'default')
@@ -56,15 +56,15 @@ def main():
 
 	libb = args.lib
 	if libb != None:
-		settings['lib'] = libb
+		set_setting('lib', libb)
 
-	if settings['lib'] == None:
+	if get_setting('lib', None) == None:
 		error.fatal("required path to library")
 
 	# parse features (ex. -fparanoid)
 	if args.feature != None:
 		for feature in args.feature:
-			features.append(feature)
+			add_feature(feature)
 
 	# parse modifiers (like -mbackend=c11, -mbackend.encoding=cp1251)
 	# and change default settings
@@ -83,7 +83,7 @@ def main():
 	include_dir = args.include
 	if args.include == None:
 		include_dir = os.path.dirname(outname)
-	settings['include_dir'] = include_dir
+	set_setting('include_dir', include_dir)
 
 	# --metrics-format сам по себе включает отчёт: просить формат для того,
 	# что не печатается, никто не станет
@@ -95,11 +95,11 @@ def main():
 	# handle source files
 	for src_filename in files:
 		src_name = os.path.normpath(src_filename)
-		do_file(src_name, outname, settings, metrics=metrics, metrics_format=metrics_format)
+		do_file(src_name, outname, metrics=metrics, metrics_format=metrics_format)
 
 
 
-def do_file(src_name, outname, settings, metrics=False, metrics_format='yaml'):
+def do_file(src_name, outname, metrics=False, metrics_format='yaml'):
 	if not os.path.isfile(src_name):
 		error.fatal("file \"%s\" not found" % src_name)
 
@@ -115,7 +115,7 @@ def do_file(src_name, outname, settings, metrics=False, metrics_format='yaml'):
 		metrics_report.run(module, metrics_format)
 
 	# select & run backend
-	name = get_setting('backend.default')
+	name = get_setting('backend.default', None)
 	if name == None:
 		error.fatal("backend not specified (cfg: backend.default)")
 
@@ -130,10 +130,9 @@ def do_file(src_name, outname, settings, metrics=False, metrics_format='yaml'):
 
 # применяет конфигурационный файл поверх существующей конфигурации
 def apply_config(cfg_path):
-	from common import settings
 	with open(cfg_path, "rb") as toml:
 		config = tomllib.load(toml)
-		merge_settings(settings, config)
+		merge_settings(config)
 
 
 

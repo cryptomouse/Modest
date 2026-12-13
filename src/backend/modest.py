@@ -1,8 +1,7 @@
 
 from hlir import *
-from common import get_setting
+from settings import get_setting
 from error import info, fatal
-#from .common import *
 from utils.real import str_fractional
 from parser import AST_VALUE_ID, AST_VALUE_NUMBER, AST_VALUE_STRING
 
