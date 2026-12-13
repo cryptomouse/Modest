@@ -8,9 +8,9 @@ import shutil
 
 from hlir import *
 from error import info, warning, error, fatal, trace
-from unicode import chars_to_utf32
-from bits import align_bits_up
-from real import str_fractional, float_special, pack_float
+from utils.unicode import chars_to_utf32
+from utils.bits import align_bits_up
+from utils.real import str_fractional, float_special, pack_float
 from common import features, get_setting
 from cshape import *
 

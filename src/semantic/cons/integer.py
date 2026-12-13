@@ -1,10 +1,10 @@
 
 from hlir import *
 from error import info, error
-from bits import nbits_for_num
+from utils.bits import nbits_for_num
 from hlir.defs import type_integer_for, type_integer_create
 from fractions import Fraction
-from real import float_special, fixed_to_number
+from utils.real import float_special, fixed_to_number
 
 
 # Из конкретного типа - только явно и только константу (проверка значения -

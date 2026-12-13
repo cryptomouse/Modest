@@ -44,7 +44,7 @@ Constant folding of `FixedX` is implemented: literals, `const`s, arithmetic
 between them, array elements, `@fraction(N)` and every construction into and
 out of `FixedX` apply the scale. A `FixedX` value stores the number multiplied
 by `2^fraction`; the `asset` of an HLIR value with a `FixedX` type is that raw
-storage, and `fixed_from_number` / `fixed_to_number` in `src/real.py` are the
+storage, and `fixed_from_number` / `fixed_to_number` in `src/utils/real.py` are the
 only place the scale is applied or removed. Rounding is to the nearest representable step, a half step going away
 from zero. Covered by `tests/lang/type/fixed/comptime.modest`.
 

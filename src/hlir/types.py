@@ -1,7 +1,7 @@
 
 import copy
-from bits import align_to, align_bits_up, nbits_for_num, nbytes_for_bits, pack_int
-from real import pack_float
+from utils.bits import align_to, align_bits_up, nbits_for_num, nbytes_for_bits, pack_int
+from utils.real import pack_float
 
 
 class TokenInfo:
@@ -1887,7 +1887,7 @@ class Value(Entity):
 				elif t.is_nat() or t.is_word():
 					a = pack_int(int(a), width=t.width, signed=False)
 				elif t.is_fixed():
-					# у FixedX asset это сырое хранилище (см. real.py)
+					# у FixedX asset это сырое хранилище (см. utils/real.py)
 					a = pack_int(int(a), width=t.width, signed=True)
 				elif t.is_float():
 					a = pack_float(a, t.width)

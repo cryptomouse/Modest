@@ -23,7 +23,7 @@ from parser import (
 	AST_VALUE_OP_DEFINED_VALUE, AST_VALUE_OP_VA_START, AST_VALUE_OP_VA_ARG,
 	AST_VALUE_OP_VA_COPY, AST_VALUE_OP_VA_END,
 )
-from bits import nbits_for_num
+from utils.bits import nbits_for_num
 from . import call, define, ops, resolver, state, typeexpr, util
 from .cons import (
 	value_cons_implicit_check, value_cons_explicit, value_array_create,

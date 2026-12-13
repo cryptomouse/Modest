@@ -1,7 +1,7 @@
 
 from fractions import Fraction
 from .types import *
-from bits import align_bits_up, nbits_for_num
+from utils.bits import align_bits_up, nbits_for_num
 
 
 

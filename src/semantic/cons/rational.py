@@ -1,7 +1,7 @@
 
 from hlir import *
 from error import info, error
-from bits import nbits_for_num
+from utils.bits import nbits_for_num
 from fractions import Fraction
 from .integer import generic_from_const
 

@@ -3,8 +3,8 @@ import numbers
 
 from hlir import *
 from error import info, warning, error
-from bits import nbits_for_num
-from real import fixed_from_number, fixed_to_number
+from utils.bits import nbits_for_num
+from utils.real import fixed_from_number, fixed_to_number
 from .. import util
 
 

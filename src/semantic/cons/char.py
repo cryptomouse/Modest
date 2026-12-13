@@ -1,7 +1,7 @@
 
 from hlir import *
 from error import info, warning, error
-from unicode import utf32_chars_to_utfx_cc
+from utils.unicode import utf32_chars_to_utfx_cc
 
 
 

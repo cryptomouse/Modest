@@ -1,8 +1,8 @@
 
 from hlir import *
 from error import info, warning, error
-from bits import nbits_for_num, int_zext
-from real import float_to_bits
+from utils.bits import nbits_for_num, int_zext
+from utils.real import float_to_bits
 
 
 

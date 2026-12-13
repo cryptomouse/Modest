@@ -29,9 +29,7 @@ described in [README.md](./README.md).
 | `semantic/` | Translation: AST → HLIR (semantic analysis, type-checked IR); one module per area, map in `semantic/__init__.py` |
 | `common.py` | Global `settings` dict and `features` list (populated from config) |
 | `error.py` | Error reporting: `error()`, `warning()`, `info()`, `fatal()` with colored output |
-| `bits.py` | Integers on the target: alignment, bit widths, zero-extension, packing |
-| `real.py` | Reals on the target: IEEE 754 rounding, range limits, literal printing, the `FixedX` scale |
-| `unicode.py` | Unicode handling: UTF-8/16/32 conversion |
+| `utils/` | Foundation helpers: number representation on the target, Unicode (see below) |
 
 ### `src/semantic/cons/` — Construction Rules
 
@@ -50,7 +48,7 @@ pair `value_<t>_can` / `value_<t>_cons`:
 | `nat.py` | NatX | Unsigned integers: range check, `abs()` of a signed source |
 | `word.py` | WordX | Bit patterns: zero-extension, the IEEE 754 bits of a `FloatX` |
 | `float.py` | FloatX | Range check, a `WordX` read as bits; the generic `Float` literal |
-| `fixed.py` | FixedX | Constants scaled on folding (the scale itself is in `real.py`) |
+| `fixed.py` | FixedX | Constants scaled on folding (the scale itself is in `utils/real.py`) |
 | `char.py` | CharX | From a one-character string, a `CharX`, an integer or a `WordX`; string → character values (UTF-8/16/32) |
 | `string.py` | String | Concatenation of string literals |
 | `array.py` | Array | Array literals and their generic type, widening, concatenation |
@@ -58,6 +56,17 @@ pair `value_<t>_can` / `value_<t>_cons`:
 | `pointer.py` | Pointer | `Nil`, `FreePointer`, `*[n]T` ↔ `*[]T`, string literal → `*[]CharX` |
 | `variant.py` | Variant | From one of the variant's types |
 | `bad.py` | Bad | Error sentinel: constructs from anything, gives `ValueBad` |
+
+### `src/utils/` — Foundation Helpers
+
+Pure functions over the standard library; nothing here imports another
+compiler module.
+
+| File | Purpose |
+|------|---------|
+| `bits.py` | Integers on the target: alignment, bit widths, zero-extension, packing |
+| `real.py` | Reals on the target: IEEE 754 rounding, range limits, literal printing, the `FixedX` scale |
+| `unicode.py` | Unicode handling: UTF-8/16/32 conversion |
 
 ### `src/hlir/` — High-Level Intermediate Representation
 

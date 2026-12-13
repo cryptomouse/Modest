@@ -7,9 +7,9 @@ from dataclasses import dataclass
 from hlir import *
 from common import get_setting
 from error import info, warning, error, fatal
-from bits import align_bits_up
+from utils.bits import align_bits_up
 from pprint import pprint
-from real import str_fractional, pack_float, float_special
+from utils.real import str_fractional, pack_float, float_special
 from backend.llshape import *
 
 
@@ -4363,7 +4363,7 @@ ne:
 # Зеркало __fixedX_mul/__fixedX_div из backend/c11.py: те же имена, та же
 # арифметика, только напечатанная инструкциями - рантайм-библиотеки у этого
 # бэкенда нет. Округление к ближайшему, половина - от нуля, чтобы результат
-# совпал со сверткой констант (см. round_half_away в real.py).
+# совпал со сверткой констант (см. round_half_away в utils/real.py).
 #
 # Делим, а не сдвигаем: sdiv у отрицательных отбрасывает дробь к нулю, а
 # ashr - к минус бесконечности, и половина ушла бы вниз, а не от нуля.

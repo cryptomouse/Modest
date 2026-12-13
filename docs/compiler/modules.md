@@ -28,7 +28,7 @@ the back-edges are listed [below](#cycles-and-deferred-imports)).
   layer 2   hlir/  (__init__ → types.py → defs.py)
               │
               ▼
-  layer 1   common.py   bits.py   real.py   unicode.py
+  layer 1   common.py   utils/ (bits, real, unicode)
 ```
 
 Two things are worth reading off this picture:
@@ -46,17 +46,21 @@ Two things are worth reading off this picture:
 
 ### Layer 1 — foundation (no internal imports)
 
+A module goes into `utils/` only if it imports nothing but the standard
+library. `common.py` qualifies too, but stays outside: it is
+configuration, not computation.
+
 | Module | Responsibility | Public surface |
 | :-- | :-- | :-- |
 | `common.py` | Global configuration. Two mutable objects, filled by `main` from `cfg/*.toml`, `--config` and `-m` / `-f` flags. | `settings` (dict), `features` (list) |
-| `bits.py` | Integers on the target machine: alignment, bit widths, zero-extension, fixed-width packing. | `align_to`, `align_bits_up`, `nbits_for_num`, `nbytes_for_bits`, `int_zext`, `pack_int` |
-| `real.py` | Reals on the target machine: IEEE 754 rounding, range limits, literal printing, the `FixedX` scale. | `pack_float`, `float_max`, `float_overflows`, `float_special`, `str_fractional`, `fixed_from_number`, `fixed_to_number` |
-| `unicode.py` | Both encoding directions: UTF-32 ↔ UTF-8/16/32 code units. | `chars_to_utf8/16/32`, `utf32_chars_to_utfx_cc`, `utfx_chars_to_utf32_chars` |
+| `utils/bits.py` | Integers on the target machine: alignment, bit widths, zero-extension, fixed-width packing. | `align_to`, `align_bits_up`, `nbits_for_num`, `nbytes_for_bits`, `int_zext`, `pack_int` |
+| `utils/real.py` | Reals on the target machine: IEEE 754 rounding, range limits, literal printing, the `FixedX` scale. | `pack_float`, `float_max`, `float_overflows`, `float_special`, `str_fractional`, `fixed_from_number`, `fixed_to_number` |
+| `utils/unicode.py` | Both encoding directions: UTF-32 ↔ UTF-8/16/32 code units. | `chars_to_utf8/16/32`, `utf32_chars_to_utfx_cc`, `utfx_chars_to_utf32_chars` |
 
-> `bits` and `real` are one model cut along the kind of number: what a
-> value looks like on the target machine (`real` holds the `FixedX`
-> scale too). Both halves are needed by `semantic`, `hlir/types` and
-> two of the backends.
+> `utils.bits` and `utils.real` are one model cut along the kind of
+> number: what a value looks like on the target machine (`utils.real`
+> holds the `FixedX` scale too). Both halves are needed by `semantic`,
+> `hlir/types` and two of the backends.
 
 ### Layer 2 — `hlir/` — the data model
 
@@ -66,7 +70,7 @@ Two things are worth reading off this picture:
 | `defs.py` | Target-independent builtins: factories (`type_int_create`, `type_nat_create`, `type_float_create`, …), singletons (`typeBool`, `typeUnit`, `typeInteger`, `typeNil`, `typeByte`, `type__VA_List`, `builtin_ti`), selectors (`type_select_int/nat/char`, `type_integer_for`), literals (`value_integer_create`, `value_bool_create`, `value_string_create`, `value_rational_create`). |
 | `__init__.py` | Re-exports both, so `from hlir import *` is the single entry. |
 
-Depends only on `bits` and `real`. Field-level documentation:
+Depends only on `utils.bits` and `utils.real`. Field-level documentation:
 [hlir-internals.md](../agents/claude/hlir-internals.md).
 
 ### Layer 3 — `error.py`
@@ -166,17 +170,17 @@ semantic.init() → semantic.translate(src) → error gate → backend.init() �
 | Module | Imports |
 | :-- | :-- |
 | `main.py` | `error`, `semantic`, `common` (+ `backend.*` dynamically) |
-| `semantic` | `hlir`, `error`, `lexer`, `parser`, `common`, `bits`, `real`, `unicode` |
-| `semantic/cons/` | `hlir`, `error`, `common`, `bits`, `real`, `unicode` + `semantic.state`, `semantic.util` |
+| `semantic` | `hlir`, `error`, `lexer`, `parser`, `common`, `utils.bits`, `utils.real`, `utils.unicode` |
+| `semantic/cons/` | `hlir`, `error`, `common`, `utils.bits`, `utils.real`, `utils.unicode` + `semantic.state`, `semantic.util` |
 | `lexer.py` | `error`, `hlir` |
 | `parser.py` | `hlir`, `error` |
 | `error.py` | `common`, `hlir` |
-| `hlir/types.py` | `bits`, `real` |
-| `hlir/defs.py` | `hlir.types`, `bits` |
-| `backend/c11.py` | `hlir`, `error`, `bits`, `real`, `unicode`, `common`, **`cshape`** |
-| `backend/llvm.py` | `hlir`, `error`, `bits`, `real` |
-| `backend/modest.py` | `hlir`, `error`, `real` |
-| `common.py`, `bits.py`, `real.py`, `unicode.py` | — (stdlib only) |
+| `hlir/types.py` | `utils.bits`, `utils.real` |
+| `hlir/defs.py` | `hlir.types`, `utils.bits` |
+| `backend/c11.py` | `hlir`, `error`, `utils.bits`, `utils.real`, `utils.unicode`, `common`, **`cshape`** |
+| `backend/llvm.py` | `hlir`, `error`, `utils.bits`, `utils.real` |
+| `backend/modest.py` | `hlir`, `error`, `utils.real` |
+| `common.py`, `utils/` | — (stdlib only) |
 
 ### Cycles and deferred imports
 

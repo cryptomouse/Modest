@@ -4,8 +4,8 @@
 
 from hlir import *
 from error import *
-from bits import nbits_for_num
-from real import float_max, float_overflows, str_fractional, fixed_from_number, fixed_to_number
+from utils.bits import nbits_for_num
+from utils.real import float_max, float_overflows, str_fractional, fixed_from_number, fixed_to_number
 from . import expr, util
 from .cons import value_cons_implicit, value_array_concat, value_string_concat
 

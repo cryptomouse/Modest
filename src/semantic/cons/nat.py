@@ -1,7 +1,7 @@
 
 from hlir import *
 from error import info, warning, error
-from bits import nbits_for_num
+from utils.bits import nbits_for_num
 from .int import is_fractional, frac_to_int, frac_special_to_int
 from .. import util
 

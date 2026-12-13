@@ -4,7 +4,7 @@ import os
 
 from hlir import *
 from error import error, warning, info, note, get_errcnt
-from unicode import utf32cc_to_utf8_str
+from utils.unicode import utf32cc_to_utf8_str
 
 
 # `kind` of AST value nodes; semantic maps the operators onto
