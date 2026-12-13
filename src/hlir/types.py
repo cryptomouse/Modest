@@ -954,6 +954,16 @@ class Type(Entity):
 		return False
 
 
+	# the array chain have an empty array
+	# [0]Int32, [2][0]Int32
+	def has_empty_level(t):
+		if t.is_array():
+			if t.is_empty_array():
+				return True
+			return t.of.has_empty_level()
+		return False
+
+
 	def is_array_of_char(self):
 		if self.is_array():
 			return self.of.is_char()
@@ -1240,6 +1250,10 @@ class Type(Entity):
 		#if self.is_unit(): return True
 		# [2][]Int32 has no size either, not just []Int32
 		if self.is_holed(): return True
+		# only the outer level may be empty, as a flexible tail:
+		#   a: [0]Int32      ->   int32_t a[0];       // GNU, still a tail
+		#   a: [2][0]Int32   ->   int32_t a[2][0];    // nothing to hold
+		if self.is_array() and self.of.has_empty_level(): return True
 		return False
 
 
@@ -1256,7 +1270,7 @@ class Type(Entity):
 		if self.is_array():
 			if self.of.is_forbidden_any(): return True
 			if self.is_holed(): return True
-			if self.volume.is_immediate() and self.volume.asset == 0: return True
+			if self.has_empty_level(): return True
 		return False
 
 
@@ -1267,13 +1281,14 @@ class Type(Entity):
 		if self.is_array():
 			if self.of.is_forbidden_any():
 				return True
+			# [0]Int32, [2][0]Int32, [][0]Int32: nothing to store;
+			# C refuses `int32_t a[2][0] = {0};` outright
+			if self.has_empty_level():
+				return True
 			if self.is_unsized_array():
 				# размер даёт инициализатор либо @extern;
 				# это решает def_var_common, у него есть аннотации
 				return False
-			if self.volume.is_immediate():
-				if self.volume.asset == 0:
-					return True
 
 		return False
 

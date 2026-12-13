@@ -33,6 +33,16 @@ there is **no array decay**.
   created — unsized arrays live behind pointers (`*[]T`) and as the
   pointed-to type of slices and strings. The opposite — `[N]T` — is a
   *sized* array.
+- A missing length anywhere in the chain counts: `[2][]T` is two rows of
+  unknown length, has no size either, and is refused as a field, a
+  parameter or a result.  A variable of it takes the rows' length from
+  its initializer: `var a: [2][]Int32 = [[1, 2], [3, 4]]` is
+  `[2][2]Int32`.
+- A zero length holds nothing, so it is not stored: `[0]T` is refused as
+  a variable or a result, and an empty level further down, `[2][0]T`,
+  everywhere storage is made.  The one place for `[0]T` is the last
+  field of a record (see [record](./record.md)).  Behind a pointer both
+  are fine.
 - A pointer to array auto-derefs on indexing: with `p: *[10]Int32`,
   write `p[3]`, not `(*p)[3]` (see [pointer](./pointer.md)).
 - **By value, everywhere**: arrays are passed to functions, returned
