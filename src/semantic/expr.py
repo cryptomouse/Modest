@@ -26,6 +26,7 @@ from parser import (
 )
 from utils.bits import nbits_for_num
 from . import call, define, ops, resolver, state, typeexpr, util
+from .module import sem_of
 from .cons import (
 	value_cons_implicit_check, value_cons_explicit, value_array_create,
 	value_record_create,
@@ -420,10 +421,10 @@ def do_value_access(x, ctx):
 	left = x['left']
 	if left['kind'] == AST_VALUE_ID and state.csymtab.value_get(left['str']) == None and is_import_name(state.cmodule, left['str']):
 		# left is id of import
-		imp = state.cmodule.get_import(left['str'], with_private=True)
-		xv = imp.module.public_value_get(x['right']['str'])
+		imp = state.csem.get_import(left['str'])
+		xv = sem_of(imp.module).public_value_get(x['right']['str'])
 		if xv == None:
-			pv = imp.module.private_value_get(x['right']['str'])
+			pv = sem_of(imp.module).private_value_get(x['right']['str'])
 			if pv != None:
 				define.error_not_exported("value", imp.module, left['str'], x['right']['str'], pv, x['ti'])
 			else:

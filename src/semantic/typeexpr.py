@@ -7,6 +7,7 @@ import copy
 from hlir import *
 from error import *
 from . import annotations, attributes, define, expr, resolver, state, statement, util
+from .module import sem_of
 
 
 # pos - position no
@@ -70,7 +71,7 @@ def do_type_named(x, anno, ctx, on_demand=True):
 			return TypeBad(x['ti'])
 
 		left_id_str = x['module_path'][0]['str']
-		imp = state.cmodule.get_import(left_id_str, with_private=True)
+		imp = state.csem.get_import(left_id_str)
 		if imp == None:
 			error("module '%s' not found" % left_id_str, x['ti'])
 			return TypeBad(x['ti'])
@@ -81,10 +82,10 @@ def do_type_named(x, anno, ctx, on_demand=True):
 			error("unknown namespace", x['ti'])
 			return TypeBad(x['ti'])
 
-		t = module.public_type_get(id_str)
+		t = sem_of(module).public_type_get(id_str)
 
 		if t == None:
-			pt = module.private_type_get(id_str)
+			pt = sem_of(module).private_type_get(id_str)
 			if pt != None:
 				define.error_not_exported("type", module, left_id_str, id_str, pt, x['ti'])
 			else:

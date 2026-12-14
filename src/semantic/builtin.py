@@ -10,6 +10,7 @@ from error import *
 from settings import get_setting
 from . import state, typeexpr
 from .cons import value_cons_implicit, value_float_create, value_record_create
+from .module import SemModule
 from .symtab import Symtab
 
 
@@ -141,7 +142,8 @@ def create_builtin_module():
 	# (used in index, extra agrs & generic numeric var definitions)
 
 	builtin_symtab = Symtab()
-	builtin_module = Module("builtin", symtab=builtin_symtab, defs=[], sourcename="__builtin_source__")
+	builtin_module = Module("builtin", defs=[], sourcename="__builtin_source__")
+	state.sem_modules[builtin_module] = SemModule(builtin_module, None, builtin_symtab)
 
 	# builtin.compiler и builtin.target - константы-записи модуля builtin,
 	# а не вложенные модули: сквозной доступ через импорт запрещен

@@ -171,7 +171,9 @@ func f () -> Unit {
 
 ## 4. Состояние резолвера и семантики в `Module`
 
-Сделано (шаг 1): состояние резолвера — `ast`, `entities`,
+Сделано (2026-12-14) целиком; `Module` теперь — только IR.
+
+Шаг 1: состояние резолвера — `ast`, `entities`,
 `entity_table`, `resolving`, `outlines_done` и `StmtDef.entity` — ушло
 из HLIR в `SemModule` (`semantic/module.py`).  Бэкенды его не получают:
 текущий модуль семантики — `state.csem` рядом с `state.cmodule` (HLIR),
@@ -180,16 +182,20 @@ func f () -> Unit {
 `entity_of` сверял `entity.module`, теперь чужой модуль просто не
 найдет определения в своем словаре.
 
-Осталось:
+Шаг 2: таблица символов — `symtab` и обертки над ней
+(`public_value_get`, `public_type_get`, `private_value_get`,
+`private_type_get`, `get_import`) — тоже в `SemModule`; неиспользуемые
+`type_add` и `value_add` удалены.  Семантика доходит до чужого модуля
+через IR (`StmtImport.module`, `included_modules`), а до его таблицы —
+через `sem_of(m)` (`state.sem_modules`: `hlir.Module` → `SemModule`,
+встроенный модуль тоже там):
 
-- `symtab` и обертки над таблицей символов: `type_add`,
-  `value_add`, `public_value_get`, `public_type_get`, `private_value_get`,
-  `private_type_get`, `get_import`.
+```python
+imp.module.public_type_get(n)  ->  sem_of(imp.module).public_type_get(n)
+```
 
-По сути `Module` — объект семантики. Варианты: держать состояние
-резолвера в его собственной структуре, связанной с модулем, или
-разделить `Module` на HLIR-часть (определения, импорты, имя) и
-семантическую.
+Счетчик `StmtImport.usecnt` (предупреждение о неиспользуемом импорте,
+`--metrics`) остался в узле: той же природы, что `usecnt` у значений.
 
 
 ## 5. Печать: HLIR зависит от бэкенда
@@ -301,8 +307,8 @@ TypePointer(to=typeUnit)   # при импорте: int(None), ширины ещ
 5. ~~Бэкендовые хелперы в `backend/common.py` (п. 3, вторая часть).~~ Сделано.
 6. ~~Конфигурация цели (п. 6).~~ Сделано.
 7. Правила языка в семантику (п. 2) — много мест вызова.
-8. ~~Бэкендовое состояние из узлов и `Module` (п. 3).~~ Сделано.
-   Состояние резолвера (п. 4) — меняет устройство резолвера.
+8. ~~Бэкендовое состояние из узлов и `Module` (п. 3) и состояние
+   резолвера (п. 4).~~ Сделано.
 9. ~~Раскладка в байтах из HLIR (п. 8).~~ Сделано.
 
 Каждый шаг проверяется полным прогоном `./tests/run.py`; шаги 1–6 не

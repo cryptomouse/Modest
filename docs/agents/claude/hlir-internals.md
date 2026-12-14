@@ -233,12 +233,15 @@ stmt.is_stmt_return()
 ```python
 Module
   .id           # module name string
-  .symtab       # public symbol table
   .imports      # dict id_str → StmtImport
   .defs         # list of top-level Stmt
   .anon_types   # anonymous record & variant types of the module, in order
   .symbol_prefix  # `m_` of the module's symbols
 ```
+
+The symbol table and the resolver's state are not in the IR: they are in
+`SemModule` (`src/semantic/module.py`), reached from a `Module` with
+`sem_of(m)` — `sem_of(imp.module).public_type_get(name)`.
 
 ---
 

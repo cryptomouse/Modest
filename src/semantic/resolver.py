@@ -171,7 +171,7 @@ def value_on_demand(module, name, ti):
 		return None
 
 	resolve_entity(entity)
-	return module.hlir.symtab.value_get(name)
+	return module.symtab.value_get(name)
 
 
 # The prototype of a module's type not resolved yet is filled there and

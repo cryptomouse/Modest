@@ -28,6 +28,7 @@ builtinSymtab = None
 
 cmodule = None  # Current module
 csem = None     # its SemModule: the resolver's state (semantic/module.py)
+sem_modules = {}  # hlir.Module -> its SemModule, the builtin one included
 csymtab = None  # current symtab (symtab)
 cdef = None     # current definition
 cfunc = None	# current function

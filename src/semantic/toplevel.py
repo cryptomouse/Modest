@@ -12,7 +12,7 @@ from lexer import CmLexer
 from parser import Parser, AST_VALUE_STRING
 from settings import get_setting
 from . import annotations, attributes, define, expr, resolver, state, statement
-from .module import SemModule
+from .module import SemModule, sem_of
 from .symtab import Symtab
 
 
@@ -99,10 +99,10 @@ def do_import(x):
 		#   c sees f only if a says `public include "./b"`
 		is_public = x['access_modifier'] == HLIR_ACCESS_LEVEL_PUBLIC
 
-		for id_str, t in m.symtab.public_types.items():
+		for id_str, t in sem_of(m).symtab.public_types.items():
 			state.csymtab.type_add(id_str, t, is_public=is_public)
 
-		for id_str, v in m.symtab.public_values.items():
+		for id_str, v in sem_of(m).symtab.public_values.items():
 			state.csymtab.value_add(id_str, v, is_public=is_public)
 
 		state.cmodule.included_modules.append(m)
@@ -273,8 +273,9 @@ def process_module(idStr, sourcename, ast):
 
 	state.global_prefix = idStr + '_'
 	state.csymtab = Symtab(parent=state.builtinSymtab)
-	state.cmodule = Module(id_str=idStr, symtab=state.csymtab, defs=[], sourcename=sourcename)
-	state.csem = SemModule(state.cmodule, ast)
+	state.cmodule = Module(id_str=idStr, defs=[], sourcename=sourcename)
+	state.csem = SemModule(state.cmodule, ast, state.csymtab)
+	state.sem_modules[state.cmodule] = state.csem
 
 	import_builtin = StmtImport(impline="builtin", name="builtin", module=state.builtin_module, ti=builtin_ti, include=False)
 	import_builtin.usecnt = 1
@@ -361,7 +362,7 @@ def restore_context(ctx):
 def enter_entity(entity):
 	state.csem = entity.module
 	state.cmodule = entity.module.hlir
-	state.csymtab = entity.module.hlir.symtab
+	state.csymtab = entity.module.symtab
 	state.cdef = None
 	state.cfunc = None
 	state.loop_depth = 0

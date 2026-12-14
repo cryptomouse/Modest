@@ -1,17 +1,21 @@
 # src/semantic/module.py
 #
-# What the semantic pass keeps about a module while it builds it: the
-# resolver's state.  The module itself, the IR the backends get, is
+# What the semantic pass keeps about a module while it builds it: its
+# symbol table and the resolver's state.  The module itself, the IR the backends get, is
 # hlir.Module (`hlir`); none of this reaches them.
 #
 #   state.cmodule   # hlir.Module being built
 #   state.csem      # its SemModule
 
 
+from . import state
+
+
 class SemModule:
-	def __init__(self, hlir, ast):
+	def __init__(self, hlir, ast, symtab):
 		self.hlir = hlir
 		self.ast = ast
+		self.symtab = symtab  # the module's own scope; its parent is builtin
 
 		self.entities = []      # Entity (semantic/resolver.py), in source order
 		self.entity_table = {}  # name -> its first Entity
@@ -22,3 +26,38 @@ class SemModule:
 		# prototype (types, functions) or since resolve_entity
 		self.entity_by_def = {}
 
+
+	# what an importer sees: `m.x` and `include "m"` look only here
+	def public_value_get(self, id_str):
+		return self.symtab.public_values.get(id_str)
+
+
+	def public_type_get(self, id_str):
+		return self.symtab.public_types.get(id_str)
+
+
+	# the module's own scope, without the builtin parent: an importer asks
+	# it only to tell "private" from "unknown" in an error
+	def private_value_get(self, id_str):
+		return self.symtab.value_get(id_str, shallow=True)
+
+
+	def private_type_get(self, id_str):
+		return self.symtab.type_get(id_str, shallow=True)
+
+
+	# the import `id_str` of this module, counted as used (an unused one
+	# is a warning, toplevel.process_module)
+	def get_import(self, id_str):
+		imp = self.hlir.imports.get(id_str)
+		if imp != None:
+			imp.usecnt += 1
+		return imp
+
+
+# The SemModule of an hlir.Module: the semantic pass reaches another module
+# through the IR (`StmtImport.module`, `included_modules`), its symbols
+# through this:
+#   imp.module.public_type_get(n)  ->  sem_of(imp.module).public_type_get(n)
+def sem_of(m):
+	return state.sem_modules[m]

@@ -3,7 +3,7 @@
 # Semantic analysis: AST -> HLIR.
 #
 #   state        mutable state of the pass (current module, symtab, definition...)
-#   module       SemModule: what the pass keeps about a module, not the IR
+#   module       SemModule: a module's symbol table and resolver state, not the IR
 #   symtab       scoped symbol tables of types and values
 #   util         small shared helpers
 #   builtin      init() and the builtin module

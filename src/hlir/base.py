@@ -114,7 +114,7 @@ class Module:
 	header_comment: StmtComment | None
 	source_abspath: str | None
 
-	def __init__(self, id_str: str, symtab, defs: list[Stmt], sourcename: str):
+	def __init__(self, id_str: str, defs: list[Stmt], sourcename: str):
 		self.id = id_str
 		self.name = None    # from `module "..."`; None when the source has none
 		# the comment that opens the source, above `module "..."` if any;
@@ -129,7 +129,6 @@ class Module:
 		self.symbol_prefix = ''  # of the module's symbols, `m_` in `m_f`
 		self.imports = {}   # '<import_id>' => {'isa': 'module'}
 		self.included_modules = []
-		self.symtab = symtab
 		self.source_abspath = None
 		self.defs = defs
 		self.attributes = {}
@@ -150,38 +149,6 @@ class Module:
 	def delAttribute(self, a):
 		if self.hasAttribute(a):
 			self.attributes.pop(a)
-
-
-	def type_add(self, id_str, t, is_public=False):
-		self.symtab.type_add(id_str, t, is_public=is_public)
-
-
-	def value_add(self, id_str, v, is_public=False):
-		self.symtab.value_add(id_str, v, is_public=is_public)
-
-
-	# what an importer sees: `m.x` and `include "m"` look only here
-	def public_value_get(self, id_str):
-		return self.symtab.public_values.get(id_str)
-
-	def public_type_get(self, id_str):
-		return self.symtab.public_types.get(id_str)
-
-	# the module's own scope, without the builtin parent: an importer asks
-	# it only to tell "private" from "unknown" in an error
-	def private_value_get(self, id_str):
-		return self.symtab.value_get(id_str, shallow=True)
-
-	def private_type_get(self, id_str):
-		return self.symtab.type_get(id_str, shallow=True)
-
-	def get_import(self, id_str, with_private=False):
-		imp = self.imports.get(id_str)
-		#if imp == None and with_private:
-		#	imp = self.imports.get(id_str)
-		if imp != None:
-			imp.usecnt += 1
-		return imp
 
 
 class Id(Entity):
