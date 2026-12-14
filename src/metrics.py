@@ -11,6 +11,7 @@ import os
 import json
 
 from hlir import *
+import layout
 from settings import get_setting
 
 
@@ -125,7 +126,7 @@ def size_of(t):
 	if t == None:
 		return 0
 	try:
-		return int(t.get_size())
+		return int(layout.size_of(t))
 	except (TypeError, ValueError):
 		return 0
 

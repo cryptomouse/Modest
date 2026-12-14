@@ -22,7 +22,7 @@ the back-edges are listed [below](#cycles-and-deferred-imports)).
   layer 4   lexer.py  parser.py  printer.py   │
               │                               │
               ▼                               │
-  layer 3   ct/ (arith)                       │
+  layer 3   ct/ (arith)   layout.py           │
               │                               │
               ▼                               ▼
   layer 2   hlir/  (__init__ → types.py → defs.py)    error.py
@@ -103,6 +103,17 @@ error) and on `textinfo`.
 in `num_of_type`. It is also meant as the arithmetic core of a future VM
 for compile-time calls. Depends on `hlir.types` for the
 `HLIR_VALUE_OP_*` codes only, and on `utils.bits` / `utils.real`.
+
+### Layer 3 — `layout.py` — memory layout on the target
+
+| Module | Responsibility | Public surface |
+| :-- | :-- | :-- |
+| `layout.py` | Size, alignment and field offset in bytes — the target's ABI, not the IR. Bit widths (`Int32` is 32 bits) stay in HLIR. | `size_of(t)`, `align_of(t)`, `offset_of(field)` |
+
+The one door to byte layout: `semantic` folds `sizeof`/`alignof`/`offsetof`
+through it, the backends and `metrics` read sizes from it. For now it
+only reads the `size`/`align`/`offset` fields HLIR computes in its type
+constructors; moving the computation here is `docs/todo/hlir.md` п. 8.
 
 ### Layer 4 — front end
 
@@ -207,18 +218,19 @@ semantic.init() → semantic.translate(src) → error gate → backend.init() �
 | Module | Imports |
 | :-- | :-- |
 | `main.py` | `error`, `semantic`, `settings` (+ `backend.*` dynamically) |
-| `semantic` | `hlir`, `error`, `lexer`, `parser`, `printer`, `settings`, `ct`, `utils.bits`, `utils.real`, `utils.unicode` |
+| `semantic` | `hlir`, `error`, `lexer`, `parser`, `printer`, `settings`, `ct`, `layout`, `utils.bits`, `utils.real`, `utils.unicode` |
 | `semantic/cons/` | `hlir`, `error`, `printer`, `settings`, `utils.bits`, `utils.real`, `utils.unicode` + `semantic.state`, `semantic.util`, `semantic.common_type` |
 | `lexer.py` | `error`, `textinfo`, `settings` |
 | `parser.py` | `textinfo`, `error`, `utils.unicode` |
 | `printer.py` | `hlir`, `error`, `parser` (AST kinds), `utils.real` |
 | `error.py` | `settings`, `textinfo` |
 | `ct/arith.py` | `hlir.types` (op codes), `utils.bits`, `utils.real` |
+| `layout.py` | — (works on `hlir` objects, imports nothing yet) |
 | `hlir/types.py` | `utils.bits`, `utils.real`, `textinfo`, `hlir.target` |
 | `hlir/target.py` | — (`hlir.types`, `hlir.defs` deferred into `init`) |
 | `hlir/defs.py` | `hlir.types`, `utils.bits` |
-| `backend/c11.py` | `hlir`, `backend.common`, `error`, `utils.bits`, `utils.real`, `utils.unicode`, `settings`, **`cshape`** |
-| `backend/llvm.py` | `hlir`, `backend.common`, `error`, `printer` (debug dumps), `utils.bits`, `utils.real`, `settings` |
+| `backend/c11.py` | `hlir`, `backend.common`, `layout`, `error`, `utils.bits`, `utils.real`, `utils.unicode`, `settings`, **`cshape`** |
+| `backend/llvm.py` | `hlir`, `backend.common`, `layout`, `error`, `printer` (debug dumps), `utils.bits`, `utils.real`, `settings` |
 | `backend/modest.py` | `hlir`, `error`, `printer`, `settings` |
 | `settings.py`, `textinfo.py`, `utils/` | — (stdlib only; `error` deferred) |
 

@@ -6,6 +6,7 @@
 # are code generation choices, so they live here and not on the nodes.
 
 from hlir import *
+import layout
 
 
 # Равенство значений этого типа - то же, что равенство их байтов, и `==`
@@ -33,8 +34,8 @@ def is_compared_bytewise(t):
 		for field in t.fields:
 			if not is_compared_bytewise(field.type):
 				return False
-			fields_size += field.type.get_size()
-		return fields_size == t.get_size()
+			fields_size += layout.size_of(field.type)
+		return fields_size == layout.size_of(t)
 
 	return True
 

@@ -31,6 +31,7 @@ described in [README.md](./README.md).
 | `error.py` | Error reporting: `error()`, `warning()`, `info()`, `fatal()` with colored output |
 | `printer.py` | HLIR types and values printed as Modest source: type names in diagnostics, expressions for `-mbackend=modest` |
 | `textinfo.py` | Source position: `TokenInfo` (a token), `TextInfo` (a span), `builtin_ti`; carried as `.ti` by AST and HLIR nodes |
+| `layout.py` | Memory layout on the target: `size_of`, `align_of`, `offset_of` in bytes (still read from HLIR fields; see `docs/todo/hlir.md` п. 8) |
 | `ct/` | Compile-time evaluation: `arith.py` folds operations over bare assets (see below) |
 | `utils/` | Foundation helpers: number representation on the target, Unicode (see below) |
 

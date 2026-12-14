@@ -3,6 +3,7 @@
 # Value expressions: AST value -> HLIR Value (do_value and its cases).
 
 from hlir import *
+import layout
 from error import *
 from parser import (
 	AST_VALUE_ID, AST_VALUE_NUMBER, AST_VALUE_STRING, AST_VALUE_RECORD,
@@ -717,7 +718,7 @@ def do_value_sizeof_type(x, ctx):
 		error("sizeof of an extern type: its size is unknown", x['type']['ti'])
 
 	is_vla = t.is_runtime_sized()
-	size = 0 if is_vla else t.get_size()
+	size = 0 if is_vla else layout.size_of(t)
 	nv = ValueSizeofType(type_for_size(size, is_vla, ti=ti), t, ti=ti)
 	return size_value_fold(nv, size, is_vla)
 
@@ -731,7 +732,7 @@ def do_value_sizeof_value(x, ctx):
 		error("sizeof of an extern type: its size is unknown", v.ti)
 
 	is_vla = v.type.is_runtime_sized()
-	size = 0 if is_vla else v.type.get_size()
+	size = 0 if is_vla else layout.size_of(v.type)
 	nv = ValueSizeofValue(type_for_size(size, is_vla, ti=ti), v, ti=ti)
 	return size_value_fold(nv, size, is_vla)
 
@@ -742,7 +743,7 @@ def do_value_alignof_type(x, ctx):
 	if of.is_opaque():
 		error("alignof of an extern type: its alignment is unknown", x['type']['ti'])
 
-	align = of.get_align()
+	align = layout.align_of(of)
 	nv = ValueAlignofType(type_for_size(align, False, ti=ti), of, ti=ti)
 	return size_value_fold(nv, align, False)
 
@@ -751,7 +752,7 @@ def do_value_alignof_value(x, ctx):
 	ti = x['ti']
 	of = do_value(x['value'], ctx=ctx)
 
-	align = of.type.get_align()
+	align = layout.align_of(of.type)
 	nv = ValueAlignofValue(type_for_size(align, False, ti=ti), of, ti=ti)
 	return size_value_fold(nv, align, False)
 
@@ -773,8 +774,8 @@ def do_value_offsetof(x, ctx):
 		error("undefined field '%s'" % field_id.str, field_id.ti)
 		return ValueBad(ti=ti)
 
-	nv = ValueOffsetof(type_for_size(field.offset, False, ti=ti), of, field, ti=ti)
-	return size_value_fold(nv, field.offset, False)
+	nv = ValueOffsetof(type_for_size(layout.offset_of(field), False, ti=ti), of, field, ti=ti)
+	return size_value_fold(nv, layout.offset_of(field), False)
 
 
 # AST operator -> HLIR operator, for the ones that become `ValueBin.op`,

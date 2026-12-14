@@ -7,6 +7,7 @@ import re
 import shutil
 
 from hlir import *
+import layout
 from backend.common import is_zero, is_negated_zero, is_compared_bytewise, is_array_widening, vla_literal_type
 from error import info, warning, error, fatal, trace
 from utils.unicode import chars_to_utf32
@@ -2468,7 +2469,7 @@ def warn_alignment_below_natural(x):
 	if not x.hasAttribute('alignment'):
 		return
 	n = x.getAttribute('alignment').asset
-	natural = x.value.type.get_align()
+	natural = layout.align_of(x.value.type)
 	if n < natural:
 		warning("@alignment(%d) is below the natural alignment %d of the type; C ignores it, the variable stays aligned to %d" % (n, natural, natural), x.ti)
 

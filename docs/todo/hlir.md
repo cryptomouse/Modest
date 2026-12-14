@@ -187,9 +187,10 @@ TypePointer(to=typeUnit)   # при импорте: int(None), ширины ещ
 кэшем; ширину указателя получает в `init`.  В HLIR остается атрибут
 `@layout` (решение программиста), числа уходят.  По шагам:
 
-1. `layout.*`, пока читающие поля узлов; перевести на них ~40 вызовов
-   (`semantic/expr.py`, `typeexpr.py`, `backend/llvm.py`, `common.py`,
-   `c11.py`, `metrics.py`).
+1. ~~`layout.*`, пока читающие поля узлов; перевести на них ~40 вызовов.~~
+   Сделано (2026-12-14): `src/layout.py`; вне HLIR `get_size`/`get_align`/
+   `field.offset` больше никто не читает.  Пишет их еще
+   `typeexpr.change_type_layout`.
 2. Перенести вычисление в `layout`, убрать поля из `Type`/`Field` и
    `pointer_width` из HLIR; `typeNil`, `typeFreePointer` — в `defs.py`,
    `hlir/target.py` удалить.

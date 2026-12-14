@@ -9,6 +9,7 @@ from backend.common import is_zero, is_negated_zero, is_compared_bytewise, is_ar
 from settings import get_setting
 from error import info, warning, error, fatal
 import printer
+import layout
 from utils.bits import align_bits_up
 from pprint import pprint
 from utils.real import str_fractional, pack_float, float_special
@@ -133,7 +134,7 @@ RET_SIZE_MAX = 16
 def is_big_aggregate(t):
 	if t.is_sized_array():
 		return not t.contains_vla()
-	return t.is_record() and t.is_concretic() and t.get_size() > RET_SIZE_MAX
+	return t.is_record() and t.is_concretic() and layout.size_of(t) > RET_SIZE_MAX
 
 
 def need_sret(func_type):
@@ -741,7 +742,7 @@ def do_assign_arrays(dst: LLValue, src: LLValue):
 			else:
 				# `size = volume * item_size`
 				volume = trim(vla_volume(t), 32)
-				item_size = LLValue.num(typeNat32, t.of.get_size())
+				item_size = LLValue.num(typeNat32, layout.size_of(t.of))
 				size = llvm_eval_binary('mul', volume, item_size)
 
 			llvm_memzero(dst, size, volatile=False)
@@ -894,7 +895,7 @@ def llvm_eq_in_place(t: Type, p0: LLValue, p1: LLValue) -> LLValue:
 		return llvm_eval_binary(get_bin_opcode(HLIR_VALUE_OP_EQ, t), v0, v1, ValueUndefined(typeBool))
 
 	if is_compared_bytewise(t):
-		sz = LLValue.num(typeInt64, t.get_size())
+		sz = LLValue.num(typeInt64, layout.size_of(t))
 		return llvm_memcmp(HLIR_VALUE_OP_EQ, p0, p1, sz)
 
 	return llvm_eval_aggregate_eq(t, p0, p1)
@@ -1076,15 +1077,15 @@ def is_union(t):
 def union_rep_field(t):
 	rep = None
 	for field in t.fields:
-		if rep == None or field.type.get_align() > rep.type.get_align() or \
-				(field.type.get_align() == rep.type.get_align() and \
-				field.type.get_size() > rep.type.get_size()):
+		if rep == None or layout.align_of(field.type) > layout.align_of(rep.type) or \
+				(layout.align_of(field.type) == layout.align_of(rep.type) and \
+				layout.size_of(field.type) > layout.size_of(rep.type)):
 			rep = field
 	return rep
 
 
 def union_pad(t):
-	return t.get_size() - union_rep_field(t).type.get_size()
+	return layout.size_of(t) - layout.size_of(union_rep_field(t).type)
 
 
 def ltype_union(t):
@@ -1266,7 +1267,7 @@ def do_eval_bin(x: Value) -> LLValue | None:
 			if l.type.is_runtime_sized():
 				sz = docast(_eval_sizeof_type(l.type), typeInt64)
 			else:
-				sz = LLValue.num(typeInt64, l.type.get_size())
+				sz = LLValue.num(typeInt64, layout.size_of(l.type))
 
 			return llvm_memcmp(op, l, r, sz)
 
@@ -1945,7 +1946,7 @@ def handleVLA(t):
 		if t.is_pointer():
 			handleVLA(t.to)
 
-		runtimeSizeBytes = LLValue.num(sizeType, t.get_size())
+		runtimeSizeBytes = LLValue.num(sizeType, layout.size_of(t))
 		runtimeSizeRoots = LLValue.num(sizeType, 1)
 		runtimeVolume = LLValue.num(sizeType, 1)
 
@@ -2564,12 +2565,12 @@ def _eval_sizeof_type(t):
 
 		return t.runtimeSizeBytes
 		# size = VLA_volume * sizeof(VLA_rootType)
-		rs = t.get_array_root().get_size()
+		rs = layout.size_of(t.get_array_root())
 		rootSize = LLValue.num(typeInt32, rs)
 		size = llvm_eval_binary('mul', t.runtimeSizeRoots, rootSize)
 		return size
 
-	return LLValue.num(typeInt32, t.get_size())
+	return LLValue.num(typeInt32, layout.size_of(t))
 
 
 def do_eval_sizeof_value(x: Value) -> LLValue:
@@ -2732,12 +2733,12 @@ def llvm_store_value(dst: LLValue, value: Value, t: Type, may_overlap=False):
 		return
 
 	# без временного слота, сразу в приемник
-	if is_array_widening(value) and not is_volatile(dst) and value.type.get_size() == t.get_size():
+	if is_array_widening(value) and not is_volatile(dst) and layout.size_of(value.type) == layout.size_of(t):
 		llvm_store_widening(dst, value, t, may_overlap)
 		return
 
 	vt = value.type
-	if not (is_memory_copy_type(t) and is_memory_copy_type(vt) and vt.get_size() == t.get_size()):
+	if not (is_memory_copy_type(t) and is_memory_copy_type(vt) and layout.size_of(vt) == layout.size_of(t)):
 		llvm_store(dst, do_reval_as(value, t))
 		return
 
@@ -2747,7 +2748,7 @@ def llvm_store_value(dst: LLValue, value: Value, t: Type, may_overlap=False):
 		return
 
 	volatile = is_volatile(src) or is_volatile(dst)
-	size = LLValue.num(typeNat32, t.get_size())
+	size = LLValue.num(typeNat32, layout.size_of(t))
 	if may_overlap:
 		llvm_memmove(dst, src, size, volatile=volatile)
 	else:
@@ -2764,7 +2765,7 @@ def llvm_store_value(dst: LLValue, value: Value, t: Type, may_overlap=False):
 def is_aggregate_literal_store(dst: LLValue, value: Value, t: Type):
 	if not is_aggregate_literal(value) or is_volatile(dst):
 		return False
-	return value.type.get_size() == t.get_size()
+	return layout.size_of(value.type) == layout.size_of(t)
 
 
 # Литерал массива или записи (сам по себе или приведенный: у cons
@@ -2788,7 +2789,7 @@ def llvm_store_literal(dst: LLValue, x: Value, t: Type, may_overlap):
 	stores = []
 	complete = collect_literal_stores(x, t, [], stores, may_overlap)
 	if not complete:
-		llvm_memzero(dst, LLValue.num(typeNat32, t.get_size()))
+		llvm_memzero(dst, LLValue.num(typeNat32, layout.size_of(t)))
 	for path, item_type, v in stores:
 		p = llvm_literal_item_ptr(dst, t, path)
 		if isinstance(v, tuple):
@@ -2796,7 +2797,7 @@ def llvm_store_literal(dst: LLValue, x: Value, t: Type, may_overlap):
 			count, ti = v
 			llvm_fill_default(p, item_type, count, ti)
 		elif v.is_adr:
-			size = LLValue.num(typeNat32, item_type.get_size())
+			size = LLValue.num(typeNat32, layout.size_of(item_type))
 			llvm_memcpy(p, v, size, volatile=is_volatile(v))
 		else:
 			llvm_store(p, v)
@@ -2879,7 +2880,7 @@ def default_tail_start(items, et):
 # count элементов типа et с адреса p - значением et по умолчанию.  Ненулевое
 # собираем один раз в p[0] и размножаем его (llvm_memfill)
 def llvm_fill_default(p: LLValue, et: Type, count, ti):
-	es = et.get_size()
+	es = layout.size_of(et)
 	default = create_default_value(et, ti)
 	if is_zero(default):
 		llvm_memzero(p, LLValue.num(typeNat32, count * es))
@@ -2938,7 +2939,7 @@ def llvm_store_widening(dst: LLValue, x: Value, t: Type, may_overlap):
 		# значение без адреса (результат вызова и т.п.)
 		src = llvm_alloca_store(from_type, init_value=src)
 
-	size = LLValue.num(typeNat32, from_type.get_size())
+	size = LLValue.num(typeNat32, layout.size_of(from_type))
 	volatile = is_volatile(src)
 	if may_overlap:
 		llvm_memmove(dst, src, size, volatile=volatile)
@@ -3029,7 +3030,7 @@ def llvm_copy_vla_literal_rows(dst: LLValue, src: LLValue, t: Type, lt: Type, gu
 		count = llvm_select(less, n, length, typeNat32)
 		if guard != None:
 			count = llvm_select(guard, count, LLValue.num(typeNat32, 0), typeNat32)
-		size = llvm_eval_binary('mul', count, LLValue.num(typeNat32, t.of.get_size()))
+		size = llvm_eval_binary('mul', count, LLValue.num(typeNat32, layout.size_of(t.of)))
 		llvm_memcpy(dst, src, size)
 		return
 
@@ -3047,7 +3048,7 @@ def llvm_copy_vla_literal_rows(dst: LLValue, src: LLValue, t: Type, lt: Type, gu
 				row_guard = llvm_eval_binary('and', guard, row_guard)
 		handleVLA(t.of)
 		dst_offset = llvm_eval_binary('mul', LLValue.num(size_type, i), t.of.runtimeSizeBytes)
-		src_offset = LLValue.num(size_type, i * lt.of.get_size())
+		src_offset = LLValue.num(size_type, i * layout.size_of(lt.of))
 		row_dst = llvm_ptr_offset(dst, dst_offset)
 		row_src = llvm_ptr_offset(src, src_offset)
 		llvm_copy_vla_literal_rows(row_dst, row_src, t.of, lt.of, row_guard)
@@ -3185,7 +3186,7 @@ def print_stmt_var(x):
 	freeze_vla_volumes(t)
 
 	if not t.contains_vla():
-		alignment = t.get_align()
+		alignment = layout.align_of(t)
 		# @alignment(N) - как написано, даже меньше естественного
 		if x.hasAttribute('alignment'):
 			alignment = x.getAttribute('alignment').asset
@@ -3197,7 +3198,7 @@ def print_stmt_var(x):
 		if t.is_runtime_sized():
 			t = t.get_array_root()
 		block_stack_mark()
-		left = llvm_alloca(t, size=sz, alignment=t.get_align())
+		left = llvm_alloca(t, size=sz, alignment=layout.align_of(t))
 
 	locals_add(id_str, left)
 
@@ -3234,7 +3235,7 @@ def print_stmt_const(x):
 		t = x.value.type
 		handleVLA(t)
 		block_stack_mark()
-		v = llvm_alloca(t.get_array_root(), size=t.runtimeSizeRoots, alignment=t.get_align())
+		v = llvm_alloca(t.get_array_root(), size=t.runtimeSizeRoots, alignment=layout.align_of(t))
 		if is_literal:
 			llvm_copy_vla_literal(v, t, iv)
 		else:
@@ -3669,7 +3670,7 @@ def print_def_func(x):
 			# будем только с ней (у нее, в отличие от параметра, есть адрес)
 			if param_by_pointer(ptype):
 				loadedParam.is_adr = True
-				size = LLValue.num(typeNat32, ptype.get_size())
+				size = LLValue.num(typeNat32, layout.size_of(ptype))
 				llvm_memcpy(pholder, loadedParam, size)
 			else:
 				llvm_store(pholder, loadedParam)
