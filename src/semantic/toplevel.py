@@ -230,7 +230,6 @@ def translate(abspath):
 		idStr = pathlib.Path(abspath).stem
 		m = process_module(idStr, abspath, ast)
 		#m.prefix = m.id
-		m.source_abspath = abspath
 
 	state.env_current_file_dir = prev_builtin_current_file_dir
 
@@ -272,7 +271,7 @@ def process_module(idStr, sourcename, ast):
 
 	state.global_prefix = idStr + '_'
 	state.csymtab = Symtab(parent=state.builtinSymtab)
-	m = Module(id_str=idStr, defs=[], sourcename=sourcename)
+	m = Module(id_str=idStr, sourcename=sourcename)
 	state.csem = SemModule(m, ast, state.csymtab)
 	state.sem_modules[m] = state.csem
 
@@ -313,7 +312,7 @@ def process_module(idStr, sourcename, ast):
 	for k in m.imports:
 		imp = m.imports[k]
 		if imp.usecnt == 0:
-			warning("unised import", imp.ti)
+			warning("unused import", imp.ti)
 
 	return m
 

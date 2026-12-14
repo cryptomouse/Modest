@@ -55,25 +55,26 @@ class Entity():
 class Module:
 	name: str | None
 	header_comment: StmtComment | None
-	source_abspath: str | None
 
-	def __init__(self, id_str: str, defs: list[Stmt], sourcename: str):
+	def __init__(self, id_str: str, sourcename: str):
 		self.id = id_str
 		self.name = None    # from `module "..."`; None when the source has none
+		
+		self.sourcename = sourcename
+		
 		# the comment that opens the source, above `module "..."` if any;
 		# only -mbackend=modest prints it — a test's header would otherwise
 		# land in the C and LLVM output, where its EXPECT-CODE lines would
 		# find themselves
 		self.header_comment = None
-		self.sourcename = sourcename
+		
 		# anonymous record & variant types written in the module, in order;
 		# a type leaves it once `type T = ...` names it
 		self.anon_types = []
 		self.symbol_prefix = ''  # of the module's symbols, `m_` in `m_f`
 		self.imports = {}   # '<import_id>' => {'isa': 'module'}
 		self.included_modules = []
-		self.source_abspath = None
-		self.defs = defs
+		self.defs: list[Stmt] = []
 		self.attributes = {}
 
 

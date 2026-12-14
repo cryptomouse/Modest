@@ -142,7 +142,7 @@ def create_builtin_module():
 	# (used in index, extra agrs & generic numeric var definitions)
 
 	builtin_symtab = Symtab()
-	builtin_module = Module("builtin", defs=[], sourcename="__builtin_source__")
+	builtin_module = Module("builtin", sourcename="__builtin_source__")
 	state.sem_modules[builtin_module] = SemModule(builtin_module, None, builtin_symtab)
 
 	# builtin.compiler и builtin.target - константы-записи модуля builtin,

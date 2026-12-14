@@ -435,9 +435,7 @@ class Metrics:
 	# --- сведение результата в структуру для печати ---------------------
 
 	def source_lines(self):
-		path = self.module.source_abspath
-		if path == None:
-			path = self.module.sourcename
+		path = self.module.sourcename
 		if path == None or not os.path.isfile(path):
 			return None
 
