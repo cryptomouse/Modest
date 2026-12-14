@@ -10,54 +10,11 @@ from __future__ import annotations
 from textinfo import TokenInfo, TextInfo, builtin_ti
 
 
-# returns -1 if not found
-def get_index_of_item_with_id(_list, id):
-	i = 0
-	while i < len(_list):
-		item = _list[i]
-		if item != None and item.id.str == id:
-			return i
-		i = i + 1
-	return -1
-
-
 def get_item_by_id(_list, id):
-	i = get_index_of_item_with_id(_list, id)
-	if i < 0:
-		return None
-	return _list[i]
-
-
-HLIR_VALUE_OP_LOGIC_OR = 'logical-or'
-HLIR_VALUE_OP_LOGIC_AND = 'logical-and'
-HLIR_VALUE_OP_LOGIC_NOT = 'logical-not'
-
-HLIR_VALUE_OP_BITWISE_AND = 'bitwise-and'
-HLIR_VALUE_OP_BITWISE_XOR = 'bitwise-xor'
-HLIR_VALUE_OP_BITWISE_OR = 'bitwise-or'
-HLIR_VALUE_OP_BITWISE_NOT = 'bitwise-not'
-
-HLIR_VALUE_OP_SHL = 'shl'
-HLIR_VALUE_OP_SHR = 'shr'
-
-HLIR_VALUE_OP_LT = 'lt'
-HLIR_VALUE_OP_GT = 'gt'
-HLIR_VALUE_OP_LE = 'le'
-HLIR_VALUE_OP_GE = 'ge'
-HLIR_VALUE_OP_EQ = 'eq'
-HLIR_VALUE_OP_NE = 'ne'
-
-HLIR_VALUE_OP_ADD = 'add'
-HLIR_VALUE_OP_SUB = 'sub'
-HLIR_VALUE_OP_MUL = 'mul'
-HLIR_VALUE_OP_DIV = 'div'
-HLIR_VALUE_OP_REM = 'rem'
-HLIR_VALUE_OP_NEG = 'neg'
-HLIR_VALUE_OP_POS = 'pos'
-
-
-HLIR_VALUE_OP_STRCAT = 'strcat'
-HLIR_VALUE_OP_ARRCAT = 'arrcat'
+	for item in _list:
+		if item != None and item.id.str == id:
+			return item
+	return None
 
 
 HLIR_ACCESS_LEVEL_UNDEFINED = 'undefined'

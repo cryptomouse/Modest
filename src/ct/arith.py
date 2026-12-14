@@ -8,7 +8,7 @@
 # ошибки знает только вызывающий.
 
 from dataclasses import dataclass
-from hlir.base import (
+from hlir.values import (
 	HLIR_VALUE_OP_LOGIC_OR, HLIR_VALUE_OP_LOGIC_AND, HLIR_VALUE_OP_LOGIC_NOT,
 	HLIR_VALUE_OP_BITWISE_OR, HLIR_VALUE_OP_BITWISE_AND, HLIR_VALUE_OP_BITWISE_XOR,
 	HLIR_VALUE_OP_BITWISE_NOT, HLIR_VALUE_OP_SHL, HLIR_VALUE_OP_SHR,
