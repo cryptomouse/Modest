@@ -271,7 +271,7 @@ globals. Who owns what:
 | `settings` | `_settings`, `_features` | never — set up once by `main` |
 | `error` | `errcnt`, `warncnt`, `verbose_mode`, `log_ind` | never (counters accumulate across input files) |
 | `hlir.types` | `_pointer_width` (read by `TypePointer.width`) | `hlir_init(...)`, by `builtin.init()`, once per run |
-| `semantic.state` | `cmodule`, `csem` (its `SemModule`: the symbol table and the resolver's state, `semantic/module.py`), `sem_modules` (`hlir.Module` → `SemModule`, for `sem_of`), `csymtab`, `cdef`, `cfunc`, `modules`, `import_stack`, `builtin_module`, `global_prefix` (the record uid and `@branded` counters stay in `semantic/typeexpr.py`, never reset) | `semantic.init()` per input file |
+| `semantic.state` | `csem` (the `SemModule` of the module being built: the symbol table, the resolver's state and the IR, `csem.hlir`; `semantic/module.py`), `sem_modules` (`hlir.Module` → `SemModule`, for `sem_of`), `csymtab`, `cdef`, `cfunc`, `modules`, `import_stack`, `builtin_module`, `global_prefix` (the record uid and `@branded` counters stay in `semantic/typeexpr.py`, never reset) | `semantic.init()` per input file |
 | `semantic.state` | `typeSys*` — what `Int`, `Size`, `Str`, … mean under the config | `builtin.init()`, once per run |
 | `backend.c11` | `csettings`, context stack | `init(settings)` |
 | `backend.llvm` | target strings, register counter, locals stack, output handle | `init(settings)` + `run()` |

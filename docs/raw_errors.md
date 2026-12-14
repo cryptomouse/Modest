@@ -233,8 +233,8 @@
 | [semantic/toplevel.py:167](../src/semantic/toplevel.py#L167) | error | `do_directive_pragma` | `"expected string literal"` |
 | [semantic/toplevel.py:173](../src/semantic/toplevel.py#L173) | error | `do_directive_pragma` | `"unknown pragma '%s'" % id` |
 | [semantic/toplevel.py:253](../src/semantic/toplevel.py#L253) | error | `do_directive_module` | `"bad module name \"%s\": expected identifiers separated by '/'" % name` |
-| [semantic/toplevel.py:259](../src/semantic/toplevel.py#L259) | error | `do_directive_module` | `"module name \"%s\" does not match the file name: expected it to end in \"%s\"" % (name, state.cmodule.id)` |
-| [semantic/toplevel.py:319](../src/semantic/toplevel.py#L319) | warning | `process_module` | `"unised import"` |
+| [semantic/toplevel.py:259](../src/semantic/toplevel.py#L259) | error | `do_directive_module` | `"module name \"%s\" does not match the file name: expected it to end in \"%s\"" % (name, state.csem.hlir.id)` |
+| [semantic/toplevel.py:316](../src/semantic/toplevel.py#L316) | warning | `process_module` | `"unised import"` |
 
 ### src/backend/c11.py
 

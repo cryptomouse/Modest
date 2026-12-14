@@ -1,11 +1,11 @@
 # src/semantic/module.py
 #
 # What the semantic pass keeps about a module while it builds it: its
-# symbol table and the resolver's state.  The module itself, the IR the backends get, is
-# hlir.Module (`hlir`); none of this reaches them.
+# symbol table and the resolver's state.  It holds the module itself, the
+# IR the backends get (`hlir`); none of the rest reaches them.
 #
-#   state.cmodule   # hlir.Module being built
-#   state.csem      # its SemModule
+#   state.csem        # SemModule of the module being built
+#   state.csem.hlir   # its hlir.Module
 
 
 from . import state

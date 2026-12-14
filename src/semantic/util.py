@@ -10,7 +10,7 @@ from . import state
 # сущность из текущего модуля
 def is_local_entity(x):
 	if hasattr(x, 'definition') and x.definition != None:
-		return x.definition.module == state.cmodule
+		return x.definition.module == state.csem.hlir
 	return True
 
 

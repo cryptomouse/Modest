@@ -5,9 +5,9 @@
 # level: the import copies the value the name has at that moment.
 #
 #   from . import state
-#   state.cmodule = m      # every module sees m
+#   state.csem = m      # every module sees m
 #
-#   from .state import cmodule   # cmodule stays None
+#   from .state import csem   # csem stays None
 
 
 global_prefix = ''
@@ -26,8 +26,9 @@ builtin_module = None
 
 builtinSymtab = None
 
-cmodule = None  # Current module
-csem = None     # its SemModule: the resolver's state (semantic/module.py)
+# the module being built: its SemModule (symbol table, resolver state,
+# semantic/module.py); the IR itself, what the backends get, is csem.hlir
+csem = None
 sem_modules = {}  # hlir.Module -> its SemModule, the builtin one included
 csymtab = None  # current symtab (symtab)
 cdef = None     # current definition

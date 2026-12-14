@@ -182,8 +182,8 @@ func f () -> Unit {
 Шаг 1: состояние резолвера — `ast`, `entities`,
 `entity_table`, `resolving`, `outlines_done` и `StmtDef.entity` — ушло
 из HLIR в `SemModule` (`semantic/module.py`).  Бэкенды его не получают:
-текущий модуль семантики — `state.csem` рядом с `state.cmodule` (HLIR),
-`enter_entity` переключает оба.  Связь определения с его `Entity` —
+текущий модуль — `state.csem`, а его IR — `state.csem.hlir`: прежний
+`state.cmodule` убран, чтобы два поля нельзя было рассинхронизировать.  Связь определения с его `Entity` —
 словарь `SemModule.entity_by_def` (`id(StmtDef)` → `Entity`); раньше
 `entity_of` сверял `entity.module`, теперь чужой модуль просто не
 найдет определения в своем словаре.

@@ -51,7 +51,7 @@ def do_import(x):
 	# recursive import protection
 	err = False
 	pos = 0
-	kk = [abspath, state.cmodule.sourcename, _as]
+	kk = [abspath, state.csem.hlir.sourcename, _as]
 	ii = len(state.import_stack) - 1
 	while ii >= 0:
 		im = state.import_stack[ii]
@@ -61,7 +61,7 @@ def do_import(x):
 		ii -= 1
 	if err:
 		error("recursive import detected", x['ti'])
-		print(colorize(state.cmodule.id, BOLD))
+		print(colorize(state.csem.hlir.id, BOLD))
 		j = pos
 		while j < len(state.import_stack):
 			print("    " * (j-pos) + "`-> %s (from '%s')" % (colorize(state.import_stack[j][2], BOLD), state.import_stack[j][1]))
@@ -105,14 +105,14 @@ def do_import(x):
 		for id_str, v in sem_of(m).symtab.public_values.items():
 			state.csymtab.value_add(id_str, v, is_public=is_public)
 
-		state.cmodule.included_modules.append(m)
+		state.csem.hlir.included_modules.append(m)
 		y = StmtImport(impline, name=None, module=None, ti=x['ti'], include=True)
 		y.is_public = is_public
 		return y
 
 	y = StmtImport(impline, _as, module=m, ti=x['ti'], include=False)
 
-	state.cmodule.imports[_as] = y
+	state.csem.hlir.imports[_as] = y
 
 	cinclude_anno = annotations.pop_anno(x['annos'].copy(), 'cinclude', keys=(None,))
 	if cinclude_anno != None:
@@ -146,15 +146,15 @@ def do_directive_pragma(x) -> StmtDirective | None:
 	# -mbackend=modest prints it back from there
 	y = None
 	if id == 'do_not_include':
-		state.cmodule.addAttribute('do_not_include')
+		state.csem.hlir.addAttribute('do_not_include')
 		y = StmtDirectivePragma(id, [], x['ti'])
 	elif id == 'c_include':
 		y = StmtDirectiveCInclude(args[0]['str'], x['ti'])
 	elif id == 'c_no_print':
-		state.cmodule.addAttribute('c_no_print')
+		state.csem.hlir.addAttribute('c_no_print')
 		y = StmtDirectivePragma(id, [], x['ti'])
 	elif id == 'feature':
-		state.cmodule.addAttribute(args[0])
+		state.csem.hlir.addAttribute(args[0])
 	elif id == 'unsafe':
 		# Deprecated for now: `unsafe(...)` at the use site is marker
 		# enough, and a module-wide permission written into nearly every
@@ -205,7 +205,7 @@ def define_directive(x):
 def define_comment(x):
 	y = statement.do_stmt_comment(x)
 	if x.get('header'):
-		state.cmodule.header_comment = y
+		state.csem.hlir.header_comment = y
 		return None
 	return y
 
@@ -255,34 +255,33 @@ def do_directive_module(x):
 	# the name ends with the file's own: `module "geo/point"` lives in
 	# `point.modest`, so the file can be found by the name and vice versa
 	last = name.rsplit('/', 1)[-1]
-	if last != state.cmodule.id:
-		error("module name \"%s\" does not match the file name: expected it to end in \"%s\"" % (name, state.cmodule.id), x['line']['ti'])
+	if last != state.csem.hlir.id:
+		error("module name \"%s\" does not match the file name: expected it to end in \"%s\"" % (name, state.csem.hlir.id), x['line']['ti'])
 		return
-	state.cmodule.name = name
+	state.csem.hlir.name = name
 	if x.get('comment') != None:
-		state.cmodule.header_comment = statement.do_stmt_comment(x['comment'])
+		state.csem.hlir.header_comment = statement.do_stmt_comment(x['comment'])
 	state.global_prefix = name.replace('/', '_') + '_'
 
 
 def process_module(idStr, sourcename, ast):
 
 	prev_symtab = state.csymtab
-	prev_module = state.cmodule
 	prev_sem = state.csem
 	prev_global_prefix = state.global_prefix
 
 	state.global_prefix = idStr + '_'
 	state.csymtab = Symtab(parent=state.builtinSymtab)
-	state.cmodule = Module(id_str=idStr, defs=[], sourcename=sourcename)
-	state.csem = SemModule(state.cmodule, ast, state.csymtab)
-	state.sem_modules[state.cmodule] = state.csem
+	m = Module(id_str=idStr, defs=[], sourcename=sourcename)
+	state.csem = SemModule(m, ast, state.csymtab)
+	state.sem_modules[m] = state.csem
 
 	import_builtin = StmtImport(impline="builtin", name="builtin", module=state.builtin_module, ti=builtin_ti, include=False)
 	import_builtin.usecnt = 1
 	# синтетический импорт: модуля 'builtin' на диске нет, и напечатанный
 	# 'import "builtin"' не импортируется обратно ("module builtin not found")
 	import_builtin.addAttribute('no_print')
-	state.cmodule.imports["builtin"] = import_builtin
+	state.csem.hlir.imports["builtin"] = import_builtin
 
 	# phase A: the entities
 	resolver.collect_entities(ast, state.csem)
@@ -303,12 +302,10 @@ def process_module(idStr, sourcename, ast):
 	# -mbackend=modest prints the module back from them
 	for entity in state.csem.entities:
 		if entity.hlir != None:
-			state.cmodule.defs.append(entity.hlir)
+			state.csem.hlir.defs.append(entity.hlir)
 
-	m = state.cmodule
 	m.symbol_prefix = state.global_prefix
 
-	state.cmodule = prev_module
 	state.csem = prev_sem
 	state.csymtab = prev_symtab
 	state.global_prefix = prev_global_prefix
@@ -352,16 +349,15 @@ def create_type_and_func_prototypes():
 # see that one's state, nor leave its own behind:
 #   const c1 = sum(1, c0)   // sum's signature is built with cdef = sum, not c1
 def save_context():
-	return (state.cmodule, state.csem, state.csymtab, state.cdef, state.cfunc, state.loop_depth)
+	return (state.csem, state.csymtab, state.cdef, state.cfunc, state.loop_depth)
 
 
 def restore_context(ctx):
-	state.cmodule, state.csem, state.csymtab, state.cdef, state.cfunc, state.loop_depth = ctx
+	state.csem, state.csymtab, state.cdef, state.cfunc, state.loop_depth = ctx
 
 
 def enter_entity(entity):
 	state.csem = entity.module
-	state.cmodule = entity.module.hlir
 	state.csymtab = entity.module.symtab
 	state.cdef = None
 	state.cfunc = None

@@ -316,7 +316,7 @@ def do_type(x, ctx, on_demand=True):
 	# Здесь, а не в do_type_record: аннотации выше дают новый тип, и
 	# def_type_common потом ищет в списке именно его
 	if (k == 'record' and not t.is_unit()) or k == 'variant':
-		state.cmodule.anon_types.append(t)
+		state.csem.hlir.anon_types.append(t)
 
 	return t
 

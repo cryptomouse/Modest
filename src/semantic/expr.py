@@ -419,7 +419,7 @@ def do_value_access(x, ctx):
 
 	#info("do_value_access", x['ti'])
 	left = x['left']
-	if left['kind'] == AST_VALUE_ID and state.csymtab.value_get(left['str']) == None and is_import_name(state.cmodule, left['str']):
+	if left['kind'] == AST_VALUE_ID and state.csymtab.value_get(left['str']) == None and is_import_name(state.csem.hlir, left['str']):
 		# left is id of import
 		imp = state.csem.get_import(left['str'])
 		xv = sem_of(imp.module).public_value_get(x['right']['str'])

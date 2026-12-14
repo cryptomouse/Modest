@@ -45,7 +45,7 @@ Key collaborators:
 - `src/error.py` — diagnostics with source highlighting; categories:
   0 system, 1 lexer, 2 parser, 3 translation, 4 backend.
 
-State is module-level globals (`cmodule`, `csymtab`, `cfunc`, ...) —
+State is module-level globals in `semantic/state.py` (`csem`, `csymtab`, `cfunc`, ...) —
 the translator is single-threaded and non-reentrant.
 
 ## 4. Backends — `src/backend/`

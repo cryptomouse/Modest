@@ -81,7 +81,7 @@ def def_type_common(x, nt):
 	if ty.is_bad():
 		nt.update(TypeBad(x['ti']))
 		nt.definition = definition
-		nt.module = state.cmodule
+		nt.module = state.csem.hlir
 		state.cdef = prev_cdef
 		return StmtBad(x['ti'])
 
@@ -94,8 +94,8 @@ def def_type_common(x, nt):
 
 	# поскольку этот тип здесь связывается с идентификатором
 	# он уже не анонимный
-	if ty in state.cmodule.anon_types:
-		state.cmodule.anon_types.remove(ty)
+	if ty in state.csem.hlir.anon_types:
+		state.csem.hlir.anon_types.remove(ty)
 
 	# Замещаем внутренности undefined типа на тип справа
 	# расширяем атрибуты
@@ -103,7 +103,7 @@ def def_type_common(x, nt):
 
 
 	nt.definition = definition
-	nt.module = state.cmodule
+	nt.module = state.csem.hlir
 
 	if nt.is_record() and nt.layout == TYPE_RECORD_LAYOUT_UNKNOWN:
 		nt.layout = TYPE_RECORD_LAYOUT_EXACT
@@ -152,7 +152,7 @@ def def_type_extern(x, nt, ast_annos):
 	nt.update(TypeOpaque(x['ti']))
 	nt.origin = nt
 	nt.definition = definition
-	nt.module = state.cmodule
+	nt.module = state.csem.hlir
 	definition.original_type = nt
 	return definition
 
@@ -275,7 +275,7 @@ def def_const_common(x, ast_annos, is_global=False):
 
 	id = util.do_id(x['id'])
 	definition = StmtDefConst(id, const_value=None, init_value=None, ti=x['ti'])
-	definition.module = state.cmodule
+	definition.module = state.csem.hlir
 	definition.access_level = get_access_level(x)
 	definition.nl = x['nl']
 
@@ -328,7 +328,7 @@ def def_var_common(x, ast_annos):
 	id = util.do_id(x['id'])
 
 	definition = StmtDefVar(id, var_value=None, init_value=None, ti=x['ti'])
-	definition.module = state.cmodule
+	definition.module = state.csem.hlir
 	definition.access_level = get_access_level(x)
 	definition.nl = x['nl']
 
@@ -506,7 +506,7 @@ def def_func1(x, read_deprecated=True):
 
 	definition = StmtDefFunc(v.id, v, None, x['ti'])
 	definition.id = v.id
-	definition.module = state.cmodule
+	definition.module = state.csem.hlir
 	definition.access_level = get_access_level(x)
 	definition.nl = x['nl']
 	v.definition = definition
@@ -689,7 +689,7 @@ def get_access_level(x, default=HLIR_ACCESS_LEVEL_PRIVATE):
 
 def new_def_type(x, nt):
 	definition = StmtDefType(util.do_id(x['id']), nt, None, x['ti'])
-	definition.module = state.cmodule
+	definition.module = state.csem.hlir
 	definition.access_level = get_access_level(x)
 	definition.nl = x['nl']
 	nt.definition = definition
