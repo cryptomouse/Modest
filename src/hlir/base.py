@@ -56,20 +56,14 @@ HLIR_VALUE_OP_NEG = 'neg'
 HLIR_VALUE_OP_POS = 'pos'
 
 
-HLIR_VALUE_OP_STRCAT = 50
-HLIR_VALUE_OP_ARRCAT = 51
+HLIR_VALUE_OP_STRCAT = 'strcat'
+HLIR_VALUE_OP_ARRCAT = 'arrcat'
 
 
 HLIR_ACCESS_LEVEL_UNDEFINED = 'undefined'
 HLIR_ACCESS_LEVEL_PUBLIC = 'public'
 HLIR_ACCESS_LEVEL_PRIVATE = 'private'
 HLIR_ACCESS_LEVEL_LOCAL = 'local'
-
-
-TYPE_RECORD_LAYOUT_UNKNOWN = 'unknown'  # layout is not specified (generic record)
-TYPE_RECORD_LAYOUT_EXACT = 'exact'
-TYPE_RECORD_LAYOUT_PACKED = 'packed'
-TYPE_RECORD_LAYOUT_UNION = 'union'
 
 
 class Entity():

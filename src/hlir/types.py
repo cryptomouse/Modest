@@ -11,6 +11,15 @@ from utils.bits import align_bits_up
 from .base import *
 
 
+
+
+TYPE_RECORD_LAYOUT_UNKNOWN = 'unknown'  # layout is not specified (generic record)
+TYPE_RECORD_LAYOUT_EXACT = 'exact'
+TYPE_RECORD_LAYOUT_PACKED = 'packed'
+TYPE_RECORD_LAYOUT_UNION = 'union'
+
+
+
 # Ширина указателя в битах.  Ее задает цель, а не язык, и приходит она в
 # hlir_init() при старте; TypePointer читает ее при обращении, а не
 # пишет в узел при создании - так typeNil и Ptr создаются при импорте
