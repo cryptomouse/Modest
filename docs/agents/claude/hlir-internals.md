@@ -132,7 +132,7 @@ Value
   ├─ ValueAlignofValue  .value
   ├─ ValueLengthofType  .oftype
   ├─ ValueLengthofValue .value
-  ├─ ValueOffsetof      .oftype .field
+  ├─ ValueOffsetof      .oftype .field(Field)
   ├─ ValueVaStart  .va_list .last_param
   ├─ ValueVaArg    .va_list
   ├─ ValueVaEnd    .va_list

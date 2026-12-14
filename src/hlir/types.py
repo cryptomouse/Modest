@@ -2696,120 +2696,65 @@ class ValueNew(Value):
 		self.value = value
 
 
-# Тип величины размера: пока она известна на этапе компиляции - это generic
-# Integer ровно той ширины, которой хватает самому значению (тогда
-# `var x: Nat16 = sizeof(T)` не требует приведения). У VLA размер известен
-# только в рантайме, нести в типе нечего - остаётся Size
-def type_for_size(size, is_runtime, ti=None):
-	if is_runtime:
-		return typeSysSize
-	from .defs import type_size_for
-	return type_size_for(size, ti=ti)
-
+# Значение (asset), тип и стадию sizeof/lengthof/alignof/offsetof считает
+# семантика (semantic/expr.py) - узел только хранит, от чего он взят
 
 class ValueSizeofType(Value):
-	def __init__(self, of: Type, ti: TextInfo | None = None):
-		is_vla = of.is_runtime_sized()
-		size = 0 if is_vla else of.get_size()
-		super().__init__(type=type_for_size(size, is_vla, ti=ti), ti=ti)
+	def __init__(self, type: Type, of: Type, ti: TextInfo | None = None):
+		assert(isinstance(type, Type))
+		assert(isinstance(of, Type))
+		super().__init__(type=type, ti=ti)
 		self.oftype = of
-		if not is_vla:
-			self.stage = HLIR_VALUE_STAGE_COMPILETIME
-			self.set_asset(size)
-		else:
-			self.stage = HLIR_VALUE_STAGE_RUNTIME
 
 
 class ValueSizeofValue(Value):
-	def __init__(self, value: Value, ti: TextInfo | None = None):
-		is_vla = value.type.is_runtime_sized()
-		size = 0 if is_vla else value.type.get_size()
-		super().__init__(type=type_for_size(size, is_vla, ti=ti), ti=ti)
-		self.ofvalue = value
-		if not is_vla:
-			self.stage = HLIR_VALUE_STAGE_COMPILETIME
-			self.set_asset(size)
-		else:
-			self.stage = HLIR_VALUE_STAGE_RUNTIME
-
-
-# длина массива - такой же Size, как и у sizeof: величина одной природы
-# (счёт элементов) и не бывает отрицательной
-def array_length_of(t, value=None):
-	if t.is_array() and t.volume.is_immediate():
-		return t.volume.asset
-	if t.is_string() and value != None:
-		return len(value.asset)
-	return 0
+	def __init__(self, type: Type, of: Value, ti: TextInfo | None = None):
+		assert(isinstance(type, Type))
+		assert(isinstance(of, Value))
+		super().__init__(type=type, ti=ti)
+		self.ofvalue = of
 
 
 class ValueLengthofValue(Value):
-	def __init__(self, value: Value, ti: TextInfo | None = None):
-		is_vla = value.type.is_vla()
-		length = 0 if is_vla else array_length_of(value.type, value)
-		super().__init__(type=type_for_size(length, is_vla, ti=ti), ti=ti)
-		if not is_vla:
-			self.stage = HLIR_VALUE_STAGE_COMPILETIME
-			self.set_asset(length)
-		else:
-			self.stage = HLIR_VALUE_STAGE_RUNTIME
-
-		self.value = value
+	def __init__(self, type: Type, of: Value, ti: TextInfo | None = None):
+		assert(isinstance(type, Type))
+		assert(isinstance(of, Value))
+		super().__init__(type=type, ti=ti)
+		self.value = of
 
 
 class ValueLengthofType(Value):
-	def __init__(self, t: Type, ti: TextInfo | None = None):
-		is_vla = t.is_vla()
-		length = 0 if is_vla else array_length_of(t)
-		super().__init__(type=type_for_size(length, is_vla, ti=ti), ti=ti)
-		if not is_vla:
-			self.stage = HLIR_VALUE_STAGE_COMPILETIME
-			self.set_asset(length)
-		else:
-			self.stage = HLIR_VALUE_STAGE_RUNTIME
-
-		self.oftype = t
+	def __init__(self, type: Type, of: Type, ti: TextInfo | None = None):
+		assert(isinstance(type, Type))
+		assert(isinstance(of, Type))
+		super().__init__(type=type, ti=ti)
+		self.oftype = of
 
 
 class ValueAlignofType(Value):
-	def __init__(self, of: Type, ti: TextInfo | None = None):
-		align = of.get_align()
-		super().__init__(type=type_for_size(align, False, ti=ti), ti=ti)
+	def __init__(self, type: Type, of: Type, ti: TextInfo | None = None):
+		assert(isinstance(type, Type))
+		assert(isinstance(of, Type))
+		super().__init__(type=type, ti=ti)
 		self.oftype = of
-		self.stage = HLIR_VALUE_STAGE_COMPILETIME
-		self.set_asset(align)
 
 
 class ValueAlignofValue(Value):
-	def __init__(self, of: Value, ti: TextInfo | None = None):
-		align = of.type.get_align()
-		super().__init__(type=type_for_size(align, False, ti=ti), ti=ti)
+	def __init__(self, type: Type, of: Value, ti: TextInfo | None = None):
+		assert(isinstance(type, Type))
+		assert(isinstance(of, Value))
+		super().__init__(type=type, ti=ti)
 		self.value = of
-		self.stage = HLIR_VALUE_STAGE_COMPILETIME
-		self.set_asset(align)
 
 
 class ValueOffsetof(Value):
-	def __init__(self, record: Type, field_id: Id, ti: TextInfo | None = None):
-		from error import error
-		field = TypeRecord.record_field_get(record, field_id.str)
-		if field == None:
-			error("undefined field '%s'" % field_id.str, field_id.ti)
-			super().__init__(type=TypeBad(ti=ti), ti=ti)
-			self.oftype = record
-			self.field = field_id
-			self.field_def = None
-			return
-
-		offset = field.offset
-		super().__init__(type=type_for_size(offset, False, ti=ti), ti=ti)
-		self.stage = HLIR_VALUE_STAGE_COMPILETIME
-		self.set_asset(offset)
+	def __init__(self, type: Type, record: Type, field: Field, ti: TextInfo | None = None):
+		assert(isinstance(type, Type))
+		assert(isinstance(record, Type))
+		assert(isinstance(field, Field))
+		super().__init__(type=type, ti=ti)
 		self.oftype = record
-		self.field = field_id
-		# разрешённое поле записи: у него есть id для бэкендов
-		# (field_id - это только имя из исходника)
-		self.field_def = field
+		self.field = field
 
 
 class ValueVaStart(Value):

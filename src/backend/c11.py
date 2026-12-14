@@ -2001,7 +2001,7 @@ def do_cvalue_offsetof(x, ctx):
 	return CValueCall(
 		CValueIdentifier("offsetof"), [
 			CValueIdentifier(str_type(x.oftype)),
-			CValueIdentifier(get_id_str(x.field_def))
+			CValueIdentifier(get_id_str(x.field))
 		]
 	)
 

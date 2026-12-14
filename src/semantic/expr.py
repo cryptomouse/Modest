@@ -143,7 +143,10 @@ def do_value_lengthof_value(x, ctx):
 	# for C backend, because C cannot do lengthof(x)
 	util.cmodule_use('use_lengthof')
 
-	return ValueLengthofValue(arg, ti)
+	is_vla = arg.type.is_vla()
+	length = 0 if is_vla else array_length_of(arg.type, arg)
+	nv = ValueLengthofValue(type_for_size(length, is_vla, ti=ti), arg, ti=ti)
+	return size_value_fold(nv, length, is_vla)
 
 
 def do_value_lengthof_type(x, ctx):
@@ -160,7 +163,10 @@ def do_value_lengthof_type(x, ctx):
 	# for C backend, because C cannot do lengthof(x)
 	util.cmodule_use('use_lengthof')
 
-	return ValueLengthofType(t, ti)
+	is_vla = t.is_vla()
+	length = 0 if is_vla else array_length_of(t)
+	nv = ValueLengthofType(type_for_size(length, is_vla, ti=ti), t, ti=ti)
+	return size_value_fold(nv, length, is_vla)
 
 
 def do_value_va_start(x, ctx):
@@ -670,40 +676,98 @@ def do_value_rational(x, ctx):
 	return value_rational_create(x['str'], ti=x['ti'])
 
 
+# Тип величины размера: пока она известна на этапе компиляции - это generic
+# Integer ровно той ширины, которой хватает самому значению (тогда
+# `var x: Nat16 = sizeof(T)` не требует приведения). У VLA размер известен
+# только в рантайме, нести в типе нечего - остаётся Size
+def type_for_size(size, is_runtime, ti=None):
+	if is_runtime:
+		return types.typeSysSize
+	return type_size_for(size, ti=ti)
+
+
+# sizeof/lengthof/alignof/offsetof сворачиваются в число, кроме VLA:
+#   sizeof([4]Int32)  ->  16
+#   sizeof(buf)       ->  runtime, если buf: [n]Int32
+def size_value_fold(nv, n, is_runtime):
+	if is_runtime:
+		nv.stage = HLIR_VALUE_STAGE_RUNTIME
+	else:
+		nv.stage = HLIR_VALUE_STAGE_COMPILETIME
+		nv.set_asset(n)
+	return nv
+
+
+# длина массива - такой же Size, как и у sizeof: величина одной природы
+# (счёт элементов) и не бывает отрицательной
+def array_length_of(t, value=None):
+	if t.is_array() and t.volume.is_immediate():
+		return t.volume.asset
+	if t.is_string() and value != None:
+		return len(value.asset)
+	return 0
+
+
 def do_value_sizeof_type(x, ctx):
+	ti = x['ti']
 	t = typeexpr.do_type(x['type'], ctx=ctx)
 	if t.is_func():
 		error("sizeof(<#type_function#>) are forbidden", x['type']['ti'])
 	elif t.is_opaque():
 		error("sizeof of an extern type: its size is unknown", x['type']['ti'])
-	return ValueSizeofType(t, ti=x['ti'])
+
+	is_vla = t.is_runtime_sized()
+	size = 0 if is_vla else t.get_size()
+	nv = ValueSizeofType(type_for_size(size, is_vla, ti=ti), t, ti=ti)
+	return size_value_fold(nv, size, is_vla)
 
 
 def do_value_sizeof_value(x, ctx):
+	ti = x['ti']
 	v = do_value(x['value'], ctx=ctx)
 	if v.type.is_func():
 		error("sizeof(<#value_function#>) are forbidden", v.ti)
 	elif v.type.is_opaque():
 		error("sizeof of an extern type: its size is unknown", v.ti)
-	return ValueSizeofValue(v, ti=x['ti'])
+
+	is_vla = v.type.is_runtime_sized()
+	size = 0 if is_vla else v.type.get_size()
+	nv = ValueSizeofValue(type_for_size(size, is_vla, ti=ti), v, ti=ti)
+	return size_value_fold(nv, size, is_vla)
 
 
 def do_value_alignof_type(x, ctx):
+	ti = x['ti']
 	of = typeexpr.do_type(x['type'], ctx=ctx)
 	if of.is_opaque():
 		error("alignof of an extern type: its alignment is unknown", x['type']['ti'])
-	return ValueAlignofType(of, ti=x['ti'])
+
+	align = of.get_align()
+	nv = ValueAlignofType(type_for_size(align, False, ti=ti), of, ti=ti)
+	return size_value_fold(nv, align, False)
 
 
 def do_value_alignof_value(x, ctx):
+	ti = x['ti']
 	of = do_value(x['value'], ctx=ctx)
-	return ValueAlignofValue(of, ti=x['ti'])
+
+	align = of.type.get_align()
+	nv = ValueAlignofValue(type_for_size(align, False, ti=ti), of, ti=ti)
+	return size_value_fold(nv, align, False)
 
 
 def do_value_offsetof(x, ctx):
+	ti = x['ti']
 	of = typeexpr.do_type(x['type'], ctx=ctx)
 	field_id = util.do_id(x['field'])
-	return ValueOffsetof(of, field_id, ti=x['ti'])
+
+	field = TypeRecord.record_field_get(of, field_id.str)
+	if field == None:
+		error("undefined field '%s'" % field_id.str, field_id.ti)
+		return ValueBad(ti=ti)
+
+	nv = ValueOffsetof(type_for_size(field.offset, False, ti=ti), of, field, ti=ti)
+	return size_value_fold(nv, field.offset, False)
 
 
 # AST operator -> HLIR operator, for the ones that become `ValueBin.op`,

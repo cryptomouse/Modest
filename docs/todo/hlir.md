@@ -1,6 +1,8 @@
 # HLIR: что лежит не на своем месте
 
-Ревизия пакета `src/hlir/` (2026-12-13). Статус: ничего не сделано.
+Ревизия пакета `src/hlir/` (2026-12-13). Статус: свертка
+`sizeof`/`lengthof`/`alignof`/`offsetof` перенесена из конструкторов
+узлов в `semantic/expr.py` (2026-12-14); остальное не сделано.
 
 HLIR — типизированное дерево между семантикой и бэкендами: узлы
 `Type*`, `Value*`, `Stmt*` и то, что нужно для их описания. Пакет со
@@ -57,18 +59,20 @@ from hlir import *                     # parser.py - а нужен ему тол
   анализ чистоты, нужен только `semantic/define.py` и `semantic/cons/record.py`.
 - **`Value.eq`, `ValueArray.eq`, `ValueRecord.eq`**: сравнение констант
   при свертке, зовет только `semantic/ops.py`.
-- **`ValueOffsetof.__init__`** сам ищет поле и при неудаче вызывает
-  `error()`. Конструктор узла не должен выдавать диагностику: по
-  соглашению ошибки идут только из `semantic/`. Поиск поля и ошибка — в
-  семантику, конструктор получает готовый `Field`.
+- **Таблицы операций** `WORD_OPS`, `INT_OPS`, ... и `Type.ops`,
+  `Type.supports(op)`: какие операторы допустимы для типа. `supports` зовет
+  только `semantic/ops.py`; туда же функцией `supports(t, op)` по виду
+  типа, и поле `ops` не нужно. Заодно: `TypeVariant` получает `PTR_OPS`
+  (с `deref`), похоже на копипасту с `TypePointer`.
+- **`ValueRef.__init__`** ставит глобалу `COMPILETIME` и `asset = 1`, а
+  `do_value_ref` потом переписывает stage на `LINKTIME`/`RUNTIME`. Проверки
+  расходятся: конструктор смотрит на сам `value.is_global()`, `expr` - на
+  корень пути, так что у `&table[1]` stage `LINKTIME`, а `asset` нет.
 - **`get_brand()`**: глобальный счетчик для `@branded`, зовут
   `semantic/builtin.py` и `semantic/typeexpr.py`.
 - **`Type.update()`**: подмена `__dict__` и `__class__` на месте. Нужна
   только `semantic/define.py`, чтобы заместить тип-заглушку определением
   (`nt.update(ty)`). Это механизм резолвера, а не операция над типом.
-- Спорное: конструкторы `ValueSizeof*`, `ValueLengthof*`, `ValueAlignof*`
-  сами считают значение и выбирают тип (`type_for_size`,
-  `array_length_of`) — свертка внутри конструктора узла.
 
 Куда: в `semantic/` по областям — `select_common_type` рядом с
 `semantic/ops.py`, `is_forbidden_*` к `typeexpr.py`/`define.py`, чистота
@@ -157,7 +161,7 @@ typeSysInt         # None: from hlir import * скопировал его до i
 
 ## 7. Мертвый код
 
-- `Type.is_composite_type()` — не вызывается нигде;
+- `Type.is_composite_type()`, `Type.is_numeric_type()` — не вызываются нигде;
 - `Type.is_composite_type2()` — псевдоним `is_aggregate()`, зовется только
   из `get_dir_deps` внутри пакета;
 - `Type.deep_copy()`, `HLIR_TYPE_SIGNEDNESS_*`, `UNIT_OPS` — не
