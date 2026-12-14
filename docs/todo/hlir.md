@@ -15,7 +15,9 @@
 - анализ чистоты `is_pure_expr`, `is_pure_func`, `type_has_ref` — в
   `semantic/purity.py`, вместе с `func_is_pure` из `define.py`;
 - счетчик `@branded` `get_brand()` — в `semantic/typeexpr.py`, рядом с
-  `get_record_uid()`.
+  `get_record_uid()`;
+- мертвый код (п. 7) удален; `get_dir_deps` — функцией `type_deps` в
+  `semantic/define.py`, у единственного вызова.
 
 Остальное не сделано.
 
@@ -155,22 +157,24 @@ typeSysInt         # None: from hlir import * скопировал его до i
 
 ## 7. Мертвый код
 
-- `Type.is_composite_type()`, `Type.is_numeric_type()` — не вызываются нигде;
-- `Type.is_composite_type2()` — псевдоним `is_aggregate()`, зовется только
-  из `get_dir_deps` внутри пакета;
-- `Type.deep_copy()`, `HLIR_TYPE_SIGNEDNESS_*` — не
-  используются;
-- закомментированная старая версия `TypeFunc.get_dir_deps`;
-- ветка `item['id']` (словари AST) в `get_index_of_item_with_id`, похоже,
-  тоже мертвая: все вызывающие передают списки `Field`/`Initializer`.
-  Проверить перед удалением.
+Удален (2026-12-14): `is_composite_type`, `is_composite_type2`,
+`is_numeric_type`, `deep_copy`, `HLIR_TYPE_SIGNEDNESS_*`, старая версия
+`TypeFunc.get_dir_deps` и ветка словарей AST в
+`get_index_of_item_with_id`.
+
+Возможно, мертва и проверка `rec dep!` / `is_incompleted` после
+`type_deps` в `def_type_common`: тип, который держит сам себя, теперь
+ловит резолвер (`'C' depends on itself`, тест
+`tests/lang/def/type/reject_cycle.modest`), и на всем наборе тестов
+обе ветки не срабатывают ни разу.  Убедиться, что до них нельзя дойти,
+и удалить вместе с `type_deps`.
 
 
 ## Порядок работ
 
 От механического к рискованному:
 
-1. Мертвый код (п. 7).
+1. ~~Мертвый код (п. 7).~~ Сделано.
 2. `TextInfo`/`TokenInfo` в свой модуль (п. 1).
 3. Деление `types.py` на файлы — без изменения поведения, только
    перенос; `hlir/__init__.py` реэкспортирует все, как сейчас.

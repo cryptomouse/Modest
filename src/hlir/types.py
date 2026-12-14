@@ -51,14 +51,8 @@ def get_index_of_item_with_id(_list, id):
 	i = 0
 	while i < len(_list):
 		item = _list[i]
-		if item != None:
-			if isinstance(item, Initializer) or isinstance(item, Field):
-				if item.id.str == id:
-					return i
-				i = i + 1
-				continue
-			if item['id'].str == id:
-				return i
+		if item != None and item.id.str == id:
+			return i
 		i = i + 1
 	return -1
 
@@ -106,11 +100,6 @@ HLIR_ACCESS_LEVEL_UNDEFINED = 'undefined'
 HLIR_ACCESS_LEVEL_PUBLIC = 'public'
 HLIR_ACCESS_LEVEL_PRIVATE = 'private'
 HLIR_ACCESS_LEVEL_LOCAL = 'local'
-
-
-HLIR_TYPE_SIGNEDNESS_NONE = 0
-HLIR_TYPE_SIGNEDNESS_SIGNED = 1
-HLIR_TYPE_SIGNEDNESS_UNSIGNED = 2
 
 
 TYPE_RECORD_LAYOUT_UNKNOWN = 'unknown'  # layout is not specified (generic record)
@@ -690,11 +679,6 @@ class Type(Entity):
 	def get_align(self):
 		return self.align
 
-	# Получить список типов от которых данный тип зависит напрямую
-	def get_dir_deps(self, deps):
-		return deps
-
-
 	def is_bad(self):
 		return isinstance(self, TypeBad)
 
@@ -768,11 +752,6 @@ class Type(Entity):
 
 	def is_char(self):
 		return self.kind == HLIR_TYPE_KIND_CHAR
-
-
-	# numeric type supports arithmetical operations
-	def is_numeric_type(self):
-		return self.is_int() or self.is_integer() or self.is_rational() or self.is_float()
 
 
 	def is_integer(self):
@@ -860,16 +839,6 @@ class Type(Entity):
 			return fields_size == self.get_size()
 
 		return True
-
-
-	def is_composite_type(self):
-		return self.is_array() or self.is_record() or self.is_func() or self.is_pointer()
-
-
-	def is_composite_type2(self):
-		return self.is_aggregate()
-		#return not (self.is_simple_type() or self.is_pointer())
-		#return self.is_array() or self.is_record() or self.is_func()
 
 
 	def is_simple_type(self):
@@ -1209,9 +1178,6 @@ class Type(Entity):
 		y.attributes = copy.copy(self.attributes)
 		return y
 
-	def deep_copy(self):
-		return copy.deepcopy(self)
-
 
 	def update(self, src):
 		# Это даже как то работает, ок, пока сойдет
@@ -1348,33 +1314,6 @@ class TypeFunc(Type):
 		self.extra_args = va_args
 
 
-	# Получить список типов от которых данный тип зависит напрямую
-#	def get_dir_deps(self):
-#		deps = []
-#		if self.to.is_composite_type2():
-#			if not self.to in deps:
-#				deps.append(self.to)
-#				#deps.extend(self.to.get_dir_deps())
-#		for p in self.params:
-#			if p.type.is_composite_type2():
-#				if not p.type in deps:
-#					deps.append(p.type)
-#					#deps.extend(p.type.get_dir_deps())
-#		return deps
-
-	def get_dir_deps(self, deps):
-		if self.to.is_composite_type2():
-			if not self.to in deps:
-				deps.append(self.to)
-				self.to.get_dir_deps(deps)
-		for p in self.params:
-			if p.type.is_composite_type2():
-				if not p.type in deps:
-					deps.append(p.type)
-					p.type.get_dir_deps(deps)
-		return deps
-
-
 class TypeArray(Type):
 	def __init__(self, of: Type, volume: Value, generic: bool = False, ti: TextInfo | None = None):
 		item_size = 0
@@ -1401,15 +1340,6 @@ class TypeArray(Type):
 		self.slice = False
 		self.size = array_size
 		self.align = of.get_align()
-
-
-	# Получить список типов от которых данный тип зависит напрямую
-	def get_dir_deps(self, deps):
-		if self.of.is_composite_type2():
-			if not self.of in deps:
-				deps.append(self.of)
-				self.of.get_dir_deps(deps)
-		return deps
 
 
 	def get_size(self):
@@ -1490,15 +1420,6 @@ class TypeRecord(Type):
 	def record_field_get(t, id):
 		return get_item_by_id(t.fields, id)
 
-
-	# Получить список типов от которых данный тип зависит напрямую
-	def get_dir_deps(self, deps):
-		for f in self.fields:
-			if f.type.is_composite_type2():
-				if not f.type in deps:
-					deps.append(f.type)
-					f.type.get_dir_deps(deps)
-		return deps
 
 	def create_zero_literal(self, ti=None):
 		return ValueRecord(self, initializers=[], ti=ti)
