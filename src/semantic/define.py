@@ -9,7 +9,8 @@ from error import *
 from parser import AST_VALUE_STRING, AST_VALUE_UNDEFINED
 from settings import get_setting
 from . import (
-	annotations, attributes, expr, resolver, state, statement, typeexpr, util,
+	annotations, attributes, expr, purity, resolver, state, statement,
+	typeexpr, util,
 )
 from .cons import value_cons_implicit, value_cons_default
 from .symtab import Symtab
@@ -621,9 +622,9 @@ def def_func2(x, ast_annos):
 	# тело слабой функции может заменить определение из другого модуля,
 	# так что ее вызов нельзя сворачивать по этому телу:
 	#   @weak func level () -> Int32 { return 1 }   // level() != 1, если есть сильная
-	fn.is_pure = func_is_pure(fn, stmt) and not (df.hasAttribute('runtime') or df.hasAttribute('weak'))
+	fn.is_pure = purity.func_is_pure(fn, stmt) and not (df.hasAttribute('runtime') or df.hasAttribute('weak'))
 	if fn.is_pure:
-		fn.pure_retval = func_pure_retval(stmt)
+		fn.pure_retval = purity.func_pure_retval(stmt)
 
 	state.csymtab = state.csymtab.parent_get()  # remove params symtab
 
@@ -654,29 +655,6 @@ def build_func_type(x, fn):
 		if ft.to.is_bad() or any(p.type.is_bad() for p in ft.params):
 			ft = TypeBad(xt['ti'])
 	fn.change_type(ft)
-
-
-# Чистая функция - та, вызов которой с одними и теми же аргументами можно
-# вычислить на этапе компиляции: её тип чист (Type#is_pure_func), а тело -
-# ровно один `return <выражение>`, и само выражение чисто (Value#is_pure_expr).
-# Функция без тела (внешняя) чистой не бывает: что она делает - неизвестно
-def func_is_pure(fn, body):
-	if body == None or not fn.type.is_func():
-		return False
-	if not fn.type.is_pure_func():
-		return False
-	retval = func_pure_retval(body)
-	if retval == None:
-		return False
-	return retval.is_pure_expr()
-
-
-# Выражение под единственным `return` тела, либо None
-def func_pure_retval(body):
-	stmts = [s for s in body.stmts if not s.is_stmt_comment()]
-	if len(stmts) != 1 or not stmts[0].is_stmt_return():
-		return None
-	return stmts[0].value
 
 
 # Параметр, к которому тело ни разу не обратилось - warning.

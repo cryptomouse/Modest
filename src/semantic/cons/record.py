@@ -85,7 +85,7 @@ def value_record_can(to, from_type, method, ti):
 # известному индексу, его поле (строже, чем надо: `r[n + 1]` тоже отвергнет)
 #   Cell f()  ->  {n = 7, m = f().m, ...}   // f() - по разу на поле, BUG#74
 # Generic-тип не вернуть из функции, так что run-time значение
-# generic-типа другим и не бывает.  (Не Value#is_pure_expr: та отвергает
+# generic-типа другим и не бывает.  (Не purity.value_is_pure_expr: та отвергает
 # любую локальную константу - для свертки при компиляции)
 def is_side_effect_free(v):
 	if v.is_var() or v.is_const():

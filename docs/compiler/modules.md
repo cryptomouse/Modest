@@ -222,8 +222,8 @@ globals. Who owns what:
 | :-- | :-- | :-- |
 | `settings` | `_settings`, `_features` | never — set up once by `main` |
 | `error` | `errcnt`, `warncnt`, `verbose_mode`, `log_ind` | never (counters accumulate across input files) |
-| `hlir.types` | `pointer_width`, `typeSys*`, `typeNil`, `typeFreePointer`, `brand_cnt` | `types.init(...)` |
-| `semantic.state` | `cmodule`, `csymtab`, `cdef`, `cfunc`, `modules`, `import_stack`, `builtin_module`, `global_prefix` (uid counters stay in `semantic/typeexpr.py`) | `semantic.init()` per input file |
+| `hlir.types` | `pointer_width`, `typeSys*`, `typeNil`, `typeFreePointer` | `types.init(...)` |
+| `semantic.state` | `cmodule`, `csymtab`, `cdef`, `cfunc`, `modules`, `import_stack`, `builtin_module`, `global_prefix` (the record uid and `@branded` counters stay in `semantic/typeexpr.py`, never reset) | `semantic.init()` per input file |
 | `backend.c11` | `csettings`, context stack | `init(settings)` |
 | `backend.llvm` | target strings, register counter, locals stack, output handle | `init(settings)` + `run()` |
 | `backend.modest` | `cmodule`, indent level, output handle | `run()` |

@@ -13,6 +13,7 @@
 #   ops          operators: typing; folding itself is in ct/arith
 #   expr         value expressions (do_value)
 #   call         calls and compile-time evaluation of pure functions
+#   purity       which functions are pure, so their calls fold
 #   statement    statements
 #   define       type, const, var and func definitions
 #   toplevel     translate, modules, import, directives, entities
@@ -28,9 +29,9 @@
 #   n = expr.do_value(x['size'], ctx)
 #
 # A name may be imported only from a module that no cycle passes
-# through: state, symtab, util, common_type and cons/, which import
-# nothing of the package but these.  `from .expr import do_value` fails when
-# expr is half-loaded, before its `def do_value` has run.
+# through: state, symtab, util, common_type, purity and cons/, which
+# import nothing of the package but these.  `from .expr import do_value`
+# fails when expr is half-loaded, before its `def do_value` has run.
 
 from .builtin import init
 from .toplevel import translate

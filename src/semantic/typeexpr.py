@@ -207,6 +207,17 @@ def get_record_uid():
 	return x
 
 
+# Метка @branded-типа: у каждого свой номер, и Type.eq различает по нему
+# типы одного устройства.  0 - не branded (Type.brand по умолчанию)
+brand_cnt = 0
+
+
+def get_brand():
+	global brand_cnt
+	brand_cnt += 1
+	return brand_cnt
+
+
 var_uid = 0
 
 

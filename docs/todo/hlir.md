@@ -11,7 +11,11 @@
   `semantic/common_type.py`; `backend/c11.py` больше не выводит его
   заново для `memcmp`, а берет тип операнда;
 - где тип допустим, `Type.is_forbidden_*` — функциями в
-  `semantic/typeexpr.py`.
+  `semantic/typeexpr.py`;
+- анализ чистоты `is_pure_expr`, `is_pure_func`, `type_has_ref` — в
+  `semantic/purity.py`, вместе с `func_is_pure` из `define.py`;
+- счетчик `@branded` `get_brand()` — в `semantic/typeexpr.py`, рядом с
+  `get_record_uid()`.
 
 Остальное не сделано.
 
@@ -59,21 +63,15 @@ from hlir import *                     # parser.py - а нужен ему тол
 Решения «что допустимо» и «что из чего выводится», а не описание
 структуры. Снаружи их зовет почти только `semantic/`.
 
-- **`Value.is_pure_expr`, `TypeFunc.is_pure_func`, `type_has_ref`**:
-  анализ чистоты, нужен только `semantic/define.py` и `semantic/cons/record.py`.
 - **`ValueRef.__init__`** ставит глобалу `COMPILETIME` и `asset = 1`, а
   `do_value_ref` потом переписывает stage на `LINKTIME`/`RUNTIME`. Проверки
   расходятся: конструктор смотрит на сам `value.is_global()`, `expr` - на
   корень пути, так что у `&table[1]` stage `LINKTIME`, а `asset` нет.
-- **`get_brand()`**: глобальный счетчик для `@branded`, зовут
-  `semantic/builtin.py` и `semantic/typeexpr.py`.
-- **`Type.update()`**: подмена `__dict__` и `__class__` на месте. Нужна
-  только `semantic/define.py`, чтобы заместить тип-заглушку определением
-  (`nt.update(ty)`). Это механизм резолвера, а не операция над типом.
-
-Куда: в `semantic/` по областям — чистота отдельным модулем. Сложность:
-все это сейчас методы `Type`/`Value`, и вызовы вида `v.is_pure_expr()`
-придется переписать на функции.
+- **`Type.update()`**: подмена `__dict__` и `__class__` на месте, так
+  что все, кто уже держит тип-заглушку, видят определение. Решение, когда
+  подменять, уже в `semantic/define.py` (три вызова); в HLIR только
+  механика. Пока оставлен как есть: сделан наспех, ждет переосмысления
+  целиком, а не переноса.
 
 
 ## 3. Состояние и решения бэкендов

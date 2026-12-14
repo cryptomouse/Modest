@@ -8,7 +8,7 @@ import decimal
 from hlir import *
 from error import *
 from settings import get_setting
-from . import state
+from . import state, typeexpr
 from .cons import value_cons_implicit, value_float_create, value_record_create
 from .symtab import Symtab
 
@@ -169,7 +169,7 @@ def create_builtin_module():
 	# а текущий - тот, что назван в cfg/*.toml: (поле, значение, ключ в cfg)
 	def add_choices(cfg_key, choices):
 		t = type_string_create(32, 0, ti=builtin_ti)
-		t.brand = get_brand()
+		t.brand = typeexpr.get_brand()
 		cfg_value = str(get_setting(cfg_key, ''))
 		selected = None
 		for field_name, value_str, cfg_name in choices:
