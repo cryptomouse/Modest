@@ -1,8 +1,12 @@
 # HLIR: что лежит не на своем месте
 
-Ревизия пакета `src/hlir/` (2026-12-13). Статус: свертка
-`sizeof`/`lengthof`/`alignof`/`offsetof` перенесена из конструкторов
-узлов в `semantic/expr.py` (2026-12-14); остальное не сделано.
+Ревизия пакета `src/hlir/` (2026-12-13). Сделано (2026-12-14):
+
+- свертка `sizeof`/`lengthof`/`alignof`/`offsetof` — из конструкторов
+  узлов в `semantic/expr.py`;
+- сравнение констант `Value.eq` — в `semantic/ops.py` (`value_eq`).
+
+Остальное не сделано.
 
 HLIR — типизированное дерево между семантикой и бэкендами: узлы
 `Type*`, `Value*`, `Stmt*` и то, что нужно для их описания. Пакет со
@@ -57,8 +61,6 @@ from hlir import *                     # parser.py - а нужен ему тол
   Зовут только `semantic/define.py`, `semantic/typeexpr.py`.
 - **`Value.is_pure_expr`, `TypeFunc.is_pure_func`, `type_has_ref`**:
   анализ чистоты, нужен только `semantic/define.py` и `semantic/cons/record.py`.
-- **`Value.eq`, `ValueArray.eq`, `ValueRecord.eq`**: сравнение констант
-  при свертке, зовет только `semantic/ops.py`.
 - **Таблицы операций** `WORD_OPS`, `INT_OPS`, ... и `Type.ops`,
   `Type.supports(op)`: какие операторы допустимы для типа. `supports` зовет
   только `semantic/ops.py`; туда же функцией `supports(t, op)` по виду

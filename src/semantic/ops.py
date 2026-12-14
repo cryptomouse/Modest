@@ -189,10 +189,54 @@ def do_value_bin_op(op, l, r, ti, ctx):
 	return nv
 
 
+# Равенство двух констант при свертке `==`/`!=`. У массива asset - список
+# Value, у записи - список Initializer, их сравниваем поэлементно:
+#   [1, 2] == [1, 2]                  ->  true
+#   {a = 1, b = 2} == {a = 1, b = 3}  ->  false
+def value_eq(l, r):
+	if l.type.is_array():
+		return value_array_eq(l, r)
+	if l.type.is_record():
+		return value_record_eq(l, r)
+	return l.asset == r.asset
+
+
+def value_array_eq(l, r):
+	if not (l.is_immediate() and r.is_immediate()):
+		return False
+
+	lvolume = l.type.volume
+	rvolume = r.type.volume
+	if not (lvolume.is_immediate() and rvolume.is_immediate()):
+		return False
+
+	if lvolume.asset != rvolume.asset:
+		return False
+
+	for lx, rx in zip(l.asset, r.asset):
+		if not value_eq(lx, rx):
+			return False
+
+	return True
+
+
+def value_record_eq(l, r):
+	if not (l.is_immediate() and r.is_immediate()):
+		return False
+
+	if len(l.asset) != len(r.asset):
+		return False
+
+	for lx, rx in zip(l.asset, r.asset):
+		if not value_eq(lx.value, rx.value):
+			return False
+
+	return True
+
+
 def do_bin_immediate(op, l, r, ti):
-	# asset массива и записи - это Value, их == поэлементный
 	if op in EQ_OPS and l.type.is_aggregate():
-		eq = Value.eq(l, r, ti)
+		eq = value_eq(l, r)
 		return eq if op == HLIR_VALUE_OP_EQ else not eq
 
 	try:

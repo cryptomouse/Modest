@@ -1954,18 +1954,6 @@ class Value(Entity):
 		return
 
 
-	def eq(l, r, ti):
-		#from error import info
-		#info("value_eq", ti)
-		assert(isinstance(l, Value))
-		assert(isinstance(r, Value))
-		if l.type.is_array():
-			return ValueArray.eq(l, r, ti)
-		if l.type.is_record():
-			return ValueRecord.eq(l, r, ti)
-		return l.asset == r.asset
-
-
 	def isLvalue(self):
 		return self.is_lvalue
 
@@ -2315,32 +2303,6 @@ class ValueArray(Value):
 		self.nsigns = 0
 
 
-	def eq(l, r, ti):
-		assert(isinstance(l, Value))
-		assert(isinstance(r, Value))
-		assert(isinstance(l.type, TypeArray))
-		assert(isinstance(r.type, TypeArray))
-		#from error import info
-		#info("value_array_eq", ti)
-
-		if not (l.is_immediate() and r.is_immediate()):
-			return False
-
-		lvolume = l.type.volume
-		rvolume = r.type.volume
-		if not (lvolume.is_immediate() and rvolume.is_immediate()):
-			return False
-
-		if lvolume.asset != rvolume.asset:
-			return False
-
-		for lx, rx in zip(l.asset, r.asset):
-			if not Value.eq(lx, rx, ti):
-				return False
-
-		return True
-
-
 class ValueRecord(Value):
 	def __init__(self, type: Type, initializers: list[Initializer], ti: TextInfo | None = None):
 		assert(isinstance(type, Type))
@@ -2348,27 +2310,6 @@ class ValueRecord(Value):
 		self.set_asset(initializers)
 		self.stage = HLIR_VALUE_STAGE_COMPILETIME
 		self.nsigns = 0
-
-
-	def eq(l, r, ti):
-		assert(isinstance(l, Value))
-		assert(isinstance(r, Value))
-		assert(isinstance(l.type, TypeRecord))
-		assert(isinstance(r.type, TypeRecord))
-		#from error import info
-		#info("value_record_eq()", ti)
-
-		if not (l.is_immediate() and r.is_immediate()):
-			return False
-
-		if len(l.asset) != len(r.asset):
-			return False
-
-		for lx, rx in zip(l.asset, r.asset):
-			if not Value.eq(lx.value, rx.value, ti):
-				return False
-
-		return True
 
 
 # Значение типа t по умолчанию.  Составное - в той же форме, что фронтенд

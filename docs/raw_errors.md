@@ -181,11 +181,11 @@
 | [semantic/ops.py:177](../src/semantic/ops.py#L177) | error | `do_value_bin_op` | `"float overflow"` |
 | [semantic/ops.py:178](../src/semantic/ops.py#L178) | info | `do_value_bin_op` | `` "`%s` holds at most %s" % (t.to_str(), str_fractional(float_max(t.width), 64)) `` |
 | [semantic/ops.py:183](../src/semantic/ops.py#L183) | error | `do_value_bin_op` | `"fixed point overflow" if t.is_fixed() else "integer overflow"` |
-| [semantic/ops.py:201](../src/semantic/ops.py#L201) | error | `do_bin_immediate` | `str(e)` |
-| [semantic/ops.py:207](../src/semantic/ops.py#L207) | error | `do_value_unary_check` | `"unsuitable value type '%s' for '%s' operation" % (v.type.to_str(), op)` |
-| [semantic/ops.py:256](../src/semantic/ops.py#L256) | error | `do_value_bitwise_not_op` | `"expected non-negative integer value"` |
-| [semantic/ops.py:305](../src/semantic/ops.py#L305) | error | `do_value_neg_op` | `"expected value with signed type"` |
-| [semantic/ops.py:352](../src/semantic/ops.py#L352) | error | `do_value_pos_op` | `"expected value with signed type"` |
+| [semantic/ops.py:245](../src/semantic/ops.py#L245) | error | `do_bin_immediate` | `str(e)` |
+| [semantic/ops.py:251](../src/semantic/ops.py#L251) | error | `do_value_unary_check` | `"unsuitable value type '%s' for '%s' operation" % (v.type.to_str(), op)` |
+| [semantic/ops.py:300](../src/semantic/ops.py#L300) | error | `do_value_bitwise_not_op` | `"expected non-negative integer value"` |
+| [semantic/ops.py:349](../src/semantic/ops.py#L349) | error | `do_value_neg_op` | `"expected value with signed type"` |
+| [semantic/ops.py:396](../src/semantic/ops.py#L396) | error | `do_value_pos_op` | `"expected value with signed type"` |
 
 ### src/semantic/statement.py
 
@@ -400,7 +400,7 @@
 
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
-| [hlir/types.py:2267](../src/hlir/types.py#L2267) | info | `print` | `msg` |
+| [hlir/types.py:2255](../src/hlir/types.py#L2255) | info | `print` | `msg` |
 
 ### src/semantic/builtin.py
 
@@ -446,10 +446,10 @@
 | `"unsuitable value type '%s' for '%s' operation" % (l.type.to_str(), op)` | 2 | [semantic/ops.py:132](../src/semantic/ops.py#L132), [semantic/statement.py:204](../src/semantic/statement.py#L204) |
 | `"float overflow"` | 2 | [semantic/ops.py:177](../src/semantic/ops.py#L177), [semantic/cons/float.py:55](../src/semantic/cons/float.py#L55) |
 | `` "`%s` holds at most %s" % (t.to_str(), str_fractional(float_max(t.width), 64)) `` | 2 | [semantic/ops.py:178](../src/semantic/ops.py#L178), [semantic/cons/float.py:56](../src/semantic/cons/float.py#L56) |
-| `"expected value with signed type"` | 2 | [semantic/ops.py:305](../src/semantic/ops.py#L305), [semantic/ops.py:352](../src/semantic/ops.py#L352) |
+| `"expected value with signed type"` | 2 | [semantic/ops.py:349](../src/semantic/ops.py#L349), [semantic/ops.py:396](../src/semantic/ops.py#L396) |
 | `"expected lvalue"` | 2 | [semantic/statement.py:160](../src/semantic/statement.py#L160), [semantic/statement.py:191](../src/semantic/statement.py#L191) |
 | `"expected mutable value"` | 2 | [semantic/statement.py:164](../src/semantic/statement.py#L164), [semantic/statement.py:195](../src/semantic/statement.py#L195) |
-| `msg` | 2 | [semantic/annotations.py:37](../src/semantic/annotations.py#L37), [hlir/types.py:2267](../src/hlir/types.py#L2267) |
+| `msg` | 2 | [semantic/annotations.py:37](../src/semantic/annotations.py#L37), [hlir/types.py:2255](../src/hlir/types.py#L2255) |
 | `"word overflow"` | 2 | [semantic/cons/word.py:52](../src/semantic/cons/word.py#L52), [semantic/cons/word.py:55](../src/semantic/cons/word.py#L55) |
 
 ## Приложение: прочие выводы, не через error.py
