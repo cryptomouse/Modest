@@ -6,7 +6,10 @@
   узлов в `semantic/expr.py`;
 - сравнение констант `Value.eq` — в `semantic/ops.py` (`value_eq`);
 - таблицы операций (`INT_OPS`, ...), поле `Type.ops` и `Type.supports` —
-  в `semantic/ops.py` (`type_ops`, `type_supports`, по виду типа).
+  в `semantic/ops.py` (`type_ops`, `type_supports`, по виду типа);
+- вывод общего типа `Type.select_common_type` — в
+  `semantic/common_type.py`; `backend/c11.py` больше не выводит его
+  заново для `memcmp`, а берет тип операнда.
 
 Остальное не сделано.
 
@@ -54,11 +57,6 @@ from hlir import *                     # parser.py - а нужен ему тол
 Решения «что допустимо» и «что из чего выводится», а не описание
 структуры. Снаружи их зовет почти только `semantic/`.
 
-- **`Type.select_common_type`** и `select_common_type_simple/record/array`:
-  около 170 строк правил вывода общего типа. Зовут `semantic/ops.py`,
-  `semantic/cons/array.py` — и `backend/c11.py` (`get_cvalue_size_for`),
-  который заново выводит общий тип двух операндов, чтобы узнать размер
-  для `memcmp`. Бэкенду правильнее получить готовый тип от семантики.
 - **`is_forbidden_any/field/param/retval/var/const`**: где тип допустим.
   Зовут только `semantic/define.py`, `semantic/typeexpr.py`.
 - **`Value.is_pure_expr`, `TypeFunc.is_pure_func`, `type_has_ref`**:
@@ -73,8 +71,7 @@ from hlir import *                     # parser.py - а нужен ему тол
   только `semantic/define.py`, чтобы заместить тип-заглушку определением
   (`nt.update(ty)`). Это механизм резолвера, а не операция над типом.
 
-Куда: в `semantic/` по областям — `select_common_type` рядом с
-`semantic/ops.py`, `is_forbidden_*` к `typeexpr.py`/`define.py`, чистота
+Куда: в `semantic/` по областям — `is_forbidden_*` к `typeexpr.py`/`define.py`, чистота
 — отдельным модулем. Сложность: все это сейчас методы `Type`/`Value`, и
 вызовы вида `t.is_forbidden_var()` придется переписать на функции.
 

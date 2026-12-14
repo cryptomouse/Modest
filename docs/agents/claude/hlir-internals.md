@@ -81,7 +81,6 @@ t.is_pointer_to_array()
 t.is_pointer_to_func()
 
 Type.eq(a, b)                      # structural equality, brand-aware
-Type.select_common_type(a, b, ti)  # for binary ops, array literals, etc.
 t.to_str()                         # human-readable name (uses modest backend)
 ```
 

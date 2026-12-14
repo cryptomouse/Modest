@@ -184,7 +184,7 @@ semantic.init() → semantic.translate(src) → error gate → backend.init() �
 | :-- | :-- |
 | `main.py` | `error`, `semantic`, `settings` (+ `backend.*` dynamically) |
 | `semantic` | `hlir`, `error`, `lexer`, `parser`, `settings`, `ct`, `utils.bits`, `utils.real`, `utils.unicode` |
-| `semantic/cons/` | `hlir`, `error`, `settings`, `utils.bits`, `utils.real`, `utils.unicode` + `semantic.state`, `semantic.util` |
+| `semantic/cons/` | `hlir`, `error`, `settings`, `utils.bits`, `utils.real`, `utils.unicode` + `semantic.state`, `semantic.util`, `semantic.common_type` |
 | `lexer.py` | `error`, `hlir`, `settings` |
 | `parser.py` | `hlir`, `error` |
 | `error.py` | `settings`, `hlir` |
@@ -238,7 +238,7 @@ error counters are process-wide.
 | :-- | :-- |
 | New token | `lexer.py` |
 | New syntax | `lexer.py` → `parser.py` (+ dispatch in `stmt_block`) → `semantic/statement.py` → new `Stmt*` in `hlir/types.py` → every backend |
-| New operator | `hlir/types.py` (op constant + per-type op tuple) → `parser.py` → `semantic/ops.py` `do_value_bin_op` → `ct/arith.py` (folding) → `semantic/cons/` → backends |
+| New operator | `hlir/types.py` (op constant) → `parser.py` → `semantic/ops.py` (per-type op tuple in `type_ops`, `do_value_bin_op`) → `ct/arith.py` (folding) → `semantic/cons/` → backends |
 | New builtin type | `hlir/defs.py` (factory + singleton) → `semantic/builtin.py` `init` / `create_builtin_module` → `semantic/cons/<t>.py` → `semantic/cons/cons.py` → backends |
 | Conversion rule | `semantic/cons/cons.py` + the target type's `semantic/cons/<t>.py` |
 | New annotation | `semantic/attributes.py` (definition) or `semantic/typeexpr.py` (type) → backend handling |

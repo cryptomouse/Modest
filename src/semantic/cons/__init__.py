@@ -11,8 +11,9 @@
 # Here too: the literals whose type is made of their items (array,
 # record) and the type a generic value gets by default.
 #
-# A module here imports nothing of semantic but state and util, so its
-# names may be imported by name (see semantic/__init__.py).
+# A module here imports nothing of semantic but state, util and
+# common_type, so its names may be imported by name (see
+# semantic/__init__.py).
 #
 # (!) no code in this file: importing the submodule int, float or bool
 # binds its name here, over the builtin

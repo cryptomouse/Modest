@@ -168,24 +168,24 @@
 
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
-| [semantic/ops.py:27](../src/semantic/ops.py#L27) | error | `do_value_shift_op` | `"expected word value"` |
-| [semantic/ops.py:31](../src/semantic/ops.py#L31) | error | `do_value_shift_op` | `"expected natural or non-negative integer value"` |
-| [semantic/ops.py:38](../src/semantic/ops.py#L38) | error | `do_value_shift_op` | `"a literal can only be shifted by a compile-time count"` |
-| [semantic/ops.py:39](../src/semantic/ops.py#L39) | info | `do_value_shift_op` | `` "give the literal a type first, e.g. `Word32 0x01 << n`" `` |
-| [semantic/ops.py:148](../src/semantic/ops.py#L148) | error | `do_value_bin_op` | `"cannot concat arrays"` |
-| [semantic/ops.py:163](../src/semantic/ops.py#L163) | error | `do_value_bin_op` | `"different types '%s' & '%s' in operation" % (l.type.to_str(), r.type.to_str())` |
-| [semantic/ops.py:178](../src/semantic/ops.py#L178) | error | `do_value_bin_op` | `"unsuitable value type '%s' for '%s' operation" % (l.type.to_str(), op)` |
-| [semantic/ops.py:182](../src/semantic/ops.py#L182) | error | `do_value_bin_op` | `"unsuitable value type '%s' for '%s' operation" % (r.type.to_str(), op)` |
-| [semantic/ops.py:186](../src/semantic/ops.py#L186) | error | `do_value_bin_op` | `"cannot implicitly cons to common type '%s' & '%s'" % (l.type.to_str(), r.type.to_str())` |
-| [semantic/ops.py:203](../src/semantic/ops.py#L203) | error | `do_value_bin_op` | `"division by zero"` |
-| [semantic/ops.py:223](../src/semantic/ops.py#L223) | error | `do_value_bin_op` | `"float overflow"` |
-| [semantic/ops.py:224](../src/semantic/ops.py#L224) | info | `do_value_bin_op` | `` "`%s` holds at most %s" % (t.to_str(), str_fractional(float_max(t.width), 64)) `` |
-| [semantic/ops.py:229](../src/semantic/ops.py#L229) | error | `do_value_bin_op` | `"fixed point overflow" if t.is_fixed() else "integer overflow"` |
-| [semantic/ops.py:291](../src/semantic/ops.py#L291) | error | `do_bin_immediate` | `str(e)` |
-| [semantic/ops.py:297](../src/semantic/ops.py#L297) | error | `do_value_unary_check` | `"unsuitable value type '%s' for '%s' operation" % (v.type.to_str(), op)` |
-| [semantic/ops.py:346](../src/semantic/ops.py#L346) | error | `do_value_bitwise_not_op` | `"expected non-negative integer value"` |
-| [semantic/ops.py:395](../src/semantic/ops.py#L395) | error | `do_value_neg_op` | `"expected value with signed type"` |
-| [semantic/ops.py:442](../src/semantic/ops.py#L442) | error | `do_value_pos_op` | `"expected value with signed type"` |
+| [semantic/ops.py:28](../src/semantic/ops.py#L28) | error | `do_value_shift_op` | `"expected word value"` |
+| [semantic/ops.py:32](../src/semantic/ops.py#L32) | error | `do_value_shift_op` | `"expected natural or non-negative integer value"` |
+| [semantic/ops.py:39](../src/semantic/ops.py#L39) | error | `do_value_shift_op` | `"a literal can only be shifted by a compile-time count"` |
+| [semantic/ops.py:40](../src/semantic/ops.py#L40) | info | `do_value_shift_op` | `` "give the literal a type first, e.g. `Word32 0x01 << n`" `` |
+| [semantic/ops.py:149](../src/semantic/ops.py#L149) | error | `do_value_bin_op` | `"cannot concat arrays"` |
+| [semantic/ops.py:164](../src/semantic/ops.py#L164) | error | `do_value_bin_op` | `"different types '%s' & '%s' in operation" % (l.type.to_str(), r.type.to_str())` |
+| [semantic/ops.py:179](../src/semantic/ops.py#L179) | error | `do_value_bin_op` | `"unsuitable value type '%s' for '%s' operation" % (l.type.to_str(), op)` |
+| [semantic/ops.py:183](../src/semantic/ops.py#L183) | error | `do_value_bin_op` | `"unsuitable value type '%s' for '%s' operation" % (r.type.to_str(), op)` |
+| [semantic/ops.py:187](../src/semantic/ops.py#L187) | error | `do_value_bin_op` | `"cannot implicitly cons to common type '%s' & '%s'" % (l.type.to_str(), r.type.to_str())` |
+| [semantic/ops.py:204](../src/semantic/ops.py#L204) | error | `do_value_bin_op` | `"division by zero"` |
+| [semantic/ops.py:224](../src/semantic/ops.py#L224) | error | `do_value_bin_op` | `"float overflow"` |
+| [semantic/ops.py:225](../src/semantic/ops.py#L225) | info | `do_value_bin_op` | `` "`%s` holds at most %s" % (t.to_str(), str_fractional(float_max(t.width), 64)) `` |
+| [semantic/ops.py:230](../src/semantic/ops.py#L230) | error | `do_value_bin_op` | `"fixed point overflow" if t.is_fixed() else "integer overflow"` |
+| [semantic/ops.py:292](../src/semantic/ops.py#L292) | error | `do_bin_immediate` | `str(e)` |
+| [semantic/ops.py:298](../src/semantic/ops.py#L298) | error | `do_value_unary_check` | `"unsuitable value type '%s' for '%s' operation" % (v.type.to_str(), op)` |
+| [semantic/ops.py:347](../src/semantic/ops.py#L347) | error | `do_value_bitwise_not_op` | `"expected non-negative integer value"` |
+| [semantic/ops.py:396](../src/semantic/ops.py#L396) | error | `do_value_neg_op` | `"expected value with signed type"` |
+| [semantic/ops.py:443](../src/semantic/ops.py#L443) | error | `do_value_pos_op` | `"expected value with signed type"` |
 
 ### src/semantic/statement.py
 
@@ -245,11 +245,11 @@
 | [backend/c11.py:673](../src/backend/c11.py#L673) | error | `do_cvalue_from_fixed` | `"FixedX -> FloatX requires floating point (-fnofp)"` |
 | [backend/c11.py:746](../src/backend/c11.py#L746) | error | `do_cvalue_literal_with_type` | `"str_value_literal not implemented for %s" % str(t)` |
 | [backend/c11.py:1354](../src/backend/c11.py#L1354) | error | `do_cvalue_cons_fixed` | `"FloatX -> FixedX at runtime requires floating point (-fnofp)"` |
-| [backend/c11.py:2052](../src/backend/c11.py#L2052) | error | `do_cvalue` | `"value undef in C backend"` |
-| [backend/c11.py:2055](../src/backend/c11.py#L2055) | error | `do_cvalue` | `"value bad in C backend"` |
-| [backend/c11.py:2477](../src/backend/c11.py#L2477) | warning | `warn_alignment_below_natural` | `"@alignment(%d) is below the natural alignment %d of the type; C ignores it, the variable stays aligned to %d" % (n, natural, natural)` |
-| [backend/c11.py:3608](../src/backend/c11.py#L3608) | fatal | `copy_runtime_headers` | `"runtime header not found: %s" % src` |
-| [backend/c11.py:3720](../src/backend/c11.py#L3720) | error | `do_cvalue_mem` | `"attempt to load non aggregate"` |
+| [backend/c11.py:2047](../src/backend/c11.py#L2047) | error | `do_cvalue` | `"value undef in C backend"` |
+| [backend/c11.py:2050](../src/backend/c11.py#L2050) | error | `do_cvalue` | `"value bad in C backend"` |
+| [backend/c11.py:2472](../src/backend/c11.py#L2472) | warning | `warn_alignment_below_natural` | `"@alignment(%d) is below the natural alignment %d of the type; C ignores it, the variable stays aligned to %d" % (n, natural, natural)` |
+| [backend/c11.py:3603](../src/backend/c11.py#L3603) | fatal | `copy_runtime_headers` | `"runtime header not found: %s" % src` |
+| [backend/c11.py:3715](../src/backend/c11.py#L3715) | error | `do_cvalue_mem` | `"attempt to load non aggregate"` |
 
 ### src/semantic/call.py
 
@@ -400,7 +400,7 @@
 
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
-| [hlir/types.py:2215](../src/hlir/types.py#L2215) | info | `print` | `msg` |
+| [hlir/types.py:2042](../src/hlir/types.py#L2042) | info | `print` | `msg` |
 
 ### src/semantic/builtin.py
 
@@ -412,7 +412,7 @@
 
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
-| [semantic/cons/array.py:38](../src/semantic/cons/array.py#L38) | error | `value_array_create` | `"value with unsuitable type"` |
+| [semantic/cons/array.py:39](../src/semantic/cons/array.py#L39) | error | `value_array_create` | `"value with unsuitable type"` |
 
 ### src/semantic/cons/fixed.py
 
@@ -443,13 +443,13 @@
 | `"expected type expr"` | 2 | [parser.py:677](../src/parser.py#L677), [parser.py:2382](../src/parser.py#L2382) |
 | `"required parentheses"` | 2 | [parser.py:850](../src/parser.py#L850), [parser.py:938](../src/parser.py#L938) |
 | `"expected ')' token"` | 2 | [parser.py:1214](../src/parser.py#L1214), [parser.py:1254](../src/parser.py#L1254) |
-| `"unsuitable value type '%s' for '%s' operation" % (l.type.to_str(), op)` | 2 | [semantic/ops.py:178](../src/semantic/ops.py#L178), [semantic/statement.py:204](../src/semantic/statement.py#L204) |
-| `"float overflow"` | 2 | [semantic/ops.py:223](../src/semantic/ops.py#L223), [semantic/cons/float.py:55](../src/semantic/cons/float.py#L55) |
-| `` "`%s` holds at most %s" % (t.to_str(), str_fractional(float_max(t.width), 64)) `` | 2 | [semantic/ops.py:224](../src/semantic/ops.py#L224), [semantic/cons/float.py:56](../src/semantic/cons/float.py#L56) |
-| `"expected value with signed type"` | 2 | [semantic/ops.py:395](../src/semantic/ops.py#L395), [semantic/ops.py:442](../src/semantic/ops.py#L442) |
+| `"unsuitable value type '%s' for '%s' operation" % (l.type.to_str(), op)` | 2 | [semantic/ops.py:179](../src/semantic/ops.py#L179), [semantic/statement.py:204](../src/semantic/statement.py#L204) |
+| `"float overflow"` | 2 | [semantic/ops.py:224](../src/semantic/ops.py#L224), [semantic/cons/float.py:55](../src/semantic/cons/float.py#L55) |
+| `` "`%s` holds at most %s" % (t.to_str(), str_fractional(float_max(t.width), 64)) `` | 2 | [semantic/ops.py:225](../src/semantic/ops.py#L225), [semantic/cons/float.py:56](../src/semantic/cons/float.py#L56) |
+| `"expected value with signed type"` | 2 | [semantic/ops.py:396](../src/semantic/ops.py#L396), [semantic/ops.py:443](../src/semantic/ops.py#L443) |
 | `"expected lvalue"` | 2 | [semantic/statement.py:160](../src/semantic/statement.py#L160), [semantic/statement.py:191](../src/semantic/statement.py#L191) |
 | `"expected mutable value"` | 2 | [semantic/statement.py:164](../src/semantic/statement.py#L164), [semantic/statement.py:195](../src/semantic/statement.py#L195) |
-| `msg` | 2 | [semantic/annotations.py:37](../src/semantic/annotations.py#L37), [hlir/types.py:2215](../src/hlir/types.py#L2215) |
+| `msg` | 2 | [semantic/annotations.py:37](../src/semantic/annotations.py#L37), [hlir/types.py:2042](../src/hlir/types.py#L2042) |
 | `"word overflow"` | 2 | [semantic/cons/word.py:52](../src/semantic/cons/word.py#L52), [semantic/cons/word.py:55](../src/semantic/cons/word.py#L55) |
 
 ## Приложение: прочие выводы, не через error.py

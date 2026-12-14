@@ -8,6 +8,7 @@ from ct import arith
 from utils.bits import nbits_for_num
 from utils.real import float_max, str_fractional
 from . import expr, util
+from .common_type import select_common_type
 from .cons import value_cons_implicit, value_array_concat, value_string_concat
 
 
@@ -139,7 +140,7 @@ def do_value_bin(x, ctx):
 
 def do_value_bin_op(op, l, r, ti, ctx):
 	if l.is_bad() or r.is_bad():
-		t = Type.select_common_type(l.type, r.type, ti)
+		t = select_common_type(l.type, r.type, ti)
 		return ValueBad(type=t, ti=ti)
 
 	# Ops with different types
@@ -158,7 +159,7 @@ def do_value_bin_op(op, l, r, ti, ctx):
 	spelled = is_spelled(l.type) or is_spelled(r.type)
 	operand_width = max(l.type.width, r.type.width)
 
-	t = Type.select_common_type(l.type, r.type, ti)
+	t = select_common_type(l.type, r.type, ti)
 	if t == None:
 		error("different types '%s' & '%s' in operation" % (l.type.to_str(), r.type.to_str()), ti)
 		return ValueBad(ti=ti)

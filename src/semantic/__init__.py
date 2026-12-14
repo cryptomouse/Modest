@@ -7,6 +7,7 @@
 #   util         small shared helpers
 #   builtin      init() and the builtin module
 #   typeexpr     type expressions
+#   common_type  common type of two operands or literal items
 #   cons/        construction `T v`: may a value become a T, and what it
 #                becomes (one module per kind of type)
 #   ops          operators: typing; folding itself is in ct/arith
@@ -27,8 +28,8 @@
 #   n = expr.do_value(x['size'], ctx)
 #
 # A name may be imported only from a module that no cycle passes
-# through: state, symtab, util and cons/, which import nothing of the
-# package but state and util.  `from .expr import do_value` fails when
+# through: state, symtab, util, common_type and cons/, which import
+# nothing of the package but these.  `from .expr import do_value` fails when
 # expr is half-loaded, before its `def do_value` has run.
 
 from .builtin import init

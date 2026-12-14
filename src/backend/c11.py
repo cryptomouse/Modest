@@ -1772,8 +1772,9 @@ def do_cvalue_eq(x, logic, ctx):
 			eq = cvalue_aggregate_eq(left.type, a, b)
 			return eq if logic else CValueLogicalNot(eq)
 
-		# сравниваем массивы / записи просто побайтово
-		sz = get_cvalue_size_for(left, right, ti=x.ti)
+		# сравниваем массивы / записи просто побайтово; общий тип выбрала
+		# семантика, и оба операнда уже сконструированы в него
+		sz = cvalue_sizeof_type(left.type)
 		lx = cvalue_memcmp(a, b, sz)
 		rx = CValueInteger(0)
 
@@ -1944,12 +1945,6 @@ def cvalue_sizeof_type(t):
 	if t.is_runtime_sized():
 		return CValueMul(cvalue_sizeof_type(t.of), cvalue_volume(t))
 	return CValueSizeofType(do_ctype(t))
-
-
-def get_cvalue_size_for(a, b, ti):
-	ct = Type.select_common_type(a.type, b.type, ti=ti)
-	return cvalue_sizeof_type(ct)
-
 
 
 
