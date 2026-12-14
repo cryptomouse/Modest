@@ -62,13 +62,12 @@ class Module:
 		
 		self.sourcename = sourcename
 
-		
 		# the comment that opens the source, above `module "..."` if any;
 		# only -mbackend=modest prints it — a test's header would otherwise
 		# land in the C and LLVM output, where its EXPECT-CODE lines would
 		# find themselves
 		self.header_comment = None
-		
+	
 		# anonymous record & variant types written in the module, in order;
 		# a type leaves it once `type T = ...` names it
 		self.anon_types = []
@@ -108,7 +107,6 @@ class Id(Entity):
 		# каждый бэкенд строит сам, из str и prefix
 		self.c_alias = None
 		self.llvm_alias = None
-
 		self.common = None
 
 		# имя задано языком, а не исходником (Word32, Bool, Size, ...): по
