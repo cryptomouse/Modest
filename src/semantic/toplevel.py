@@ -303,8 +303,6 @@ def process_module(idStr, sourcename, ast):
 		if entity.hlir != None:
 			state.csem.hlir.defs.append(entity.hlir)
 
-	m.symbol_prefix = state.global_prefix
-
 	state.csem = prev_sem
 	state.csymtab = prev_symtab
 	state.global_prefix = prev_global_prefix

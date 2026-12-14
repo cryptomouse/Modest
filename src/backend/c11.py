@@ -3576,9 +3576,13 @@ def collect_anon_names(module):
 		if m == None or m in seen:
 			return
 		seen.append(m)
+		# a C type name has no linkage, so it follows the module, not its
+		# symbol prefix: under `pragma prefix ""` two modules would both
+		# give `_anonymous_record_0`
+		base = (m.name or m.id).replace('/', '_')
 		for i, t in enumerate(m.anon_types):
 			kind, _ = key = anon_key(t)
-			anon_names[key] = '%s_anonymous_%s_%d' % (m.symbol_prefix, kind, i)
+			anon_names[key] = '%s_anonymous_%s_%d' % (base, kind, i)
 		for imp in m.imports.values():
 			walk(imp.module)
 		for im in m.included_modules:

@@ -61,6 +61,7 @@ class Module:
 		self.name = None    # from `module "..."`; None when the source has none
 		
 		self.sourcename = sourcename
+
 		
 		# the comment that opens the source, above `module "..."` if any;
 		# only -mbackend=modest prints it — a test's header would otherwise
@@ -71,7 +72,7 @@ class Module:
 		# anonymous record & variant types written in the module, in order;
 		# a type leaves it once `type T = ...` names it
 		self.anon_types = []
-		self.symbol_prefix = ''  # of the module's symbols, `m_` in `m_f`
+
 		self.imports = {}   # '<import_id>' => {'isa': 'module'}
 		self.included_modules = []
 		self.defs: list[Stmt] = []
