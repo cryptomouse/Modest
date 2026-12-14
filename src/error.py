@@ -3,7 +3,7 @@
 import os
 import sys
 from settings import has_feature, get_setting
-from hlir import TokenInfo, TextInfo
+from textinfo import TokenInfo, TextInfo
 
 # error codes:
 # first number:

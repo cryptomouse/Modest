@@ -4,20 +4,6 @@ from .types import *
 from utils.bits import align_bits_up, nbits_for_num
 
 
-
-
-_xti = TokenInfo(
-	source = '<builtin>',
-	fpos = 0,
-	line = 0,
-	lpos = 0,
-	spaces = 0,
-	tabs = 0,
-	length = 0
-)
-builtin_ti = TextInfo(start=_xti, mid=_xti, end=_xti)
-
-
 def type_integer_create(width=0, unsigned=False, ti=None):
 	return TypeInteger(width, unsigned=unsigned, ti=ti)
 

@@ -2,7 +2,7 @@
 
 import os
 
-from hlir import *
+from textinfo import TextInfo
 from error import error, warning, info, note, get_errcnt
 from utils.unicode import utf32cc_to_utf8_str
 

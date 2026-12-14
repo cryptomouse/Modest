@@ -19,25 +19,26 @@ the back-edges are listed [below](#cycles-and-deferred-imports)).
               │                     backend/llvm.py
               │                     backend/modest.py
               ▼                               │
-  layer 4   lexer.py  parser.py
+  layer 4   lexer.py  parser.py               │
               │                               │
               ▼                               │
-  layer 3   error.py ◄────────────────────────┘
-            ct/ (arith)
+  layer 3   ct/ (arith)                       │
+              │                               │
+              ▼                               ▼
+  layer 2   hlir/  (__init__ → types.py → defs.py)    error.py
               │
               ▼
-  layer 2   hlir/  (__init__ → types.py → defs.py)
-              │
-              ▼
-  layer 1   settings.py   utils/ (bits, real, unicode)
+  layer 1   settings.py   textinfo.py   utils/ (bits, real, unicode)
 ```
 
 Two things are worth reading off this picture:
 
-- **`hlir` is the hub.** Every module above layer 2 does
-  `from hlir import *`. It is the shared vocabulary — change a field
-  name there and all four consumers (semantic and the three backends)
-  move with it.
+- **`hlir` is the hub** of the middle and back end: `semantic`, `ct`
+  and the backends do `from hlir import *`. It is the shared vocabulary
+  — change a field name there and all four consumers (semantic and the
+  three backends) move with it. The front end (`lexer`, `parser`) and
+  `error` do not import it: what they share with it is the source
+  position, `textinfo`.
 - **The backends are leaves.** Nothing imports them statically; `main`
   loads one by name. Adding a fourth backend touches no existing
   module. (One exception: `hlir/types.py` reaches into
@@ -50,7 +51,14 @@ Two things are worth reading off this picture:
 A module goes into `utils/` only if it imports nothing but the standard
 library. `settings.py` qualifies too (its one import of `error` is
 deferred, see below), but stays outside: it is configuration, not
-computation.
+computation. So does `textinfo.py`: it is the source position every
+layer above carries, not a helper.
+
+`textinfo.py` — `TokenInfo` (one token: file, line, offsets, length),
+`TextInfo` (a span of tokens: start, mid, end) and `builtin_ti` (the
+position of what the compiler made itself). The lexer makes them, the
+parser spans them, `error` prints the source line under them, AST and
+HLIR nodes carry them as `.ti`. `hlir` re-exports all three.
 
 | Module | Responsibility | Public surface |
 | :-- | :-- | :-- |
@@ -68,14 +76,14 @@ computation.
 
 | File | Responsibility |
 | :-- | :-- |
-| `types.py` | Every HLIR class: `Entity` base, `Module`, `Id`, `Field`, `Initializer`, ~25 `Stmt*`, ~13 `Type*`, ~40 `Value*`, the `HLIR_*` constants, plus `TokenInfo` / `TextInfo`, `types.init(...)` with `pointer_width` and the types that depend on it or on the target (`typeSys*`, `typeNil`, `typeFreePointer`), and the `@branded` counter. |
-| `defs.py` | Target-independent builtins: factories (`type_int_create`, `type_nat_create`, `type_float_create`, …), singletons (`typeBool`, `typeUnit`, `typeInteger`, `typeNil`, `typeByte`, `type__VA_List`, `builtin_ti`), selectors (`type_select_int/nat/char`, `type_integer_for`), literals (`value_integer_create`, `value_bool_create`, `value_string_create`, `value_rational_create`). |
+| `types.py` | Every HLIR class: `Entity` base, `Module`, `Id`, `Field`, `Initializer`, ~25 `Stmt*`, ~13 `Type*`, ~40 `Value*`, the `HLIR_*` constants, `types.init(...)` with `pointer_width` and the types that depend on it or on the target (`typeSys*`, `typeNil`, `typeFreePointer`), and the `@branded` counter. |
+| `defs.py` | Target-independent builtins: factories (`type_int_create`, `type_nat_create`, `type_float_create`, …), singletons (`typeBool`, `typeUnit`, `typeInteger`, `typeNil`, `typeByte`, `type__VA_List`), selectors (`type_select_int/nat/char`, `type_integer_for`), literals (`value_integer_create`, `value_bool_create`, `value_string_create`, `value_rational_create`). |
 | `__init__.py` | Re-exports both, so `from hlir import *` is the single entry. |
 
-Depends only on `utils.bits` and `utils.real`. Field-level documentation:
+Depends only on `utils.bits`, `utils.real` and `textinfo`. Field-level documentation:
 [hlir-internals.md](../agents/claude/hlir-internals.md).
 
-### Layer 3 — `error.py`
+### Layer 2 — `error.py`
 
 Diagnostics and the error budget: `note` / `info` / `warning` / `error`
 / `fatal`, warning and error counters, `MAX_ERRORS = 10` hard stop, ANSI
@@ -83,7 +91,7 @@ coloring, source-line extraction with caret highlighting, and the
 verbose `log` / `log_push` / `log_pop` trace used by `semantic`.
 
 Depends on `settings` (the `paranoid` feature promotes info → warning →
-error) and on `hlir` — but only for `TokenInfo` / `TextInfo`.
+error) and on `textinfo`.
 
 ### Layer 3 — `ct/` — compile-time evaluation
 
@@ -185,16 +193,16 @@ semantic.init() → semantic.translate(src) → error gate → backend.init() �
 | `main.py` | `error`, `semantic`, `settings` (+ `backend.*` dynamically) |
 | `semantic` | `hlir`, `error`, `lexer`, `parser`, `settings`, `ct`, `utils.bits`, `utils.real`, `utils.unicode` |
 | `semantic/cons/` | `hlir`, `error`, `settings`, `utils.bits`, `utils.real`, `utils.unicode` + `semantic.state`, `semantic.util`, `semantic.common_type` |
-| `lexer.py` | `error`, `hlir`, `settings` |
-| `parser.py` | `hlir`, `error` |
-| `error.py` | `settings`, `hlir` |
+| `lexer.py` | `error`, `textinfo`, `settings` |
+| `parser.py` | `textinfo`, `error`, `utils.unicode` |
+| `error.py` | `settings`, `textinfo` |
 | `ct/arith.py` | `hlir.types` (op codes), `utils.bits`, `utils.real` |
-| `hlir/types.py` | `utils.bits`, `utils.real` |
+| `hlir/types.py` | `utils.bits`, `utils.real`, `textinfo` |
 | `hlir/defs.py` | `hlir.types`, `utils.bits` |
 | `backend/c11.py` | `hlir`, `error`, `utils.bits`, `utils.real`, `utils.unicode`, `settings`, **`cshape`** |
 | `backend/llvm.py` | `hlir`, `error`, `utils.bits`, `utils.real`, `settings` |
 | `backend/modest.py` | `hlir`, `error`, `utils.real`, `settings` |
-| `settings.py`, `utils/` | — (stdlib only; `error` deferred) |
+| `settings.py`, `textinfo.py`, `utils/` | — (stdlib only; `error` deferred) |
 
 ### Cycles and deferred imports
 
@@ -248,10 +256,9 @@ error counters are process-wide.
 
 ## Structural observations
 
-- **`TokenInfo` / `TextInfo` sit in `hlir/types.py`** although they are
-  lexer-level concepts. That single detail is what forces the
-  `error → hlir` edge; moving them to their own layer-1 module would
-  drop `error` to the foundation layer and shorten the graph.
+- **The front end does not know the IR.** `lexer`, `parser` and
+  `error` share only the source position (`textinfo`) with `hlir`, so
+  the IR can change without touching them.
 - **`semantic` is the only package that reads the target from
   `settings`.** `hlir` gets just the widths, through `types.init(...)`,
   and builds the `typeSys*` types itself, so it never reaches back into

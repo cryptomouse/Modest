@@ -29,6 +29,7 @@ described in [README.md](./README.md).
 | `semantic/` | Translation: AST → HLIR (semantic analysis, type-checked IR); one module per area, map in `semantic/__init__.py` |
 | `settings.py` | Configuration (populated from config): `get_setting` / `set_setting`, `has_feature` / `add_feature` |
 | `error.py` | Error reporting: `error()`, `warning()`, `info()`, `fatal()` with colored output |
+| `textinfo.py` | Source position: `TokenInfo` (a token), `TextInfo` (a span), `builtin_ti`; carried as `.ti` by AST and HLIR nodes |
 | `ct/` | Compile-time evaluation: `arith.py` folds operations over bare assets (see below) |
 | `utils/` | Foundation helpers: number representation on the target, Unicode (see below) |
 
