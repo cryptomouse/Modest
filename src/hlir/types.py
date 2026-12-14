@@ -655,9 +655,6 @@ class TypeArray(Type):
 		self.incomplete = False
 		self.of = of
 		self.volume = volume
-		# Заполняет backend: значение volume, снятое там, где выполняется
-		# объявление VLA-типа, - дальше размер берется из него (BUG#110)
-		self.frozen_volume = None
 		# тип среза `a[i:j]`: его длина `j - i` тоже бывает известна лишь
 		# при выполнении, но копировать его в массив и обратно можно (UB#1)
 		self.slice = False

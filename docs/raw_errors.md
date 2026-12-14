@@ -240,14 +240,14 @@
 
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
-| [backend/c11.py:701](../src/backend/c11.py#L701) | error | `do_cvalue_from_fixed` | `"FixedX -> FloatX requires floating point (-fnofp)"` |
-| [backend/c11.py:777](../src/backend/c11.py#L777) | error | `do_cvalue_literal_with_type` | `"str_value_literal not implemented for %s" % str(t)` |
-| [backend/c11.py:1389](../src/backend/c11.py#L1389) | error | `do_cvalue_cons_fixed` | `"FloatX -> FixedX at runtime requires floating point (-fnofp)"` |
-| [backend/c11.py:2091](../src/backend/c11.py#L2091) | error | `do_cvalue` | `"value undef in C backend"` |
-| [backend/c11.py:2094](../src/backend/c11.py#L2094) | error | `do_cvalue` | `"value bad in C backend"` |
-| [backend/c11.py:2517](../src/backend/c11.py#L2517) | warning | `warn_alignment_below_natural` | `"@alignment(%d) is below the natural alignment %d of the type; C ignores it, the variable stays aligned to %d" % (n, natural, natural)` |
-| [backend/c11.py:3694](../src/backend/c11.py#L3694) | fatal | `copy_runtime_headers` | `"runtime header not found: %s" % src` |
-| [backend/c11.py:3808](../src/backend/c11.py#L3808) | error | `do_cvalue_mem` | `"attempt to load non aggregate"` |
+| [backend/c11.py:707](../src/backend/c11.py#L707) | error | `do_cvalue_from_fixed` | `"FixedX -> FloatX requires floating point (-fnofp)"` |
+| [backend/c11.py:783](../src/backend/c11.py#L783) | error | `do_cvalue_literal_with_type` | `"str_value_literal not implemented for %s" % str(t)` |
+| [backend/c11.py:1395](../src/backend/c11.py#L1395) | error | `do_cvalue_cons_fixed` | `"FloatX -> FixedX at runtime requires floating point (-fnofp)"` |
+| [backend/c11.py:2097](../src/backend/c11.py#L2097) | error | `do_cvalue` | `"value undef in C backend"` |
+| [backend/c11.py:2100](../src/backend/c11.py#L2100) | error | `do_cvalue` | `"value bad in C backend"` |
+| [backend/c11.py:2523](../src/backend/c11.py#L2523) | warning | `warn_alignment_below_natural` | `"@alignment(%d) is below the natural alignment %d of the type; C ignores it, the variable stays aligned to %d" % (n, natural, natural)` |
+| [backend/c11.py:3700](../src/backend/c11.py#L3700) | fatal | `copy_runtime_headers` | `"runtime header not found: %s" % src` |
+| [backend/c11.py:3815](../src/backend/c11.py#L3815) | error | `do_cvalue_mem` | `"attempt to load non aggregate"` |
 
 ### src/semantic/call.py
 
@@ -292,10 +292,10 @@
 |---|---|---|---|
 | [backend/llvm.py:394](../src/backend/llvm.py#L394) | error | `value_undef` | `"undefined value in llvm backend"` |
 | [backend/llvm.py:502](../src/backend/llvm.py#L502) | info | `lval` | `"<llvm::unknown_value_kind '%s'>" % k` |
-| [backend/llvm.py:2327](../src/backend/llvm.py#L2327) | info | `do_eval_string` | `"do_eval_string??"` |
-| [backend/llvm.py:2437](../src/backend/llvm.py#L2437) | error | `do_eval_union` | `"LLVM backend: a global union initialised through a field " "other than its most aligned one is not supported yet"` |
-| [backend/llvm.py:2512](../src/backend/llvm.py#L2512) | error | `do_eval_literal` | `"do_eval_literal: unknown literal"` |
-| [backend/llvm.py:2676](../src/backend/llvm.py#L2676) | error | `do_eval` | `"llvm do_eval cannot eval (%s) value" % 'k'` |
+| [backend/llvm.py:2333](../src/backend/llvm.py#L2333) | info | `do_eval_string` | `"do_eval_string??"` |
+| [backend/llvm.py:2443](../src/backend/llvm.py#L2443) | error | `do_eval_union` | `"LLVM backend: a global union initialised through a field " "other than its most aligned one is not supported yet"` |
+| [backend/llvm.py:2518](../src/backend/llvm.py#L2518) | error | `do_eval_literal` | `"do_eval_literal: unknown literal"` |
+| [backend/llvm.py:2682](../src/backend/llvm.py#L2682) | error | `do_eval` | `"llvm do_eval cannot eval (%s) value" % 'k'` |
 
 ### src/lexer.py
 

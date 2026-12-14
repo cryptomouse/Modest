@@ -83,8 +83,11 @@ HLIR — типизированное дерево между семантико
 Поля, которые заводит и читает конкретный бэкенд:
 
 - `TypeRecord.is_open_record`, `is_open_access` (комментарий: «идет через
-  typedef в C backend»);
-- `TypeArray.frozen_volume` (комментарий: «заполняет backend»).
+  typedef в C backend»).
+
+Сделано: `TypeArray.frozen_volume`. Снятую на объявлении границу VLA
+бэкенд дописывал в узел типа; теперь она в его словаре
+`frozen_volumes` (`id` типа → значение), вывод не изменился.
 
 Сделано: `Module.strings` и `Module.helpers`. Семантика решала за
 бэкенд, что ему понадобится: регистрировала строки для LLVM и ставила

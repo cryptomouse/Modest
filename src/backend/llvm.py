@@ -1890,11 +1890,17 @@ def vla_size(v: LLValue) -> LLValue:
 	return docast(v, sizeType)
 
 
+# Границы VLA, снятые на месте объявления (freeze_vla_volumes):
+# id(TypeArray) -> регистр.  По объекту типа: у `type A = [n]Int32`
+# и у `var a: A` уровень один и тот же
+frozen_volumes = {}
+
+
 # Объем массива в Size; у VLA - значение, снятое при объявлении типа,
 # если оно было (см. freeze_vla_volumes)
 def vla_volume(t: Type) -> LLValue:
-	if t.frozen_volume != None:
-		return t.frozen_volume
+	if id(t) in frozen_volumes:
+		return frozen_volumes[id(t)]
 	return vla_size(do_reval(t.volume))
 
 
@@ -1911,8 +1917,8 @@ def freeze_vla_volumes(t):
 		if t.is_pointer():
 			t = t.to
 			continue
-		if t.is_vla() and t.frozen_volume == None:
-			t.frozen_volume = vla_size(do_reval(t.volume))
+		if t.is_vla() and not id(t) in frozen_volumes:
+			frozen_volumes[id(t)] = vla_size(do_reval(t.volume))
 		t = t.of
 
 
@@ -1929,7 +1935,7 @@ def freeze_vla_volumes(t):
 # Размеры пересчитываются при каждом обращении, а не кэшируются в типе:
 # регистр, посчитанный при первом использовании внутри `if`, не
 # доминирует над использованием после него (BUG#110). Границы при этом
-# берутся из frozen_volume, так что пересчет - это только умножения
+# берутся из frozen_volumes, так что пересчет - это только умножения
 def handleVLA(t):
 	#info("calculate VLA step", t.ti)
 	# type size (in VLA chain) in root-items
@@ -3184,13 +3190,13 @@ def print_stmt_return(x):
 
 # Локальный `type`: печатать нечего, но границы VLA снимаются здесь.
 # x.type - копия original_type, сделанная до freeze (Type.update), и
-# frozen_volume верхнего уровня ей нужно передать самим; уровни глубже
+# снятую границу верхнего уровня ей нужно передать самим; уровни глубже
 # у них общие
 def print_stmt_def_type(x):
 	t = x.original_type
 	freeze_vla_volumes(t)
-	if x.type.is_array() and t.is_array():
-		x.type.frozen_volume = t.frozen_volume
+	if x.type.is_array() and id(t) in frozen_volumes:
+		frozen_volumes[id(x.type)] = frozen_volumes[id(t)]
 
 
 def print_stmt_var(x):
@@ -4231,6 +4237,7 @@ def run(module, outname):
 	string_globals.clear()
 	string_count = 0
 	uses.clear()
+	frozen_volumes.clear()
 	eq_helpers = []
 	used_symbols = []
 	collect_defined_funcs(module)
