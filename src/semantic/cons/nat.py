@@ -1,5 +1,6 @@
 
 from hlir import *
+import layout
 from printer import str_type
 from error import info, warning, error
 from utils.bits import nbits_for_num
@@ -39,8 +40,7 @@ def value_nat_can(to, from_type, method, ti):
 		return False
 
 	if from_type.is_pointer():
-		from settings import get_setting
-		return to.width >= int(get_setting('pointer_width'))
+		return to.width >= layout.width_of(from_type)
 
 	return False
 
@@ -49,7 +49,7 @@ def value_nat_can(to, from_type, method, ti):
 def value_nat_cons(t, v, method, ti):
 	#info("value_nat_cons()", ti)
 
-	from_width = v.type.width
+	from_width = layout.width_of(v.type)
 	to_width = t.width
 
 	# hex-литерал - битовый шаблон только для WordX, в NatX он число:

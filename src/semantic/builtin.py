@@ -6,6 +6,7 @@ import math
 import decimal
 
 from hlir import *
+import layout
 from error import *
 from settings import get_setting
 from . import state, typeexpr
@@ -29,8 +30,7 @@ def init_sys_types(word_width, char_width, int_width, size_width):
 
 def init():
 	#lib_path = get_setting('lib')
-	# до первого TypePointer: его ширина берется оттуда
-	target.init(int(get_setting('pointer_width')))
+	layout.init(int(get_setting('pointer_width')))
 	init_sys_types(
 		word_width=int(get_setting('word_width')),
 		char_width=int(get_setting('char_width')),
@@ -102,14 +102,14 @@ def init():
 	typeStr16.definition = builtin_type_definition(typeStr16)
 	typeStr32.definition = builtin_type_definition(typeStr32)
 
-	state.builtinSymtab.type_add('Ptr', target.typeFreePointer)
-	target.typeFreePointer.definition = builtin_type_definition(target.typeFreePointer, Id('Ptr'))
+	state.builtinSymtab.type_add('Ptr', typeFreePointer)
+	typeFreePointer.definition = builtin_type_definition(typeFreePointer, Id('Ptr'))
 
 	state.builtinSymtab.type_add('__VA_List', type__VA_List)
 	type__VA_List.definition = builtin_type_definition(type__VA_List, Id('__VA_List'))
 
 
-	state.builtinSymtab.value_add('nil', ValueLiteral(target.typeNil, 0, ti=builtin_ti))
+	state.builtinSymtab.value_add('nil', ValueLiteral(typeNil, 0, ti=builtin_ti))
 	state.builtinSymtab.value_add('true', value_bool_create(1, ti=builtin_ti))
 	state.builtinSymtab.value_add('false', value_bool_create(0, ti=builtin_ti))
 

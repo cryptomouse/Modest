@@ -129,16 +129,8 @@ def change_type_layout(t, layout, ti):
 	if not layout in [TYPE_RECORD_LAYOUT_UNKNOWN, TYPE_RECORD_LAYOUT_EXACT, TYPE_RECORD_LAYOUT_PACKED, TYPE_RECORD_LAYOUT_UNION]:
 		error("unsupported layout", ti)
 
-	# раскладку записи считает calc_record_size_align, а она
-	# отработала в TypeRecord.__init__ - до того, как атрибут
-	# вообще стало откуда взять; пересчитываем её здесь.
-	# Поля при этом копируем: copy() поверхностный, а смещение
-	# живёт в самом поле - иначе packed-копия сдвинет поля
-	# исходному типу
+	# размер и смещения по атрибуту считает layout.py, здесь только uid
 	if t.is_record():
-		t.fields = [copy.copy(f) for f in t.fields]
-		t.size, t.align = calc_record_size_align(t.fields, layout)
-
 		if t.layout != layout:
 			# copy() перед вызовом (do_type) - поверхностный и
 			# сохраняет uid исходной записи, а раскладка - её часть: две

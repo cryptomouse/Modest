@@ -1,0 +1,26 @@
+// TEST: run
+// BACKENDS: c11, llvm
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: alignof open array
+//
+// An open array takes its volume from the literal, and its alignment must
+// still be that of the item type:
+//   var a: []Int32 = [1, 2]   // alignof(a) == 4, and `alloca ..., align 4`
+// The type was copied from the literal's `[2]Integer` and kept its
+// alignment, 1, after the item type became Int32.
+
+include "libc/ctypes64"
+include "libc/stdio"
+
+
+func main () -> Int {
+	var a: []Int32 = [1, 2]
+	var m: [][]Int64 = [[1], [2]]
+	if alignof(a) != 4 or alignof(m) != 8 {
+		printf("alignof(a) = %zu, alignof(m) = %zu\n", alignof(a), alignof(m))
+		return 1
+	}
+	printf("passed: alignof open array\n")
+	return 0
+}
+

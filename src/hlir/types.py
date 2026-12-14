@@ -1,10 +1,9 @@
 
 import copy
-from utils.bits import align_to, align_bits_up, nbits_for_num, nbytes_for_bits, pack_int
+from utils.bits import align_bits_up, nbits_for_num, pack_int
 from utils.real import pack_float
 # позиция в исходнике - не IR; реэкспорт, чтобы `from hlir import *` ее давал
 from textinfo import TokenInfo, TextInfo, builtin_ti
-from . import target
 
 
 # returns -1 if not found
@@ -217,7 +216,6 @@ class Field(Entity):
 		self.type = _type
 		self.init_value = init_value
 		self.field_no = 0
-		self.offset = 0
 		self.access_level = access_level
 		self.attributes = {}
 		self.nl = 0
@@ -543,11 +541,6 @@ class Type(Entity):
 
 	def __init__(self, generic: bool = False, width: int = 0, ti: TextInfo | None = None):
 		super().__init__(ti)
-		size = 0
-		align = 1
-		if width > 0:
-			size = nbytes_for_bits(width)
-			align = size
 		self.kind = HLIR_TYPE_KIND_UNKNOWN
 		self.generic = generic
 		self.width = width
@@ -560,8 +553,6 @@ class Type(Entity):
 		self.signed = False
 		self.unsigned = False
 
-		self.size = size
-		self.align = align
 		self.attributes = {}
 		# аннотации из AST как они написаны в исходнике (список ast_annotation);
 		# нужны бекенду modest чтобы напечатать тип как он был написан -
@@ -580,12 +571,6 @@ class Type(Entity):
 		# 0 - зарезервирован для не brand типов (см. @branded аттрибут)
 		self.brand = 0
 
-
-	def get_size(self):
-		return self.size
-
-	def get_align(self):
-		return self.align
 
 	def is_bad(self):
 		return isinstance(self, TypeBad)
@@ -1182,18 +1167,6 @@ class TypeFunc(Type):
 
 class TypeArray(Type):
 	def __init__(self, of: Type, volume: Value, generic: bool = False, ti: TextInfo | None = None):
-		item_size = 0
-		item_align = 0
-		if of != None:
-			item_size = of.get_size()
-			item_align = of.get_align()
-
-		array_size = 0
-		if volume != None and not volume.is_undefined():
-			if volume.is_immediate():
-				if volume.asset != None:  # check for ValueUndefined
-					array_size = item_size * volume.asset
-
 		super().__init__(generic=generic, ti=ti)
 		self.incomplete = False
 		self.of = of
@@ -1204,15 +1177,6 @@ class TypeArray(Type):
 		# тип среза `a[i:j]`: его длина `j - i` тоже бывает известна лишь
 		# при выполнении, но копировать его в массив и обратно можно (UB#1)
 		self.slice = False
-		self.size = array_size
-		self.align = of.get_align()
-
-
-	def get_size(self):
-		if self.volume.is_immediate():
-			if self.volume.asset != None:  # check for ValueUndefined
-				return self.of.get_size() * self.volume.asset
-		return 0
 
 
 	def get_root(self):
@@ -1224,57 +1188,15 @@ class TypeArray(Type):
 		return ValueArray(self, items=[], ti=ti)
 
 
-# Раскладка полей записи. Три вида (@layout):
-#   exact  - как в C: каждое поле по своему выравниванию, запись по наибольшему
-#   packed - без единого байта добивки: поле начинается там, где кончилось
-#            предыдущее, и сама запись ни в чём не нуждается (выравнивание 1)
-#   union  - все поля от нуля, друг поверх друга: размер по наибольшему полю
-def calc_record_size_align(fields, layout=TYPE_RECORD_LAYOUT_EXACT):
-	packed = layout == TYPE_RECORD_LAYOUT_PACKED
-	union = layout == TYPE_RECORD_LAYOUT_UNION
-
-	field_no = 0
-	offset = 0
-	size = 0
-	record_align = 1
-
-	for field in fields:
-		field.field_no = field_no
-		field_no = field_no + 1
-
-		field_size = field.type.get_size()
-		field_align = 1 if packed else field.type.get_align()
-
-		# смещение поля должно быть выровнено
-		# по требуемому для него шагу выравнивания
-		offset = 0 if union else align_to(offset, field_align)
-		field.offset = offset
-		offset = offset + field_size
-
-		# конец записи - самое дальнее, куда достаёт поле: у union поля
-		# идут не подряд, и последнее из них не обязательно самое длинное
-		# (в остальных раскладках это ровно offset)
-		size = max(size, offset)
-
-		# выравнивание структуры - макс выравнивание в ней
-		record_align = max(record_align, field_align)
-
-	# Afterall we need to align record_size to record_align (!)
-	record_size = align_to(size, record_align)
-	return record_size, record_align
-
-
 class TypeRecord(Type):
 	def __init__(self, fields: list[Field], generic: bool = False, ti: TextInfo | None = None):
-		record_size, record_align = calc_record_size_align(fields)
-		# размер и выравнивание записи задаёт раскладка её полей, а не ширина
-		# в битах: nbytes_for_bits округляет биты вверх до степени двойки, что
-		# верно для скалярных типов и неверно для агрегата (см. TypeArray)
+		# размер, выравнивание и смещения полей считает layout.py: это
+		# ABI цели, в узле их нет
 		super().__init__(generic=generic, ti=ti)
 		self.incomplete = False
 		self.fields = fields
-		self.size = record_size
-		self.align = record_align
+		for i, field in enumerate(fields):
+			field.field_no = i
 		self.layout = TYPE_RECORD_LAYOUT_UNKNOWN
 
 		# это структура с открытыми полями -> она идет через typedef в C backend
@@ -1293,7 +1215,7 @@ class TypeRecord(Type):
 
 class TypePointer(Type):
 	def __init__(self, to: Type, generic: bool = False, ti: TextInfo | None = None):
-		super().__init__(width=int(target.pointer_width), generic=generic, ti=ti)
+		super().__init__(generic=generic, ti=ti)
 		self.incomplete = False
 		self.to = to
 
@@ -1326,7 +1248,7 @@ class TypeOpaque(Type):
 
 class TypeVariant(Type):
 	def __init__(self, variants: list[Type], generic: bool = False, ti: TextInfo | None = None):
-		super().__init__(width=int(target.pointer_width), generic=generic, ti=ti)
+		super().__init__(generic=generic, ti=ti)
 		self.incomplete = False
 		self.variants = variants
 		self.uid = None

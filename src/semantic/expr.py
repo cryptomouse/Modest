@@ -774,8 +774,8 @@ def do_value_offsetof(x, ctx):
 		error("undefined field '%s'" % field_id.str, field_id.ti)
 		return ValueBad(ti=ti)
 
-	nv = ValueOffsetof(type_for_size(layout.offset_of(field), False, ti=ti), of, field, ti=ti)
-	return size_value_fold(nv, layout.offset_of(field), False)
+	nv = ValueOffsetof(type_for_size(layout.offset_of(of, field), False, ti=ti), of, field, ti=ti)
+	return size_value_fold(nv, layout.offset_of(of, field), False)
 
 
 # AST operator -> HLIR operator, for the ones that become `ValueBin.op`,

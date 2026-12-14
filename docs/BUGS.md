@@ -208,8 +208,8 @@ struct aligned {
   nothing. The position is not the problem: a record's attributes are
   printed after the closing brace, where a compiler reads them for a
   struct type.
-- The frontend does not read the attribute either: `calc_record_size_align`
-  takes the record's alignment to be the largest of its fields', so
+- The frontend does not read the attribute either: `layout.record_layout`
+  (`src/layout.py`) takes the record's alignment to be the largest of its fields', so
   `alignof` and `sizeof` answer as if the attribute were not written. It
   now knows about `@layout`, and `@alignment` is the same kind of thing
   said about the same record — the layout it computes has to answer for

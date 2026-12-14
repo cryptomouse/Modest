@@ -140,6 +140,12 @@ typeUnit.id.c = 'void'
 typeUnit.id.llvm = 'void'
 typeUnit.id.c_alias = 'void'
 
+# type Nil = Generic(*Unit)
+typeNil = TypePointer(to=typeUnit, generic=True)
+
+# type Ptr = *Unit (generic: неявно приводится к любому указателю)
+typeFreePointer = TypePointer(to=typeUnit, generic=True)
+
 bool_id = Id('Bool')
 bool_id.c = 'bool'
 bool_id.llvm = 'Bool'

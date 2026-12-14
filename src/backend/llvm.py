@@ -406,7 +406,7 @@ def extractvalue(x: LLValue, t: Type, pos) -> LLValue:
 
 #"call void @llvm.va_start(ptr %3)"
 def llvm_va_start(x: LLValue) -> LLValue:
-	y = llvm_cast('bitcast', x, target.typeFreePointer)
+	y = llvm_cast('bitcast', x, typeFreePointer)
 	instr_add(LInstrCall(None, VOID, LValueSym('llvm.va_start'), [lop(y)]))
 	return LLValue.zero(typeUnit)
 
@@ -420,14 +420,14 @@ def llvm_va_arg(va_list: LLValue, typ: Type) -> LLValue:
 
 #"call void @llvm.va_end(ptr %3)"
 def llvm_va_end(x: LLValue) -> LLValue:
-	y = llvm_cast('bitcast', x, target.typeFreePointer)
+	y = llvm_cast('bitcast', x, typeFreePointer)
 	instr_add(LInstrCall(None, VOID, LValueSym('llvm.va_end'), [lop(y)]))
 	return LLValue.zero(typeUnit)
 
 
 def llvm_va_copy(dst: LLValue, src: LLValue) -> LLValue:
-	dst = llvm_cast('bitcast', dst, target.typeFreePointer)
-	src = llvm_cast('bitcast', src, target.typeFreePointer)
+	dst = llvm_cast('bitcast', dst, typeFreePointer)
+	src = llvm_cast('bitcast', src, typeFreePointer)
 	instr_add(LInstrCall(None, VOID, LValueSym('llvm.va_copy'), [lop(dst), lop(src)]))
 	return LLValue.zero(typeUnit)
 
@@ -632,7 +632,7 @@ def llvm_gep(v: LLValue, object_type: Type, indexes, result_type: Type, et: Type
 	indexes32 = []
 	for index in indexes:
 		if not Type.eq(index.type, typeInt32):
-		#if index.type.get_size() != 32: #target.typeFreePointer.get_size():
+		#if index.type.get_size() != 32: #typeFreePointer.get_size():
 			index = docast(index, typeNat32)
 		indexes32.append(index)
 
@@ -756,8 +756,8 @@ def do_assign_arrays(dst: LLValue, src: LLValue):
 # получает два указателя, и размер
 def llvm_memcpy_immsize(dst, src, size, volatile=False):
 	#"@llvm.memcpy.p0.p0.i32(ptr, ptr, i32, i1)"
-	dst2 = llvm_cast('bitcast', dst, target.typeFreePointer)
-	src2 = llvm_cast('bitcast', src, target.typeFreePointer)
+	dst2 = llvm_cast('bitcast', dst, typeFreePointer)
+	src2 = llvm_cast('bitcast', src, typeFreePointer)
 	instr_add(LInstrCall(None, LTypeFunc(VOID, [PTR8, PTR8, I32, I1]), LValueSym('llvm.memcpy.p0.p0.i32'),
 		[lop(dst2), lop(src2), LOp(I32, LValueInt(size)), LOp(I1, LValueInt(int(volatile)))]))
 
@@ -765,16 +765,16 @@ def llvm_memcpy_immsize(dst, src, size, volatile=False):
 # получает два указателя, и размер
 def llvm_memcpy(dst: LLValue, src: LLValue, size: LLValue, volatile=False):
 	#"@llvm.memcpy.p0.p0.i32(ptr, ptr, i32, i1)"
-	dst2 = llvm_cast('bitcast', dst, target.typeFreePointer)
-	src2 = llvm_cast('bitcast', src, target.typeFreePointer)
+	dst2 = llvm_cast('bitcast', dst, typeFreePointer)
+	src2 = llvm_cast('bitcast', src, typeFreePointer)
 	instr_add(LInstrCall(None, LTypeFunc(VOID, [PTR8, PTR8, I32, I1]), LValueSym('llvm.memcpy.p0.p0.i32'),
 		[lop(dst2), lop(src2), lop(size), LOp(I1, LValueInt(int(volatile)))]))
 
 
 # как llvm_memcpy, но области могут перекрываться
 def llvm_memmove(dst: LLValue, src: LLValue, size: LLValue, volatile=False):
-	dst2 = llvm_cast('bitcast', dst, target.typeFreePointer)
-	src2 = llvm_cast('bitcast', src, target.typeFreePointer)
+	dst2 = llvm_cast('bitcast', dst, typeFreePointer)
+	src2 = llvm_cast('bitcast', src, typeFreePointer)
 	instr_add(LInstrCall(None, LTypeFunc(VOID, [PTR8, PTR8, I32, I1]), LValueSym('llvm.memmove.p0.p0.i32'),
 		[lop(dst2), lop(src2), lop(size), LOp(I1, LValueInt(int(volatile)))]))
 
@@ -790,7 +790,7 @@ def trim(int_value: LLValue, width) -> LLValue:
 #declare void @llvm.memset.p0.i32(ptr <dest>, i8 <val>, i32 <len>, i1 <isvolatile>)
 def llvm_memzero(dst: LLValue, size: LLValue, volatile=False):
 	#"@llvm.memcpy.p0.p0.i32(ptr, ptr, i32, i1)"
-	dst2 = llvm_cast('bitcast', dst, target.typeFreePointer)
+	dst2 = llvm_cast('bitcast', dst, typeFreePointer)
 	instr_add(LInstrCall(None, LTypeFunc(VOID, [PTR8, I8, I32, I1]), LValueSym('llvm.memset.p0.i32'),
 		[lop(dst2), LOp(I8, LValueInt(0)), lop(size), LOp(I1, LValueInt(int(volatile)))]))
 
@@ -803,7 +803,7 @@ def llvm_memzero_off(dst, offset, size, volatile=False):
 	# offset pointer
 	dst2 = llvm_cast("ptrtoint", dst, typeInt64)
 	ll_dst_plus_off = llvm_eval_binary('add', dst2, ll_off)
-	dst3 = llvm_cast("inttoptr", ll_dst_plus_off, target.typeFreePointer)
+	dst3 = llvm_cast("inttoptr", ll_dst_plus_off, typeFreePointer)
 
 	# do memzero
 	llvm_memzero(dst3, size, volatile=volatile)
@@ -813,8 +813,8 @@ def llvm_memzero_off(dst, offset, size, volatile=False):
 # LLVM не имеет интиринсика memcmp поэтому используем свою реализацию
 # @param op = [HLIR_VALUE_OP_EQ, HLIR_VALUE_OP_NE]
 def llvm_memcmp(op, p0: LLValue, p1: LLValue, size: LLValue) -> LLValue:
-	_p0 = llvm_cast('bitcast', p0, target.typeFreePointer)
-	_p1 = llvm_cast('bitcast', p1, target.typeFreePointer)
+	_p0 = llvm_cast('bitcast', p0, typeFreePointer)
+	_p1 = llvm_cast('bitcast', p1, typeFreePointer)
 	rv = reg_new(typeBool)
 	memeq_type = LTypeFunc(I1, [PTR8, PTR8, I64])
 	instr_add(LInstrCall(rv.reg, memeq_type, LValueSym('memeq'), [lop(_p0), lop(_p1), lop(size)]))
@@ -859,7 +859,7 @@ def eq_helper(kind, t):
 
 # p0, p1 - адреса сравниваемых значений типа t (is_adr)
 def llvm_eval_aggregate_eq(t: Type, p0: LLValue, p1: LLValue) -> LLValue:
-	args = [llvm_cast('bitcast', p0, target.typeFreePointer), llvm_cast('bitcast', p1, target.typeFreePointer)]
+	args = [llvm_cast('bitcast', p0, typeFreePointer), llvm_cast('bitcast', p1, typeFreePointer)]
 
 	if t.is_array():
 		name = eq_helper('arr', t.get_array_root())
@@ -2899,7 +2899,7 @@ memfill_used = False
 def llvm_memfill(p: LLValue, size, count):
 	global memfill_used
 	memfill_used = True
-	p2 = llvm_cast('bitcast', p, target.typeFreePointer)
+	p2 = llvm_cast('bitcast', p, typeFreePointer)
 	instr_add(LInstrCall(None, VOID, LValueSym('__memfill'), [lop(p2), LOp(I32, LValueInt(size)), LOp(I32, LValueInt(count))]))
 
 
@@ -3058,7 +3058,7 @@ def llvm_copy_vla_literal_rows(dst: LLValue, src: LLValue, t: Type, lt: Type, gu
 def llvm_ptr_offset(ptr: LLValue, offset: LLValue) -> LLValue:
 	p = llvm_cast("ptrtoint", ptr, offset.type)
 	p = llvm_eval_binary('add', p, offset)
-	return llvm_cast("inttoptr", p, target.typeFreePointer)
+	return llvm_cast("inttoptr", p, typeFreePointer)
 
 
 def print_stmt_if(x):
@@ -3114,7 +3114,7 @@ def print_stmt_while(x):
 	# The mark is taken per iteration, so restoring it also frees VLAs of
 	# nested blocks and runtime-sized temporaries of the body.
 	if fctx['func'].hasAttribute('stacksave'):
-		sp = llvm_alloca(target.typeFreePointer)
+		sp = llvm_alloca(typeFreePointer)
 		stacksave(sp)
 		fctx['loop_stackptr'][cur_while_id] = sp
 
@@ -3309,7 +3309,7 @@ def print_stmt_block(s, own_stack=True):
 def block_stack_mark():
 	mark = fctx['block_marks'][-1]
 	if mark['own'] and mark['sp'] == None:
-		sp = llvm_alloca(target.typeFreePointer)
+		sp = llvm_alloca(typeFreePointer)
 		stacksave(sp)
 		mark['sp'] = sp
 
@@ -3685,7 +3685,7 @@ def print_def_func(x):
 			# и будем передавать va_arg указатель на эту локальную переменную
 
 			# 1. создаем лок переменную для *va_arg
-			va_list_srorage = llvm_alloca(target.typeFreePointer)
+			va_list_srorage = llvm_alloca(typeFreePointer)
 
 			# 2. сохраняем в нее полученный (параметр) *va_arg
 			va_list_param_id = get_id_str(param)

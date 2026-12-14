@@ -6,7 +6,7 @@ All definitions live in `src/hlir/types.py`. Singletons and factory functions in
 
 ```
 Entity          — has .ti (TextInfo), .attributes dict, .parent
-  ├─ Type       — has .kind, .width, .size, .align, .generic, .brand
+  ├─ Type       — has .kind, .width, .generic, .brand (no byte size: see `src/layout.py`)
   ├─ Value      — has .type, .id, .asset, .stage, .is_lvalue, .is_immutable
   └─ Stmt       — has .ti, .nl (newlines before), .deps
 ```
@@ -52,6 +52,8 @@ typeUnit          # {} / void — TypeRecord with no fields
 typeBool
 typeInteger       # generic
 typeRational      # generic
+typeNil           # generic *Unit (null pointer)
+typeFreePointer   # Ptr: generic *Unit
 typeStr8/16/32    # open []Char* with @zarray attribute
 typeWord8..256
 typeInt8..256
@@ -62,13 +64,12 @@ typeFixed32/64
 typeByte          # alias for typeWord8
 ```
 
-Pointer types live in `hlir/target.py`, filled by `target.init(...)` at
-startup. Read them through the module — `from hlir import *` would copy `None`:
+HLIR knows nothing of the target. Byte size, alignment, field offsets and
+the pointer width are in `src/layout.py`, computed on demand:
 
 ```python
-target.typeNil          # generic *Unit (null pointer)
-target.typeFreePointer  # Ptr: generic *Unit
-target.pointer_width
+layout.size_of(t)   layout.align_of(t)   layout.offset_of(record, field)
+layout.width_of(t)  # bits; a pointer's comes from the config (pointer_width)
 ```
 
 The types the config picks for `Int`, `Size`, `Str`, … are semantic, not
@@ -100,7 +101,6 @@ str_type(t)                        # human-readable name: src/printer.py, not a 
 ```python
 Field(id: Id, type: Type, init_value: Value, access_level, ti)
   .field_no   # index in record
-  .offset     # byte offset (computed by calc_record_size_align)
   .access_level  # HLIR_ACCESS_LEVEL_{PUBLIC,PRIVATE,LOCAL,UNDEFINED}
 ```
 
