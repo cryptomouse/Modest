@@ -62,6 +62,18 @@ def module_add(item):
 	ir_module.add(item)
 
 
+# Что модулю понадобилось из пролога (malloc, memeq, __fixedX_*): метку
+# ставит место, что зовет хелпер, а пролог встает на свое место в начале
+# модуля, когда тот уже собран (run)
+#   call ptr @malloc(...)  ->  use('use_malloc')  ->  declare ptr @malloc(i32)
+uses = []
+
+
+def use(x):
+	if not x in uses:
+		uses.append(x)
+
+
 # ll_value -> операнд узла
 #   %Int32* %x  ->  LOp(LTypePtr(LTypeNamed('Int32')), LValueReg('x'))
 def lop(x: LLValue, level=None) -> LOp:
@@ -816,6 +828,7 @@ def llvm_memcmp(op, p0: LLValue, p1: LLValue, size: LLValue) -> LLValue:
 	_p0 = llvm_cast('bitcast', p0, typeFreePointer)
 	_p1 = llvm_cast('bitcast', p1, typeFreePointer)
 	rv = reg_new(typeBool)
+	use('use_memcmp')
 	memeq_type = LTypeFunc(I1, [PTR8, PTR8, I64])
 	instr_add(LInstrCall(rv.reg, memeq_type, LValueSym('memeq'), [lop(_p0), lop(_p1), lop(size)]))
 
@@ -1210,6 +1223,7 @@ def llvm_eval_fixed_bin(x: Value, l: LLValue, r: LLValue) -> LLValue:
 	type = x.type
 	op = 'mul' if x.op == HLIR_VALUE_OP_MUL else 'div'
 
+	use('use_fixed_point')
 	rv = reg_new(type)
 	t = ltype(type)
 	instr_add(LInstrCall(rv.reg, LTypeFunc(t, [t, t, I8]), LValueSym('__fixed%d_%s' % (type.width, op)),
@@ -1327,6 +1341,7 @@ def ll_malloc(res_type: Type, obj_type: Type) -> LLValue:
 
 
 def ll_malloc_sz(t: Type, llsz: LLValue) -> LLValue:
+	use('use_malloc')
 	# %1 = call %table_Table* @malloc(%Int32 8)
 	lv = reg_new(t)
 	instr_add(LInstrCall(lv.reg, ltype(t), LValueSym('malloc'), [lop(llsz)]))
@@ -2229,7 +2244,7 @@ def do_eval_cons(x: Value) -> LLValue:
 		elif from_type.is_string():
 			# *Str8 "A"
 			if type.to.is_array_of_char():
-				return LLValue.string(x.strid, x.type)
+				return LLValue.string(string_id(x), x.type)
 
 	elif type.is_array():
 		return eval_cons_array(x)
@@ -3878,7 +3893,7 @@ def print_def_const(x, as_extern=False):
 		else:
 			linkage = get_linkage(x) or None
 		width = string.type.to.of.width
-		string.strid = id_str
+		string_ids[id(string)] = id_str
 		section, alignment = placement(x, as_extern)
 		print_string_as_array(id_str, string, width, linkage, section, alignment)
 		if not as_extern:
@@ -3890,7 +3905,7 @@ def print_def_const(x, as_extern=False):
 
 	if as_extern:
 		for string, name in const_inner_strings(x):
-			string.strid = name
+			string_ids[id(string)] = name
 			print_string_as_array(name, string, string.type.to.of.width, linkage='available_externally')
 
 	if as_extern:
@@ -3957,45 +3972,59 @@ def code_to_char(cc):
 # linkage: None - общая строка (`@m_msg = constant`), по умолчанию -
 # анонимная, видная только в своем модуле
 def print_string_as_array(strid, string, char_width, linkage='private', section=None, alignment=0):
+	module_add(string_global(strid, string, char_width, linkage, section, alignment))
+
+
+def string_global(strid, string, char_width, linkage='private', section=None, alignment=0):
 	# zero-terminated
 	codes = [char.asset for char in string.strdata] + [0]
 	ct = LTypeInt(align_bits_up(char_width))
 	init = LValueArray([LOp(ct, LValueInt(c)) for c in codes])
 	t = LTypeArray(len(codes), LTypeInt(char_width))
-	module_add(LGlobal(strid, linkage or '', "constant", t, init, section, alignment))
+	return LGlobal(strid, linkage or '', "constant", t, init, section, alignment)
 
 
+# Строки модуля бэкенд собирает сам, по мере вывода: имя строке дается
+# при первом обращении, а ее глобал копится в string_globals и встает
+# на место секции строк (print_module).  Строка, до которой вывод не
+# дошел (свернутая, мертвая), в модуль не попадает
+#   *Str8 "hi"  ->  @.str1 = private constant [3 x i8] [...]
+string_ids = {}      # id(строки) -> имя глобала
+string_globals = []  # LGlobal строк в порядке первого обращения
+# id(строки) -> (имя, печатать ли здесь) для строк констант, заполняет
+# print_module.  Строку, которой задана константа `*StrX`, печатает
+# print_def_const; строку внутри публичной константы - string_id, общей
+# (const_inner_strings)
+const_names = {}
+string_count = 0
 
-# const_names: id(строки) -> (имя, печатать ли здесь) для строк констант.
-# Строку, которой задана константа `*StrX`, печатает print_def_const;
-# строку внутри публичной константы - здесь, общей (const_inner_strings)
-def print_strings(strings, const_names={}):
-	comment("\n; -- strings --")
-	strno = 0
-	for string in strings:
-		if id(string) in const_names:
-			name, print_here = const_names[id(string)]
-			string.strid = name
-			if print_here:
-				print_string_as_array(name, string, string.type.to.of.width, linkage=None)
-			continue
 
-		strid = None
-		if string.id:
-			# it is named constant
-			strid = get_id_str(string)
-		else:
-			# it is anonymous string
-			strno = strno + 1
-			strid = '.str%d' % strno
+def string_id(string):
+	global string_count
+	key = id(string)
+	if key in string_ids:
+		return string_ids[key]
 
-		char_width = string.type.to.of.width
+	width = string.type.to.of.width
+	if key in const_names:
+		name, print_here = const_names[key]
+		string_ids[key] = name
+		if print_here:
+			string_globals.append(string_global(name, string, width, linkage=None))
+		return name
 
-		string.strid = strid
+	if string.id:
+		# it is named constant
+		strid = get_id_str(string)
+	else:
+		# it is anonymous string
+		string_count += 1
+		strid = '.str%d' % string_count
 
-		print_string_as_array(strid, string, char_width)
-	comment("\n; -- endstrings --")
-	return
+	string_ids[key] = strid
+	string_globals.append(string_global(strid, string, width))
+	return strid
+
 
 
 printed = []
@@ -4138,7 +4167,7 @@ def print_module(m):
 		een(imp.defs)
 		out("\n\n")"""
 
-	const_names = {}
+	const_names.clear()
 	for d in m.defs:
 		if not d.is_stmt_def_const():
 			continue
@@ -4147,9 +4176,13 @@ def print_module(m):
 		elif is_stored_const(d.value) and not is_private(d):
 			for string, name in const_inner_strings(d):
 				const_names[id(string)] = (name, True)
-	print_strings(m.strings, const_names)
+	comment("\n; -- strings --")
+	strings_at = len(ir_module.items)
+	comment("\n; -- endstrings --")
 
 	een(m.defs)
+
+	ir_module.items[strings_at:strings_at] = string_globals
 
 
 
@@ -4192,8 +4225,12 @@ BUILTIN_STR_TYPES = [
 
 
 def run(module, outname):
-	global cmodule, eq_helpers, used_symbols
+	global cmodule, eq_helpers, used_symbols, string_count
 	cmodule = module
+	string_ids.clear()
+	string_globals.clear()
+	string_count = 0
+	uses.clear()
 	eq_helpers = []
 	used_symbols = []
 	collect_defined_funcs(module)
@@ -4217,8 +4254,7 @@ def run(module, outname):
 		declare(VOID, "llvm.va_copy", [PTR8, PTR8])
 		declare(VOID, "llvm.va_end", [PTR8])
 
-	if 'use_malloc' in module.helpers:
-		declare(PTR8, "malloc", [I32])
+	malloc_at = len(ir_module.items)
 
 	declare(VOID, "llvm.memcpy.p0.p0.i32", [PTR8, PTR8, I32, I1])
 	declare(VOID, "llvm.memmove.p0.p0.i32", [PTR8, PTR8, I32, I1])
@@ -4227,16 +4263,22 @@ def run(module, outname):
 	declare(VOID, "llvm.stackrestore", [PTR8])
 	module_add(LBlank())
 
-	#lo("declare i32 @memcmp(ptr %ptr1, ptr %ptr2, i64 %len)\n")
-	if 'use_memcmp' in module.helpers:
-		out(memeq_impl)
-
-	if 'use_fixed_point' in module.helpers:
-		out(fixed_helpers_impl)
+	impls_at = len(ir_module.items)
 
 	print_module(module)
 	print_eq_helpers()
 	print_memfill_helper()
+
+	# пролог - когда модуль собран: метки (uses) ставит его вывод
+	impls = []
+	if 'use_memcmp' in uses:
+		impls.append(LRaw(memeq_impl))
+	if 'use_fixed_point' in uses:
+		impls.append(LRaw(fixed_helpers_impl))
+	ir_module.items[impls_at:impls_at] = impls
+	if 'use_malloc' in uses:
+		ir_module.items.insert(malloc_at,
+			LDeclare('', LSignature(PTR8, "malloc", [(I32, None)])))
 	print_llvm_used()
 
 	output_open(outname)

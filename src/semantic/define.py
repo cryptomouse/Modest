@@ -580,10 +580,6 @@ def def_func2(x, ast_annos):
 
 	create_params(fn)
 
-	# for C backend, for #include <stdarg.h>
-	if fn.type.extra_args:
-		util.cmodule_use('use_va_arg')
-
 	stmt = None
 
 	if x['stmt'] != None:

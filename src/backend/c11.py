@@ -59,6 +59,19 @@ func_undef_list = []
 module_undef_list = []
 
 
+# Что из пролога (заголовки, макросы, хелперы) понадобилось модулю:
+# метку ставит то место, что печатает имя из пролога, а сам пролог
+# встает на свое место в начале файла, когда файл уже собран
+#   abs(x)  ->  use('use_abs')  ->  #include <stdlib.h>
+# Список, а не множество: пролог выходит в порядке первого обращения
+uses = []
+
+
+def use(x):
+	if not x in uses:
+		uses.append(x)
+
+
 csettings = {}
 cfunc = None
 
@@ -170,6 +183,7 @@ def get_record_tag(x):
 
 
 def get_type_id_str(t):
+	use_for_type(t)
 	if hasattr(t, 'id') and t.id != None:
 		if t.id.c_alias != None:
 			return t.id.c_alias
@@ -193,6 +207,17 @@ def get_type_id_str(t):
 			return t.id.prefix + t.id.c
 
 	return None
+
+
+# Само имя типа тоже из пролога: __fixed32 - typedef из fixed.h,
+# char16_t - из блока __STR_UNICODE__, va_list - из stdarg.h
+def use_for_type(t):
+	if t.is_fixed():
+		use('use_fixed_point')
+	elif t.is_char() and t.width > 8:
+		use('use_unicode')
+	elif t.is_va_list():
+		use('use_va_arg')
 
 
 def get_id_str(x):
@@ -629,6 +654,7 @@ def cvalue_literal_int128(asset, is_unsigned, ctx):
 	bits = asset & ((1 << 128) - 1)
 	high = cvalue_literal_integer(bits >> 64, is_unsigned=True, as_hex=True, ctx=ctx)
 	low = cvalue_literal_integer(bits & 0xFFFFFFFFFFFFFFFF, is_unsigned=True, as_hex=True, ctx=ctx)
+	use('use_bigint')
 	cv = CValueCall(CValueIdentifier("BIG_INT128"), [high, low])
 	if is_unsigned:
 		return cv
@@ -682,6 +708,7 @@ def do_cvalue_from_fixed(t, x, ctx):
 		op = "to_int%d" % from_type.width
 		natural_width = from_type.width
 
+	use('use_fixed_point')
 	if x.is_immediate():
 		fn = "__FIXED%d_%s" % (from_type.width, op.upper())
 	else:
@@ -702,6 +729,8 @@ def do_cvalue_from_fixed(t, x, ctx):
 # abs() не константное выражение, известное заранее сворачивается
 def do_cvalue_from_fixed_nat(t, x, ctx):
 	from_type = x.value.type
+	use('use_fixed_point')
+	use('use_abs')
 	fn = "__fixed%d_to_int%d" % (from_type.width, from_type.width)
 	cv = CValueCall(CValueIdentifier(fn),
 		[do_cvalue(x.value, ctx=ctx), CValueInteger(from_type.fraction)])
@@ -1101,6 +1130,7 @@ def do_cvalue_cons_nat(x, ctx):
 		arg = do_cvalue(value, ctx=ctx)
 
 		acall = None
+		use('use_abs')
 		if value.type.width <= 32:
 			acall = CValueCall(CValueIdentifier("abs"), [arg])
 		elif value.type.width <= 64:
@@ -1242,6 +1272,7 @@ def do_cvalue_cons_pointer(x, ctx):
 			if not value.is_const():
 				cv = do_cvalue_literal_string(value.asset, width=type.to.of.width)
 			elif type.to.of.width > 8:
+				use('use_unicode')
 				cv = CValueCall(CValueIdentifier("_STR%d" % type.to.of.width), [do_cvalue(value)])
 			else:
 				cv = do_cvalue(value)
@@ -1275,6 +1306,7 @@ def do_cvalue_cast(type, value, ctx):
 
 
 def do_cvalue_cast_raw(type, value, ctx):
+	use('use_raw_cast')
 	return CValueCall(
 		CValueIdentifier("RAWCAST"),
 		[
@@ -1339,6 +1371,7 @@ def do_cvalue_cons_fixed(x, ctx):
 	if fixed_cons_via_macro(value, x):
 		# позиция двоичной точки берется из типа
 		args = [do_cvalue(value), CValueInteger(type.fraction)]
+		use('use_fixed_point')
 		return CValueCall(CValueIdentifier("FIXED%d" % type.width), args)
 
 	if x.is_immediate():
@@ -1357,11 +1390,13 @@ def do_cvalue_cons_fixed(x, ctx):
 		# (!) не макрос: операнд может иметь побочный эффект
 		# (`Fixed32 next()`), а FIXED*() вычисляет его дважды
 		args = [do_cvalue(value), CValueInteger(type.fraction)]
+		use('use_fixed_point')
 		fn = "__fixed%d_from_float64" % type.width
 		return CValueCall(CValueIdentifier(fn), args)
 
 	if from_type.is_int() or from_type.is_nat():
 		args = [do_cvalue(value), CValueInteger(type.fraction)]
+		use('use_fixed_point')
 		fn = "__fixed%d_from_int%d" % (type.width, type.width)
 		return CValueCall(CValueIdentifier(fn), args)
 
@@ -1370,6 +1405,7 @@ def do_cvalue_cons_fixed(x, ctx):
 		args = [do_cvalue(value),
 			CValueInteger(from_type.fraction),
 			CValueInteger(type.fraction)]
+		use('use_fixed_point')
 		cv = CValueCall(CValueIdentifier("__fixed_rescale"), args)
 		if type.width != 64:
 			cv = CValueCast(do_ctype(type), cv)
@@ -1697,6 +1733,7 @@ def do_cvalue_lengthof(array_value):
 		if array_value.is_deref():
 			return cvalue_volume(array_value.type)
 
+	use('use_lengthof')
 	return CValueCall(CValueIdentifier("LENGTHOF"), [lengthof_arg])
 
 
@@ -1744,15 +1781,19 @@ def do_cvalue_alignof_value(x, ctx):
 
 
 def do_cvalue_va_start(x, ctx):
+	use('use_va_arg')
 	return CValueVaStart(do_cvalue(x.va_list), do_cvalue(x.last_param))
 
 def do_cvalue_va_arg(x, ctx):
+	use('use_va_arg')
 	return CValueVaArg(do_cvalue(x.va_list), do_ctype(x.type))
 
 def do_cvalue_va_end(x, ctx):
+	use('use_va_arg')
 	return CValueVaEnd(do_cvalue(x.va_list))
 
 def do_cvalue_va_copy(x, ctx):
+	use('use_va_arg')
 	return CValueVaCopy(do_cvalue(x.dst), do_cvalue(x.src))
 
 
@@ -1981,6 +2022,7 @@ def cvalue_memzero(ptr, size):
 
 def cvalue_malloc(size):
 	assert(isinstance(size, CValue))
+	use('use_malloc')
 	return CValueCall(CValueIdentifier("malloc"), [size])
 
 
@@ -2074,6 +2116,7 @@ def do_cvalue_fixed_bin(x, ctx):
 
 	op = "mul" if x.op == HLIR_VALUE_OP_MUL else "div"
 
+	use('use_fixed_point')
 	if x.is_immediate():
 		fn = "__FIXED%d_%s" % (x.type.width, op.upper())
 	else:
@@ -3144,9 +3187,9 @@ def do_decl_type_record(x):
 	return (dt,)
 
 
-def do_helpers(module):
+def do_helpers():
 
-	if 'use_unicode' in module.helpers:
+	if 'use_unicode' in uses:
 		pairs = [
 			(
 				"!defined(__STR_UNICODE__)",
@@ -3267,12 +3310,7 @@ def do_header(module, hname):
 	xdefs.extend(include("stdint.h", local=False))
 	xdefs.extend(include("stdbool.h", local=False))
 	xdefs.extend(binding_typedefs(module))
-	xdefs.extend(do_helpers(module))
-
-	# TODO: убери это - не место в атрибутах модуля, а то по сути это уже не атрибуты, а зависимости от хелперов
-	for use in module.helpers:
-		if use in h_helpers:
-			xdefs.extend(h_helpers[use]())
+	prelude_at = len(xdefs)
 
 	#xdefs.append(CRawText("\n"))
 
@@ -3313,6 +3351,13 @@ def do_header(module, hname):
 
 	# последнее определение тоже могло кого-то дождаться
 	xdefs.extend(flush_anons(module))
+
+	# пролог - когда файл собран: метки (uses) ставит его печать
+	prelude = do_helpers()
+	for x in uses:
+		if x in h_helpers:
+			prelude.extend(h_helpers[x]())
+	xdefs[prelude_at:prelude_at] = prelude
 
 	dv = CConditionalRegion(pairs=[("!defined(%s)" % guardsymbol, xdefs)])
 	return (dv,)
@@ -3560,13 +3605,7 @@ def do_cfile(module, hname):
 		extt(m)
 
 
-	# TODO: убери это - не место в атрибутах модуля, а то по сути это уже не атрибуты, а зависимости от хелперов
-	for use in module.helpers:
-		if use in c_helpers:
-			xdefs.extend(c_helpers[use]())
-
-
-	xdefs.extend(do_helpers(module))
+	prelude_at = len(xdefs)
 
 	global pending_anons
 	pending_anons = [t for t in module_anons(module) if not t in anons_done]
@@ -3610,6 +3649,14 @@ def do_cfile(module, hname):
 			#print_comment(x)
 			pass
 
+	# пролог - когда файл собран (см. do_header)
+	prelude = []
+	for x in uses:
+		if x in c_helpers:
+			prelude.extend(c_helpers[x]())
+	prelude.extend(do_helpers())
+	xdefs[prelude_at:prelude_at] = prelude
+
 	return xdefs
 
 
@@ -3638,10 +3685,10 @@ def strip_fp_blocks(text):
 
 
 def copy_runtime_headers(module, dirs):
-	for use in module.helpers:
-		if not use in runtime_headers:
+	for x in uses:
+		if not x in runtime_headers:
 			continue
-		name = runtime_headers[use]
+		name = runtime_headers[x]
 		src = os.path.normpath(os.path.join(RUNTIME_DIR, name))
 		if not os.path.isfile(src):
 			fatal("runtime header not found: %s" % src)
@@ -3668,6 +3715,7 @@ def run(module, _outname):
 	global anons_done
 	anons_done = []
 	collect_anon_names(module)
+	uses.clear()
 
 	# the module's own header is named after -o, and so are its guard and
 	# the .c file's self-include (BUG#68)

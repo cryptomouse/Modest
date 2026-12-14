@@ -82,11 +82,27 @@ HLIR — типизированное дерево между семантико
 
 Поля, которые заводит и читает конкретный бэкенд:
 
-- `Module.strings` — для LLVM;
-- `Module.helpers` — для обоих;
 - `TypeRecord.is_open_record`, `is_open_access` (комментарий: «идет через
   typedef в C backend»);
 - `TypeArray.frozen_volume` (комментарий: «заполняет backend»).
+
+Сделано: `Module.strings` и `Module.helpers`. Семантика решала за
+бэкенд, что ему понадобится: регистрировала строки для LLVM и ставила
+метки `use_abs`, `use_memcmp`, `use_fixed_point`, … Теперь метку ставит
+то место бэкенда, что печатает имя из пролога (`use()` в `c11.py` и
+`llvm.py`), а пролог вставляется на свое место, когда файл уже собран;
+строки LLVM получает имя при первом обращении (`string_id`):
+
+```c
+abs(x)  // use('use_abs')  ->  #include <stdlib.h> в прологе
+```
+
+Пролог стал точнее: ушли `#include "fixed.h"` в заголовках без Fixed,
+`LENGTHOF` при свернутом `lengthof`, неиспользуемые `__fixed*`/`memeq` в
+LLVM; `.strN` нумеруются по первому обращению.  Заодно у строки нет
+больше поля `strid`: имя хранит словарь бэкенда.  Мертвая ветка
+`module.hasAttribute('use_va_arg')` в `llvm.py` осталась: атрибут никто
+не ставит, объявления `llvm.va_*` не выходят и раньше.
 
 Сделано: C-имена анонимных типов. Были `Module.anon_recs`, `anon_vars`,
 `anon_count` и `TypeVariant.c_anon_id`; имя считала семантика, она же

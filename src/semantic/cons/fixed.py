@@ -5,7 +5,6 @@ from hlir import *
 from error import info, warning, error
 from utils.bits import nbits_for_num
 from utils.real import fixed_from_number, fixed_to_number
-from .. import util
 
 
 
@@ -50,7 +49,6 @@ def fixed_cons_immediate(t, v, ti):
 
 def value_fixed_cons(t, v, method, ti):
 	#info("value_fixed_cons", ti)
-	util.cmodule_use('use_fixed_point')
 	nv = ValueCons(t, t, v, method, ti=ti)
 
 	# numbers.Real покрывает int / Fraction / float разом,

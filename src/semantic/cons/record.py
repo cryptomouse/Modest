@@ -1,7 +1,6 @@
 
 from hlir import *
 from error import info, warning, error
-from .. import util
 
 
 
@@ -122,11 +121,6 @@ def value_record_cons(t, v, method, ti):
 		nv.set_asset([])
 		#stage = HLIR_VALUE_STAGE_COMPILETIME
 		return nv
-
-	if not v.type.is_generic(): #and not v.is_immediate():
-		if t.uid != v.type.uid or t.brand != v.type.brand:
-			# Если это реально разные типы-записи то да нужен будет raw cast (по крайней мере в C)
-			util.cmodule_use('use_raw_cast')
 
 	# литерал записи всегда имеет тип Generic(Array)
 	# это позволяет конструировать из него разные записи

@@ -8,7 +8,7 @@ from error import *
 from ct import arith
 from utils.bits import nbits_for_num
 from utils.real import float_max, str_fractional
-from . import expr, util
+from . import expr
 from .common_type import select_common_type
 from .cons import value_cons_implicit, value_array_concat, value_string_concat
 
@@ -189,8 +189,6 @@ def do_value_bin_op(op, l, r, ti, ctx):
 		return ValueBad(type=t, ti=ti)
 
 	if (op in EQ_OPS) or (op in RELATIONAL_OPS):
-		if t.is_aggregate():
-			util.cmodule_use('use_memcmp')
 		t = typeBool
 
 

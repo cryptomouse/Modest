@@ -2,7 +2,6 @@
 from hlir import *
 from error import info, warning, error
 from .char import utf32_chars_to_utfx_char_values
-from .. import util
 
 
 def array_can2(a, b):
@@ -78,10 +77,6 @@ def value_pointer_cons(t, v, method, ti):
 			char_type = t.to.of
 			nv.strdata = utf32_chars_to_utfx_char_values(v.asset, char_type, ti)
 			#nv.addAttribute3('zarray')
-
-			# регистрируем строку в модуле
-			util.cmodule_strings_add(nv)
-
 			return nv
 
 		else:

@@ -54,44 +54,44 @@
 |---|---|---|---|
 | [semantic/expr.py:61](../src/semantic/expr.py#L61) | error | `do_value_ref` | `"expected mutable value or function"` |
 | [semantic/expr.py:90](../src/semantic/expr.py#L90) | error | `do_value_new` | `"operation new requires value with aggregate type"` |
-| [semantic/expr.py:109](../src/semantic/expr.py#L109) | error | `do_value_deref` | `"expected pointer value"` |
-| [semantic/expr.py:122](../src/semantic/expr.py#L122) | error | `do_value_deref` | `"cannot dereference a pointer to an extern type"` |
-| [semantic/expr.py:125](../src/semantic/expr.py#L125) | error | `do_value_deref` | `"cannot dereference the pointer"` |
-| [semantic/expr.py:141](../src/semantic/expr.py#L141) | error | `do_value_lengthof_value` | `"expected value with array type"` |
-| [semantic/expr.py:161](../src/semantic/expr.py#L161) | error | `do_value_lengthof_type` | `"expected array type"` |
-| [semantic/expr.py:223](../src/semantic/expr.py#L223) | error | `do_rvalue_integral` | `"expected integral value"` |
-| [semantic/expr.py:233](../src/semantic/expr.py#L233) | error | `do_rvalue_bool` | `"expected value with Bool type"` |
-| [semantic/expr.py:262](../src/semantic/expr.py#L262) | error | `do_value_index` | `"array index must be non-negative"` |
-| [semantic/expr.py:267](../src/semantic/expr.py#L267) | error | `do_value_index` | `"cannot index string in runtime"` |
-| [semantic/expr.py:274](../src/semantic/expr.py#L274) | error | `do_value_index` | `"string index out of bounds"` |
-| [semantic/expr.py:291](../src/semantic/expr.py#L291) | error | `do_value_index` | `"expected array, pointer to array, or string"` |
-| [semantic/expr.py:297](../src/semantic/expr.py#L297) | error | `do_value_index` | `"cannot index an array of unsized array"` |
-| [semantic/expr.py:301](../src/semantic/expr.py#L301) | error | `do_value_index` | `"cannot index array with generic type in runtime"` |
-| [semantic/expr.py:308](../src/semantic/expr.py#L308) | error | `do_value_index` | `"array index out of bounds"` |
-| [semantic/expr.py:367](../src/semantic/expr.py#L367) | error | `do_value_slice` | `"expected array or pointer to array"` |
-| [semantic/expr.py:374](../src/semantic/expr.py#L374) | error | `do_value_slice` | `"cannot slice array of an unsized array"` |
-| [semantic/expr.py:387](../src/semantic/expr.py#L387) | error | `do_value_slice` | `"slice index must be non-negative"` |
-| [semantic/expr.py:392](../src/semantic/expr.py#L392) | error | `do_value_slice` | `"empty slice"` |
-| [semantic/expr.py:395](../src/semantic/expr.py#L395) | error | `do_value_slice` | `"wrong slice direction"` |
-| [semantic/expr.py:403](../src/semantic/expr.py#L403) | error | `do_value_slice` | `"slice index out of bounds"` |
-| [semantic/expr.py:406](../src/semantic/expr.py#L406) | error | `do_value_slice` | `"slice index out of bounds"` |
-| [semantic/expr.py:439](../src/semantic/expr.py#L439) | error | `do_value_access` | `"unknown value"` |
-| [semantic/expr.py:461](../src/semantic/expr.py#L461) | error | `acc` | `"expected record or pointer to record"` |
-| [semantic/expr.py:468](../src/semantic/expr.py#L468) | error | `acc` | `"undefined field '%s'" % field_id['str']` |
-| [semantic/expr.py:479](../src/semantic/expr.py#L479) | error | `acc` | `"access to private field of record"` |
-| [semantic/expr.py:517](../src/semantic/expr.py#L517) | error | `do_value_named` | `"undefined value '%s'" % id_str` |
-| [semantic/expr.py:536](../src/semantic/expr.py#L536) | error | `do_value_named` | `"use of incomplete value"` |
-| [semantic/expr.py:716](../src/semantic/expr.py#L716) | error | `do_value_sizeof_type` | `"sizeof(<#type_function#>) are forbidden"` |
-| [semantic/expr.py:718](../src/semantic/expr.py#L718) | error | `do_value_sizeof_type` | `"sizeof of an extern type: its size is unknown"` |
-| [semantic/expr.py:730](../src/semantic/expr.py#L730) | error | `do_value_sizeof_value` | `"sizeof(<#value_function#>) are forbidden"` |
-| [semantic/expr.py:732](../src/semantic/expr.py#L732) | error | `do_value_sizeof_value` | `"sizeof of an extern type: its size is unknown"` |
-| [semantic/expr.py:744](../src/semantic/expr.py#L744) | error | `do_value_alignof_type` | `"alignof of an extern type: its alignment is unknown"` |
-| [semantic/expr.py:769](../src/semantic/expr.py#L769) | error | `do_value_offsetof` | `"expected record type"` |
-| [semantic/expr.py:774](../src/semantic/expr.py#L774) | error | `do_value_offsetof` | `"undefined field '%s'" % field_id.str` |
-| [semantic/expr.py:835](../src/semantic/expr.py#L835) | error | `do_value_immediate` | `"expected immediate value2"` |
-| [semantic/expr.py:848](../src/semantic/expr.py#L848) | error | `do_value_immediate_string` | `"expected string value"` |
-| [semantic/expr.py:874](../src/semantic/expr.py#L874) | error | `do_rvalue` | `"attempt to use an uninitialized value"` |
-| [semantic/expr.py:933](../src/semantic/expr.py#L933) | error | `do_value` | `"unknown value kind '%s'" % k` |
+| [semantic/expr.py:106](../src/semantic/expr.py#L106) | error | `do_value_deref` | `"expected pointer value"` |
+| [semantic/expr.py:119](../src/semantic/expr.py#L119) | error | `do_value_deref` | `"cannot dereference a pointer to an extern type"` |
+| [semantic/expr.py:122](../src/semantic/expr.py#L122) | error | `do_value_deref` | `"cannot dereference the pointer"` |
+| [semantic/expr.py:138](../src/semantic/expr.py#L138) | error | `do_value_lengthof_value` | `"expected value with array type"` |
+| [semantic/expr.py:155](../src/semantic/expr.py#L155) | error | `do_value_lengthof_type` | `"expected array type"` |
+| [semantic/expr.py:214](../src/semantic/expr.py#L214) | error | `do_rvalue_integral` | `"expected integral value"` |
+| [semantic/expr.py:224](../src/semantic/expr.py#L224) | error | `do_rvalue_bool` | `"expected value with Bool type"` |
+| [semantic/expr.py:253](../src/semantic/expr.py#L253) | error | `do_value_index` | `"array index must be non-negative"` |
+| [semantic/expr.py:258](../src/semantic/expr.py#L258) | error | `do_value_index` | `"cannot index string in runtime"` |
+| [semantic/expr.py:265](../src/semantic/expr.py#L265) | error | `do_value_index` | `"string index out of bounds"` |
+| [semantic/expr.py:282](../src/semantic/expr.py#L282) | error | `do_value_index` | `"expected array, pointer to array, or string"` |
+| [semantic/expr.py:288](../src/semantic/expr.py#L288) | error | `do_value_index` | `"cannot index an array of unsized array"` |
+| [semantic/expr.py:292](../src/semantic/expr.py#L292) | error | `do_value_index` | `"cannot index array with generic type in runtime"` |
+| [semantic/expr.py:299](../src/semantic/expr.py#L299) | error | `do_value_index` | `"array index out of bounds"` |
+| [semantic/expr.py:358](../src/semantic/expr.py#L358) | error | `do_value_slice` | `"expected array or pointer to array"` |
+| [semantic/expr.py:365](../src/semantic/expr.py#L365) | error | `do_value_slice` | `"cannot slice array of an unsized array"` |
+| [semantic/expr.py:378](../src/semantic/expr.py#L378) | error | `do_value_slice` | `"slice index must be non-negative"` |
+| [semantic/expr.py:383](../src/semantic/expr.py#L383) | error | `do_value_slice` | `"empty slice"` |
+| [semantic/expr.py:386](../src/semantic/expr.py#L386) | error | `do_value_slice` | `"wrong slice direction"` |
+| [semantic/expr.py:394](../src/semantic/expr.py#L394) | error | `do_value_slice` | `"slice index out of bounds"` |
+| [semantic/expr.py:397](../src/semantic/expr.py#L397) | error | `do_value_slice` | `"slice index out of bounds"` |
+| [semantic/expr.py:430](../src/semantic/expr.py#L430) | error | `do_value_access` | `"unknown value"` |
+| [semantic/expr.py:452](../src/semantic/expr.py#L452) | error | `acc` | `"expected record or pointer to record"` |
+| [semantic/expr.py:459](../src/semantic/expr.py#L459) | error | `acc` | `"undefined field '%s'" % field_id['str']` |
+| [semantic/expr.py:470](../src/semantic/expr.py#L470) | error | `acc` | `"access to private field of record"` |
+| [semantic/expr.py:508](../src/semantic/expr.py#L508) | error | `do_value_named` | `"undefined value '%s'" % id_str` |
+| [semantic/expr.py:527](../src/semantic/expr.py#L527) | error | `do_value_named` | `"use of incomplete value"` |
+| [semantic/expr.py:704](../src/semantic/expr.py#L704) | error | `do_value_sizeof_type` | `"sizeof(<#type_function#>) are forbidden"` |
+| [semantic/expr.py:706](../src/semantic/expr.py#L706) | error | `do_value_sizeof_type` | `"sizeof of an extern type: its size is unknown"` |
+| [semantic/expr.py:718](../src/semantic/expr.py#L718) | error | `do_value_sizeof_value` | `"sizeof(<#value_function#>) are forbidden"` |
+| [semantic/expr.py:720](../src/semantic/expr.py#L720) | error | `do_value_sizeof_value` | `"sizeof of an extern type: its size is unknown"` |
+| [semantic/expr.py:732](../src/semantic/expr.py#L732) | error | `do_value_alignof_type` | `"alignof of an extern type: its alignment is unknown"` |
+| [semantic/expr.py:757](../src/semantic/expr.py#L757) | error | `do_value_offsetof` | `"expected record type"` |
+| [semantic/expr.py:762](../src/semantic/expr.py#L762) | error | `do_value_offsetof` | `"undefined field '%s'" % field_id.str` |
+| [semantic/expr.py:823](../src/semantic/expr.py#L823) | error | `do_value_immediate` | `"expected immediate value2"` |
+| [semantic/expr.py:836](../src/semantic/expr.py#L836) | error | `do_value_immediate_string` | `"expected string value"` |
+| [semantic/expr.py:862](../src/semantic/expr.py#L862) | error | `do_rvalue` | `"attempt to use an uninitialized value"` |
+| [semantic/expr.py:921](../src/semantic/expr.py#L921) | error | `do_value` | `"unknown value kind '%s'" % k` |
 
 ### src/parser.py
 
@@ -158,9 +158,9 @@
 | [semantic/define.py:464](../src/semantic/define.py#L464) | error | `def_var_global` | `"a global initializer must be a compile-time expression"` |
 | [semantic/define.py:492](../src/semantic/define.py#L492) | error | `def_func1` | `"redefinition of '%s'" % x['id']['str']` |
 | [semantic/define.py:493](../src/semantic/define.py#L493) | info | `def_func1` | `"previous definition was here"` |
-| [semantic/define.py:604](../src/semantic/define.py#L604) | warning | `def_func2` | `"expected return operator at end"` |
-| [semantic/define.py:637](../src/semantic/define.py#L637) | error | `build_func_type` | `"expected a function type"` |
-| [semantic/define.py:653](../src/semantic/define.py#L653) | warning | `check_unused_params` | `"parameter '%s' is not used" % p.id.str` |
+| [semantic/define.py:600](../src/semantic/define.py#L600) | warning | `def_func2` | `"expected return operator at end"` |
+| [semantic/define.py:633](../src/semantic/define.py#L633) | error | `build_func_type` | `"expected a function type"` |
+| [semantic/define.py:649](../src/semantic/define.py#L649) | warning | `check_unused_params` | `"parameter '%s' is not used" % p.id.str` |
 
 ### src/semantic/ops.py
 
@@ -175,15 +175,15 @@
 | [semantic/ops.py:180](../src/semantic/ops.py#L180) | error | `do_value_bin_op` | `"unsuitable value type '%s' for '%s' operation" % (str_type(l.type), op)` |
 | [semantic/ops.py:184](../src/semantic/ops.py#L184) | error | `do_value_bin_op` | `"unsuitable value type '%s' for '%s' operation" % (str_type(r.type), op)` |
 | [semantic/ops.py:188](../src/semantic/ops.py#L188) | error | `do_value_bin_op` | `"cannot implicitly cons to common type '%s' & '%s'" % (str_type(l.type), str_type(r.type))` |
-| [semantic/ops.py:205](../src/semantic/ops.py#L205) | error | `do_value_bin_op` | `"division by zero"` |
-| [semantic/ops.py:225](../src/semantic/ops.py#L225) | error | `do_value_bin_op` | `"float overflow"` |
-| [semantic/ops.py:226](../src/semantic/ops.py#L226) | info | `do_value_bin_op` | `` "`%s` holds at most %s" % (str_type(t), str_fractional(float_max(t.width), 64)) `` |
-| [semantic/ops.py:231](../src/semantic/ops.py#L231) | error | `do_value_bin_op` | `"fixed point overflow" if t.is_fixed() else "integer overflow"` |
-| [semantic/ops.py:293](../src/semantic/ops.py#L293) | error | `do_bin_immediate` | `str(e)` |
-| [semantic/ops.py:299](../src/semantic/ops.py#L299) | error | `do_value_unary_check` | `"unsuitable value type '%s' for '%s' operation" % (str_type(v.type), op)` |
-| [semantic/ops.py:348](../src/semantic/ops.py#L348) | error | `do_value_bitwise_not_op` | `"expected non-negative integer value"` |
-| [semantic/ops.py:397](../src/semantic/ops.py#L397) | error | `do_value_neg_op` | `"expected value with signed type"` |
-| [semantic/ops.py:444](../src/semantic/ops.py#L444) | error | `do_value_pos_op` | `"expected value with signed type"` |
+| [semantic/ops.py:203](../src/semantic/ops.py#L203) | error | `do_value_bin_op` | `"division by zero"` |
+| [semantic/ops.py:223](../src/semantic/ops.py#L223) | error | `do_value_bin_op` | `"float overflow"` |
+| [semantic/ops.py:224](../src/semantic/ops.py#L224) | info | `do_value_bin_op` | `` "`%s` holds at most %s" % (str_type(t), str_fractional(float_max(t.width), 64)) `` |
+| [semantic/ops.py:229](../src/semantic/ops.py#L229) | error | `do_value_bin_op` | `"fixed point overflow" if t.is_fixed() else "integer overflow"` |
+| [semantic/ops.py:291](../src/semantic/ops.py#L291) | error | `do_bin_immediate` | `str(e)` |
+| [semantic/ops.py:297](../src/semantic/ops.py#L297) | error | `do_value_unary_check` | `"unsuitable value type '%s' for '%s' operation" % (str_type(v.type), op)` |
+| [semantic/ops.py:346](../src/semantic/ops.py#L346) | error | `do_value_bitwise_not_op` | `"expected non-negative integer value"` |
+| [semantic/ops.py:395](../src/semantic/ops.py#L395) | error | `do_value_neg_op` | `"expected value with signed type"` |
+| [semantic/ops.py:442](../src/semantic/ops.py#L442) | error | `do_value_pos_op` | `"expected value with signed type"` |
 
 ### src/semantic/statement.py
 
@@ -212,14 +212,14 @@
 | [semantic/typeexpr.py:75](../src/semantic/typeexpr.py#L75) | error | `do_type_named` | `"module '%s' not found" % left_id_str` |
 | [semantic/typeexpr.py:81](../src/semantic/typeexpr.py#L81) | error | `do_type_named` | `"unknown namespace"` |
 | [semantic/typeexpr.py:91](../src/semantic/typeexpr.py#L91) | error | `do_type_named` | `"undefined type2"` |
-| [semantic/typeexpr.py:111](../src/semantic/typeexpr.py#L111) | error | `do_type_named` | `"undefined type"` |
-| [semantic/typeexpr.py:130](../src/semantic/typeexpr.py#L130) | error | `change_type_layout` | `"unsupported layout"` |
-| [semantic/typeexpr.py:164](../src/semantic/typeexpr.py#L164) | error | `do_type_array` | `"array of an extern type, use a pointer"` |
-| [semantic/typeexpr.py:180](../src/semantic/typeexpr.py#L180) | error | `do_type_array` | `"non local VLA are forbidden"` |
-| [semantic/typeexpr.py:237](../src/semantic/typeexpr.py#L237) | error | `do_type_record` | `"redefinition of '%s' field" % field_id_str` |
-| [semantic/typeexpr.py:265](../src/semantic/typeexpr.py#L265) | error | `check_no_vla` | `"VLA in %s is forbidden" % where` |
-| [semantic/typeexpr.py:285](../src/semantic/typeexpr.py#L285) | error | `do_type_func` | `"forbidden param type"` |
-| [semantic/typeexpr.py:299](../src/semantic/typeexpr.py#L299) | error | `do_type_func` | `"forbidden retval type"` |
+| [semantic/typeexpr.py:102](../src/semantic/typeexpr.py#L102) | error | `do_type_named` | `"undefined type"` |
+| [semantic/typeexpr.py:121](../src/semantic/typeexpr.py#L121) | error | `change_type_layout` | `"unsupported layout"` |
+| [semantic/typeexpr.py:155](../src/semantic/typeexpr.py#L155) | error | `do_type_array` | `"array of an extern type, use a pointer"` |
+| [semantic/typeexpr.py:171](../src/semantic/typeexpr.py#L171) | error | `do_type_array` | `"non local VLA are forbidden"` |
+| [semantic/typeexpr.py:228](../src/semantic/typeexpr.py#L228) | error | `do_type_record` | `"redefinition of '%s' field" % field_id_str` |
+| [semantic/typeexpr.py:256](../src/semantic/typeexpr.py#L256) | error | `check_no_vla` | `"VLA in %s is forbidden" % where` |
+| [semantic/typeexpr.py:276](../src/semantic/typeexpr.py#L276) | error | `do_type_func` | `"forbidden param type"` |
+| [semantic/typeexpr.py:290](../src/semantic/typeexpr.py#L290) | error | `do_type_func` | `"forbidden retval type"` |
 
 ### src/semantic/toplevel.py
 
@@ -240,14 +240,14 @@
 
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
-| [backend/c11.py:675](../src/backend/c11.py#L675) | error | `do_cvalue_from_fixed` | `"FixedX -> FloatX requires floating point (-fnofp)"` |
-| [backend/c11.py:748](../src/backend/c11.py#L748) | error | `do_cvalue_literal_with_type` | `"str_value_literal not implemented for %s" % str(t)` |
-| [backend/c11.py:1356](../src/backend/c11.py#L1356) | error | `do_cvalue_cons_fixed` | `"FloatX -> FixedX at runtime requires floating point (-fnofp)"` |
-| [backend/c11.py:2049](../src/backend/c11.py#L2049) | error | `do_cvalue` | `"value undef in C backend"` |
-| [backend/c11.py:2052](../src/backend/c11.py#L2052) | error | `do_cvalue` | `"value bad in C backend"` |
-| [backend/c11.py:2474](../src/backend/c11.py#L2474) | warning | `warn_alignment_below_natural` | `"@alignment(%d) is below the natural alignment %d of the type; C ignores it, the variable stays aligned to %d" % (n, natural, natural)` |
-| [backend/c11.py:3647](../src/backend/c11.py#L3647) | fatal | `copy_runtime_headers` | `"runtime header not found: %s" % src` |
-| [backend/c11.py:3760](../src/backend/c11.py#L3760) | error | `do_cvalue_mem` | `"attempt to load non aggregate"` |
+| [backend/c11.py:701](../src/backend/c11.py#L701) | error | `do_cvalue_from_fixed` | `"FixedX -> FloatX requires floating point (-fnofp)"` |
+| [backend/c11.py:777](../src/backend/c11.py#L777) | error | `do_cvalue_literal_with_type` | `"str_value_literal not implemented for %s" % str(t)` |
+| [backend/c11.py:1389](../src/backend/c11.py#L1389) | error | `do_cvalue_cons_fixed` | `"FloatX -> FixedX at runtime requires floating point (-fnofp)"` |
+| [backend/c11.py:2091](../src/backend/c11.py#L2091) | error | `do_cvalue` | `"value undef in C backend"` |
+| [backend/c11.py:2094](../src/backend/c11.py#L2094) | error | `do_cvalue` | `"value bad in C backend"` |
+| [backend/c11.py:2517](../src/backend/c11.py#L2517) | warning | `warn_alignment_below_natural` | `"@alignment(%d) is below the natural alignment %d of the type; C ignores it, the variable stays aligned to %d" % (n, natural, natural)` |
+| [backend/c11.py:3694](../src/backend/c11.py#L3694) | fatal | `copy_runtime_headers` | `"runtime header not found: %s" % src` |
+| [backend/c11.py:3808](../src/backend/c11.py#L3808) | error | `do_cvalue_mem` | `"attempt to load non aggregate"` |
 
 ### src/semantic/call.py
 
@@ -290,12 +290,12 @@
 
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
-| [backend/llvm.py:382](../src/backend/llvm.py#L382) | error | `value_undef` | `"undefined value in llvm backend"` |
-| [backend/llvm.py:490](../src/backend/llvm.py#L490) | info | `lval` | `"<llvm::unknown_value_kind '%s'>" % k` |
-| [backend/llvm.py:2312](../src/backend/llvm.py#L2312) | info | `do_eval_string` | `"do_eval_string??"` |
-| [backend/llvm.py:2422](../src/backend/llvm.py#L2422) | error | `do_eval_union` | `"LLVM backend: a global union initialised through a field " "other than its most aligned one is not supported yet"` |
-| [backend/llvm.py:2497](../src/backend/llvm.py#L2497) | error | `do_eval_literal` | `"do_eval_literal: unknown literal"` |
-| [backend/llvm.py:2661](../src/backend/llvm.py#L2661) | error | `do_eval` | `"llvm do_eval cannot eval (%s) value" % 'k'` |
+| [backend/llvm.py:394](../src/backend/llvm.py#L394) | error | `value_undef` | `"undefined value in llvm backend"` |
+| [backend/llvm.py:502](../src/backend/llvm.py#L502) | info | `lval` | `"<llvm::unknown_value_kind '%s'>" % k` |
+| [backend/llvm.py:2327](../src/backend/llvm.py#L2327) | info | `do_eval_string` | `"do_eval_string??"` |
+| [backend/llvm.py:2437](../src/backend/llvm.py#L2437) | error | `do_eval_union` | `"LLVM backend: a global union initialised through a field " "other than its most aligned one is not supported yet"` |
+| [backend/llvm.py:2512](../src/backend/llvm.py#L2512) | error | `do_eval_literal` | `"do_eval_literal: unknown literal"` |
+| [backend/llvm.py:2676](../src/backend/llvm.py#L2676) | error | `do_eval` | `"llvm do_eval cannot eval (%s) value" % 'k'` |
 
 ### src/lexer.py
 
@@ -340,10 +340,10 @@
 
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
-| [semantic/cons/nat.py:77](../src/semantic/cons/nat.py#L77) | error | `value_nat_cons` | `"integer overflow"` |
-| [semantic/cons/nat.py:78](../src/semantic/cons/nat.py#L78) | info | `value_nat_cons` | `` "attempt to construct `%s` from negative `%s`" % (str_type(t), str_type(v.type)) `` |
-| [semantic/cons/nat.py:80](../src/semantic/cons/nat.py#L80) | error | `value_nat_cons` | `"integer overflow"` |
-| [semantic/cons/nat.py:81](../src/semantic/cons/nat.py#L81) | info | `value_nat_cons` | `` "attempt to construct `%s` from `%s`" % (str_type(t), str_type(v.type)) `` |
+| [semantic/cons/nat.py:76](../src/semantic/cons/nat.py#L76) | error | `value_nat_cons` | `"integer overflow"` |
+| [semantic/cons/nat.py:77](../src/semantic/cons/nat.py#L77) | info | `value_nat_cons` | `` "attempt to construct `%s` from negative `%s`" % (str_type(t), str_type(v.type)) `` |
+| [semantic/cons/nat.py:79](../src/semantic/cons/nat.py#L79) | error | `value_nat_cons` | `"integer overflow"` |
+| [semantic/cons/nat.py:80](../src/semantic/cons/nat.py#L80) | info | `value_nat_cons` | `` "attempt to construct `%s` from `%s`" % (str_type(t), str_type(v.type)) `` |
 
 ### src/semantic/cons/integer.py
 
@@ -385,8 +385,8 @@
 
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
-| [semantic/util.py:101](../src/semantic/util.py#L101) | warning | `check_deprecated` | `"using a deprecated %s: %s" % (what, msg)` |
-| [semantic/util.py:103](../src/semantic/util.py#L103) | warning | `check_deprecated` | `"using a deprecated %s" % what` |
+| [semantic/util.py:86](../src/semantic/util.py#L86) | warning | `check_deprecated` | `"using a deprecated %s: %s" % (what, msg)` |
+| [semantic/util.py:88](../src/semantic/util.py#L88) | warning | `check_deprecated` | `"using a deprecated %s" % what` |
 
 ### src/backend/modest.py
 
@@ -416,7 +416,7 @@
 
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
-| [semantic/cons/fixed.py:45](../src/semantic/cons/fixed.py#L45) | error | `fixed_cons_immediate` | `"fixed point (%d.%d) overflow" % (t.width - t.fraction, t.fraction)` |
+| [semantic/cons/fixed.py:44](../src/semantic/cons/fixed.py#L44) | error | `fixed_cons_immediate` | `"fixed point (%d.%d) overflow" % (t.width - t.fraction, t.fraction)` |
 
 ### src/settings.py
 
@@ -431,20 +431,20 @@
 | Сообщение | Раз | Где |
 |---|---|---|
 | `"redefinition of '%s'" % x['id']['str']` | 5 | [semantic/define.py:418](../src/semantic/define.py#L418), [semantic/define.py:450](../src/semantic/define.py#L450), [semantic/define.py:492](../src/semantic/define.py#L492), [semantic/statement.py:14](../src/semantic/statement.py#L14), [semantic/statement.py:39](../src/semantic/statement.py#L39) |
-| `"integer overflow"` | 4 | [semantic/cons/int.py:41](../src/semantic/cons/int.py#L41), [semantic/cons/int.py:121](../src/semantic/cons/int.py#L121), [semantic/cons/nat.py:77](../src/semantic/cons/nat.py#L77), [semantic/cons/nat.py:80](../src/semantic/cons/nat.py#L80) |
+| `"integer overflow"` | 4 | [semantic/cons/int.py:41](../src/semantic/cons/int.py#L41), [semantic/cons/int.py:121](../src/semantic/cons/int.py#L121), [semantic/cons/nat.py:76](../src/semantic/cons/nat.py#L76), [semantic/cons/nat.py:79](../src/semantic/cons/nat.py#L79) |
 | `"expected '}' (unexpected end of file)"` | 3 | [parser.py:434](../src/parser.py#L434), [parser.py:1414](../src/parser.py#L1414), [parser.py:2078](../src/parser.py#L2078) |
 | `"unsuitable type"` | 3 | [semantic/define.py:299](../src/semantic/define.py#L299), [semantic/define.py:361](../src/semantic/define.py#L361), [semantic/typeexpr.py:20](../src/semantic/typeexpr.py#L20) |
-| `` "attempt to construct `%s` from `%s`" % (str_type(t), str_type(v.type)) `` | 3 | [semantic/cons/int.py:42](../src/semantic/cons/int.py#L42), [semantic/cons/int.py:122](../src/semantic/cons/int.py#L122), [semantic/cons/nat.py:81](../src/semantic/cons/nat.py#L81) |
-| `"slice index out of bounds"` | 2 | [semantic/expr.py:403](../src/semantic/expr.py#L403), [semantic/expr.py:406](../src/semantic/expr.py#L406) |
-| `"sizeof of an extern type: its size is unknown"` | 2 | [semantic/expr.py:718](../src/semantic/expr.py#L718), [semantic/expr.py:732](../src/semantic/expr.py#L732) |
-| `"attempt to use an uninitialized value"` | 2 | [semantic/expr.py:874](../src/semantic/expr.py#L874), [semantic/statement.py:200](../src/semantic/statement.py#L200) |
+| `` "attempt to construct `%s` from `%s`" % (str_type(t), str_type(v.type)) `` | 3 | [semantic/cons/int.py:42](../src/semantic/cons/int.py#L42), [semantic/cons/int.py:122](../src/semantic/cons/int.py#L122), [semantic/cons/nat.py:80](../src/semantic/cons/nat.py#L80) |
+| `"slice index out of bounds"` | 2 | [semantic/expr.py:394](../src/semantic/expr.py#L394), [semantic/expr.py:397](../src/semantic/expr.py#L397) |
+| `"sizeof of an extern type: its size is unknown"` | 2 | [semantic/expr.py:706](../src/semantic/expr.py#L706), [semantic/expr.py:720](../src/semantic/expr.py#L720) |
+| `"attempt to use an uninitialized value"` | 2 | [semantic/expr.py:862](../src/semantic/expr.py#L862), [semantic/statement.py:200](../src/semantic/statement.py#L200) |
 | `"expected type expr"` | 2 | [parser.py:677](../src/parser.py#L677), [parser.py:2382](../src/parser.py#L2382) |
 | `"required parentheses"` | 2 | [parser.py:850](../src/parser.py#L850), [parser.py:938](../src/parser.py#L938) |
 | `"expected ')' token"` | 2 | [parser.py:1214](../src/parser.py#L1214), [parser.py:1254](../src/parser.py#L1254) |
 | `"unsuitable value type '%s' for '%s' operation" % (str_type(l.type), op)` | 2 | [semantic/ops.py:180](../src/semantic/ops.py#L180), [semantic/statement.py:205](../src/semantic/statement.py#L205) |
-| `"float overflow"` | 2 | [semantic/ops.py:225](../src/semantic/ops.py#L225), [semantic/cons/float.py:56](../src/semantic/cons/float.py#L56) |
-| `` "`%s` holds at most %s" % (str_type(t), str_fractional(float_max(t.width), 64)) `` | 2 | [semantic/ops.py:226](../src/semantic/ops.py#L226), [semantic/cons/float.py:57](../src/semantic/cons/float.py#L57) |
-| `"expected value with signed type"` | 2 | [semantic/ops.py:397](../src/semantic/ops.py#L397), [semantic/ops.py:444](../src/semantic/ops.py#L444) |
+| `"float overflow"` | 2 | [semantic/ops.py:223](../src/semantic/ops.py#L223), [semantic/cons/float.py:56](../src/semantic/cons/float.py#L56) |
+| `` "`%s` holds at most %s" % (str_type(t), str_fractional(float_max(t.width), 64)) `` | 2 | [semantic/ops.py:224](../src/semantic/ops.py#L224), [semantic/cons/float.py:57](../src/semantic/cons/float.py#L57) |
+| `"expected value with signed type"` | 2 | [semantic/ops.py:395](../src/semantic/ops.py#L395), [semantic/ops.py:442](../src/semantic/ops.py#L442) |
 | `"expected lvalue"` | 2 | [semantic/statement.py:161](../src/semantic/statement.py#L161), [semantic/statement.py:192](../src/semantic/statement.py#L192) |
 | `"expected mutable value"` | 2 | [semantic/statement.py:165](../src/semantic/statement.py#L165), [semantic/statement.py:196](../src/semantic/statement.py#L196) |
 | `msg` | 2 | [semantic/annotations.py:37](../src/semantic/annotations.py#L37), [printer.py:743](../src/printer.py#L743) |

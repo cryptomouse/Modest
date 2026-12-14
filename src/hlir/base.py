@@ -125,7 +125,6 @@ class Module:
 		self.sourcename = sourcename
 		self.ast = ast
 		#self.prefix = idStr
-		self.strings = []   # for LLVM backend
 		# anonymous record & variant types written in the module, in order;
 		# a type leaves it once `type T = ...` names it
 		self.anon_types = []
@@ -140,7 +139,6 @@ class Module:
 		self.resolving = []     # the entities being resolved, the outermost first
 		self.outlines_done = False  # phase E: only function bodies are left
 		self.attributes = {}
-		self.helpers = []  #
 
 
 	def __str__(self):

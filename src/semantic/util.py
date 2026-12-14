@@ -57,27 +57,12 @@ def ctxCheck(ctx, key, value):
 	return ctx != None and key in ctx and ctx[key] == value
 
 
-def cmodule_use(x):
-	#print("USE: " + str(x))
-	if not x in state.cmodule.helpers:
-		state.cmodule.helpers.append(x)
-
-
 def is_unsafe_mode():
 	return state.unsafe_mode
 
 
-# тепреь вызывается только из конструктора строки (value)
-def cmodule_strings_add(v):
-	state.cmodule.strings.append(v)
-
-
 def id_already_used(id_str, shallow=False):
 	return state.csymtab.value_get(id_str, shallow=shallow) != None
-
-
-def cmodule_feature_add(s):
-	state.cmodule.addAttribute(s)
 
 
 def do_id(x):

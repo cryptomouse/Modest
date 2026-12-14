@@ -4,7 +4,6 @@ from printer import str_type
 from error import info, warning, error
 from utils.bits import nbits_for_num
 from .int import is_fractional, frac_to_int, frac_special_to_int
-from .. import util
 
 
 
@@ -79,9 +78,6 @@ def value_nat_cons(t, v, method, ti):
 	elif method != 'unsafe' and from_width > to_width:
 		error("integer overflow", ti)
 		info("attempt to construct `%s` from `%s`" % (str_type(t), str_type(v.type)), ti)
-
-	if v.type.is_signed():
-		util.cmodule_use('use_abs')
 
 	nv = ValueCons(t, t, v, method, ti=ti)
 

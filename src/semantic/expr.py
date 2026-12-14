@@ -90,9 +90,6 @@ def do_value_new(x, ctx):
 		error("operation new requires value with aggregate type", v.ti)
 		return ValueBad(ti=x['ti'])
 
-	# for C backend, because C cannot do lengthof(x)
-	util.cmodule_use('use_malloc')
-
 	nv = ValueNew(v)
 	nv.stage = HLIR_VALUE_STAGE_RUNTIME
 	return nv
@@ -141,9 +138,6 @@ def do_value_lengthof_value(x, ctx):
 		error("expected value with array type", x['value']['ti'])
 		return ValueBad(ti=ti)
 
-	# for C backend, because C cannot do lengthof(x)
-	util.cmodule_use('use_lengthof')
-
 	is_vla = arg.type.is_vla()
 	length = 0 if is_vla else array_length_of(arg.type, arg)
 	nv = ValueLengthofValue(type_for_size(length, is_vla, ti=ti), arg, ti=ti)
@@ -160,9 +154,6 @@ def do_value_lengthof_type(x, ctx):
 	if not t.is_array():
 		error("expected array type", x['type']['ti'])
 		return ValueBad(ti=ti)
-
-	# for C backend, because C cannot do lengthof(x)
-	util.cmodule_use('use_lengthof')
 
 	is_vla = t.is_vla()
 	length = 0 if is_vla else array_length_of(t)
@@ -639,9 +630,6 @@ def do_value_integer(x, ctx):
 		base = 16
 
 	num = int(s, base)
-	if nbits_for_num(num) > 64:
-		util.cmodule_use('use_bigint')
-
 	v = value_integer_create(num, ti=x['ti'])
 #	if base == 10:
 #		v = value_integer_create(num, ti=x['ti'])
