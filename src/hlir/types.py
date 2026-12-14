@@ -126,7 +126,7 @@ class Type(Entity):
 
 
 	def is_string(self):
-		return isinstance(self, TypeString)
+		return self.kind == HLIR_TYPE_KIND_STRING
 
 
 	def is_record(self):
@@ -162,7 +162,7 @@ class Type(Entity):
 
 
 	def is_integer(self):
-		return isinstance(self, TypeInteger)
+		return self.kind == HLIR_TYPE_KIND_INTEGER
 
 
 	def is_integral(self):
@@ -172,7 +172,7 @@ class Type(Entity):
 		return self.is_rational() or self.is_float()
 
 	def is_rational(self):
-		return isinstance(self, TypeRational)
+		return self.kind == HLIR_TYPE_KIND_RATIONAL
 
 
 	def is_func(self):
@@ -627,7 +627,7 @@ class TypeInteger(TypeSimple):
 class TypeRational(TypeSimple):
 	def __init__(self, ti: TextInfo | None = None):
 		rational_id = builtin_id("Rational")
-		super().__init__(width=0, kind=HLIR_TYPE_KIND_INTEGER, id=rational_id, ti=ti)
+		super().__init__(width=0, kind=HLIR_TYPE_KIND_RATIONAL, id=rational_id, ti=ti)
 		self.generic = True
 
 
