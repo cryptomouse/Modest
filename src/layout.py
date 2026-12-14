@@ -1,35 +1,15 @@
 # src/layout.py
 #
 # Раскладка типа в памяти цели: размер, выравнивание, смещение поля, в
-# байтах, и ширина указателя.  Это ABI цели, а не IR: ширина в битах
-# (`Int32` - 32 бита) - язык и остается в HLIR, а сколько байт займет
-# запись, решает цель:
-#   record {p: *Unit, n: Int32}   # 16 байт при pointer_width = 64, 8 при 32
+# байтах.  Ширину в битах знает HLIR (и указателя тоже, из hlir_init),
+# а выравнивание и добивка - ABI цели, и правила их собраны здесь:
+#   {a: Word8, b: Int32}   # b со смещением 4, размер 8: добивка после a
 #
 # Считает по запросу, ничего не храня в узлах: запись, чей тип поля
 # достроили позже (update), сразу получает верный размер.
 
 from hlir import TYPE_RECORD_LAYOUT_PACKED, TYPE_RECORD_LAYOUT_UNION
 from utils.bits import align_to, nbytes_for_bits
-
-
-# Ширина указателя в битах; задает конфиг, до init() ее нет
-pointer_width = None
-
-
-def init(pwidth):
-	global pointer_width
-	pointer_width = pwidth
-
-
-# Ширина в битах, как ее видит цель: у указателя она не от языка, а от
-# машины, у остальных - своя
-#   Word32(p)   # можно только при pointer_width <= 32
-def width_of(t):
-	# вариант бэкенды держат в слове ширины указателя
-	if t.is_pointer() or t.is_variant():
-		return int(pointer_width)
-	return t.width
 
 
 def size_of(t):
@@ -42,7 +22,7 @@ def size_of(t):
 	if t.is_record():
 		return record_size_align(t)[0]
 
-	width = width_of(t)
+	width = t.width
 	if width > 0:
 		return nbytes_for_bits(width)
 	return 0
@@ -55,7 +35,7 @@ def align_of(t):
 	if t.is_record():
 		return record_size_align(t)[1]
 
-	width = width_of(t)
+	width = t.width
 	if width > 0:
 		return nbytes_for_bits(width)
 	return 1

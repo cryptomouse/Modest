@@ -3,7 +3,6 @@
 # Operators: binary, shift and unary, with constant folding.
 
 from hlir import *
-import layout
 from printer import str_type
 from error import *
 from ct import arith
@@ -130,7 +129,7 @@ def num_of_type(t):
 	elif t.is_bool(): kind = arith.NUM_BOOL
 	elif t.is_char(): kind = arith.NUM_CHAR
 	else: kind = arith.NUM_OTHER
-	return arith.Num(kind, layout.width_of(t), t.is_signed(), t.fraction)
+	return arith.Num(kind, t.width, t.is_signed(), t.fraction)
 
 
 def do_value_bin(x, ctx):
@@ -159,7 +158,7 @@ def do_value_bin_op(op, l, r, ti, ctx):
 	# ширина и происхождение литералов - до того, как их сконструируют
 	# в общий тип и оба станут одинаковыми
 	spelled = is_spelled(l.type) or is_spelled(r.type)
-	operand_width = max(layout.width_of(l.type), layout.width_of(r.type))
+	operand_width = max(l.type.width, r.type.width)
 
 	t = select_common_type(l.type, r.type, ti)
 	if t == None:

@@ -6,7 +6,6 @@ import math
 import decimal
 
 from hlir import *
-import layout
 from error import *
 from settings import get_setting
 from . import state, typeexpr
@@ -30,7 +29,7 @@ def init_sys_types(word_width, char_width, int_width, size_width):
 
 def init():
 	#lib_path = get_setting('lib')
-	layout.init(int(get_setting('pointer_width')))
+	hlir_init(pointer_width=int(get_setting('pointer_width')))
 	init_sys_types(
 		word_width=int(get_setting('word_width')),
 		char_width=int(get_setting('char_width')),

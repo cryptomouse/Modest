@@ -64,12 +64,14 @@ typeFixed32/64
 typeByte          # alias for typeWord8
 ```
 
-HLIR knows nothing of the target. Byte size, alignment, field offsets and
-the pointer width are in `src/layout.py`, computed on demand:
+HLIR holds widths in bits only. A pointer's width is the target's: it is
+given once by `hlir_init(pointer_width=...)` at startup, and every
+`TypePointer.width` reads it (a property, not a field). Byte size,
+alignment, padding and field offsets are the target's ABI, in
+`src/layout.py`, computed on demand:
 
 ```python
 layout.size_of(t)   layout.align_of(t)   layout.offset_of(record, field)
-layout.width_of(t)  # bits; a pointer's comes from the config (pointer_width)
 ```
 
 The types the config picks for `Int`, `Size`, `Str`, … are semantic, not

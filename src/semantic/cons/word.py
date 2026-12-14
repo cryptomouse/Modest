@@ -1,6 +1,5 @@
 
 from hlir import *
-import layout
 from error import info, warning, error
 from utils.bits import nbits_for_num, int_zext
 from utils.real import float_to_bits
@@ -38,7 +37,7 @@ def value_word_can(to, from_type, method, ti):
 	c8 = from_type.is_fixed()
 
 	if c0 or c2 or c3 or c4 or c5 or c6 or c7 or c8:
-		if layout.width_of(from_type) <= to.width:
+		if from_type.width <= to.width:
 			return True
 		return method == 'unsafe'
 

@@ -115,11 +115,11 @@ for compile-time calls. Depends on `hlir.base` for the
 
 | Module | Responsibility | Public surface |
 | :-- | :-- | :-- |
-| `layout.py` | Size, alignment and field offset in bytes, and the pointer width — the target's ABI, not the IR. Bit widths (`Int32` is 32 bits) stay in HLIR. Computed on demand from the type, nothing stored in the nodes. | `init(pointer_width)`, `size_of(t)`, `align_of(t)`, `offset_of(record, field)`, `width_of(t)` |
+| `layout.py` | Size, alignment, padding and field offsets in bytes — the target's ABI, not the IR. Bit widths stay in HLIR (`Int32` is 32 bits; a pointer's width comes from `hlir_init`). Computed on demand from the type, nothing stored in the nodes. | `size_of(t)`, `align_of(t)`, `offset_of(record, field)` |
 
 The one door to byte layout: `semantic` folds `sizeof`/`alignof`/`offsetof`
-through it and asks it the pointer width (`Word32(p)` is allowed only
-when the pointer fits); the backends and `metrics` read sizes from it.
+through it; the backends and `metrics` read sizes from it.  The rules
+for alignment and padding live here and nowhere else.
 Since nothing is cached, a record whose field type is completed later
 (`update`) or whose `@layout` is set after construction answers with
 its current layout.
@@ -156,7 +156,7 @@ Its mutable state — current module, symtab, definition — lives in
 
 | Area | Module | Functions |
 | :-- | :-- | :-- |
-| Startup | `builtin` | `init()` — reads `settings`, hands the pointer width to `layout.init(...)`, builds the `typeSys*` types (`init_sys_types`, into `state`), then builds the `builtin`, `builtin/target` and `builtin/compiler` modules via `create_builtin_module()` |
+| Startup | `builtin` | `init()` — reads `settings`, hands the pointer width to `hlir_init(...)`, builds the `typeSys*` types (`init_sys_types`, into `state`), then builds the `builtin`, `builtin/target` and `builtin/compiler` modules via `create_builtin_module()` |
 | Driving | `toplevel` | `translate(abspath)` — lex → parse → `process_module` |
 | Module processing | `toplevel` | `collect_entities` (`semantic/resolver.py`) puts the module, its directives, definitions and comments, into a list of `Entity`; `resolver.resolve_directives` does the imports and the pragmas; `create_type_and_func_prototypes` gives types and functions their prototypes; `resolver.resolve_outlines` resolves the headers (constants, types, variables, function signatures) in source order, then `resolver.resolve_bodies` the function bodies, and a lookup resolves a definition on demand, wherever it stands (see [the resolver plan](../todo/resolver.md)) |
 | Node translation | `typeexpr`, `ops`, `expr`, `call`, `statement`, `define` | one `do_*` per AST kind: `do_type_*`, `do_value_*`, `do_stmt_*`, `def_*` |
@@ -270,7 +270,7 @@ globals. Who owns what:
 | :-- | :-- | :-- |
 | `settings` | `_settings`, `_features` | never — set up once by `main` |
 | `error` | `errcnt`, `warncnt`, `verbose_mode`, `log_ind` | never (counters accumulate across input files) |
-| `layout` | `pointer_width` | `layout.init(...)`, by `builtin.init()` |
+| `hlir.types` | `_pointer_width` (read by `TypePointer.width`) | `hlir_init(...)`, by `builtin.init()`, once per run |
 | `semantic.state` | `cmodule`, `csymtab`, `cdef`, `cfunc`, `modules`, `import_stack`, `builtin_module`, `global_prefix` (the record uid and `@branded` counters stay in `semantic/typeexpr.py`, never reset) | `semantic.init()` per input file |
 | `semantic.state` | `typeSys*` — what `Int`, `Size`, `Str`, … mean under the config | `builtin.init()`, once per run |
 | `backend.c11` | `csettings`, context stack | `init(settings)` |
@@ -302,9 +302,10 @@ error counters are process-wide.
   `error` share only the source position (`textinfo`) with `hlir`, so
   the IR can change without touching them.
 - **`semantic` is the only package that reads the target from
-  `settings`** (the backends get theirs through `backend.init`).  `hlir`
-  knows nothing of the target; the pointer width goes to `layout`
-  through `layout.init(...)`.  Which type `Int` or `Size`
+  `settings`** (the backends get theirs through `backend.init`).  Of the
+  target `hlir` knows only the pointer width, given once through
+  `hlir_init(...)`: bit widths are its business, bytes and alignment are
+  `layout`'s.  Which type `Int` or `Size`
   is under the config is a language rule: `semantic` builds the
   `typeSys*` types itself and keeps them in `state`.
 - **The backend contract is genuinely narrow** (two functions, one

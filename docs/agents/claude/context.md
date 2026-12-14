@@ -10,7 +10,7 @@ Quick orientation for working on this codebase without re-reading everything.
 | Type system rules | `src/semantic/typeexpr.py`, `src/semantic/ops.py`, `src/semantic/common_type.py`, `src/hlir/types.py` |
 | Semantic analysis / new statement | `src/semantic/` — one module per area, map in `semantic/__init__.py`; statements in `statement.py` |
 | HLIR node definitions | `src/hlir/`: `base.py` (Entity, Module, Id, Field, constants), `stmts.py`, `types.py`, `values.py` |
-| Byte size, alignment, offsets, pointer width | `src/layout.py` |
+| Byte size, alignment, padding, offsets | `src/layout.py` (pointer width in bits: `hlir_init`, `src/hlir/types.py`) |
 | Predefined type singletons | `src/hlir/defs.py` |
 | C11 output | `src/backend/c11.py` |
 | LLVM IR output | `src/backend/llvm.py` |

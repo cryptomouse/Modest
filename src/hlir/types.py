@@ -1,13 +1,26 @@
 # src/hlir/types.py
 #
 # Type nodes: Type, its kinds (HLIR_TYPE_KIND_*) and the Type* classes.
-# No byte layout here: size, alignment and offsets are src/layout.py.
+# Widths in bits only: bytes, alignment, padding and offsets are the
+# target's ABI, src/layout.py.
 
 from __future__ import annotations
 
 import copy
 from utils.bits import align_bits_up
 from .base import *
+
+
+# Ширина указателя в битах.  Ее задает цель, а не язык, и приходит она в
+# hlir_init() при старте; TypePointer читает ее при обращении, а не
+# пишет в узел при создании - так typeNil и Ptr создаются при импорте
+# defs.py, раньше, чем прочитан конфиг
+_pointer_width = None
+
+
+def hlir_init(pointer_width):
+	global _pointer_width
+	_pointer_width = pointer_width
 
 
 ######################################################################
@@ -682,6 +695,17 @@ class TypePointer(Type):
 		super().__init__(generic=generic, ti=ti)
 		self.incomplete = False
 		self.to = to
+
+	# одна на всех, см. hlir_init()
+	@property
+	def width(self):
+		assert _pointer_width != None, "hlir_init() was not called"
+		return _pointer_width
+
+	@width.setter
+	def width(self, value):
+		# пишет только Type.__init__, нулем: своей ширины у указателя нет
+		assert value == 0
 
 
 class TypeVaList(Type):

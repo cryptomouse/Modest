@@ -168,24 +168,24 @@
 
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
-| [semantic/ops.py:30](../src/semantic/ops.py#L30) | error | `do_value_shift_op` | `"expected word value"` |
-| [semantic/ops.py:34](../src/semantic/ops.py#L34) | error | `do_value_shift_op` | `"expected natural or non-negative integer value"` |
-| [semantic/ops.py:41](../src/semantic/ops.py#L41) | error | `do_value_shift_op` | `"a literal can only be shifted by a compile-time count"` |
-| [semantic/ops.py:42](../src/semantic/ops.py#L42) | info | `do_value_shift_op` | `` "give the literal a type first, e.g. `Word32 0x01 << n`" `` |
-| [semantic/ops.py:151](../src/semantic/ops.py#L151) | error | `do_value_bin_op` | `"cannot concat arrays"` |
-| [semantic/ops.py:166](../src/semantic/ops.py#L166) | error | `do_value_bin_op` | `"different types '%s' & '%s' in operation" % (str_type(l.type), str_type(r.type))` |
-| [semantic/ops.py:181](../src/semantic/ops.py#L181) | error | `do_value_bin_op` | `"unsuitable value type '%s' for '%s' operation" % (str_type(l.type), op)` |
-| [semantic/ops.py:185](../src/semantic/ops.py#L185) | error | `do_value_bin_op` | `"unsuitable value type '%s' for '%s' operation" % (str_type(r.type), op)` |
-| [semantic/ops.py:189](../src/semantic/ops.py#L189) | error | `do_value_bin_op` | `"cannot implicitly cons to common type '%s' & '%s'" % (str_type(l.type), str_type(r.type))` |
-| [semantic/ops.py:206](../src/semantic/ops.py#L206) | error | `do_value_bin_op` | `"division by zero"` |
-| [semantic/ops.py:226](../src/semantic/ops.py#L226) | error | `do_value_bin_op` | `"float overflow"` |
-| [semantic/ops.py:227](../src/semantic/ops.py#L227) | info | `do_value_bin_op` | `` "`%s` holds at most %s" % (str_type(t), str_fractional(float_max(t.width), 64)) `` |
-| [semantic/ops.py:232](../src/semantic/ops.py#L232) | error | `do_value_bin_op` | `"fixed point overflow" if t.is_fixed() else "integer overflow"` |
-| [semantic/ops.py:294](../src/semantic/ops.py#L294) | error | `do_bin_immediate` | `str(e)` |
-| [semantic/ops.py:300](../src/semantic/ops.py#L300) | error | `do_value_unary_check` | `"unsuitable value type '%s' for '%s' operation" % (str_type(v.type), op)` |
-| [semantic/ops.py:349](../src/semantic/ops.py#L349) | error | `do_value_bitwise_not_op` | `"expected non-negative integer value"` |
-| [semantic/ops.py:398](../src/semantic/ops.py#L398) | error | `do_value_neg_op` | `"expected value with signed type"` |
-| [semantic/ops.py:445](../src/semantic/ops.py#L445) | error | `do_value_pos_op` | `"expected value with signed type"` |
+| [semantic/ops.py:29](../src/semantic/ops.py#L29) | error | `do_value_shift_op` | `"expected word value"` |
+| [semantic/ops.py:33](../src/semantic/ops.py#L33) | error | `do_value_shift_op` | `"expected natural or non-negative integer value"` |
+| [semantic/ops.py:40](../src/semantic/ops.py#L40) | error | `do_value_shift_op` | `"a literal can only be shifted by a compile-time count"` |
+| [semantic/ops.py:41](../src/semantic/ops.py#L41) | info | `do_value_shift_op` | `` "give the literal a type first, e.g. `Word32 0x01 << n`" `` |
+| [semantic/ops.py:150](../src/semantic/ops.py#L150) | error | `do_value_bin_op` | `"cannot concat arrays"` |
+| [semantic/ops.py:165](../src/semantic/ops.py#L165) | error | `do_value_bin_op` | `"different types '%s' & '%s' in operation" % (str_type(l.type), str_type(r.type))` |
+| [semantic/ops.py:180](../src/semantic/ops.py#L180) | error | `do_value_bin_op` | `"unsuitable value type '%s' for '%s' operation" % (str_type(l.type), op)` |
+| [semantic/ops.py:184](../src/semantic/ops.py#L184) | error | `do_value_bin_op` | `"unsuitable value type '%s' for '%s' operation" % (str_type(r.type), op)` |
+| [semantic/ops.py:188](../src/semantic/ops.py#L188) | error | `do_value_bin_op` | `"cannot implicitly cons to common type '%s' & '%s'" % (str_type(l.type), str_type(r.type))` |
+| [semantic/ops.py:205](../src/semantic/ops.py#L205) | error | `do_value_bin_op` | `"division by zero"` |
+| [semantic/ops.py:225](../src/semantic/ops.py#L225) | error | `do_value_bin_op` | `"float overflow"` |
+| [semantic/ops.py:226](../src/semantic/ops.py#L226) | info | `do_value_bin_op` | `` "`%s` holds at most %s" % (str_type(t), str_fractional(float_max(t.width), 64)) `` |
+| [semantic/ops.py:231](../src/semantic/ops.py#L231) | error | `do_value_bin_op` | `"fixed point overflow" if t.is_fixed() else "integer overflow"` |
+| [semantic/ops.py:293](../src/semantic/ops.py#L293) | error | `do_bin_immediate` | `str(e)` |
+| [semantic/ops.py:299](../src/semantic/ops.py#L299) | error | `do_value_unary_check` | `"unsuitable value type '%s' for '%s' operation" % (str_type(v.type), op)` |
+| [semantic/ops.py:348](../src/semantic/ops.py#L348) | error | `do_value_bitwise_not_op` | `"expected non-negative integer value"` |
+| [semantic/ops.py:397](../src/semantic/ops.py#L397) | error | `do_value_neg_op` | `"expected value with signed type"` |
+| [semantic/ops.py:444](../src/semantic/ops.py#L444) | error | `do_value_pos_op` | `"expected value with signed type"` |
 
 ### src/semantic/statement.py
 
@@ -342,10 +342,10 @@
 
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
-| [semantic/cons/nat.py:78](../src/semantic/cons/nat.py#L78) | error | `value_nat_cons` | `"integer overflow"` |
-| [semantic/cons/nat.py:79](../src/semantic/cons/nat.py#L79) | info | `value_nat_cons` | `` "attempt to construct `%s` from negative `%s`" % (str_type(t), str_type(v.type)) `` |
-| [semantic/cons/nat.py:81](../src/semantic/cons/nat.py#L81) | error | `value_nat_cons` | `"integer overflow"` |
-| [semantic/cons/nat.py:82](../src/semantic/cons/nat.py#L82) | info | `value_nat_cons` | `` "attempt to construct `%s` from `%s`" % (str_type(t), str_type(v.type)) `` |
+| [semantic/cons/nat.py:77](../src/semantic/cons/nat.py#L77) | error | `value_nat_cons` | `"integer overflow"` |
+| [semantic/cons/nat.py:78](../src/semantic/cons/nat.py#L78) | info | `value_nat_cons` | `` "attempt to construct `%s` from negative `%s`" % (str_type(t), str_type(v.type)) `` |
+| [semantic/cons/nat.py:80](../src/semantic/cons/nat.py#L80) | error | `value_nat_cons` | `"integer overflow"` |
+| [semantic/cons/nat.py:81](../src/semantic/cons/nat.py#L81) | info | `value_nat_cons` | `` "attempt to construct `%s` from `%s`" % (str_type(t), str_type(v.type)) `` |
 
 ### src/semantic/cons/integer.py
 
@@ -373,8 +373,8 @@
 
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
-| [semantic/cons/word.py:53](../src/semantic/cons/word.py#L53) | error | `value_word_cons` | `"word overflow"` |
-| [semantic/cons/word.py:56](../src/semantic/cons/word.py#L56) | error | `value_word_cons` | `"word overflow"` |
+| [semantic/cons/word.py:52](../src/semantic/cons/word.py#L52) | error | `value_word_cons` | `"word overflow"` |
+| [semantic/cons/word.py:55](../src/semantic/cons/word.py#L55) | error | `value_word_cons` | `"word overflow"` |
 
 ### src/semantic/resolver.py
 
@@ -406,7 +406,7 @@
 
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
-| [semantic/builtin.py:196](../src/semantic/builtin.py#L196) | fatal | `add_choices` | `"config: unknown %s = \"%s\" (expected one of %s)" % (cfg_key, cfg_value, known)` |
+| [semantic/builtin.py:195](../src/semantic/builtin.py#L195) | fatal | `add_choices` | `"config: unknown %s = \"%s\" (expected one of %s)" % (cfg_key, cfg_value, known)` |
 
 ### src/semantic/cons/array.py
 
@@ -433,24 +433,24 @@
 | Сообщение | Раз | Где |
 |---|---|---|
 | `"redefinition of '%s'" % x['id']['str']` | 5 | [semantic/define.py:432](../src/semantic/define.py#L432), [semantic/define.py:464](../src/semantic/define.py#L464), [semantic/define.py:506](../src/semantic/define.py#L506), [semantic/statement.py:14](../src/semantic/statement.py#L14), [semantic/statement.py:39](../src/semantic/statement.py#L39) |
-| `"integer overflow"` | 4 | [semantic/cons/int.py:41](../src/semantic/cons/int.py#L41), [semantic/cons/int.py:121](../src/semantic/cons/int.py#L121), [semantic/cons/nat.py:78](../src/semantic/cons/nat.py#L78), [semantic/cons/nat.py:81](../src/semantic/cons/nat.py#L81) |
+| `"integer overflow"` | 4 | [semantic/cons/int.py:41](../src/semantic/cons/int.py#L41), [semantic/cons/int.py:121](../src/semantic/cons/int.py#L121), [semantic/cons/nat.py:77](../src/semantic/cons/nat.py#L77), [semantic/cons/nat.py:80](../src/semantic/cons/nat.py#L80) |
 | `"expected '}' (unexpected end of file)"` | 3 | [parser.py:434](../src/parser.py#L434), [parser.py:1414](../src/parser.py#L1414), [parser.py:2078](../src/parser.py#L2078) |
 | `"unsuitable type"` | 3 | [semantic/define.py:313](../src/semantic/define.py#L313), [semantic/define.py:375](../src/semantic/define.py#L375), [semantic/typeexpr.py:20](../src/semantic/typeexpr.py#L20) |
-| `` "attempt to construct `%s` from `%s`" % (str_type(t), str_type(v.type)) `` | 3 | [semantic/cons/int.py:42](../src/semantic/cons/int.py#L42), [semantic/cons/int.py:122](../src/semantic/cons/int.py#L122), [semantic/cons/nat.py:82](../src/semantic/cons/nat.py#L82) |
+| `` "attempt to construct `%s` from `%s`" % (str_type(t), str_type(v.type)) `` | 3 | [semantic/cons/int.py:42](../src/semantic/cons/int.py#L42), [semantic/cons/int.py:122](../src/semantic/cons/int.py#L122), [semantic/cons/nat.py:81](../src/semantic/cons/nat.py#L81) |
 | `"slice index out of bounds"` | 2 | [semantic/expr.py:403](../src/semantic/expr.py#L403), [semantic/expr.py:406](../src/semantic/expr.py#L406) |
 | `"sizeof of an extern type: its size is unknown"` | 2 | [semantic/expr.py:718](../src/semantic/expr.py#L718), [semantic/expr.py:732](../src/semantic/expr.py#L732) |
 | `"attempt to use an uninitialized value"` | 2 | [semantic/expr.py:874](../src/semantic/expr.py#L874), [semantic/statement.py:200](../src/semantic/statement.py#L200) |
 | `"expected type expr"` | 2 | [parser.py:677](../src/parser.py#L677), [parser.py:2382](../src/parser.py#L2382) |
 | `"required parentheses"` | 2 | [parser.py:850](../src/parser.py#L850), [parser.py:938](../src/parser.py#L938) |
 | `"expected ')' token"` | 2 | [parser.py:1214](../src/parser.py#L1214), [parser.py:1254](../src/parser.py#L1254) |
-| `"unsuitable value type '%s' for '%s' operation" % (str_type(l.type), op)` | 2 | [semantic/ops.py:181](../src/semantic/ops.py#L181), [semantic/statement.py:205](../src/semantic/statement.py#L205) |
-| `"float overflow"` | 2 | [semantic/ops.py:226](../src/semantic/ops.py#L226), [semantic/cons/float.py:56](../src/semantic/cons/float.py#L56) |
-| `` "`%s` holds at most %s" % (str_type(t), str_fractional(float_max(t.width), 64)) `` | 2 | [semantic/ops.py:227](../src/semantic/ops.py#L227), [semantic/cons/float.py:57](../src/semantic/cons/float.py#L57) |
-| `"expected value with signed type"` | 2 | [semantic/ops.py:398](../src/semantic/ops.py#L398), [semantic/ops.py:445](../src/semantic/ops.py#L445) |
+| `"unsuitable value type '%s' for '%s' operation" % (str_type(l.type), op)` | 2 | [semantic/ops.py:180](../src/semantic/ops.py#L180), [semantic/statement.py:205](../src/semantic/statement.py#L205) |
+| `"float overflow"` | 2 | [semantic/ops.py:225](../src/semantic/ops.py#L225), [semantic/cons/float.py:56](../src/semantic/cons/float.py#L56) |
+| `` "`%s` holds at most %s" % (str_type(t), str_fractional(float_max(t.width), 64)) `` | 2 | [semantic/ops.py:226](../src/semantic/ops.py#L226), [semantic/cons/float.py:57](../src/semantic/cons/float.py#L57) |
+| `"expected value with signed type"` | 2 | [semantic/ops.py:397](../src/semantic/ops.py#L397), [semantic/ops.py:444](../src/semantic/ops.py#L444) |
 | `"expected lvalue"` | 2 | [semantic/statement.py:161](../src/semantic/statement.py#L161), [semantic/statement.py:192](../src/semantic/statement.py#L192) |
 | `"expected mutable value"` | 2 | [semantic/statement.py:165](../src/semantic/statement.py#L165), [semantic/statement.py:196](../src/semantic/statement.py#L196) |
 | `msg` | 2 | [semantic/annotations.py:37](../src/semantic/annotations.py#L37), [printer.py:743](../src/printer.py#L743) |
-| `"word overflow"` | 2 | [semantic/cons/word.py:53](../src/semantic/cons/word.py#L53), [semantic/cons/word.py:56](../src/semantic/cons/word.py#L56) |
+| `"word overflow"` | 2 | [semantic/cons/word.py:52](../src/semantic/cons/word.py#L52), [semantic/cons/word.py:55](../src/semantic/cons/word.py#L55) |
 
 ## Приложение: прочие выводы, не через error.py
 
