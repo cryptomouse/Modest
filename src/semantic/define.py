@@ -117,17 +117,6 @@ def def_type_common(x, nt):
 	if nt.is_record() and nt.layout == TYPE_RECORD_LAYOUT_UNKNOWN:
 		nt.layout = TYPE_RECORD_LAYOUT_EXACT
 
-	# Проверяем если наши прямые зависимости не зависят от нас напрямую
-	# Это ошибочная ситуация, так как сложные типы не могут взаимно напрямую включать друг друга
-	xdeps = type_deps(nt, [])
-
-	if nt in xdeps:
-		error("rec dep!", x['type']['ti'])
-
-	for dep in xdeps:
-		if dep.is_incompleted():
-			error("is_incompleted", dep.ti)
-
 	assert(nt.definition != None)
 
 	state.cdef = prev_cdef
@@ -704,27 +693,6 @@ def new_def_type(x, nt):
 	definition.nl = x['nl']
 	nt.definition = definition
 	return definition
-
-
-
-# Составные типы, из которых тип состоит по значению: элементы, поля, а
-# у типа функции - параметры и результат; рекурсивно, указатель обход
-# останавливает.  Тип не может оказаться среди своих же частей
-def type_deps(t, deps):
-	if t.is_func():
-		parts = [t.to] + [p.type for p in t.params]
-	elif t.is_array():
-		parts = [t.of]
-	elif t.is_record():
-		parts = [f.type for f in t.fields]
-	else:
-		return deps
-
-	for x in parts:
-		if x.is_aggregate() and not x in deps:
-			deps.append(x)
-			type_deps(x, deps)
-	return deps
 
 
 

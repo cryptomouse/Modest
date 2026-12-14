@@ -32,7 +32,7 @@
 
 ## Наблюдения
 
-**Отладочные / временные тексты, видимые пользователю.** `undefined type2`, `expected immediate value2`, `type error2`, `annotation '%s' not defined`, `rec dep!`, `is_incompleted`, `do_eval_string??`. Цифра в конце — явно метка «второй экземпляр», её надо убрать и дать нормальный текст.
+**Отладочные / временные тексты, видимые пользователю.** `undefined type2`, `expected immediate value2`, `type error2`, `annotation '%s' not defined`, `do_eval_string??` (`rec dep!` и `is_incompleted` удалены вместе с мертвой проверкой). Цифра в конце — явно метка «второй экземпляр», её надо убрать и дать нормальный текст.
 
 **Нет имени виновника.** `undefined type`, `undefined type2`, `unsuitable type`, `unknown value`, `expected mutable value`, `type redefinition`, `using of an incompleted type` — не говорят, *какой* тип/значение. Рядом `undefined value '%s'` и `undefined field '%s'` имя дают — стоит выровнять.
 

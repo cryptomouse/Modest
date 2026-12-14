@@ -166,7 +166,7 @@ the value is a cycle, reported with the chain: `a -> b -> a`, read from
 the stack of the entities being resolved.  Each module has its own stack
 (`Module.resolving`): an import stays `resolving` while the module it
 brings goes through its phases, and a cycle never leaves a module.  This
-replaces the `rec dep!` check in `def_type_common`.
+replaced the `rec dep!` check in `def_type_common` (removed).
 
 ### Context of an entity
 
@@ -256,8 +256,8 @@ Each step ends with the whole suite green.
    (`error_incompleted_type`), and the type turns `TypeBad`, so nothing
    follows from it.  An alias cycle (`type A = B`, `type B = A`), accepted
    in silence before (and a crash with more types around), is an error
-   now.  `rec dep!` in `def_type_common` is kept as a safety net: none of the
-   cases tried reaches it any more (variants not checked).  Tests: `tests/lang/def/type/forward_use.modest`,
+   now.  `rec dep!` in `def_type_common`, kept for a while as a safety net,
+   is removed: nothing reached it.  Tests: `tests/lang/def/type/forward_use.modest`,
    `reject_cycle.modest`.
 4. **Function signatures on demand.**  Done: a `Decl` has a
    `signature_state` of its own; `resolve_signature` builds a function's

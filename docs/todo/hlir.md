@@ -16,8 +16,8 @@
   `semantic/purity.py`, вместе с `func_is_pure` из `define.py`;
 - счетчик `@branded` `get_brand()` — в `semantic/typeexpr.py`, рядом с
   `get_record_uid()`;
-- мертвый код (п. 7) удален; `get_dir_deps` — функцией `type_deps` в
-  `semantic/define.py`, у единственного вызова;
+- мертвый код (п. 7) удален, включая `get_dir_deps` и проверку
+  `rec dep!` в `def_type_common`;
 - позиция в исходнике (п. 1) — в `src/textinfo.py`;
 - печать типов и значений (п. 5) — в `src/printer.py`;
 - хелперы, которые зовут только бэкенды (п. 3) — в `backend/common.py`;
@@ -163,12 +163,20 @@ typeSysInt         # None: from hlir import * скопировал его до i
 `TypeFunc.get_dir_deps` и ветка словарей AST в
 `get_index_of_item_with_id`.
 
-Возможно, мертва и проверка `rec dep!` / `is_incompleted` после
-`type_deps` в `def_type_common`: тип, который держит сам себя, теперь
-ловит резолвер (`'C' depends on itself`, тест
-`tests/lang/def/type/reject_cycle.modest`), и на всем наборе тестов
-обе ветки не срабатывают ни разу.  Убедиться, что до них нельзя дойти,
-и удалить вместе с `type_deps`.
+Удалена и проверка `rec dep!` / `is_incompleted` в `def_type_common`
+вместе с `type_deps`.  До нее нельзя дойти: пока тип определяется, он
+incompleted, а поле, элемент массива и результат функции такого типа
+отвергаются при построении (`error_incompleted_type`), цикл — с
+цепочкой от резолвера:
+
+```modest
+type A = record {
+	x: [2]A  // 'A' depends on itself: A -> A
+}
+```
+
+На всем наборе тестов ветки не срабатывали ни разу (тест
+`tests/lang/def/type/reject_cycle.modest`).
 
 
 ## 8. Раскладка в байтах — свойство цели, а не IR
@@ -208,8 +216,8 @@ TypePointer(to=typeUnit)   # при импорте: int(None), ширины ещ
    `var a: []Int32 = [1, 2]` давал `alignof(a) == 1` (тест
    `tests/lang/value/sizeof/alignof_open_array.modest`).
 
-Задевает `Type.update()` (копирует `size`/`align`) и
-`change_type_layout` (перезаписывает их у готового типа).  У
+`Type.update()` и `change_type_layout` больше не трогают раскладку:
+ее нет в узлах.  У
 `TypeVariant` ширина теперь 0: прежняя ширина указателя была выбором
 представления, а сам вариант пока под вопросом.
 
