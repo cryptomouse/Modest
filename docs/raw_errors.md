@@ -209,19 +209,19 @@
 
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
-| [semantic/typeexpr.py:20](../src/semantic/typeexpr.py#L20) | error | `do_field` | `"unsuitable type"` |
-| [semantic/typeexpr.py:69](../src/semantic/typeexpr.py#L69) | error | `do_type_named` | `"via import is forbidden"` |
-| [semantic/typeexpr.py:75](../src/semantic/typeexpr.py#L75) | error | `do_type_named` | `"module '%s' not found" % left_id_str` |
-| [semantic/typeexpr.py:81](../src/semantic/typeexpr.py#L81) | error | `do_type_named` | `"unknown namespace"` |
-| [semantic/typeexpr.py:91](../src/semantic/typeexpr.py#L91) | error | `do_type_named` | `"undefined type2"` |
-| [semantic/typeexpr.py:111](../src/semantic/typeexpr.py#L111) | error | `do_type_named` | `"undefined type"` |
-| [semantic/typeexpr.py:130](../src/semantic/typeexpr.py#L130) | error | `change_type_layout` | `"unsupported layout"` |
-| [semantic/typeexpr.py:172](../src/semantic/typeexpr.py#L172) | error | `do_type_array` | `"array of an extern type, use a pointer"` |
-| [semantic/typeexpr.py:188](../src/semantic/typeexpr.py#L188) | error | `do_type_array` | `"non local VLA are forbidden"` |
-| [semantic/typeexpr.py:232](../src/semantic/typeexpr.py#L232) | error | `do_type_record` | `"redefinition of '%s' field" % field_id_str` |
-| [semantic/typeexpr.py:260](../src/semantic/typeexpr.py#L260) | error | `check_no_vla` | `"VLA in %s is forbidden" % where` |
-| [semantic/typeexpr.py:280](../src/semantic/typeexpr.py#L280) | error | `do_type_func` | `"forbidden param type"` |
-| [semantic/typeexpr.py:294](../src/semantic/typeexpr.py#L294) | error | `do_type_func` | `"forbidden retval type"` |
+| [semantic/typeexpr.py:82](../src/semantic/typeexpr.py#L82) | error | `do_field` | `"unsuitable type"` |
+| [semantic/typeexpr.py:131](../src/semantic/typeexpr.py#L131) | error | `do_type_named` | `"via import is forbidden"` |
+| [semantic/typeexpr.py:137](../src/semantic/typeexpr.py#L137) | error | `do_type_named` | `"module '%s' not found" % left_id_str` |
+| [semantic/typeexpr.py:143](../src/semantic/typeexpr.py#L143) | error | `do_type_named` | `"unknown namespace"` |
+| [semantic/typeexpr.py:153](../src/semantic/typeexpr.py#L153) | error | `do_type_named` | `"undefined type2"` |
+| [semantic/typeexpr.py:173](../src/semantic/typeexpr.py#L173) | error | `do_type_named` | `"undefined type"` |
+| [semantic/typeexpr.py:192](../src/semantic/typeexpr.py#L192) | error | `change_type_layout` | `"unsupported layout"` |
+| [semantic/typeexpr.py:234](../src/semantic/typeexpr.py#L234) | error | `do_type_array` | `"array of an extern type, use a pointer"` |
+| [semantic/typeexpr.py:250](../src/semantic/typeexpr.py#L250) | error | `do_type_array` | `"non local VLA are forbidden"` |
+| [semantic/typeexpr.py:294](../src/semantic/typeexpr.py#L294) | error | `do_type_record` | `"redefinition of '%s' field" % field_id_str` |
+| [semantic/typeexpr.py:322](../src/semantic/typeexpr.py#L322) | error | `check_no_vla` | `"VLA in %s is forbidden" % where` |
+| [semantic/typeexpr.py:342](../src/semantic/typeexpr.py#L342) | error | `do_type_func` | `"forbidden param type"` |
+| [semantic/typeexpr.py:356](../src/semantic/typeexpr.py#L356) | error | `do_type_func` | `"forbidden retval type"` |
 
 ### src/semantic/toplevel.py
 
@@ -400,7 +400,7 @@
 
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
-| [hlir/types.py:2042](../src/hlir/types.py#L2042) | info | `print` | `msg` |
+| [hlir/types.py:1981](../src/hlir/types.py#L1981) | info | `print` | `msg` |
 
 ### src/semantic/builtin.py
 
@@ -435,7 +435,7 @@
 | `"redefinition of '%s'" % x['id']['str']` | 5 | [semantic/define.py:430](../src/semantic/define.py#L430), [semantic/define.py:462](../src/semantic/define.py#L462), [semantic/define.py:504](../src/semantic/define.py#L504), [semantic/statement.py:13](../src/semantic/statement.py#L13), [semantic/statement.py:38](../src/semantic/statement.py#L38) |
 | `"integer overflow"` | 4 | [semantic/cons/int.py:40](../src/semantic/cons/int.py#L40), [semantic/cons/int.py:120](../src/semantic/cons/int.py#L120), [semantic/cons/nat.py:77](../src/semantic/cons/nat.py#L77), [semantic/cons/nat.py:80](../src/semantic/cons/nat.py#L80) |
 | `"expected '}' (unexpected end of file)"` | 3 | [parser.py:434](../src/parser.py#L434), [parser.py:1414](../src/parser.py#L1414), [parser.py:2078](../src/parser.py#L2078) |
-| `"unsuitable type"` | 3 | [semantic/define.py:311](../src/semantic/define.py#L311), [semantic/define.py:373](../src/semantic/define.py#L373), [semantic/typeexpr.py:20](../src/semantic/typeexpr.py#L20) |
+| `"unsuitable type"` | 3 | [semantic/define.py:311](../src/semantic/define.py#L311), [semantic/define.py:373](../src/semantic/define.py#L373), [semantic/typeexpr.py:82](../src/semantic/typeexpr.py#L82) |
 | `` "attempt to construct `%s` from `%s`" % (t.to_str(), v.type.to_str()) `` | 3 | [semantic/cons/int.py:41](../src/semantic/cons/int.py#L41), [semantic/cons/int.py:121](../src/semantic/cons/int.py#L121), [semantic/cons/nat.py:81](../src/semantic/cons/nat.py#L81) |
 | `"slice index out of bounds"` | 2 | [semantic/expr.py:402](../src/semantic/expr.py#L402), [semantic/expr.py:405](../src/semantic/expr.py#L405) |
 | `"sizeof of an extern type: its size is unknown"` | 2 | [semantic/expr.py:717](../src/semantic/expr.py#L717), [semantic/expr.py:731](../src/semantic/expr.py#L731) |
@@ -449,7 +449,7 @@
 | `"expected value with signed type"` | 2 | [semantic/ops.py:396](../src/semantic/ops.py#L396), [semantic/ops.py:443](../src/semantic/ops.py#L443) |
 | `"expected lvalue"` | 2 | [semantic/statement.py:160](../src/semantic/statement.py#L160), [semantic/statement.py:191](../src/semantic/statement.py#L191) |
 | `"expected mutable value"` | 2 | [semantic/statement.py:164](../src/semantic/statement.py#L164), [semantic/statement.py:195](../src/semantic/statement.py#L195) |
-| `msg` | 2 | [semantic/annotations.py:37](../src/semantic/annotations.py#L37), [hlir/types.py:2042](../src/hlir/types.py#L2042) |
+| `msg` | 2 | [semantic/annotations.py:37](../src/semantic/annotations.py#L37), [hlir/types.py:1981](../src/hlir/types.py#L1981) |
 | `"word overflow"` | 2 | [semantic/cons/word.py:52](../src/semantic/cons/word.py#L52), [semantic/cons/word.py:55](../src/semantic/cons/word.py#L55) |
 
 ## Приложение: прочие выводы, не через error.py

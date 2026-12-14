@@ -449,8 +449,8 @@ func take (u: Unit) -> Unit {}    // accepted
 - `Unit` has no storage, so a field, parameter, variable, constant or
   array element of it must be rejected with `unsuitable type`; it is
   fine only as a result type and behind a pointer (`*Unit`).
-- The `is_unit()` checks in `Type.is_forbidden_any` /
-  `Type.is_forbidden_field` (`src/hlir/types.py`) are commented out
+- The `is_unit()` checks in `is_forbidden_any` /
+  `is_forbidden_field` (`src/semantic/typeexpr.py`) are commented out
   (fcec4bb9, 2026-10-12), so every such definition compiles silently.
   They were disabled on purpose; what they broke still has to be sorted
   out before they come back.

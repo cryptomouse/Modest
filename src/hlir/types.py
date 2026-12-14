@@ -1242,67 +1242,6 @@ class Type(Entity):
 				
 
 
-	def is_forbidden_any(self):
-		if self.is_func(): return True
-		if self.is_opaque(): return True
-		#if self.is_unit(): return True
-		return False
-
-
-	# cannot create field with type
-	def is_forbidden_field(self):
-		if self.is_func(): return True
-		if self.is_opaque(): return True
-		#if self.is_unit(): return True
-		# [2][]Int32 has no size either, not just []Int32
-		if self.is_holed(): return True
-		# a zero length at any level, a flexible tail included:
-		#   a: [0]Int32   ->   struct r r = {0};   // clang: no elements
-		# the tail may come back once something needs it
-		if self.has_empty_level(): return True
-		return False
-
-
-	def is_forbidden_param(self):
-		if self.is_forbidden_field(): return True
-		return False
-
-
-	def is_forbidden_retval(self):
-		if self.is_func():
-			return True
-		if self.is_opaque():
-			return True
-		if self.is_array():
-			if self.of.is_forbidden_any(): return True
-			if self.is_holed(): return True
-			if self.has_empty_level(): return True
-		return False
-
-
-	def is_forbidden_var(self):
-		if self.is_forbidden_any():
-			return True
-
-		if self.is_array():
-			if self.of.is_forbidden_any():
-				return True
-			# [0]Int32, [2][0]Int32, [][0]Int32: nothing to store;
-			# C refuses `int32_t a[2][0] = {0};` outright
-			if self.has_empty_level():
-				return True
-			if self.is_unsized_array():
-				# размер даёт инициализатор либо @extern;
-				# это решает def_var_common, у него есть аннотации
-				return False
-
-		return False
-
-
-	def is_forbidden_const(self):
-		return self.is_forbidden_var()
-
-
 	def create_zero_literal(self, ti=None):
 		return ValueLiteral(self, asset=0, ti=ti)
 

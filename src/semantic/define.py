@@ -307,7 +307,7 @@ def def_const_common(x, ast_annos, is_global=False):
 
 	if const_type.is_opaque():
 		error_extern_type_value(const_type, x['ti'])
-	elif const_type.is_forbidden_const():
+	elif typeexpr.is_forbidden_const(const_type):
 		error("unsuitable type", x['ti'])
 
 	if definition.access_level == HLIR_ACCESS_LEVEL_PUBLIC:
@@ -369,7 +369,7 @@ def def_var_common(x, ast_annos):
 
 	if var_type.is_opaque():
 		error_extern_type_value(var_type, x['ti'])
-	elif var_type.is_forbidden_var():
+	elif typeexpr.is_forbidden_var(var_type):
 		error("unsuitable type", x['ti'])
 
 	# аннотации навешиваются уже после def_var_common, поэтому смотрим в AST;

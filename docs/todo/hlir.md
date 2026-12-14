@@ -9,7 +9,9 @@
   в `semantic/ops.py` (`type_ops`, `type_supports`, по виду типа);
 - вывод общего типа `Type.select_common_type` — в
   `semantic/common_type.py`; `backend/c11.py` больше не выводит его
-  заново для `memcmp`, а берет тип операнда.
+  заново для `memcmp`, а берет тип операнда;
+- где тип допустим, `Type.is_forbidden_*` — функциями в
+  `semantic/typeexpr.py`.
 
 Остальное не сделано.
 
@@ -57,8 +59,6 @@ from hlir import *                     # parser.py - а нужен ему тол
 Решения «что допустимо» и «что из чего выводится», а не описание
 структуры. Снаружи их зовет почти только `semantic/`.
 
-- **`is_forbidden_any/field/param/retval/var/const`**: где тип допустим.
-  Зовут только `semantic/define.py`, `semantic/typeexpr.py`.
 - **`Value.is_pure_expr`, `TypeFunc.is_pure_func`, `type_has_ref`**:
   анализ чистоты, нужен только `semantic/define.py` и `semantic/cons/record.py`.
 - **`ValueRef.__init__`** ставит глобалу `COMPILETIME` и `asset = 1`, а
@@ -71,9 +71,9 @@ from hlir import *                     # parser.py - а нужен ему тол
   только `semantic/define.py`, чтобы заместить тип-заглушку определением
   (`nt.update(ty)`). Это механизм резолвера, а не операция над типом.
 
-Куда: в `semantic/` по областям — `is_forbidden_*` к `typeexpr.py`/`define.py`, чистота
-— отдельным модулем. Сложность: все это сейчас методы `Type`/`Value`, и
-вызовы вида `t.is_forbidden_var()` придется переписать на функции.
+Куда: в `semantic/` по областям — чистота отдельным модулем. Сложность:
+все это сейчас методы `Type`/`Value`, и вызовы вида `v.is_pure_expr()`
+придется переписать на функции.
 
 
 ## 3. Состояние и решения бэкендов

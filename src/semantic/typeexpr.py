@@ -16,7 +16,7 @@ def do_field(x, ctx, default_access_level=HLIR_ACCESS_LEVEL_PRIVATE):
 	field_type, init_value, _ = define.process_field_common(x, ctx=ctx)
 	if field_type.is_opaque():
 		define.error_extern_type_value(field_type, x['ti'])
-	elif field_type.is_forbidden_field():
+	elif is_forbidden_field(field_type):
 		error("unsuitable type", x['ti'])
 
 	if field_type.is_incompleted():
@@ -276,7 +276,7 @@ def do_type_func(x, anno, func_id="_", *, ctx):
 	for _param in x['params']:
 		param = do_field(_param, ctx=ctx)
 		# @extern type уже отловил do_field
-		if param.type.is_forbidden_param() and not param.type.is_opaque():
+		if is_forbidden_param(param.type) and not param.type.is_opaque():
 			error("forbidden param type", param.ti)
 		check_no_vla(param.type, "a function type", param.ti)
 		if param != None:
@@ -290,7 +290,7 @@ def do_type_func(x, anno, func_id="_", *, ctx):
 
 	if to.is_opaque():
 		define.error_extern_type_value(to, x['to']['ti'])
-	elif to.is_forbidden_retval():
+	elif is_forbidden_retval(to):
 		error("forbidden retval type", x['to']['ti'])
 
 	return TypeFunc(params, to, x['arghack'], ti=x['ti'])
@@ -381,3 +381,69 @@ def append_common_type_annos(t, ast_annos):
 	annotations.reject_unknown_annos(ast_annos)
 
 	return t
+
+
+
+
+# Где тип может стоять: поле, параметр, результат, переменная, константа.
+# Функция и @extern type не хранятся нигде, только за указателем; Unit
+# должен бы тоже, но эта проверка отключена (BUG#102)
+def is_forbidden_any(t):
+	if t.is_func(): return True
+	if t.is_opaque(): return True
+	#if t.is_unit(): return True
+	return False
+
+
+def is_forbidden_field(t):
+	if t.is_func(): return True
+	if t.is_opaque(): return True
+	#if t.is_unit(): return True
+	# [2][]Int32 has no size either, not just []Int32
+	if t.is_holed(): return True
+	# a zero length at any level, a flexible tail included:
+	#   a: [0]Int32   ->   struct r r = {0};   // clang: no elements
+	# the tail may come back once something needs it
+	if t.has_empty_level(): return True
+	return False
+
+
+def is_forbidden_param(t):
+	return is_forbidden_field(t)
+
+
+def is_forbidden_retval(t):
+	if t.is_func():
+		return True
+	if t.is_opaque():
+		return True
+	if t.is_array():
+		if is_forbidden_any(t.of): return True
+		if t.is_holed(): return True
+		if t.has_empty_level(): return True
+	return False
+
+
+def is_forbidden_var(t):
+	if is_forbidden_any(t):
+		return True
+
+	if t.is_array():
+		if is_forbidden_any(t.of):
+			return True
+		# [0]Int32, [2][0]Int32, [][0]Int32: nothing to store;
+		# C refuses `int32_t a[2][0] = {0};` outright
+		if t.has_empty_level():
+			return True
+		if t.is_unsized_array():
+			# размер даёт инициализатор либо @extern;
+			# это решает def_var_common, у него есть аннотации
+			return False
+
+	return False
+
+
+def is_forbidden_const(t):
+	return is_forbidden_var(t)
+
+
