@@ -7,9 +7,6 @@
 #include <string.h>
 #include <unistd.h>
 #include <arpa/inet.h>
-#if !defined(LENGTHOF)
-#define LENGTHOF(x) (sizeof(x) / sizeof((x)[0]))
-#endif
 #define PORT 8080
 #define RECEIVE_BUFFER_SIZE 1024
 #define SEND_BUFFER_SIZE 1024

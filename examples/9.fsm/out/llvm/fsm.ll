@@ -39,55 +39,6 @@ declare void @llvm.memset.p0.i32(ptr, i8, i32, i1)
 declare ptr @llvm.stacksave()
 declare void @llvm.stackrestore(ptr)
 
-%CPU.Word = type i64
-define weak i1 @memeq(ptr %mem0, ptr %mem1, i64 %len) {
-	%words = udiv i64 %len, 8
-	%i = alloca i64
-	store i64 0, ptr %i
-	br label %again_1
-again_1:
-	%w = load i64, ptr %i
-	%w.more = icmp ult i64 %w, %words
-	br i1 %w.more, label %body_1, label %break_1
-body_1:
-	%w.pa = getelementptr inbounds [0 x %CPU.Word], ptr %mem0, i32 0, i64 %w
-	%w.a = load %CPU.Word, ptr %w.pa
-	%w.pb = getelementptr inbounds [0 x %CPU.Word], ptr %mem1, i32 0, i64 %w
-	%w.b = load %CPU.Word, ptr %w.pb
-	%w.ne = icmp ne %CPU.Word %w.a, %w.b
-	br i1 %w.ne, label %ne, label %next_1
-next_1:
-	%w.next = add i64 %w, 1
-	store i64 %w.next, ptr %i
-	br label %again_1
-break_1:
-	%rest = urem i64 %len, 8
-	%tail0 = getelementptr inbounds [0 x %CPU.Word], ptr %mem0, i32 0, i64 %words
-	%tail1 = getelementptr inbounds [0 x %CPU.Word], ptr %mem1, i32 0, i64 %words
-	store i64 0, ptr %i
-	br label %again_2
-again_2:
-	%j = load i64, ptr %i
-	%j.more = icmp ult i64 %j, %rest
-	br i1 %j.more, label %body_2, label %eq
-body_2:
-	%j.pa = getelementptr inbounds [0 x i8], ptr %tail0, i32 0, i64 %j
-	%j.a = load i8, ptr %j.pa
-	%j.pb = getelementptr inbounds [0 x i8], ptr %tail1, i32 0, i64 %j
-	%j.b = load i8, ptr %j.pb
-	%j.ne = icmp ne i8 %j.a, %j.b
-	br i1 %j.ne, label %ne, label %next_2
-next_2:
-	%j.next = add i64 %j, 1
-	store i64 %j.next, ptr %i
-	br label %again_2
-eq:
-	ret i1 1
-ne:
-	ret i1 0
-}
-
-
 ; MODULE: fsm
 
 ; -- print includes --
