@@ -13,7 +13,7 @@ Quick orientation for working on this codebase without re-reading everything.
 | Predefined type singletons | `src/hlir/defs.py` |
 | C11 output | `src/backend/c11.py` |
 | LLVM IR output | `src/backend/llvm.py` |
-| Modest pretty-print | `src/backend/modest.py` |
+| Modest pretty-print | `src/backend/modest.py` (statements); types and expressions in `src/printer.py` |
 | Construction `T v`: conversion rules, their constant folding | `src/semantic/cons/` — the table in `cons.py`, one module per kind of type |
 | Literal factories (`value_integer_create`, …) | `src/hlir/defs.py` |
 | Error reporting | `src/error.py` — use `error(msg, ti)` / `warn(msg, ti)` |

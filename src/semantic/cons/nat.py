@@ -1,5 +1,6 @@
 
 from hlir import *
+from printer import str_type
 from error import info, warning, error
 from utils.bits import nbits_for_num
 from .int import is_fractional, frac_to_int, frac_special_to_int
@@ -75,10 +76,10 @@ def value_nat_cons(t, v, method, ti):
 	# Граница generic/typed - временная, см. QUESTION#8
 	if v.is_immediate() and v.type.is_generic() and frac_to_int(v) < 0:
 		error("integer overflow", ti)
-		info("attempt to construct `%s` from negative `%s`" % (t.to_str(), v.type.to_str()), ti)
+		info("attempt to construct `%s` from negative `%s`" % (str_type(t), str_type(v.type)), ti)
 	elif method != 'unsafe' and from_width > to_width:
 		error("integer overflow", ti)
-		info("attempt to construct `%s` from `%s`" % (t.to_str(), v.type.to_str()), ti)
+		info("attempt to construct `%s` from `%s`" % (str_type(t), str_type(v.type)), ti)
 
 	if v.type.is_signed():
 		util.cmodule_use('use_abs')

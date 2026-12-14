@@ -1,5 +1,6 @@
 
 from hlir import *
+from printer import str_type
 from error import info, warning, error
 from utils.bits import nbits_for_num, int_zext
 from utils.real import float_special, fixed_to_number
@@ -38,10 +39,10 @@ def frac_special_to_int(t, v, method, ti):
 
 	if method != 'unsafe':
 		error("integer overflow", ti)
-		info("attempt to construct `%s` from `%s`" % (t.to_str(), v.type.to_str()), ti)
+		info("attempt to construct `%s` from `%s`" % (str_type(t), str_type(v.type)), ti)
 	else:
 		what = "NaN" if special == 'nan' else "infinity"
-		error("cannot construct `%s` from %s" % (t.to_str(), what), ti)
+		error("cannot construct `%s` from %s" % (str_type(t), what), ti)
 
 	# дальше компиляция продолжается только ради остальных ошибок
 	nv = ValueCons(t, t, v, method, ti=ti)
@@ -118,7 +119,7 @@ def value_int_cons(t, v, method, ti):
 	if method != 'unsafe':
 		if from_width > to_width:
 			error("integer overflow", ti)
-			info("attempt to construct `%s` from `%s`" % (t.to_str(), v.type.to_str()), ti)
+			info("attempt to construct `%s` from `%s`" % (str_type(t), str_type(v.type)), ti)
 
 	nv = ValueCons(t, t, v, method, ti=ti)
 	if v.is_immediate():

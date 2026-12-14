@@ -1,5 +1,6 @@
 
 from hlir import *
+from printer import str_type
 from error import info, warning, error
 from .bool import value_bool_can, value_bool_cons
 from .integer import value_integer_can, value_integer_cons
@@ -139,13 +140,13 @@ def value_cons_implicit_check(t, v):
 		if not cons_can(t, v.type, method='implicit', ti=v.ti):
 			error("type error2", v.ti)
 			print("expected: ", end='')
-			Type.print(t)
+			print(str_type(t), end='')
 			print("\nreceived: ", end='')
-			Type.print(v.type)
+			print(str_type(v.type), end='')
 			print("\n")
 
 	elif not Type.eq(t, nv.type):
-		error("cannot implicitly construct `%s` from `%s`" % (t.to_str(), v.type.to_str()), v.ti)
+		error("cannot implicitly construct `%s` from `%s`" % (str_type(t), str_type(v.type)), v.ti)
 
 	return nv
 
@@ -170,7 +171,7 @@ def value_cons_explicit(t, v, ti):
 				return v
 
 	if not cons_can(t, from_type, 'explicit', ti):
-		error("cannot construct '%s' from '%s' value" % (t.to_str(), from_type.to_str()), ti)
+		error("cannot construct '%s' from '%s' value" % (str_type(t), str_type(from_type)), ti)
 		return ValueBad(ti=v.ti)
 
 	return value_cons(t, v, 'explicit', ti)
@@ -290,8 +291,8 @@ def value_cons(t, v, method, ti):
 		nv.nl = v.nl
 	else:
 		print(t)
-		Type.print(t)
-		Type.print(v.type)
+		print(str_type(t), end='')
+		print(str_type(v.type), end='')
 
 	return nv
 

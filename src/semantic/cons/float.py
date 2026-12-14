@@ -1,5 +1,6 @@
 
 from hlir import *
+from printer import str_type
 from settings import get_setting
 from error import info, warning, error
 from utils.real import float_max, float_overflows, str_fractional, bits_to_float, fixed_to_number
@@ -54,7 +55,7 @@ def value_float_cons(t, v, method, ti):
 		if method != 'unsafe' and float_overflows(a, t.width):
 			error("float overflow", ti)
 			info("`%s` holds at most %s"
-				% (t.to_str(), str_fractional(float_max(t.width), 64)), ti)
+				% (str_type(t), str_fractional(float_max(t.width), 64)), ti)
 
 		nv.set_asset(a)
 		nv.stage = HLIR_VALUE_STAGE_COMPILETIME

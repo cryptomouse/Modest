@@ -1,5 +1,6 @@
 
 from hlir import *
+from printer import str_type
 from error import info, warning, error
 from utils.unicode import utf32_chars_to_utfx_cc
 
@@ -38,14 +39,14 @@ def value_char_cons(t, v, method, ti):
 		if len(v.asset) == 1:
 			c = v.asset[0]
 		else:
-			error("cannot construct %s value from String with length != 1" % t.to_str(), ti)
+			error("cannot construct %s value from String with length != 1" % str_type(t), ti)
 		nv.set_asset(ord(c))  # char code
 		nv.stage = HLIR_VALUE_STAGE_COMPILETIME
 		return nv
 
 	if v.is_immediate():
 		if isinstance(v.asset, str):
-			error("cannot construct %s value from String" % t.to_str(), ti)
+			error("cannot construct %s value from String" % str_type(t), ti)
 		nv.set_asset(v.asset)
 		nv.stage = HLIR_VALUE_STAGE_COMPILETIME
 		return nv

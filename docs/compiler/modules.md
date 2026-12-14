@@ -19,7 +19,7 @@ the back-edges are listed [below](#cycles-and-deferred-imports)).
               │                     backend/llvm.py
               │                     backend/modest.py
               ▼                               │
-  layer 4   lexer.py  parser.py               │
+  layer 4   lexer.py  parser.py  printer.py   │
               │                               │
               ▼                               │
   layer 3   ct/ (arith)                       │
@@ -41,8 +41,7 @@ Two things are worth reading off this picture:
   position, `textinfo`.
 - **The backends are leaves.** Nothing imports them statically; `main`
   loads one by name. Adding a fourth backend touches no existing
-  module. (One exception: `hlir/types.py` reaches into
-  `backend.modest.str_type` to render a type inside a diagnostic.)
+  module.
 
 ## Modules
 
@@ -114,6 +113,17 @@ for compile-time calls. Depends on `hlir.types` for the
 `parser.py` does **not** import `lexer.py` — it consumes the token list
 structurally. The two are coupled only through the token tuple shape.
 
+`printer.py` prints HLIR types and values as Modest source: `str_type`
+names a type in a diagnostic of `semantic`, and `backend/modest.py`
+prints expressions with it, adding statements and the file around them.
+HLIR itself does not print. A multi-line record or literal is
+indented from `indent`, the level of the statement it stands in: the
+backend passes its own, the nesting below it the printer adds itself.
+The one state it holds is `cmodule`, the module being printed (`None` in
+a diagnostic), through whose imports types of other modules are named.
+Depends on `hlir`, `error`, `utils.real` and on `parser` for the AST
+kinds of annotation arguments, printed as written.
+
 ### Layer 5 — `semantic/` and the backends
 
 **`semantic/`** — the translator, and by far the largest package
@@ -171,7 +181,7 @@ backend.run(module, outname)    # walk the HLIR module, write files
 | :-- | :-- | :-- |
 | `c11.py` | `.c` + `.h` | Builds a `cshape` C AST and renders it. Header skipped for `main` or with the `no-h-file` feature. The only backend with an external dependency and the only one reading features (`has_feature`). |
 | `llvm.py` | `.ll` | Direct textual emission with its own register counter and SSA bookkeeping; takes `target_triple` / `target_datalayout` / `size_width` from settings. |
-| `modest.py` | `.modest` | Pretty-printer. Also exports `str_type`, reused by diagnostics. |
+| `modest.py` | `.modest` | Pretty-printer: statements, definitions and the file; types and expressions come from `printer.py`. |
 
 ### Layer 6 — `main.py`
 
@@ -191,33 +201,33 @@ semantic.init() → semantic.translate(src) → error gate → backend.init() �
 | Module | Imports |
 | :-- | :-- |
 | `main.py` | `error`, `semantic`, `settings` (+ `backend.*` dynamically) |
-| `semantic` | `hlir`, `error`, `lexer`, `parser`, `settings`, `ct`, `utils.bits`, `utils.real`, `utils.unicode` |
-| `semantic/cons/` | `hlir`, `error`, `settings`, `utils.bits`, `utils.real`, `utils.unicode` + `semantic.state`, `semantic.util`, `semantic.common_type` |
+| `semantic` | `hlir`, `error`, `lexer`, `parser`, `printer`, `settings`, `ct`, `utils.bits`, `utils.real`, `utils.unicode` |
+| `semantic/cons/` | `hlir`, `error`, `printer`, `settings`, `utils.bits`, `utils.real`, `utils.unicode` + `semantic.state`, `semantic.util`, `semantic.common_type` |
 | `lexer.py` | `error`, `textinfo`, `settings` |
 | `parser.py` | `textinfo`, `error`, `utils.unicode` |
+| `printer.py` | `hlir`, `error`, `parser` (AST kinds), `utils.real` |
 | `error.py` | `settings`, `textinfo` |
 | `ct/arith.py` | `hlir.types` (op codes), `utils.bits`, `utils.real` |
 | `hlir/types.py` | `utils.bits`, `utils.real`, `textinfo` |
 | `hlir/defs.py` | `hlir.types`, `utils.bits` |
 | `backend/c11.py` | `hlir`, `error`, `utils.bits`, `utils.real`, `utils.unicode`, `settings`, **`cshape`** |
-| `backend/llvm.py` | `hlir`, `error`, `utils.bits`, `utils.real`, `settings` |
-| `backend/modest.py` | `hlir`, `error`, `utils.real`, `settings` |
+| `backend/llvm.py` | `hlir`, `error`, `printer` (debug dumps), `utils.bits`, `utils.real`, `settings` |
+| `backend/modest.py` | `hlir`, `error`, `printer`, `settings` |
 | `settings.py`, `textinfo.py`, `utils/` | — (stdlib only; `error` deferred) |
 
 ### Cycles and deferred imports
 
-Two cycles exist. All are broken the same way — a function-local
-`import` at the point of use. Grepping for `from … import` *inside*
-function bodies is therefore a map of where the layering is violated:
+One cycle exists. It is broken the same way as the inner ones below —
+a function-local `import` at the point of use. Grepping for
+`from … import` *inside* function bodies is therefore a map of where
+the layering is violated:
 
 | Cycle | Back-edge | Why |
 | :-- | :-- | :-- |
-| `hlir.types` ↔ `backend.modest` | `from backend.modest import str_type` | rendering a type inside an error message |
 | `settings` ↔ `error` | `from error import fatal` | `get_setting` of a setting that is set nowhere; `error` itself reads `paranoid` and `encoding` |
 
-`hlir.types` also imports `error` lazily, and `semantic.cons.int` /
-`.nat` pull `settings.get_setting` at call time. Inside a package the same
-trick breaks the inner cycles: `hlir.types` reaches `hlir.defs`, and in
+`semantic.cons.int` / `.nat` pull `settings.get_setting` at call time.
+Inside a package the same trick breaks the inner cycles: `hlir.types` reaches `hlir.defs`, and in
 `semantic/cons/` `array` and `record` reach the dispatcher `cons.py`,
 which imports them to fill its table.
 
@@ -234,7 +244,8 @@ globals. Who owns what:
 | `semantic.state` | `cmodule`, `csymtab`, `cdef`, `cfunc`, `modules`, `import_stack`, `builtin_module`, `global_prefix` (the record uid and `@branded` counters stay in `semantic/typeexpr.py`, never reset) | `semantic.init()` per input file |
 | `backend.c11` | `csettings`, context stack | `init(settings)` |
 | `backend.llvm` | target strings, register counter, locals stack, output handle | `init(settings)` + `run()` |
-| `backend.modest` | `cmodule`, indent level, output handle | `run()` |
+| `printer` | `cmodule` | set by `backend.modest.run()` |
+| `backend.modest` | indent level, output handle | `run()` |
 
 Consequence: **one process compiles one program.** `semantic.translate`
 is recursive over imports but not reentrant across programs, and the

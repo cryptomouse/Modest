@@ -629,10 +629,6 @@ class Type(Entity):
 		self.brand = 0
 
 
-	def to_str(self):
-		from backend.modest import str_type
-		return str_type(self)
-
 	def get_size(self):
 		return self.size
 
@@ -1077,15 +1073,12 @@ class Type(Entity):
 
 
 	@staticmethod
-	def eq(a, b, opt=[], debug=False):
+	def eq(a, b, opt=[]):
 		assert (a != None) and isinstance(a, Type)
 		assert (b != None) and isinstance(b, Type)
 
 		if a.brand != b.brand:
 			return False
-
-		if debug:
-			print("Type.EQ('%s', '%s')" % (a.to_str(), b.to_str()))
 
 		if a.is_string() and b.is_string():
 			return True
@@ -1170,14 +1163,6 @@ class Type(Entity):
 		v = self.create_zero_literal(ti)
 		v.default_value = True
 		return v
-
-
-	@staticmethod
-	def print(t, print_aka=True):
-		assert isinstance(t, Type)
-		from backend.modest import str_type
-		print(str_type(t), end='')
-		return
 
 
 class TypeBad(Type):
@@ -1754,26 +1739,6 @@ class Value(Entity):
 			return False
 
 		return self.asset == 0
-
-
-	@staticmethod
-	def print(x, msg="value_print:"):
-		assert(isinstance(x, Value))
-		from error import info
-		info(msg, x.ti)
-		print("kind: " + str(x.__class__.__name__))
-		print("type: ", end="");
-		Type.print(x.type); print()
-		print("att: " + str(x.attributes))
-
-		print('stage = ' + str(x.stage))
-
-		if x.is_immediate():
-			if x.asset != None:
-				print("items_len = %d" % len(x.asset))
-				print("items[0] = ")
-				print(x.asset[0])
-		print()
 
 
 class ValueBad(Value):

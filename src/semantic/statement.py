@@ -3,6 +3,7 @@
 # Statements inside function bodies.
 
 from hlir import *
+from printer import str_type
 from error import *
 from . import annotations, call, define, expr, ops, state, util
 from .symtab import Symtab
@@ -201,7 +202,7 @@ def do_stmt_assign_op(x):
 
 	# `+` on arrays is a compile-time concat: nothing to accumulate in place
 	if l.type.is_array():
-		error("unsuitable value type '%s' for '%s' operation" % (l.type.to_str(), op), l.ti)
+		error("unsuitable value type '%s' for '%s' operation" % (str_type(l.type), op), l.ti)
 		return StmtBad(x['ti'])
 
 	if op in [HLIR_VALUE_OP_SHL, HLIR_VALUE_OP_SHR]:
@@ -215,7 +216,7 @@ def do_stmt_assign_op(x):
 	# the operator has to leave the left side as it is: no construction
 	# around it, and a result of its own type
 	if v.left is not l or not Type.eq(v.type, l.type, []):
-		error("cannot assign '%s' to '%s'" % (v.type.to_str(), l.type.to_str()), x['ti'])
+		error("cannot assign '%s' to '%s'" % (str_type(v.type), str_type(l.type)), x['ti'])
 		return StmtBad(x['ti'])
 
 	return StmtAssignOp(op, l, v.right, v, ti=x['ti'])

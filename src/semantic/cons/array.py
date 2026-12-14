@@ -1,5 +1,6 @@
 
 from hlir import *
+from printer import str_type
 from error import info, warning, error
 from ..common_type import select_common_type
 from .char import utf32_chars_to_utfx_char_values
@@ -155,7 +156,7 @@ def value_array_cons(t, v, method, ti):
 
 	if t.is_holed():
 		result_type = _resolve(t, v.type)
-		#warning("holed, RT = %s" % result_type.to_str(), ti)
+		#warning("holed, RT = %s" % str_type(result_type), ti)
 
 	# if t.hasAttribute('zarray'):
 	# 	# конструируем zarray а это значит что он должен быть на 1 длиннее

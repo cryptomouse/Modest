@@ -3,6 +3,7 @@
 # Operators: binary, shift and unary, with constant folding.
 
 from hlir import *
+from printer import str_type
 from error import *
 from ct import arith
 from utils.bits import nbits_for_num
@@ -161,7 +162,7 @@ def do_value_bin_op(op, l, r, ti, ctx):
 
 	t = select_common_type(l.type, r.type, ti)
 	if t == None:
-		error("different types '%s' & '%s' in operation" % (l.type.to_str(), r.type.to_str()), ti)
+		error("different types '%s' & '%s' in operation" % (str_type(l.type), str_type(r.type)), ti)
 		return ValueBad(ti=ti)
 
 
@@ -176,15 +177,15 @@ def do_value_bin_op(op, l, r, ti, ctx):
 
 	# Check if arguments are valid for the operation
 	if not type_supports(l.type, op):
-		error("unsuitable value type '%s' for '%s' operation" % (l.type.to_str(), op), l.ti)
+		error("unsuitable value type '%s' for '%s' operation" % (str_type(l.type), op), l.ti)
 		return ValueBad(type=t, ti=ti)
 
 	if not type_supports(r.type, op):
-		error("unsuitable value type '%s' for '%s' operation" % (r.type.to_str(), op), r.ti)
+		error("unsuitable value type '%s' for '%s' operation" % (str_type(r.type), op), r.ti)
 		return ValueBad(type=t, ti=ti)
 
 	if not Type.eq(l.type, r.type, []):
-		error("cannot implicitly cons to common type '%s' & '%s'" % (l.type.to_str(), r.type.to_str()), ti)
+		error("cannot implicitly cons to common type '%s' & '%s'" % (str_type(l.type), str_type(r.type)), ti)
 		return ValueBad(type=t, ti=ti)
 
 	if (op in EQ_OPS) or (op in RELATIONAL_OPS):
@@ -223,7 +224,7 @@ def do_value_bin_op(op, l, r, ti, ctx):
 				if t.is_float():
 					error("float overflow", ti)
 					info("`%s` holds at most %s"
-						% (t.to_str(), str_fractional(float_max(t.width), 64)), ti)
+						% (str_type(t), str_fractional(float_max(t.width), 64)), ti)
 				else:
 					# у FixedX разрядность съедает масштаб, и "integer overflow"
 					# на дробном типе читается странно
@@ -295,7 +296,7 @@ def do_bin_immediate(op, l, r, ti):
 
 def do_value_unary_check(v, op, ctx):
 	if not type_supports(v.type, op):
-		error("unsuitable value type '%s' for '%s' operation" % (v.type.to_str(), op), v.ti)
+		error("unsuitable value type '%s' for '%s' operation" % (str_type(v.type), op), v.ti)
 		return False
 	return True
 

@@ -1,5 +1,6 @@
 
 from hlir import *
+from printer import str_type
 from error import info, error
 from utils.bits import nbits_for_num
 from hlir.defs import type_integer_for, type_integer_create
@@ -30,7 +31,7 @@ def const_to_number(v):
 # Только значение, известное при компиляции; иначе - ошибка и None
 def generic_from_const(t, v, ti):
 	# голое `Integer` без ширины печатается как Integer(0)
-	name = 'Integer' if t.is_integer() else t.to_str()
+	name = 'Integer' if t.is_integer() else str_type(t)
 	if not v.is_immediate():
 		error("cannot construct `%s` from run-time value" % name, ti)
 		info("only a compile-time constant can become generic", ti)

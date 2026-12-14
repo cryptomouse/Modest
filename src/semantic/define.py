@@ -5,6 +5,7 @@
 import re
 
 from hlir import *
+from printer import str_type
 from error import *
 from parser import AST_VALUE_STRING, AST_VALUE_UNDEFINED
 from settings import get_setting
@@ -149,7 +150,7 @@ def def_type_global(x, ast_annos):
 
 # Значение @extern типа завести нельзя: размер его неизвестен
 def error_extern_type_value(t, ti):
-	error("value of extern type '%s', use a pointer" % t.to_str(), ti)
+	error("value of extern type '%s', use a pointer" % str_type(t), ti)
 
 
 # `@extern type T` - тип определен снаружи: известно только имя.
@@ -204,7 +205,7 @@ def process_field_common(x, allow_cons_default=False, *, ctx):
 		var_type = Type.copy(init_value.type)
 
 	if not Type.eq(var_type, init_value.type):
-		error("type mismatch %s & %s" % (var_type.to_str(), init_value.type.to_str()), x['ti'])
+		error("type mismatch %s & %s" % (str_type(var_type), str_type(init_value.type)), x['ti'])
 
 	return var_type, init_value, written_type
 
@@ -223,7 +224,7 @@ def error_not_exported(kind, module, ns, name, x, ti):
 # а текст называет публичное определение, которое его раскрывает.
 def error_private_in_public(kind, name, pi):
 	pt, ti = pi
-	error("public %s `%s` exposes private type `%s`" % (kind, name, pt.to_str()), ti)
+	error("public %s `%s` exposes private type `%s`" % (kind, name, str_type(pt)), ti)
 
 
 # Ищет private тип в интерфейсе типа t (тип public сущности).

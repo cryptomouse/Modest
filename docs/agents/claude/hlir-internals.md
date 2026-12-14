@@ -81,7 +81,7 @@ t.is_pointer_to_array()
 t.is_pointer_to_func()
 
 Type.eq(a, b)                      # structural equality, brand-aware
-t.to_str()                         # human-readable name (uses modest backend)
+str_type(t)                        # human-readable name: src/printer.py, not a method
 ```
 
 ### Field (record field)

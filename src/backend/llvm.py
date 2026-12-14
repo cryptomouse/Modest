@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from hlir import *
 from settings import get_setting
 from error import info, warning, error, fatal
+import printer
 from utils.bits import align_bits_up
 from pprint import pprint
 from utils.real import str_fractional, pack_float, float_special
@@ -2485,7 +2486,7 @@ def do_eval_literal(x: Value) -> LLValue:
 	#elif xt.is_enum(): return LLValue.num(xt, x.asset)
 	else:
 		error("do_eval_literal: unknown literal", x.ti)
-		Value.print(x)
+		printer.value_dump(x)
 		exit(1)
 
 
@@ -2650,8 +2651,8 @@ def do_eval(x: Value) -> LLValue:
 	if y == None:
 		error("llvm do_eval cannot eval (%s) value" % 'k', x.ti)
 		print(x)
-		Value.print(x)
-		Type.print(x.type)
+		printer.value_dump(x)
+		print(printer.str_type(x.type), end='')
 		1 / 0
 		return LLValue.zero(x.type)
 
