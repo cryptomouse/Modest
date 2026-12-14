@@ -25,7 +25,7 @@ the back-edges are listed [below](#cycles-and-deferred-imports)).
   layer 3   ct/ (arith)   layout.py           │
               │                               │
               ▼                               ▼
-  layer 2   hlir/  (__init__ → types.py → defs.py)    error.py
+  layer 2   hlir/  (base → stmts, types → values → defs)    error.py
               │
               ▼
   layer 1   settings.py   textinfo.py   utils/ (bits, real, unicode)
@@ -75,9 +75,17 @@ HLIR nodes carry them as `.ti`. `hlir` re-exports all three.
 
 | File | Responsibility |
 | :-- | :-- |
-| `types.py` | Every HLIR class: `Entity` base, `Module`, `Id`, `Field`, `Initializer`, ~25 `Stmt*`, ~13 `Type*`, ~40 `Value*`, the `HLIR_*` constants. |
+| `base.py` | What every node is made of: `Entity` base, `Module`, `Id`, `Field`, `Initializer`, lookup by id, and the constants several kinds of node share (`HLIR_VALUE_OP_*`, `HLIR_ACCESS_LEVEL_*`, `TYPE_RECORD_LAYOUT_*`). Re-exports `textinfo`. |
+| `stmts.py` | ~25 `Stmt*`, definitions included. |
+| `types.py` | ~13 `Type*` and `HLIR_TYPE_KIND_*`. |
+| `values.py` | ~40 `Value*`, `HLIR_VALUE_STORAGE_CLASS_*`, `HLIR_VALUE_STAGE_*`, the zero of a type (`zero_literal`, `zero_default_value`), `create_default_value`. |
 | `defs.py` | Target-independent builtins: factories (`type_int_create`, `type_nat_create`, `type_float_create`, …), singletons (`typeBool`, `typeUnit`, `typeInteger`, `typeNil`, `typeFreePointer`, `typeByte`, `type__VA_List`), selectors (`type_select_int/nat/char`, `type_integer_for`), literals (`value_integer_create`, `value_bool_create`, `value_string_create`, `value_rational_create`). |
-| `__init__.py` | Re-exports both, so `from hlir import *` is the single entry. |
+| `__init__.py` | Re-exports all five, so `from hlir import *` is the single entry. |
+
+Inside the package the imports form a tree, no cycles: a value has a
+type, a type knows nothing of values.  The zero of a type is a value, so
+it is built in `values.py` (`zero_literal`), not by the type.  Annotations
+are lazy (`from __future__ import annotations`).
 
 Depends only on `utils.bits`, `utils.real` and `textinfo`. Field-level documentation:
 [hlir-internals.md](../agents/claude/hlir-internals.md).
@@ -100,7 +108,7 @@ error) and on `textinfo`.
 
 `semantic/ops.py` folds constants through it, translating `Type` → `Num`
 in `num_of_type`. It is also meant as the arithmetic core of a future VM
-for compile-time calls. Depends on `hlir.types` for the
+for compile-time calls. Depends on `hlir.base` for the
 `HLIR_VALUE_OP_*` codes only, and on `utils.bits` / `utils.real`.
 
 ### Layer 3 — `layout.py` — memory layout on the target
@@ -225,10 +233,13 @@ semantic.init() → semantic.translate(src) → error gate → backend.init() �
 | `parser.py` | `textinfo`, `error`, `utils.unicode` |
 | `printer.py` | `hlir`, `error`, `parser` (AST kinds), `utils.real` |
 | `error.py` | `settings`, `textinfo` |
-| `ct/arith.py` | `hlir.types` (op codes), `utils.bits`, `utils.real` |
+| `ct/arith.py` | `hlir.base` (op codes), `utils.bits`, `utils.real` |
 | `layout.py` | `hlir` (layout constants), `utils.bits` |
-| `hlir/types.py` | `utils.bits`, `utils.real`, `textinfo` |
-| `hlir/defs.py` | `hlir.types`, `utils.bits` |
+| `hlir/base.py` | `textinfo` |
+| `hlir/stmts.py` | `hlir.base` |
+| `hlir/types.py` | `hlir.base`, `utils.bits` |
+| `hlir/values.py` | `hlir.base`, `hlir.stmts`, `hlir.types`, `utils.bits`, `utils.real` |
+| `hlir/defs.py` | `hlir.base`, `hlir.stmts`, `hlir.types`, `hlir.values`, `utils.bits` |
 | `backend/c11.py` | `hlir`, `backend.common`, `layout`, `error`, `utils.bits`, `utils.real`, `utils.unicode`, `settings`, **`cshape`** |
 | `backend/llvm.py` | `hlir`, `backend.common`, `layout`, `error`, `printer` (debug dumps), `utils.bits`, `utils.real`, `settings` |
 | `backend/modest.py` | `hlir`, `error`, `printer`, `settings` |
@@ -246,7 +257,7 @@ the layering is violated:
 | `settings` ↔ `error` | `from error import fatal` | `get_setting` of a setting that is set nowhere; `error` itself reads `paranoid` and `encoding` |
 
 `semantic.cons.int` / `.nat` pull `settings.get_setting` at call time.
-Inside a package the same trick breaks the inner cycles: `hlir.types` reaches `hlir.defs`, and in
+Inside a package the same trick breaks the inner cycles: `hlir.values` reaches `hlir.defs`, and in
 `semantic/cons/` `array` and `record` reach the dispatcher `cons.py`,
 which imports them to fill its table.
 
@@ -276,8 +287,8 @@ error counters are process-wide.
 | Change | Modules touched, in order |
 | :-- | :-- |
 | New token | `lexer.py` |
-| New syntax | `lexer.py` → `parser.py` (+ dispatch in `stmt_block`) → `semantic/statement.py` → new `Stmt*` in `hlir/types.py` → every backend |
-| New operator | `hlir/types.py` (op constant) → `parser.py` → `semantic/ops.py` (per-type op tuple in `type_ops`, `do_value_bin_op`) → `ct/arith.py` (folding) → `semantic/cons/` → backends |
+| New syntax | `lexer.py` → `parser.py` (+ dispatch in `stmt_block`) → `semantic/statement.py` → new `Stmt*` in `hlir/stmts.py` → every backend |
+| New operator | `hlir/base.py` (op constant) → `parser.py` → `semantic/ops.py` (per-type op tuple in `type_ops`, `do_value_bin_op`) → `ct/arith.py` (folding) → `semantic/cons/` → backends |
 | New builtin type | `hlir/defs.py` (factory + singleton) → `semantic/builtin.py` `init` / `create_builtin_module` → `semantic/cons/<t>.py` → `semantic/cons/cons.py` → backends |
 | Conversion rule | `semantic/cons/cons.py` + the target type's `semantic/cons/<t>.py` |
 | New annotation | `semantic/attributes.py` (definition) or `semantic/typeexpr.py` (type) → backend handling |

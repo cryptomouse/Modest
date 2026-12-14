@@ -3704,7 +3704,7 @@ def print_def_func(x):
 	print_stmt_block(x.stmt, own_stack=False)
 
 	def return_default_value():
-		from hlir.types import create_default_value
+		from hlir.values import create_default_value
 		print_stmt_return(StmtReturn(create_default_value(ftype.to, ti=x.ti), ti=x.ti))
 
 	if len(x.stmt.stmts) > 0:

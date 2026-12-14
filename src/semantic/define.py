@@ -392,7 +392,7 @@ def def_var_common(x, ast_annos):
 			error("variable of unsized array type requires an initializer", x['ti'])
 
 	if init_value.is_undefined():
-		init_value = var_type.get_default_value()
+		init_value = zero_default_value(var_type)
 
 	var_value = ValueVar(var_type, id, init_value=init_value, ti=id.ti)
 	var_value.is_initialized = not init_value.is_undefined()

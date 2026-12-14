@@ -1,6 +1,6 @@
 # HLIR Internals
 
-All definitions live in `src/hlir/types.py`. Singletons and factory functions in `src/hlir/defs.py`.
+Node classes live in `src/hlir/`: `base.py` (`Entity`, `Module`, `Id`, `Field`, `Initializer`, op/access/layout constants), `stmts.py` (`Stmt*`), `types.py` (`Type*`, `HLIR_TYPE_KIND_*`), `values.py` (`Value*`, storage classes, stages). Singletons and factory functions in `src/hlir/defs.py`. `from hlir import *` gives all of them.
 
 ## Base classes
 

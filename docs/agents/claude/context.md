@@ -7,9 +7,10 @@ Quick orientation for working on this codebase without re-reading everything.
 | Task | Files to look at |
 |------|-----------------|
 | Language syntax / grammar | `docs/EBNF.txt`, `src/lexer.py`, `src/parser.py` |
-| Type system rules | `src/type.py`, `src/hlir/types.py` |
+| Type system rules | `src/semantic/typeexpr.py`, `src/semantic/ops.py`, `src/semantic/common_type.py`, `src/hlir/types.py` |
 | Semantic analysis / new statement | `src/semantic/` — one module per area, map in `semantic/__init__.py`; statements in `statement.py` |
-| HLIR node definitions | `src/hlir/types.py` (Types + Values + Stmts all in one file) |
+| HLIR node definitions | `src/hlir/`: `base.py` (Entity, Module, Id, Field, constants), `stmts.py`, `types.py`, `values.py` |
+| Byte size, alignment, offsets, pointer width | `src/layout.py` |
 | Predefined type singletons | `src/hlir/defs.py` |
 | C11 output | `src/backend/c11.py` |
 | LLVM IR output | `src/backend/llvm.py` |
@@ -25,11 +26,11 @@ Quick orientation for working on this codebase without re-reading everything.
 ### Add a new statement (e.g. `foreach`)
 1. Add token(s) in `src/lexer.py`
 2. Parse it in `src/parser.py` → return an AST dict
-3. Translate in `src/semantic/statement.py` → return a `StmtXxx` HLIR node (define in `src/hlir/types.py`)
+3. Translate in `src/semantic/statement.py` → return a `StmtXxx` HLIR node (define in `src/hlir/stmts.py`)
 4. Emit in `src/backend/c11.py` and `src/backend/llvm.py`
 
 ### Add a new binary operator
-1. Add `HLIR_VALUE_OP_XXX` constant in `src/hlir/types.py`
+1. Add `HLIR_VALUE_OP_XXX` constant in `src/hlir/base.py`
 2. Add it to the ops tables in `src/semantic/ops.py` for the types that
    support it (`type_ops`, e.g. `INT_OPS`)
 3. Parse in `src/parser.py` (find `parse_binary` or similar)

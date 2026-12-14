@@ -499,7 +499,7 @@ var a: [2][n]Int32 = [r, r]
 - LLVM compiles it and the program prints garbage.
 - A literal whose rows are literals works (BUG#112, BUG#115): the backend
   builds it at its own length and copies it row by row (`vla_literal_type`
-  in `src/hlir/types.py`).  A row that is a VLA value is not a literal, so
+  in `src/backend/common.py`).  A row that is a VLA value is not a literal, so
   it falls back to the old path; it needs a VLA copy of its own, by the
   rules of QUESTION#7.
 

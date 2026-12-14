@@ -83,7 +83,10 @@ compiler module.
 | File | Purpose |
 |------|---------|
 | `__init__.py` | Package exports (re-exports from types + defs) |
-| `types.py` | All HLIR class definitions: `Type*`, `Value*`, `Stmt*`, `Module`, `Id`, `Field`, op constants |
+| `base.py` | `Entity`, `Module`, `Id`, `Field`, `Initializer`, lookup by id, op/access/layout constants |
+| `stmts.py` | `Stmt*` — statement nodes |
+| `types.py` | `Type*` — type nodes, `HLIR_TYPE_KIND_*` |
+| `values.py` | `Value*` — value nodes, storage classes, stages, the zero of a type (`zero_literal`), `create_default_value` |
 | `defs.py` | Predefined type singletons (`typeInt8`…`typeFloat64`, `typeBool`, `typeUnit`, etc.), factory functions for types and literals (`value_integer_create`, …) |
 
 ### `src/backend/` — Code Generation
