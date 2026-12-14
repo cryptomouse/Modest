@@ -97,4 +97,3 @@ def value_nat_cons(t, v, method, ti):
 	nv.stage = HLIR_VALUE_STAGE_RUNTIME
 	return nv
 
-
