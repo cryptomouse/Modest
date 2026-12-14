@@ -3091,7 +3091,7 @@ def do_def_var(x, isdecl=False):
 def do_def_const(x, isdecl=False):
 	global defined
 
-	if x.needs_symbol():
+	if x.required_symbol:
 		return do_def_const_symbol(x, isdecl)
 
 	if x in defined:
@@ -3125,7 +3125,7 @@ def const_macro_value(x):
 	return civ
 
 
-# Константа, которой нужен символ (StmtDefConst.needs_symbol), - объект,
+# Константа, которой нужен символ (StmtDefConst.required_symbol), - объект,
 # а не макрос: секции, выравниванию и `used` нужно определение.  Строка
 # `*StrX` хранится самими данными, как в LLVM:
 #   @used const banner: *Str8 = "hi"
@@ -3164,7 +3164,7 @@ def do_def_const_symbol(x, isdecl):
 # глобальная константа, которую C-бэкенд печатает объектом, а не макросом
 def const_has_symbol(v):
 	d = v.definition
-	return v.is_global() and isinstance(d, StmtDefConst) and d.needs_symbol()
+	return v.is_global() and isinstance(d, StmtDefConst) and d.required_symbol
 
 
 # символ константы, из которого значение надо копировать, как из var:
@@ -3762,7 +3762,7 @@ def do_cfile(module, hname):
 			#print_comment(x.comment)
 			pass
 
-		if x.is_stmt_def_const() and (is_private(x) or x.needs_symbol()):
+		if x.is_stmt_def_const() and (is_private(x) or x.required_symbol):
 			xdefs.extend(do_deps(x.deps))
 			xdefs.extend(do_def_const(x))
 

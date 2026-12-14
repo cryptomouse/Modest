@@ -421,6 +421,10 @@ def def_global(x):
 
 	annotations.reject_unknown_annos(ast_annos)
 
+	# атрибуты определения уже все на месте (@extern, @used - выше)
+	if df.is_stmt_def_const():
+		df.required_symbol = define.const_requires_symbol(df)
+
 	if define.get_access_level(x) == HLIR_ACCESS_LEVEL_PUBLIC or df.is_stmt_def_type():
 		df.id.prefix = state.global_prefix
 

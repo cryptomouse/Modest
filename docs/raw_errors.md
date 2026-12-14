@@ -151,16 +151,16 @@
 | [semantic/define.py:363](../src/semantic/define.py#L363) | error | `def_var_common` | `"initializer in extern variable definition"` |
 | [semantic/define.py:368](../src/semantic/define.py#L368) | error | `def_var_common` | `"extern variable of array of unsized arrays type"` |
 | [semantic/define.py:372](../src/semantic/define.py#L372) | error | `def_var_common` | `"variable of unsized array type requires an initializer"` |
-| [semantic/define.py:412](../src/semantic/define.py#L412) | error | `def_const_global` | `"redefinition of '%s'" % x['id']['str']` |
-| [semantic/define.py:423](../src/semantic/define.py#L423) | error | `def_const_global` | `"expected immediate value"` |
-| [semantic/define.py:432](../src/semantic/define.py#L432) | error | `def_const_global` | `` "@%s needs a constant of a concrete type, like `const k: Int32 = 4`" % a['kind'] `` |
-| [semantic/define.py:444](../src/semantic/define.py#L444) | error | `def_var_global` | `"redefinition of '%s'" % x['id']['str']` |
-| [semantic/define.py:458](../src/semantic/define.py#L458) | error | `def_var_global` | `"a global initializer must be a compile-time expression"` |
-| [semantic/define.py:486](../src/semantic/define.py#L486) | error | `def_func1` | `"redefinition of '%s'" % x['id']['str']` |
-| [semantic/define.py:487](../src/semantic/define.py#L487) | info | `def_func1` | `"previous definition was here"` |
-| [semantic/define.py:594](../src/semantic/define.py#L594) | warning | `def_func2` | `"expected return operator at end"` |
-| [semantic/define.py:627](../src/semantic/define.py#L627) | error | `build_func_type` | `"expected a function type"` |
-| [semantic/define.py:643](../src/semantic/define.py#L643) | warning | `check_unused_params` | `"parameter '%s' is not used" % p.id.str` |
+| [semantic/define.py:426](../src/semantic/define.py#L426) | error | `def_const_global` | `"redefinition of '%s'" % x['id']['str']` |
+| [semantic/define.py:437](../src/semantic/define.py#L437) | error | `def_const_global` | `"expected immediate value"` |
+| [semantic/define.py:446](../src/semantic/define.py#L446) | error | `def_const_global` | `` "@%s needs a constant of a concrete type, like `const k: Int32 = 4`" % a['kind'] `` |
+| [semantic/define.py:458](../src/semantic/define.py#L458) | error | `def_var_global` | `"redefinition of '%s'" % x['id']['str']` |
+| [semantic/define.py:472](../src/semantic/define.py#L472) | error | `def_var_global` | `"a global initializer must be a compile-time expression"` |
+| [semantic/define.py:500](../src/semantic/define.py#L500) | error | `def_func1` | `"redefinition of '%s'" % x['id']['str']` |
+| [semantic/define.py:501](../src/semantic/define.py#L501) | info | `def_func1` | `"previous definition was here"` |
+| [semantic/define.py:608](../src/semantic/define.py#L608) | warning | `def_func2` | `"expected return operator at end"` |
+| [semantic/define.py:641](../src/semantic/define.py#L641) | error | `build_func_type` | `"expected a function type"` |
+| [semantic/define.py:657](../src/semantic/define.py#L657) | warning | `check_unused_params` | `"parameter '%s' is not used" % p.id.str` |
 
 ### src/semantic/ops.py
 
@@ -430,7 +430,7 @@
 
 | Сообщение | Раз | Где |
 |---|---|---|
-| `"redefinition of '%s'" % x['id']['str']` | 5 | [semantic/define.py:412](../src/semantic/define.py#L412), [semantic/define.py:444](../src/semantic/define.py#L444), [semantic/define.py:486](../src/semantic/define.py#L486), [semantic/statement.py:14](../src/semantic/statement.py#L14), [semantic/statement.py:39](../src/semantic/statement.py#L39) |
+| `"redefinition of '%s'" % x['id']['str']` | 5 | [semantic/define.py:426](../src/semantic/define.py#L426), [semantic/define.py:458](../src/semantic/define.py#L458), [semantic/define.py:500](../src/semantic/define.py#L500), [semantic/statement.py:14](../src/semantic/statement.py#L14), [semantic/statement.py:39](../src/semantic/statement.py#L39) |
 | `"integer overflow"` | 4 | [semantic/cons/int.py:41](../src/semantic/cons/int.py#L41), [semantic/cons/int.py:121](../src/semantic/cons/int.py#L121), [semantic/cons/nat.py:76](../src/semantic/cons/nat.py#L76), [semantic/cons/nat.py:79](../src/semantic/cons/nat.py#L79) |
 | `"expected '}' (unexpected end of file)"` | 3 | [parser.py:434](../src/parser.py#L434), [parser.py:1414](../src/parser.py#L1414), [parser.py:2078](../src/parser.py#L2078) |
 | `"unsuitable type"` | 3 | [semantic/define.py:293](../src/semantic/define.py#L293), [semantic/define.py:355](../src/semantic/define.py#L355), [semantic/typeexpr.py:20](../src/semantic/typeexpr.py#L20) |

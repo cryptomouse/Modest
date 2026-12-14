@@ -262,7 +262,7 @@ def def_const_common(x, ast_annos, is_global=False):
 	ctx = None
 
 	# Размещение делает глобальную константу символом модуля (см.
-	# StmtDefConst.needs_symbol); у локальной символа нет, как и у
+	# const_requires_symbol); у локальной символа нет, как и у
 	# локальной var с @section
 	if not is_global:
 		annotations.ast_annos_not_allowed(ast_annos, ('alignment', 'section'), 'local constant')
@@ -404,6 +404,20 @@ def def_var_common(x, ast_annos):
 
 # TODO: centity -> instead cmodule/cfunc;
 # rm Value#module -> tree instead
+
+
+# Константа не говорит, как хранится, но размещение - требование извне
+# программы (секция, выравнивание, символ для C или отладчика) - делает
+# глобальную константу символом модуля, скаляр тоже:
+#   @used const version: Nat32 = 0x0102  ->  @version = internal constant i32 258
+# Константа с @extern уже символ, только чужого модуля
+CONST_SYMBOL_ANNOTATIONS = ('section', 'alignment', 'used')
+
+
+def const_requires_symbol(df):
+	if df.hasAttribute('extern'):
+		return False
+	return any(df.hasAttribute(a) for a in CONST_SYMBOL_ANNOTATIONS)
 
 
 def def_const_global(x, ast_annos):

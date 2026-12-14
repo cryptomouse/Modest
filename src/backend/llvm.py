@@ -3924,7 +3924,7 @@ def print_def_const(x, as_extern=False):
 			note_used(x, id_str)
 		return
 
-	if not (is_stored_const(v) or x.needs_symbol()):
+	if not (is_stored_const(v) or x.required_symbol):
 		return
 
 	if as_extern:
