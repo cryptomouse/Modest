@@ -1,0 +1,35 @@
+// TEST: reject
+// EXPECT-ERROR: expected record type
+// EXPECT-ERROR: expected record type
+// EXPECT-ERROR: expected record type
+// EXPECT-ERROR: undefined type
+// EXPECT-ERROR: undefined field 'c'
+// EXPECT-ERROR-COUNT: 5
+//
+// `offsetof` takes a field of a record type.  A type that has no fields
+// is refused - it used to crash the compiler instead:
+//
+//   offsetof(Int32.x)   ->   AttributeError: 'TypeSimple' object has no attribute 'fields'
+//
+// A pointer to a record is not a record either: `p.a` reaches the field
+// through `p`, but there is nothing to reach through in a type.  An
+// undefined type is reported once, as undefined, not again as a non-record.
+// The error count shows that checking goes on after each of them.
+
+include "libc/ctypes64"
+
+
+type Point = {a: Int32, b: Int8}
+type Row = [4]Int32
+type PointPtr = *Point
+
+
+func main () -> Int {
+	let scalar = offsetof(Int32.x)
+	let array = offsetof(Row.x)
+	let pointer = offsetof(PointPtr.a)
+	let missing = offsetof(Missing.a)
+	let field = offsetof(Point.c)
+	return 0
+}
+

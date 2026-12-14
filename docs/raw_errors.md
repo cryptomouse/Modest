@@ -8,15 +8,15 @@
 | Уровень | Кол-во |
 |---|---|
 | fatal | 10 |
-| error | 196 |
+| error | 197 |
 | warning | 10 |
 | note | 1 |
 | info | 15 |
-| **всего** | **232** |
+| **всего** | **233** |
 
 | Файл | Кол-во |
 |---|---|
-| [src/semantic/expr.py](../src/semantic/expr.py) | 38 |
+| [src/semantic/expr.py](../src/semantic/expr.py) | 40 |
 | [src/parser.py](../src/parser.py) | 34 |
 | [src/semantic/define.py](../src/semantic/define.py) | 27 |
 | [src/semantic/ops.py](../src/semantic/ops.py) | 18 |
@@ -34,13 +34,13 @@
 | [src/semantic/annotations.py](../src/semantic/annotations.py) | 4 |
 | [src/semantic/cons/nat.py](../src/semantic/cons/nat.py) | 4 |
 | [src/semantic/cons/integer.py](../src/semantic/cons/integer.py) | 3 |
-| [src/hlir/types.py](../src/hlir/types.py) | 2 |
 | [src/semantic/cons/char.py](../src/semantic/cons/char.py) | 2 |
 | [src/semantic/cons/float.py](../src/semantic/cons/float.py) | 2 |
 | [src/semantic/cons/word.py](../src/semantic/cons/word.py) | 2 |
 | [src/semantic/resolver.py](../src/semantic/resolver.py) | 2 |
 | [src/semantic/util.py](../src/semantic/util.py) | 2 |
 | [src/backend/modest.py](../src/backend/modest.py) | 1 |
+| [src/hlir/types.py](../src/hlir/types.py) | 1 |
 | [src/semantic/builtin.py](../src/semantic/builtin.py) | 1 |
 | [src/semantic/cons/array.py](../src/semantic/cons/array.py) | 1 |
 | [src/semantic/cons/fixed.py](../src/semantic/cons/fixed.py) | 1 |
@@ -58,38 +58,40 @@
 | [semantic/expr.py:121](../src/semantic/expr.py#L121) | error | `do_value_deref` | `"cannot dereference a pointer to an extern type"` |
 | [semantic/expr.py:124](../src/semantic/expr.py#L124) | error | `do_value_deref` | `"cannot dereference the pointer"` |
 | [semantic/expr.py:140](../src/semantic/expr.py#L140) | error | `do_value_lengthof_value` | `"expected value with array type"` |
-| [semantic/expr.py:157](../src/semantic/expr.py#L157) | error | `do_value_lengthof_type` | `"expected array type"` |
-| [semantic/expr.py:216](../src/semantic/expr.py#L216) | error | `do_rvalue_integral` | `"expected integral value"` |
-| [semantic/expr.py:226](../src/semantic/expr.py#L226) | error | `do_rvalue_bool` | `"expected value with Bool type"` |
-| [semantic/expr.py:255](../src/semantic/expr.py#L255) | error | `do_value_index` | `"array index must be non-negative"` |
-| [semantic/expr.py:260](../src/semantic/expr.py#L260) | error | `do_value_index` | `"cannot index string in runtime"` |
-| [semantic/expr.py:267](../src/semantic/expr.py#L267) | error | `do_value_index` | `"string index out of bounds"` |
-| [semantic/expr.py:284](../src/semantic/expr.py#L284) | error | `do_value_index` | `"expected array, pointer to array, or string"` |
-| [semantic/expr.py:290](../src/semantic/expr.py#L290) | error | `do_value_index` | `"cannot index an array of unsized array"` |
-| [semantic/expr.py:294](../src/semantic/expr.py#L294) | error | `do_value_index` | `"cannot index array with generic type in runtime"` |
-| [semantic/expr.py:301](../src/semantic/expr.py#L301) | error | `do_value_index` | `"array index out of bounds"` |
-| [semantic/expr.py:360](../src/semantic/expr.py#L360) | error | `do_value_slice` | `"expected array or pointer to array"` |
-| [semantic/expr.py:367](../src/semantic/expr.py#L367) | error | `do_value_slice` | `"cannot slice array of an unsized array"` |
-| [semantic/expr.py:380](../src/semantic/expr.py#L380) | error | `do_value_slice` | `"slice index must be non-negative"` |
-| [semantic/expr.py:385](../src/semantic/expr.py#L385) | error | `do_value_slice` | `"empty slice"` |
-| [semantic/expr.py:388](../src/semantic/expr.py#L388) | error | `do_value_slice` | `"wrong slice direction"` |
-| [semantic/expr.py:396](../src/semantic/expr.py#L396) | error | `do_value_slice` | `"slice index out of bounds"` |
-| [semantic/expr.py:399](../src/semantic/expr.py#L399) | error | `do_value_slice` | `"slice index out of bounds"` |
-| [semantic/expr.py:432](../src/semantic/expr.py#L432) | error | `do_value_access` | `"unknown value"` |
-| [semantic/expr.py:454](../src/semantic/expr.py#L454) | error | `acc` | `"expected record or pointer to record"` |
-| [semantic/expr.py:461](../src/semantic/expr.py#L461) | error | `acc` | `"undefined field '%s'" % field_id['str']` |
-| [semantic/expr.py:472](../src/semantic/expr.py#L472) | error | `acc` | `"access to private field of record"` |
-| [semantic/expr.py:510](../src/semantic/expr.py#L510) | error | `do_value_named` | `"undefined value '%s'" % id_str` |
-| [semantic/expr.py:529](../src/semantic/expr.py#L529) | error | `do_value_named` | `"use of incomplete value"` |
-| [semantic/expr.py:676](../src/semantic/expr.py#L676) | error | `do_value_sizeof_type` | `"sizeof(<#type_function#>) are forbidden"` |
-| [semantic/expr.py:678](../src/semantic/expr.py#L678) | error | `do_value_sizeof_type` | `"sizeof of an extern type: its size is unknown"` |
-| [semantic/expr.py:685](../src/semantic/expr.py#L685) | error | `do_value_sizeof_value` | `"sizeof(<#value_function#>) are forbidden"` |
-| [semantic/expr.py:687](../src/semantic/expr.py#L687) | error | `do_value_sizeof_value` | `"sizeof of an extern type: its size is unknown"` |
-| [semantic/expr.py:694](../src/semantic/expr.py#L694) | error | `do_value_alignof_type` | `"alignof of an extern type: its alignment is unknown"` |
-| [semantic/expr.py:763](../src/semantic/expr.py#L763) | error | `do_value_immediate` | `"expected immediate value2"` |
-| [semantic/expr.py:776](../src/semantic/expr.py#L776) | error | `do_value_immediate_string` | `"expected string value"` |
-| [semantic/expr.py:802](../src/semantic/expr.py#L802) | error | `do_rvalue` | `"attempt to use an uninitialized value"` |
-| [semantic/expr.py:861](../src/semantic/expr.py#L861) | error | `do_value` | `"unknown value kind '%s'" % k` |
+| [semantic/expr.py:160](../src/semantic/expr.py#L160) | error | `do_value_lengthof_type` | `"expected array type"` |
+| [semantic/expr.py:222](../src/semantic/expr.py#L222) | error | `do_rvalue_integral` | `"expected integral value"` |
+| [semantic/expr.py:232](../src/semantic/expr.py#L232) | error | `do_rvalue_bool` | `"expected value with Bool type"` |
+| [semantic/expr.py:261](../src/semantic/expr.py#L261) | error | `do_value_index` | `"array index must be non-negative"` |
+| [semantic/expr.py:266](../src/semantic/expr.py#L266) | error | `do_value_index` | `"cannot index string in runtime"` |
+| [semantic/expr.py:273](../src/semantic/expr.py#L273) | error | `do_value_index` | `"string index out of bounds"` |
+| [semantic/expr.py:290](../src/semantic/expr.py#L290) | error | `do_value_index` | `"expected array, pointer to array, or string"` |
+| [semantic/expr.py:296](../src/semantic/expr.py#L296) | error | `do_value_index` | `"cannot index an array of unsized array"` |
+| [semantic/expr.py:300](../src/semantic/expr.py#L300) | error | `do_value_index` | `"cannot index array with generic type in runtime"` |
+| [semantic/expr.py:307](../src/semantic/expr.py#L307) | error | `do_value_index` | `"array index out of bounds"` |
+| [semantic/expr.py:366](../src/semantic/expr.py#L366) | error | `do_value_slice` | `"expected array or pointer to array"` |
+| [semantic/expr.py:373](../src/semantic/expr.py#L373) | error | `do_value_slice` | `"cannot slice array of an unsized array"` |
+| [semantic/expr.py:386](../src/semantic/expr.py#L386) | error | `do_value_slice` | `"slice index must be non-negative"` |
+| [semantic/expr.py:391](../src/semantic/expr.py#L391) | error | `do_value_slice` | `"empty slice"` |
+| [semantic/expr.py:394](../src/semantic/expr.py#L394) | error | `do_value_slice` | `"wrong slice direction"` |
+| [semantic/expr.py:402](../src/semantic/expr.py#L402) | error | `do_value_slice` | `"slice index out of bounds"` |
+| [semantic/expr.py:405](../src/semantic/expr.py#L405) | error | `do_value_slice` | `"slice index out of bounds"` |
+| [semantic/expr.py:438](../src/semantic/expr.py#L438) | error | `do_value_access` | `"unknown value"` |
+| [semantic/expr.py:460](../src/semantic/expr.py#L460) | error | `acc` | `"expected record or pointer to record"` |
+| [semantic/expr.py:467](../src/semantic/expr.py#L467) | error | `acc` | `"undefined field '%s'" % field_id['str']` |
+| [semantic/expr.py:478](../src/semantic/expr.py#L478) | error | `acc` | `"access to private field of record"` |
+| [semantic/expr.py:516](../src/semantic/expr.py#L516) | error | `do_value_named` | `"undefined value '%s'" % id_str` |
+| [semantic/expr.py:535](../src/semantic/expr.py#L535) | error | `do_value_named` | `"use of incomplete value"` |
+| [semantic/expr.py:715](../src/semantic/expr.py#L715) | error | `do_value_sizeof_type` | `"sizeof(<#type_function#>) are forbidden"` |
+| [semantic/expr.py:717](../src/semantic/expr.py#L717) | error | `do_value_sizeof_type` | `"sizeof of an extern type: its size is unknown"` |
+| [semantic/expr.py:729](../src/semantic/expr.py#L729) | error | `do_value_sizeof_value` | `"sizeof(<#value_function#>) are forbidden"` |
+| [semantic/expr.py:731](../src/semantic/expr.py#L731) | error | `do_value_sizeof_value` | `"sizeof of an extern type: its size is unknown"` |
+| [semantic/expr.py:743](../src/semantic/expr.py#L743) | error | `do_value_alignof_type` | `"alignof of an extern type: its alignment is unknown"` |
+| [semantic/expr.py:768](../src/semantic/expr.py#L768) | error | `do_value_offsetof` | `"expected record type"` |
+| [semantic/expr.py:773](../src/semantic/expr.py#L773) | error | `do_value_offsetof` | `"undefined field '%s'" % field_id.str` |
+| [semantic/expr.py:834](../src/semantic/expr.py#L834) | error | `do_value_immediate` | `"expected immediate value2"` |
+| [semantic/expr.py:847](../src/semantic/expr.py#L847) | error | `do_value_immediate_string` | `"expected string value"` |
+| [semantic/expr.py:873](../src/semantic/expr.py#L873) | error | `do_rvalue` | `"attempt to use an uninitialized value"` |
+| [semantic/expr.py:932](../src/semantic/expr.py#L932) | error | `do_value` | `"unknown value kind '%s'" % k` |
 
 ### src/parser.py
 
@@ -353,13 +355,6 @@
 | [semantic/cons/integer.py:36](../src/semantic/cons/integer.py#L36) | info | `generic_from_const` | `"only a compile-time constant can become generic"` |
 | [semantic/cons/integer.py:41](../src/semantic/cons/integer.py#L41) | error | `generic_from_const` | `` "cannot construct `%s` from %s" % (name, what) `` |
 
-### src/hlir/types.py
-
-| Где | Уровень | Функция | Сообщение |
-|---|---|---|---|
-| [hlir/types.py:2267](../src/hlir/types.py#L2267) | info | `print` | `msg` |
-| [hlir/types.py:2797](../src/hlir/types.py#L2797) | error | `__init__` | `"undefined field '%s'" % field_id.str` |
-
 ### src/semantic/cons/char.py
 
 | Где | Уровень | Функция | Сообщение |
@@ -401,6 +396,12 @@
 |---|---|---|---|
 | [backend/modest.py:82](../src/backend/modest.py#L82) | fatal | `style_setting` | `"backend.modest.%s: expected 'same-line' or 'next-line', got '%s'" % (name, v)` |
 
+### src/hlir/types.py
+
+| Где | Уровень | Функция | Сообщение |
+|---|---|---|---|
+| [hlir/types.py:2267](../src/hlir/types.py#L2267) | info | `print` | `msg` |
+
 ### src/semantic/builtin.py
 
 | Где | Уровень | Функция | Сообщение |
@@ -436,9 +437,9 @@
 | `"expected '}' (unexpected end of file)"` | 3 | [parser.py:434](../src/parser.py#L434), [parser.py:1414](../src/parser.py#L1414), [parser.py:2078](../src/parser.py#L2078) |
 | `"unsuitable type"` | 3 | [semantic/define.py:311](../src/semantic/define.py#L311), [semantic/define.py:373](../src/semantic/define.py#L373), [semantic/typeexpr.py:20](../src/semantic/typeexpr.py#L20) |
 | `` "attempt to construct `%s` from `%s`" % (t.to_str(), v.type.to_str()) `` | 3 | [semantic/cons/int.py:41](../src/semantic/cons/int.py#L41), [semantic/cons/int.py:121](../src/semantic/cons/int.py#L121), [semantic/cons/nat.py:81](../src/semantic/cons/nat.py#L81) |
-| `"slice index out of bounds"` | 2 | [semantic/expr.py:396](../src/semantic/expr.py#L396), [semantic/expr.py:399](../src/semantic/expr.py#L399) |
-| `"sizeof of an extern type: its size is unknown"` | 2 | [semantic/expr.py:678](../src/semantic/expr.py#L678), [semantic/expr.py:687](../src/semantic/expr.py#L687) |
-| `"attempt to use an uninitialized value"` | 2 | [semantic/expr.py:802](../src/semantic/expr.py#L802), [semantic/statement.py:199](../src/semantic/statement.py#L199) |
+| `"slice index out of bounds"` | 2 | [semantic/expr.py:402](../src/semantic/expr.py#L402), [semantic/expr.py:405](../src/semantic/expr.py#L405) |
+| `"sizeof of an extern type: its size is unknown"` | 2 | [semantic/expr.py:717](../src/semantic/expr.py#L717), [semantic/expr.py:731](../src/semantic/expr.py#L731) |
+| `"attempt to use an uninitialized value"` | 2 | [semantic/expr.py:873](../src/semantic/expr.py#L873), [semantic/statement.py:199](../src/semantic/statement.py#L199) |
 | `"expected type expr"` | 2 | [parser.py:677](../src/parser.py#L677), [parser.py:2382](../src/parser.py#L2382) |
 | `"required parentheses"` | 2 | [parser.py:850](../src/parser.py#L850), [parser.py:938](../src/parser.py#L938) |
 | `"expected ')' token"` | 2 | [parser.py:1214](../src/parser.py#L1214), [parser.py:1254](../src/parser.py#L1254) |

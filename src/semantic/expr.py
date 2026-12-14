@@ -761,6 +761,13 @@ def do_value_offsetof(x, ctx):
 	of = typeexpr.do_type(x['type'], ctx=ctx)
 	field_id = util.do_id(x['field'])
 
+	if of.is_bad():
+		return ValueBad(ti=ti)
+
+	if not of.is_record():
+		error("expected record type", x['type']['ti'])
+		return ValueBad(ti=ti)
+
 	field = TypeRecord.record_field_get(of, field_id.str)
 	if field == None:
 		error("undefined field '%s'" % field_id.str, field_id.ti)
