@@ -671,7 +671,10 @@ class TypeRecord(Type):
 
 	# ищем поле с таким id в типе record
 	def record_field_get(t, id):
-		return get_item_by_id(t.fields, id)
+		for field in t.fields:
+			if field.id.str == id:
+				return field
+		return None
 
 
 class TypePointer(Type):

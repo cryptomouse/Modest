@@ -495,7 +495,7 @@ def str_value_record(v, ctx, indent=0):
 	while i < nitems:
 		item = v.type.fields[i]
 		field_str = get_id_str(item)
-		ini = get_item_by_id(v.asset, field_str)
+		ini = record_initializer_get(v.asset, field_str)
 
 		nl = ini.nl
 		if nl > 0:

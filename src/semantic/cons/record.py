@@ -134,7 +134,7 @@ def value_record_cons(t, v, method, ti):
 		items = []
 		for field in t.fields:
 			nl = 1
-			explicit_initializer = get_item_by_id(v_asset, field.id.str)
+			explicit_initializer = record_initializer_get(v_asset, field.id.str)
 
 			# Поле, которого литерал не назвал, остается неназванным и в
 			# промежуточной generic-записи: свое умолчание дает только

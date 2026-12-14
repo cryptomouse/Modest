@@ -224,8 +224,7 @@ def do_type_record(x, anno, ctx):
 
 		# redefinition?
 		field_id_str = field.id.str
-		field_already_exist = get_item_by_id(fields, field_id_str)
-		if field_already_exist != None:
+		if any(f.id.str == field_id_str for f in fields):
 			error("redefinition of '%s' field" % field_id_str, field.ti)
 			continue
 

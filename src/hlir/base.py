@@ -1,20 +1,12 @@
 # src/hlir/base.py
 #
 # What every HLIR node is made of: the Entity base, Module, Id, Field,
-# Initializer, lookup by id, and the constants shared by several kinds of
-# node (operations, access levels, record layouts).
+# Initializer, and the access levels shared by several kinds of node.
 
 from __future__ import annotations
 
 # позиция в исходнике - не IR; реэкспорт, чтобы `from hlir import *` ее давал
 from textinfo import TokenInfo, TextInfo, builtin_ti
-
-
-def get_item_by_id(_list, id):
-	for item in _list:
-		if item != None and item.id.str == id:
-			return item
-	return None
 
 
 HLIR_ACCESS_LEVEL_UNDEFINED = 'undefined'

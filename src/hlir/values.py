@@ -364,6 +364,14 @@ class ValueRecord(Value):
 		self.nsigns = 0
 
 
+# ищем инициализатор поля id в asset литерала записи
+def record_initializer_get(initializers, id):
+	for ini in initializers:
+		if ini.id.str == id:
+			return ini
+	return None
+
+
 # Значение типа t по умолчанию.  Составное - в той же форме, что фронтенд
 # строит для написанного руками `T {}` / `T []`: явное конструирование из
 # пустого generic-литерала, asset уже заполнен.  По этой форме его узнают
