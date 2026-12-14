@@ -7,6 +7,7 @@ import re
 import shutil
 
 from hlir import *
+from backend.common import is_zero, is_negated_zero, is_compared_bytewise, is_array_widening, vla_literal_type
 from error import info, warning, error, fatal, trace
 from utils.unicode import chars_to_utf32
 from utils.bits import align_bits_up
@@ -430,7 +431,7 @@ def is_zero_tail(values, i, n):
 	# ex: {'a', 'b', '\0', '\0', '\0'} -> {'a', 'b', '\0'}
 	while i < n:
 		v = values[i]
-		if not v.is_zero():
+		if not is_zero(v):
 			return False
 		i = i + 1
 	return True
@@ -816,7 +817,7 @@ def is_c_array_widening(x):
 def do_cvalue_array_widening(x, ctx):
 	default = create_default_value(x.type, x.ti)
 	citems = []
-	if not default.is_zero():
+	if not is_zero(default):
 		citems = do_array_literal_from_citems(default.asset, ctx=ctx).items
 	dst = CValueReference(do_cvalue_literal_array_from_citems(citems, cast_to_ctype=do_ctype(x.type)))
 	cv = cvalue_memcpy(dst, do_cvalue_addr_of(x.value), cvalue_sizeof_type(x.value.type))
@@ -892,7 +893,7 @@ def do_cvalue_cons_record_literal_from_cons_asset(x, ctx):
 		for cons_ini in x.asset:
 			if get_initializer_by_id_str(asset, cons_ini.id.str) != None:
 				continue
-			if not cons_ini.value.is_zero():
+			if not is_zero(cons_ini.value):
 				asset.append(cons_ini)
 
 	cv = do_cvalue_literal_record_from_asset_list(asset, ctx, ctype=tt)
@@ -1767,7 +1768,7 @@ def do_cvalue_eq(x, logic, ctx):
 		a = do_cvalue_addr_of(left)
 		b = do_cvalue_addr_of(right)
 
-		if not left.type.is_compared_bytewise():
+		if not is_compared_bytewise(left.type):
 			# по полям / по элементам, см. cvalue_aggregate_eq
 			eq = cvalue_aggregate_eq(left.type, a, b)
 			return eq if logic else CValueLogicalNot(eq)
@@ -1825,9 +1826,9 @@ class CValueStmtExpr(CValue):
 
 
 # Равенство записей и массивов, у которых байты не годятся (BUG#26, см.
-# Type.is_compared_bytewise): запись сравнивается по полям, массив - по
-# элементам, с заходом внутрь вложенных записей и массивов. То, что внутри
-# побайтовое, по-прежнему уходит в memcmp.
+# is_compared_bytewise в backend/common.py): запись сравнивается по
+# полям, массив - по элементам, с заходом внутрь вложенных записей и
+# массивов. То, что внутри побайтовое, по-прежнему уходит в memcmp.
 #
 # Делается на месте, выражением-блоком, а не отдельной функцией на тип: тип
 # может быть локальным (`type L = {...}` в теле функции печатается в C внутри
@@ -1908,7 +1909,7 @@ def cvalue_eq_in_place(t, l, r):
 		# в т.ч. FloatX: здесь `==` по значению, а не по байтам
 		return CValueEq(l, r)
 
-	if t.is_compared_bytewise():
+	if is_compared_bytewise(t):
 		eq = cvalue_memcmp(CValueReference(l), CValueReference(r), cvalue_sizeof_type(t))
 		return CValueEq(eq, CValueInteger(0))
 
@@ -2149,7 +2150,7 @@ def do_cvalue_initializer(_type, value, ctx, is_macro=False):
 			#   [2]Cell [] -> {{.n = 7}, {.n = 7}}, а не {0}
 			if value.asset != None:
 				n = len(value.asset)
-				while n > 0 and value.asset[n - 1].is_zero():
+				while n > 0 and is_zero(value.asset[n - 1]):
 					n -= 1
 				return do_array_literal_from_citems(value.asset[0:n], ctx=ctx)
 			return do_cvalue_literal_with_type(v, to, ctx=ctx)
@@ -2198,7 +2199,7 @@ def do_assign_array(left, right, ti, may_overlap=False):
 		return CStmtExpr(doo_call(right.func, right.args + [rv], ctx=[]))
 
 	rv = get_root_value(right)
-	if rv.is_zero():
+	if is_zero(rv):
 		return do_memzero(left)
 
 	if vla_literal_type(left.type, right) != None:
@@ -3779,7 +3780,7 @@ def do_memzero(value):
 
 def assign_by_memcopy(left, right, may_overlap):
 	# TODO: improve it
-	if get_root_value(right).is_zero():
+	if is_zero(get_root_value(right)):
 		return do_memzero(left)
 
 	return CStmtExpr(

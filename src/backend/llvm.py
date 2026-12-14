@@ -5,6 +5,7 @@ import re
 from dataclasses import dataclass
 
 from hlir import *
+from backend.common import is_zero, is_negated_zero, is_compared_bytewise, is_array_widening, vla_literal_type
 from settings import get_setting
 from error import info, warning, error, fatal
 import printer
@@ -820,8 +821,9 @@ def llvm_memcmp(op, p0: LLValue, p1: LLValue, size: LLValue) -> LLValue:
 
 
 # Равенство записей и массивов, у которых байты не годятся (BUG#26, см.
-# Type.is_compared_bytewise): запись сравнивается по полям, массив - по
-# элементам, с заходом внутрь вложенных записей и массивов.
+# is_compared_bytewise в backend/common.py): запись сравнивается по
+# полям, массив - по элементам, с заходом внутрь вложенных записей и
+# массивов.
 #
 # На каждый такой тип - своя функция, одна на модуль, и `==` ее вызывает.
 # Функции два вида:
@@ -884,7 +886,7 @@ def llvm_eq_in_place(t: Type, p0: LLValue, p1: LLValue) -> LLValue:
 		v1 = llvm_load(p1)
 		return llvm_eval_binary(get_bin_opcode(HLIR_VALUE_OP_EQ, t), v0, v1, ValueUndefined(typeBool))
 
-	if t.is_compared_bytewise():
+	if is_compared_bytewise(t):
 		sz = LLValue.num(typeInt64, t.get_size())
 		return llvm_memcmp(HLIR_VALUE_OP_EQ, p0, p1, sz)
 
@@ -1245,7 +1247,7 @@ def do_eval_bin(x: Value) -> LLValue | None:
 				r = llvm_alloca_store(r.type, id_str=None, init_value=r)
 
 			t = x.left.type
-			if not t.is_compared_bytewise():
+			if not is_compared_bytewise(t):
 				# по полям / по элементам (BUG#26), см. eq_helper
 				eq = llvm_eval_aggregate_eq(l.type, l, r)
 				if op == HLIR_VALUE_OP_NE:
@@ -2254,7 +2256,7 @@ def do_eval_cons(x: Value) -> LLValue:
 			# В случае Nat32 &x у нас занчение immediate
 			# но нет asset тк это поздний imm
 			if not type.is_pointer():
-				if type.is_float() and x.asset == 0 and value.is_negated_zero():
+				if type.is_float() and x.asset == 0 and is_negated_zero(value):
 					return LLValue.num(type, -0.0)
 				return do_eval_literal(x)
 
@@ -2317,7 +2319,7 @@ def do_eval_array_global(v: Value) -> LLValue:
 	# сперва вычисляем все элементы массива в регистры
 	# (кроме констант, они едут до последнего)
 	items = []
-	if not v.is_zero():
+	if not is_zero(v):
 		for item in v.asset:
 			iv = do_reval(item)
 			items.append(iv)
@@ -2339,7 +2341,7 @@ def do_eval_array_local(v: Value) -> LLValue:
 		item = v.asset[i]
 		# нет смысла засовывать в 'массив по значению' нулевые элементы
 		# тк он порождается из zeroinitializer и zero filled by default
-		if not item.is_zero():
+		if not is_zero(item):
 			lliv = do_reval_as(item, v.type.of)
 			xv = insertvalue(xv, lliv, i)
 		i = i + 1
@@ -2374,7 +2376,7 @@ def do_eval_record(v: Value) -> LLValue:
 	for initializer in v.asset:
 		# нет смысла засовывать в структуру по значению нулевые элементы
 		# тк она порождается из zeroinitializer и по умолчанию заполнена нулями
-		if not (initializer.value.is_zero() or initializer.value.is_undefined()):
+		if not (is_zero(initializer.value) or initializer.value.is_undefined()):
 			field = TypeRecord.record_field_get(rec_type, initializer.id.str)
 			iv = do_reval_as(initializer.value, field.type)
 			xv = insertvalue(xv, iv, field.field_no)
@@ -2805,7 +2807,7 @@ def collect_literal_stores(x, t, path, stores, may_overlap):
 		# (llvm_fill_default); нулевые и так накроет memset
 		tail = default_tail_start(x.asset, t.of)
 		count = len(x.asset) - tail
-		if count < 2 or x.asset[tail].is_zero():
+		if count < 2 or is_zero(x.asset[tail]):
 			tail = len(x.asset)
 		else:
 			stores.append((path + [(tail, t.of)], t.of, (count, x.asset[tail].ti)))
@@ -2824,7 +2826,7 @@ def collect_literal_stores(x, t, path, stores, may_overlap):
 		complete = given == len(t.fields)
 
 	for index, item_type, item in items:
-		if item.is_zero():
+		if is_zero(item):
 			complete = False
 			continue
 		item_path = path + [(index, item_type)]
@@ -2873,7 +2875,7 @@ def default_tail_start(items, et):
 def llvm_fill_default(p: LLValue, et: Type, count, ti):
 	es = et.get_size()
 	default = create_default_value(et, ti)
-	if default.is_zero():
+	if is_zero(default):
 		llvm_memzero(p, LLValue.num(typeNat32, count * es))
 		return
 	llvm_store_value(p, default, et)

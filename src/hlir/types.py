@@ -766,37 +766,6 @@ class Type(Entity):
 		return self.is_array() or self.is_record()
 
 
-	# Равенство значений этого типа - то же, что равенство их байтов, и `==`
-	# можно делать через memcmp. Запись сравнивается по полям (BUG#26), и
-	# байты подводят в двух случаях:
-	#   - добивка между полями и в хвосте записи: она не принадлежит ни
-	#     одному полю, и в ней лежит что угодно;
-	#   - плавающая точка: NaN != NaN, хотя байты совпадают, и
-	#     +0.0 == -0.0, хотя байты разные.
-	# Массив дыр между элементами не имеет (размер элемента кратен его
-	# выравниванию), так что он побайтовый ровно тогда, когда побайтовый его
-	# элемент. Union по полям не сравнить - какое из них живое, неизвестно, -
-	# у него сравнение побайтовое по определению. Вариант - так же, как было.
-	def is_compared_bytewise(self):
-		if self.is_float():
-			return False
-
-		if self.is_array():
-			return self.of.is_compared_bytewise()
-
-		if self.is_record():
-			if self.layout == TYPE_RECORD_LAYOUT_UNION:
-				return True
-			fields_size = 0
-			for field in self.fields:
-				if not field.type.is_compared_bytewise():
-					return False
-				fields_size += field.type.get_size()
-			return fields_size == self.get_size()
-
-		return True
-
-
 	def is_simple_type(self):
 		return isinstance(self, TypeSimple)
 
@@ -1697,50 +1666,6 @@ class Value(Entity):
 		return v
 
 
-	# Свертка идет в Fraction, а у него нуль без знака: -0.0 сворачивается
-	# в тот же 0, что и 0.0 - поэтому знак нуля восстанавливаем по дереву:
-	# нечетное число отрицаний над нулем дает -0.0
-	def is_negated_zero(self):
-		v = self
-		neg = False
-		while True:
-			if v.is_neg():
-				neg = not neg
-			elif not (v.is_pos() or v.is_subexpr() or v.is_cons()):
-				return neg
-			v = v.value
-
-
-	# Only for immediate value (!)
-	# Нуль здесь - нуль во всех битах: по нему пропускают элементы и
-	# заменяют литерал на memset. Поэтому -0.0 - не нуль:
-	#   {x = -0.0} -> zeroinitializer  дал бы x = +0.0
-	def is_zero(self):
-		if self.is_runtime():
-			return False
-
-		if self.is_literal():
-			return self.asset == 0 or self.asset == []
-
-		if self.type.is_array():
-			if self.asset != None:
-				for item in self.asset:
-					if not item.is_zero():
-						return False
-			return True
-
-		if self.type.is_record():
-			for initializer in self.asset:
-				if not initializer.value.is_zero():
-					return False
-			return True
-
-		if self.type.is_fractional() and self.is_negated_zero():
-			return False
-
-		return self.asset == 0
-
-
 class ValueBad(Value):
 	def __init__(self, type: Type | None = None, ti: TextInfo | None = None):
 		if type == None:
@@ -1825,65 +1750,6 @@ def create_default_value(t, ti):
 		return nv
 
 	return ValueLiteral(t, asset=0, ti=ti)
-
-
-# `[N]T a`, где `a` - более короткий массив, известный только во время
-# исполнения: в хвост результата идут значения по умолчанию.  Известный
-# при компиляции источник фронтенд раскладывает сам (value_array_cons),
-# бэкендам остается только этот случай
-def is_array_widening(x):
-	if not x.is_cons() or x.asset != None:
-		return False
-
-	t = x.type
-	from_type = x.value.type
-	if from_type.is_string():
-		return False
-	if not (t.is_sized_array() and from_type.is_sized_array()):
-		return False
-	if t.is_runtime_sized() or from_type.is_runtime_sized():
-		return False
-	if not Type.eq(t.of, from_type.of):
-		return False
-
-	return from_type.volume.asset < t.volume.asset
-
-
-# Литерал в массив с длиной времени исполнения (`[n]T`, `[2][n]T`): длина
-# литерала L известна при компиляции, длина массива n - лишь при
-# исполнении.  Бэкенд строит литерал своей длины, приемник обнуляет и на
-# каждом уровне копирует min(L, n) элементов: за конец ни того, ни другого
-# не выходим.  Что программа должна делать при L != n - пока не решено
-# (QUESTION#7).  BUG#112, BUG#115
-#
-# Возвращает тип литерала его собственной длины: на уровне с длиной
-# времени исполнения внутри - длина самой длинной из его строк (короткие
-# дополняются нулями), ниже - тип элемента массива как есть.  None - если
-# это не литерал (или строка в нем - не литерал) либо длина массива
-# известна при компиляции
-def vla_literal_type(t, v):
-	if not t.is_array() or not t.is_runtime_sized():
-		return None
-	if not (v.is_cons() and v.value.is_array()) or v.value.is_zero():
-		return None
-	return _vla_literal_type(t, [v])
-
-
-def _vla_literal_type(t, rows):
-	length = 0
-	for row in rows:
-		if row.asset == None:
-			return None
-		length = max(length, len(row.asset))
-
-	of = t.of
-	if of.is_runtime_sized():
-		of = _vla_literal_type(of, [item for row in rows for item in row.asset])
-		if of == None:
-			return None
-
-	from .defs import value_integer_create
-	return TypeArray(of, volume=value_integer_create(length, ti=t.ti), ti=t.ti)
 
 
 class ValueCons(Value):

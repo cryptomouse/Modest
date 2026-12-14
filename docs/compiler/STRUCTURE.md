@@ -92,6 +92,7 @@ compiler module.
 | `c11.py` | C11 backend: HLIR → C11 source (lowering; builds a tree from the external `cshape` package) |
 | `llvm.py` | LLVM IR backend: HLIR → LLVM intermediate representation |
 | `modest.py` | Modest backend: HLIR → Modest source code (pretty printer / self-hosted output) |
+| `common.py` | Shared by `c11` and `llvm`: zero literals, memcmp or field by field, array widening and VLA literals |
 
 > `c11_old.py` and `c11_old_backend_test.py` are legacy files, not used in the current pipeline.
 

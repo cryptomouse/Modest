@@ -183,6 +183,11 @@ backend.run(module, outname)    # walk the HLIR module, write files
 | `llvm.py` | `.ll` | Direct textual emission with its own register counter and SSA bookkeeping; takes `target_triple` / `target_datalayout` / `size_width` from settings. |
 | `modest.py` | `.modest` | Pretty-printer: statements, definitions and the file; types and expressions come from `printer.py`. |
 
+`backend/common.py` holds what `c11` and `llvm` decide alike from HLIR:
+`is_zero` (memset / zeroinitializer), `is_compared_bytewise` (memcmp
+or field by field), `is_negated_zero`, `is_array_widening`,
+`vla_literal_type`. It imports only `hlir`.
+
 ### Layer 6 — `main.py`
 
 CLI and orchestration, 123 lines: `argparse`, layered TOML config
@@ -210,8 +215,8 @@ semantic.init() → semantic.translate(src) → error gate → backend.init() �
 | `ct/arith.py` | `hlir.types` (op codes), `utils.bits`, `utils.real` |
 | `hlir/types.py` | `utils.bits`, `utils.real`, `textinfo` |
 | `hlir/defs.py` | `hlir.types`, `utils.bits` |
-| `backend/c11.py` | `hlir`, `error`, `utils.bits`, `utils.real`, `utils.unicode`, `settings`, **`cshape`** |
-| `backend/llvm.py` | `hlir`, `error`, `printer` (debug dumps), `utils.bits`, `utils.real`, `settings` |
+| `backend/c11.py` | `hlir`, `backend.common`, `error`, `utils.bits`, `utils.real`, `utils.unicode`, `settings`, **`cshape`** |
+| `backend/llvm.py` | `hlir`, `backend.common`, `error`, `printer` (debug dumps), `utils.bits`, `utils.real`, `settings` |
 | `backend/modest.py` | `hlir`, `error`, `printer`, `settings` |
 | `settings.py`, `textinfo.py`, `utils/` | — (stdlib only; `error` deferred) |
 
