@@ -114,7 +114,7 @@ class Module:
 	header_comment: StmtComment | None
 	source_abspath: str | None
 
-	def __init__(self, id_str: str, ast: list | None, symtab, defs: list[Stmt], sourcename: str):
+	def __init__(self, id_str: str, symtab, defs: list[Stmt], sourcename: str):
 		self.id = id_str
 		self.name = None    # from `module "..."`; None when the source has none
 		# the comment that opens the source, above `module "..."` if any;
@@ -123,8 +123,6 @@ class Module:
 		# find themselves
 		self.header_comment = None
 		self.sourcename = sourcename
-		self.ast = ast
-		#self.prefix = idStr
 		# anonymous record & variant types written in the module, in order;
 		# a type leaves it once `type T = ...` names it
 		self.anon_types = []
@@ -134,10 +132,6 @@ class Module:
 		self.symtab = symtab
 		self.source_abspath = None
 		self.defs = defs
-		self.entities = []      # Entity (semantic/resolver.py), in source order
-		self.entity_table = {}  # name -> its first Entity
-		self.resolving = []     # the entities being resolved, the outermost first
-		self.outlines_done = False  # phase E: only function bodies are left
 		self.attributes = {}
 
 

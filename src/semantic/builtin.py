@@ -141,7 +141,7 @@ def create_builtin_module():
 	# (used in index, extra agrs & generic numeric var definitions)
 
 	builtin_symtab = Symtab()
-	builtin_module = Module("builtin", ast=None, symtab=builtin_symtab, defs=[], sourcename="__builtin_source__")
+	builtin_module = Module("builtin", symtab=builtin_symtab, defs=[], sourcename="__builtin_source__")
 
 	# builtin.compiler и builtin.target - константы-записи модуля builtin,
 	# а не вложенные модули: сквозной доступ через импорт запрещен

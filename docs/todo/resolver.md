@@ -69,7 +69,7 @@ until then `global_prefix` is one per module.
 ### Entities
 
 Before anything is resolved, the module goes into a list of entities
-(`Module.entities`, source order): every directive, global definition and
+(`SemModule.entities` in `semantic/module.py`, source order): every directive, global definition and
 comment.  An `Entity` (`src/resolver.py`) holds its AST, the HLIR made of
 it (`hlir`, what goes into `defs`) and a state:
 
@@ -77,7 +77,7 @@ it (`hlir`, what goes into `defs`) and a state:
 unresolved  ->  resolving  ->  resolved
 ```
 
-The definitions also go into `Module.entity_table`: name → its first
+The definitions also go into `SemModule.entity_table`: name → its first
 entity.  A directive or a comment has no name, so no lookup meets it.
 
 ### Resolution on demand
@@ -164,7 +164,7 @@ prototype, as today: the prototype object stays, only its filling moves
 (`nt.update(...)` in `def_type_common`).  Anything that needs the size or
 the value is a cycle, reported with the chain: `a -> b -> a`, read from
 the stack of the entities being resolved.  Each module has its own stack
-(`Module.resolving`): an import stays `resolving` while the module it
+(`SemModule.resolving`): an import stays `resolving` while the module it
 brings goes through its phases, and a cycle never leaves a module.  This
 replaced the `rec dep!` check in `def_type_common` (removed).
 

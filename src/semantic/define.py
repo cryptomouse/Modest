@@ -59,7 +59,7 @@ def def_type_common(x, nt):
 	#   type A = B
 	#   type B = A   ->   'A' depends on itself: A -> B -> A
 	if ty.is_incompleted():
-		resolver.error_incompleted_type(state.cmodule, ty, x['type']['ti'])
+		resolver.error_incompleted_type(state.csem, ty, x['type']['ti'])
 		ty = TypeBad(x['ti'])
 
 	if ty.is_record():

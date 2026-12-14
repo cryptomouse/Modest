@@ -225,16 +225,16 @@
 
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
-| [semantic/toplevel.py:47](../src/semantic/toplevel.py#L47) | error | `do_import` | `"module %s not found" % impline` |
-| [semantic/toplevel.py:62](../src/semantic/toplevel.py#L62) | error | `do_import` | `"recursive import detected"` |
-| [semantic/toplevel.py:68](../src/semantic/toplevel.py#L68) | fatal | `do_import` | `"recursive import detected '%s'" % abspath` |
-| [semantic/toplevel.py:85](../src/semantic/toplevel.py#L85) | fatal | `do_import` | `"cannot import module"` |
-| [semantic/toplevel.py:162](../src/semantic/toplevel.py#L162) | warning | `do_directive_pragma` | `"'pragma unsafe' is deprecated: 'unsafe(...)' no longer needs it"` |
-| [semantic/toplevel.py:166](../src/semantic/toplevel.py#L166) | error | `do_directive_pragma` | `"expected string literal"` |
-| [semantic/toplevel.py:172](../src/semantic/toplevel.py#L172) | error | `do_directive_pragma` | `"unknown pragma '%s'" % id` |
-| [semantic/toplevel.py:252](../src/semantic/toplevel.py#L252) | error | `do_directive_module` | `"bad module name \"%s\": expected identifiers separated by '/'" % name` |
-| [semantic/toplevel.py:258](../src/semantic/toplevel.py#L258) | error | `do_directive_module` | `"module name \"%s\" does not match the file name: expected it to end in \"%s\"" % (name, state.cmodule.id)` |
-| [semantic/toplevel.py:314](../src/semantic/toplevel.py#L314) | warning | `process_module` | `"unised import"` |
+| [semantic/toplevel.py:48](../src/semantic/toplevel.py#L48) | error | `do_import` | `"module %s not found" % impline` |
+| [semantic/toplevel.py:63](../src/semantic/toplevel.py#L63) | error | `do_import` | `"recursive import detected"` |
+| [semantic/toplevel.py:69](../src/semantic/toplevel.py#L69) | fatal | `do_import` | `"recursive import detected '%s'" % abspath` |
+| [semantic/toplevel.py:86](../src/semantic/toplevel.py#L86) | fatal | `do_import` | `"cannot import module"` |
+| [semantic/toplevel.py:163](../src/semantic/toplevel.py#L163) | warning | `do_directive_pragma` | `"'pragma unsafe' is deprecated: 'unsafe(...)' no longer needs it"` |
+| [semantic/toplevel.py:167](../src/semantic/toplevel.py#L167) | error | `do_directive_pragma` | `"expected string literal"` |
+| [semantic/toplevel.py:173](../src/semantic/toplevel.py#L173) | error | `do_directive_pragma` | `"unknown pragma '%s'" % id` |
+| [semantic/toplevel.py:253](../src/semantic/toplevel.py#L253) | error | `do_directive_module` | `"bad module name \"%s\": expected identifiers separated by '/'" % name` |
+| [semantic/toplevel.py:259](../src/semantic/toplevel.py#L259) | error | `do_directive_module` | `"module name \"%s\" does not match the file name: expected it to end in \"%s\"" % (name, state.cmodule.id)` |
+| [semantic/toplevel.py:318](../src/semantic/toplevel.py#L318) | warning | `process_module` | `"unised import"` |
 
 ### src/backend/c11.py
 
@@ -379,7 +379,7 @@
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
 | [semantic/resolver.py:223](../src/semantic/resolver.py#L223) | error | `error_incompleted_type` | `"using of an incompleted type"` |
-| [semantic/resolver.py:284](../src/semantic/resolver.py#L284) | error | `error_cycle` | `"'%s' depends on itself: %s" % (entity.name, " -> ".join(cycle_chain(entity)))` |
+| [semantic/resolver.py:281](../src/semantic/resolver.py#L281) | error | `error_cycle` | `"'%s' depends on itself: %s" % (entity.name, " -> ".join(cycle_chain(entity)))` |
 
 ### src/semantic/util.py
 

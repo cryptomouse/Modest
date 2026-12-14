@@ -122,8 +122,6 @@ class StmtDef(Stmt):
 		# they mean is in attributes, along with what the compiler adds
 		# on its own (`nonstatic` on main) — that must not be printed
 		self.annotations = []
-		# a global one's Entity (semantic/resolver.py); None for a local one
-		self.entity = None
 
 
 class StmtDefType(StmtDef):

@@ -194,7 +194,7 @@ Stmt
   ├─ StmtBad
   ├─ StmtComment / StmtCommentLine / StmtCommentBlock
   ├─ StmtImport        .module .name .include(bool)
-  ├─ StmtDef           (abstract, has .id .access_level .entity)
+  ├─ StmtDef           (abstract, has .id .access_level)
   │    ├─ StmtDefType  .type .original_type
   │    ├─ StmtDefVar   .value(ValueVar) .init_value
   │    ├─ StmtDefConst .value(ValueConst) .init_value

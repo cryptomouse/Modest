@@ -171,10 +171,18 @@ func f () -> Unit {
 
 ## 4. Состояние резолвера и семантики в `Module`
 
-- `entities`, `entity_table`, `resolving`, `outlines_done` — рабочее
-  состояние `semantic/resolver.py`, больше его никто не читает;
-- `StmtDef.entity` — ссылка на `Entity` резолвера;
-- `ast`, `symtab` и обертки над таблицей символов: `type_add`,
+Сделано (шаг 1): состояние резолвера — `ast`, `entities`,
+`entity_table`, `resolving`, `outlines_done` и `StmtDef.entity` — ушло
+из HLIR в `SemModule` (`semantic/module.py`).  Бэкенды его не получают:
+текущий модуль семантики — `state.csem` рядом с `state.cmodule` (HLIR),
+`enter_entity` переключает оба.  Связь определения с его `Entity` —
+словарь `SemModule.entity_by_def` (`id(StmtDef)` → `Entity`); раньше
+`entity_of` сверял `entity.module`, теперь чужой модуль просто не
+найдет определения в своем словаре.
+
+Осталось:
+
+- `symtab` и обертки над таблицей символов: `type_add`,
   `value_add`, `public_value_get`, `public_type_get`, `private_value_get`,
   `private_type_get`, `get_import`.
 

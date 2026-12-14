@@ -27,6 +27,7 @@ builtin_module = None
 builtinSymtab = None
 
 cmodule = None  # Current module
+csem = None     # its SemModule: the resolver's state (semantic/module.py)
 csymtab = None  # current symtab (symtab)
 cdef = None     # current definition
 cfunc = None	# current function

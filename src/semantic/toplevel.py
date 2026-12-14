@@ -12,6 +12,7 @@ from lexer import CmLexer
 from parser import Parser, AST_VALUE_STRING
 from settings import get_setting
 from . import annotations, attributes, define, expr, resolver, state, statement
+from .module import SemModule
 from .symtab import Symtab
 
 
@@ -267,11 +268,13 @@ def process_module(idStr, sourcename, ast):
 
 	prev_symtab = state.csymtab
 	prev_module = state.cmodule
+	prev_sem = state.csem
 	prev_global_prefix = state.global_prefix
 
 	state.global_prefix = idStr + '_'
 	state.csymtab = Symtab(parent=state.builtinSymtab)
-	state.cmodule = Module(id_str=idStr, ast=ast, symtab=state.csymtab, defs=[], sourcename=sourcename)
+	state.cmodule = Module(id_str=idStr, symtab=state.csymtab, defs=[], sourcename=sourcename)
+	state.csem = SemModule(state.cmodule, ast)
 
 	import_builtin = StmtImport(impline="builtin", name="builtin", module=state.builtin_module, ti=builtin_ti, include=False)
 	import_builtin.usecnt = 1
@@ -281,23 +284,23 @@ def process_module(idStr, sourcename, ast):
 	state.cmodule.imports["builtin"] = import_builtin
 
 	# phase A: the entities
-	resolver.collect_entities(ast, state.cmodule)
+	resolver.collect_entities(ast, state.csem)
 
 	# phase B: the imports & directives
-	resolver.resolve_directives(state.cmodule)
+	resolver.resolve_directives(state.csem)
 
 	# phase C: the prototypes
 	create_type_and_func_prototypes()
 
 	# phase D: the outlines
-	resolver.resolve_outlines(state.cmodule)
+	resolver.resolve_outlines(state.csem)
 
 	# phase E: the bodies
-	resolver.resolve_bodies(state.cmodule)
+	resolver.resolve_bodies(state.csem)
 
 	# defs in source order, whatever order the entities were resolved in:
 	# -mbackend=modest prints the module back from them
-	for entity in state.cmodule.entities:
+	for entity in state.csem.entities:
 		if entity.hlir != None:
 			state.cmodule.defs.append(entity.hlir)
 
@@ -305,6 +308,7 @@ def process_module(idStr, sourcename, ast):
 	m.symbol_prefix = state.global_prefix
 
 	state.cmodule = prev_module
+	state.csem = prev_sem
 	state.csymtab = prev_symtab
 	state.global_prefix = prev_global_prefix
 
@@ -321,7 +325,7 @@ def process_module(idStr, sourcename, ast):
 # fill them on demand.
 def create_type_and_func_prototypes():
 	protos = []
-	for entity in state.cmodule.entities:
+	for entity in state.csem.entities:
 		if entity.kind == 'type':
 			definition = define.def_type1(entity.ast, read_deprecated=False)
 			protos.append((entity, definition))
@@ -330,7 +334,7 @@ def create_type_and_func_prototypes():
 			protos.append((entity, definition.value))
 		else:
 			continue
-		definition.entity = entity
+		state.csem.entity_by_def[id(definition)] = entity
 
 	# @deprecated applies to every use, the ones above the definition too,
 	# so it is read before any is resolved - but after every prototype is
@@ -347,16 +351,17 @@ def create_type_and_func_prototypes():
 # see that one's state, nor leave its own behind:
 #   const c1 = sum(1, c0)   // sum's signature is built with cdef = sum, not c1
 def save_context():
-	return (state.cmodule, state.csymtab, state.cdef, state.cfunc, state.loop_depth)
+	return (state.cmodule, state.csem, state.csymtab, state.cdef, state.cfunc, state.loop_depth)
 
 
 def restore_context(ctx):
-	state.cmodule, state.csymtab, state.cdef, state.cfunc, state.loop_depth = ctx
+	state.cmodule, state.csem, state.csymtab, state.cdef, state.cfunc, state.loop_depth = ctx
 
 
 def enter_entity(entity):
-	state.cmodule = entity.module
-	state.csymtab = entity.module.symtab
+	state.csem = entity.module
+	state.cmodule = entity.module.hlir
+	state.csymtab = entity.module.hlir.symtab
 	state.cdef = None
 	state.cfunc = None
 	state.loop_depth = 0

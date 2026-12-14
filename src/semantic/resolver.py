@@ -115,7 +115,7 @@ def resolve_entity(entity):
 	entity.hlir = toplevel.define_entity(entity)
 	if entity.hlir != None and entity.name != None:
 		# a type and a function have it since their prototype
-		entity.hlir.entity = entity
+		entity.module.entity_by_def[id(entity.hlir)] = entity
 	entity.module.resolving.pop()
 	entity.state = ENTITY_RESOLVED
 	return entity.hlir
@@ -171,7 +171,7 @@ def value_on_demand(module, name, ti):
 		return None
 
 	resolve_entity(entity)
-	return module.symtab.value_get(name)
+	return module.hlir.symtab.value_get(name)
 
 
 # The prototype of a module's type not resolved yet is filled there and
@@ -261,10 +261,7 @@ def type_entity(module, t):
 # A global definition of `module` knows its Entity (set by its prototype
 # or by resolve_entity); a local one, a builtin or an imported one has none
 def entity_of(definition, module):
-	entity = getattr(definition, 'entity', None)
-	if entity == None or entity.module != module:
-		return None
-	return entity
+	return module.entity_by_def.get(id(definition))
 
 
 # For a lookup that met `entity` still resolving, the names from it to the
