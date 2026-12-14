@@ -75,7 +75,7 @@ source.modest
 - `stage`: `COMPILETIME` = known at compile time, `RUNTIME` = not
 - `is_lvalue` on Value = can appear on left side of assignment
 - Backends never call `error()` — all errors come from `semantic/`
-- `Id` has per-backend aliases: `id.c`, `id.llvm`, `id.cm` — set all three when creating a new named entity
+- `Id` carries no backend names: a backend builds them from `str`/`prefix`; only `@alias`/`@extern` names live there (`c_alias`, `llvm_alias`, `common`); a builtin type's Id is made with `builtin_id()`
 - A comment about a tricky problem shows a **micro-example** (Modest, C or
   LLVM IR, 1–3 lines, often before → after) rather than retelling the code
   in words; the prose keeps only the *why*. Only where it pays off, not on

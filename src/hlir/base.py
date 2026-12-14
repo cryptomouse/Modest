@@ -197,16 +197,24 @@ class Id(Entity):
 
 		self.str = id_str
 
-		# Каждый принтер всегда использует только свой алиас (!)
-		# Такой алиас может быть переопределен без вреда для других принтеров и фронтенда
-		self.c = id_str
-		self.llvm = id_str
-		self.cm = id_str
-
+		# имя в выводе, заданное в исходнике: @alias(..., backend="c11"),
+		# @alias(..., backend="llvm") и общее (@alias / @extern); свое имя
+		# каждый бэкенд строит сам, из str и prefix
 		self.c_alias = None
 		self.llvm_alias = None
 
 		self.common = None
+
+		# имя задано языком, а не исходником (Word32, Bool, Size, ...): по
+		# нему бэкенд выбирает свое имя типа (uint32_t).  Копия типа делит
+		# Id с оригиналом, а локальный `type Size` получает свой Id
+		self.is_builtin = False
+
+
+def builtin_id(id_str: str | None) -> Id:
+	id = Id(id_str)
+	id.is_builtin = True
+	return id
 
 
 class Field(Entity):

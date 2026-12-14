@@ -591,15 +591,7 @@ class TypeSimple(Type):
 
 class TypeString(TypeSimple):
 	def __init__(self, width: int = 0, length: int = 0, ti: TextInfo | None = None):
-		string_id = Id(None)
-		string_id.c = None
-		string_id.llvm = None
-
-		if width > 0:
-			string_id.c_alias = 'char%d_t' % align_bits_up(width)
-		else:
-			string_id.c_alias = 'char'
-
+		string_id = builtin_id(None)
 		super().__init__(width=width, kind=HLIR_TYPE_KIND_STRING, id=string_id, ti=ti)
 		self.length = length
 		self.generic = True
@@ -607,15 +599,7 @@ class TypeString(TypeSimple):
 
 class TypeInteger(TypeSimple):
 	def __init__(self, width: int = 0, unsigned: bool = False, ti: TextInfo | None = None):
-		integer_id = Id(None)
-		integer_id.c = None
-		integer_id.llvm = None
-
-		if width > 0:
-			integer_id.c_alias = '%sint%d_t' % ('u' if unsigned else '', align_bits_up(width))
-		else:
-			integer_id.c_alias = 'unsigned int' if unsigned else 'int'
-
+		integer_id = builtin_id(None)
 		super().__init__(width=width, kind=HLIR_TYPE_KIND_INTEGER, id=integer_id, ti=ti)
 		self.generic = True
 
@@ -633,9 +617,7 @@ class TypeInteger(TypeSimple):
 
 class TypeRational(TypeSimple):
 	def __init__(self, ti: TextInfo | None = None):
-		rational_id = Id("Rational")
-		rational_id.c = None
-		rational_id.llvm = None
+		rational_id = builtin_id("Rational")
 		super().__init__(width=0, kind=HLIR_TYPE_KIND_INTEGER, id=rational_id, ti=ti)
 		self.generic = True
 
@@ -705,9 +687,7 @@ class TypeVaList(Type):
 	def __init__(self):
 		super().__init__(width=0, ti=None)
 		self.incomplete = False
-		self.id = Id('va_list')
-		self.id.c = 'va_list'
-		self.id.llvm = '__VA_List'
+		self.id = builtin_id('va_list')
 
 
 # Тип, определенный снаружи (`@extern type T`): известно только имя,

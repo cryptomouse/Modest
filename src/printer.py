@@ -40,7 +40,7 @@ def get_id_str(x):
 	if x.id == None:
 		return None
 
-	return x.id.cm
+	return x.id.str
 
 
 cmodule = None

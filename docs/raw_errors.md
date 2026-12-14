@@ -193,15 +193,15 @@
 | [semantic/statement.py:39](../src/semantic/statement.py#L39) | error | `do_stmt_var` | `"redefinition of '%s'" % x['id']['str']` |
 | [semantic/statement.py:102](../src/semantic/statement.py#L102) | error | `do_stmt_return` | `"expected return value"` |
 | [semantic/statement.py:110](../src/semantic/statement.py#L110) | error | `do_stmt_type` | `"type declaration is allowed only at the top level, with @extern"` |
-| [semantic/statement.py:141](../src/semantic/statement.py#L141) | error | `do_stmt_again` | `` "`again` outside of a loop" `` |
-| [semantic/statement.py:148](../src/semantic/statement.py#L148) | error | `do_stmt_break` | `` "`break` outside of a loop" `` |
-| [semantic/statement.py:161](../src/semantic/statement.py#L161) | error | `do_stmt_assign` | `"expected lvalue"` |
-| [semantic/statement.py:165](../src/semantic/statement.py#L165) | error | `do_stmt_assign` | `"expected mutable value"` |
-| [semantic/statement.py:192](../src/semantic/statement.py#L192) | error | `do_stmt_assign_op` | `"expected lvalue"` |
-| [semantic/statement.py:196](../src/semantic/statement.py#L196) | error | `do_stmt_assign_op` | `"expected mutable value"` |
-| [semantic/statement.py:200](../src/semantic/statement.py#L200) | error | `do_stmt_assign_op` | `"attempt to use an uninitialized value"` |
-| [semantic/statement.py:205](../src/semantic/statement.py#L205) | error | `do_stmt_assign_op` | `"unsuitable value type '%s' for '%s' operation" % (str_type(l.type), op)` |
-| [semantic/statement.py:219](../src/semantic/statement.py#L219) | error | `do_stmt_assign_op` | `"cannot assign '%s' to '%s'" % (str_type(v.type), str_type(l.type))` |
+| [semantic/statement.py:140](../src/semantic/statement.py#L140) | error | `do_stmt_again` | `` "`again` outside of a loop" `` |
+| [semantic/statement.py:147](../src/semantic/statement.py#L147) | error | `do_stmt_break` | `` "`break` outside of a loop" `` |
+| [semantic/statement.py:160](../src/semantic/statement.py#L160) | error | `do_stmt_assign` | `"expected lvalue"` |
+| [semantic/statement.py:164](../src/semantic/statement.py#L164) | error | `do_stmt_assign` | `"expected mutable value"` |
+| [semantic/statement.py:191](../src/semantic/statement.py#L191) | error | `do_stmt_assign_op` | `"expected lvalue"` |
+| [semantic/statement.py:195](../src/semantic/statement.py#L195) | error | `do_stmt_assign_op` | `"expected mutable value"` |
+| [semantic/statement.py:199](../src/semantic/statement.py#L199) | error | `do_stmt_assign_op` | `"attempt to use an uninitialized value"` |
+| [semantic/statement.py:204](../src/semantic/statement.py#L204) | error | `do_stmt_assign_op` | `"unsuitable value type '%s' for '%s' operation" % (str_type(l.type), op)` |
+| [semantic/statement.py:218](../src/semantic/statement.py#L218) | error | `do_stmt_assign_op` | `"cannot assign '%s' to '%s'" % (str_type(v.type), str_type(l.type))` |
 
 ### src/semantic/typeexpr.py
 
@@ -240,14 +240,14 @@
 
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
-| [backend/c11.py:759](../src/backend/c11.py#L759) | error | `do_cvalue_from_fixed` | `"FixedX -> FloatX requires floating point (-fnofp)"` |
-| [backend/c11.py:835](../src/backend/c11.py#L835) | error | `do_cvalue_literal_with_type` | `"str_value_literal not implemented for %s" % str(t)` |
-| [backend/c11.py:1447](../src/backend/c11.py#L1447) | error | `do_cvalue_cons_fixed` | `"FloatX -> FixedX at runtime requires floating point (-fnofp)"` |
-| [backend/c11.py:2149](../src/backend/c11.py#L2149) | error | `do_cvalue` | `"value undef in C backend"` |
-| [backend/c11.py:2152](../src/backend/c11.py#L2152) | error | `do_cvalue` | `"value bad in C backend"` |
-| [backend/c11.py:2575](../src/backend/c11.py#L2575) | warning | `warn_alignment_below_natural` | `"@alignment(%d) is below the natural alignment %d of the type; C ignores it, the variable stays aligned to %d" % (n, natural, natural)` |
-| [backend/c11.py:3750](../src/backend/c11.py#L3750) | fatal | `copy_runtime_headers` | `"runtime header not found: %s" % src` |
-| [backend/c11.py:3866](../src/backend/c11.py#L3866) | error | `do_cvalue_mem` | `"attempt to load non aggregate"` |
+| [backend/c11.py:840](../src/backend/c11.py#L840) | error | `do_cvalue_from_fixed` | `"FixedX -> FloatX requires floating point (-fnofp)"` |
+| [backend/c11.py:916](../src/backend/c11.py#L916) | error | `do_cvalue_literal_with_type` | `"str_value_literal not implemented for %s" % str(t)` |
+| [backend/c11.py:1528](../src/backend/c11.py#L1528) | error | `do_cvalue_cons_fixed` | `"FloatX -> FixedX at runtime requires floating point (-fnofp)"` |
+| [backend/c11.py:2230](../src/backend/c11.py#L2230) | error | `do_cvalue` | `"value undef in C backend"` |
+| [backend/c11.py:2233](../src/backend/c11.py#L2233) | error | `do_cvalue` | `"value bad in C backend"` |
+| [backend/c11.py:2656](../src/backend/c11.py#L2656) | warning | `warn_alignment_below_natural` | `"@alignment(%d) is below the natural alignment %d of the type; C ignores it, the variable stays aligned to %d" % (n, natural, natural)` |
+| [backend/c11.py:3831](../src/backend/c11.py#L3831) | fatal | `copy_runtime_headers` | `"runtime header not found: %s" % src` |
+| [backend/c11.py:3947](../src/backend/c11.py#L3947) | error | `do_cvalue_mem` | `"attempt to load non aggregate"` |
 
 ### src/semantic/call.py
 
@@ -290,12 +290,12 @@
 
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
-| [backend/llvm.py:394](../src/backend/llvm.py#L394) | error | `value_undef` | `"undefined value in llvm backend"` |
-| [backend/llvm.py:502](../src/backend/llvm.py#L502) | info | `lval` | `"<llvm::unknown_value_kind '%s'>" % k` |
-| [backend/llvm.py:2333](../src/backend/llvm.py#L2333) | info | `do_eval_string` | `"do_eval_string??"` |
-| [backend/llvm.py:2443](../src/backend/llvm.py#L2443) | error | `do_eval_union` | `"LLVM backend: a global union initialised through a field " "other than its most aligned one is not supported yet"` |
-| [backend/llvm.py:2518](../src/backend/llvm.py#L2518) | error | `do_eval_literal` | `"do_eval_literal: unknown literal"` |
-| [backend/llvm.py:2682](../src/backend/llvm.py#L2682) | error | `do_eval` | `"llvm do_eval cannot eval (%s) value" % 'k'` |
+| [backend/llvm.py:411](../src/backend/llvm.py#L411) | error | `value_undef` | `"undefined value in llvm backend"` |
+| [backend/llvm.py:519](../src/backend/llvm.py#L519) | info | `lval` | `"<llvm::unknown_value_kind '%s'>" % k` |
+| [backend/llvm.py:2350](../src/backend/llvm.py#L2350) | info | `do_eval_string` | `"do_eval_string??"` |
+| [backend/llvm.py:2460](../src/backend/llvm.py#L2460) | error | `do_eval_union` | `"LLVM backend: a global union initialised through a field " "other than its most aligned one is not supported yet"` |
+| [backend/llvm.py:2535](../src/backend/llvm.py#L2535) | error | `do_eval_literal` | `"do_eval_literal: unknown literal"` |
+| [backend/llvm.py:2699](../src/backend/llvm.py#L2699) | error | `do_eval` | `"llvm do_eval cannot eval (%s) value" % 'k'` |
 
 ### src/lexer.py
 
@@ -404,7 +404,7 @@
 
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
-| [semantic/builtin.py:195](../src/semantic/builtin.py#L195) | fatal | `add_choices` | `"config: unknown %s = \"%s\" (expected one of %s)" % (cfg_key, cfg_value, known)` |
+| [semantic/builtin.py:194](../src/semantic/builtin.py#L194) | fatal | `add_choices` | `"config: unknown %s = \"%s\" (expected one of %s)" % (cfg_key, cfg_value, known)` |
 
 ### src/semantic/cons/array.py
 
@@ -437,16 +437,16 @@
 | `` "attempt to construct `%s` from `%s`" % (str_type(t), str_type(v.type)) `` | 3 | [semantic/cons/int.py:42](../src/semantic/cons/int.py#L42), [semantic/cons/int.py:122](../src/semantic/cons/int.py#L122), [semantic/cons/nat.py:80](../src/semantic/cons/nat.py#L80) |
 | `"slice index out of bounds"` | 2 | [semantic/expr.py:394](../src/semantic/expr.py#L394), [semantic/expr.py:397](../src/semantic/expr.py#L397) |
 | `"sizeof of an extern type: its size is unknown"` | 2 | [semantic/expr.py:706](../src/semantic/expr.py#L706), [semantic/expr.py:720](../src/semantic/expr.py#L720) |
-| `"attempt to use an uninitialized value"` | 2 | [semantic/expr.py:862](../src/semantic/expr.py#L862), [semantic/statement.py:200](../src/semantic/statement.py#L200) |
+| `"attempt to use an uninitialized value"` | 2 | [semantic/expr.py:862](../src/semantic/expr.py#L862), [semantic/statement.py:199](../src/semantic/statement.py#L199) |
 | `"expected type expr"` | 2 | [parser.py:677](../src/parser.py#L677), [parser.py:2382](../src/parser.py#L2382) |
 | `"required parentheses"` | 2 | [parser.py:850](../src/parser.py#L850), [parser.py:938](../src/parser.py#L938) |
 | `"expected ')' token"` | 2 | [parser.py:1214](../src/parser.py#L1214), [parser.py:1254](../src/parser.py#L1254) |
-| `"unsuitable value type '%s' for '%s' operation" % (str_type(l.type), op)` | 2 | [semantic/ops.py:180](../src/semantic/ops.py#L180), [semantic/statement.py:205](../src/semantic/statement.py#L205) |
+| `"unsuitable value type '%s' for '%s' operation" % (str_type(l.type), op)` | 2 | [semantic/ops.py:180](../src/semantic/ops.py#L180), [semantic/statement.py:204](../src/semantic/statement.py#L204) |
 | `"float overflow"` | 2 | [semantic/ops.py:223](../src/semantic/ops.py#L223), [semantic/cons/float.py:56](../src/semantic/cons/float.py#L56) |
 | `` "`%s` holds at most %s" % (str_type(t), str_fractional(float_max(t.width), 64)) `` | 2 | [semantic/ops.py:224](../src/semantic/ops.py#L224), [semantic/cons/float.py:57](../src/semantic/cons/float.py#L57) |
 | `"expected value with signed type"` | 2 | [semantic/ops.py:395](../src/semantic/ops.py#L395), [semantic/ops.py:442](../src/semantic/ops.py#L442) |
-| `"expected lvalue"` | 2 | [semantic/statement.py:161](../src/semantic/statement.py#L161), [semantic/statement.py:192](../src/semantic/statement.py#L192) |
-| `"expected mutable value"` | 2 | [semantic/statement.py:165](../src/semantic/statement.py#L165), [semantic/statement.py:196](../src/semantic/statement.py#L196) |
+| `"expected lvalue"` | 2 | [semantic/statement.py:160](../src/semantic/statement.py#L160), [semantic/statement.py:191](../src/semantic/statement.py#L191) |
+| `"expected mutable value"` | 2 | [semantic/statement.py:164](../src/semantic/statement.py#L164), [semantic/statement.py:195](../src/semantic/statement.py#L195) |
 | `msg` | 2 | [semantic/annotations.py:37](../src/semantic/annotations.py#L37), [printer.py:743](../src/printer.py#L743) |
 | `"word overflow"` | 2 | [semantic/cons/word.py:52](../src/semantic/cons/word.py#L52), [semantic/cons/word.py:55](../src/semantic/cons/word.py#L55) |
 

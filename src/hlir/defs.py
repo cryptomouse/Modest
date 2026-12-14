@@ -38,12 +38,7 @@ def builtin_type_definition(nt, id=None):
 
 def type_word_create(width, ti=None):
 	width = align_bits_up(width)
-	id = Id('Word%d' % width)
-	if width < 128:
-		id.c = 'uint%d_t' % width
-	else:
-		id.c = 'unsigned __int%d' % width
-	id.llvm = 'Word%d' % width
+	id = builtin_id('Word%d' % width)
 	nt = TypeSimple(width, HLIR_TYPE_KIND_WORD, id, ti)
 	nt.definition = builtin_type_definition(nt)
 	#nt.access_level = HLIR_ACCESS_LEVEL_PUBLIC
@@ -54,12 +49,7 @@ def type_int_create(width, ti=None):
 	if ti == None:
 		ti = builtin_ti
 	width = align_bits_up(width)
-	id = Id('Int%d' % width)
-	if width < 128:
-		id.c = 'int%d_t' % width
-	else:
-		id.c = '__int%d' % width
-	id.llvm = 'Int%d' % width
+	id = builtin_id('Int%d' % width)
 	nt = TypeSimple(width, HLIR_TYPE_KIND_INT, id, ti)
 	nt.definition = builtin_type_definition(nt)
 	#nt.access_level = HLIR_ACCESS_LEVEL_PUBLIC
@@ -70,12 +60,7 @@ def type_nat_create(width, ti=None):
 	if ti == None:
 		ti = builtin_ti
 	width = align_bits_up(width)
-	id = Id('Nat%d' % width)
-	if width < 128:
-		id.c = 'uint%d_t' % width
-	else:
-		id.c = 'unsigned __int%d' % width
-	id.llvm = 'Nat%d' % width
+	id = builtin_id('Nat%d' % width)
 	nt = TypeSimple(width, HLIR_TYPE_KIND_NAT, id, ti)
 	nt.definition = builtin_type_definition(nt)
 	#nt.access_level = HLIR_ACCESS_LEVEL_PUBLIC
@@ -86,12 +71,7 @@ def type_char_create(width, ti=None):
 	if ti == None:
 		ti = builtin_ti
 	width = align_bits_up(width)
-	id = Id('Char%d' % width)
-	if width == 8:
-		id.c = 'char'
-	else:
-		id.c = 'char%d_t' % width
-	id.llvm = 'Char%d' % width
+	id = builtin_id('Char%d' % width)
 	nt = TypeSimple(width, HLIR_TYPE_KIND_CHAR, id, ti)
 	nt.definition = builtin_type_definition(nt)
 	#nt.access_level = HLIR_ACCESS_LEVEL_PUBLIC
@@ -102,17 +82,7 @@ def type_float_create(width, ti=None):
 	if ti == None:
 		ti = builtin_ti
 	width = align_bits_up(width)
-	id = Id('Float%d' % width)
-	if width == 16:
-		# _Float16 - C23; clang/gcc знают его и до C23, но не на всякой
-		# машине (нет на ppc64le, wasm, msp430). То же допущение, что и
-		# у __int128 в Word128/Int128 выше.
-		id.c = '_Float16'
-	elif width == 32:
-		id.c = 'float'
-	else:
-		id.c = 'double'
-	id.llvm = 'Float%d' % width
+	id = builtin_id('Float%d' % width)
 	nt = TypeSimple(width, HLIR_TYPE_KIND_FLOAT, id, ti)
 	nt.definition = builtin_type_definition(nt)
 	#nt.access_level = HLIR_ACCESS_LEVEL_PUBLIC
@@ -123,12 +93,7 @@ def type_fixed_create(width, ti=None):
 	if ti == None:
 		ti = builtin_ti
 	width = align_bits_up(width)
-	id = Id('Fixed%d' % width)
-	# (!) не int32_t/int64_t: FixedX это не целое, и в C оно должно быть
-	# видно как отдельное имя - иначе объявления теряют тип (см. хелпер
-	# use_fixed_point в backend/c11.py). Симметрично %FixedX в LLVM.
-	id.c = '__fixed%d' % width
-	id.llvm = 'Fixed%d' % width
+	id = builtin_id('Fixed%d' % width)
 	nt = TypeSimple(width, HLIR_TYPE_KIND_FIXED, id, ti)
 	nt.fraction = width // 2
 	nt.definition = builtin_type_definition(nt)
@@ -138,10 +103,7 @@ def type_fixed_create(width, ti=None):
 
 
 typeUnit = TypeRecord(fields=[])
-typeUnit.id = Id('Unit')
-typeUnit.id.c = 'void'
-typeUnit.id.llvm = 'void'
-typeUnit.id.c_alias = 'void'
+typeUnit.id = builtin_id('Unit')
 
 # type Nil = Generic(*Unit)
 typeNil = TypePointer(to=typeUnit, generic=True)
@@ -149,9 +111,7 @@ typeNil = TypePointer(to=typeUnit, generic=True)
 # type Ptr = *Unit (generic: неявно приводится к любому указателю)
 typeFreePointer = TypePointer(to=typeUnit, generic=True)
 
-bool_id = Id('Bool')
-bool_id.c = 'bool'
-bool_id.llvm = 'Bool'
+bool_id = builtin_id('Bool')
 typeBool = TypeSimple(8, HLIR_TYPE_KIND_BOOL, bool_id)
 
 # generic built-in types
@@ -192,23 +152,19 @@ typeFixed64 = type_fixed_create(width=64)
 
 undefinedVolume = ValueUndefined(typeNat64, ti=None)
 typeStr8 = TypeArray(typeChar8, undefinedVolume, ti=None)
-typeStr8.id = Id('Str8')
-typeStr8.id.c = None
+typeStr8.id = builtin_id('Str8')
 typeStr8.addAttribute("zarray")
 
 typeStr16 = TypeArray(typeChar16, undefinedVolume, ti=None)
-typeStr16.id = Id('Str16')
-typeStr16.id.c = None
+typeStr16.id = builtin_id('Str16')
 typeStr16.addAttribute("zarray")
 
 typeStr32 = TypeArray(typeChar32, undefinedVolume, ti=None)
-typeStr32.id = Id('Str32')
-typeStr32.id.c = None
+typeStr32.id = builtin_id('Str32')
 typeStr32.addAttribute("zarray")
 
 typeByte = typeWord8.copy()
-typeByte.id = Id('Byte')
-typeByte.id.c = 'uint8_t'
+typeByte.id = builtin_id('Byte')
 
 
 type__VA_List = TypeVaList()

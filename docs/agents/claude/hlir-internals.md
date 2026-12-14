@@ -246,14 +246,18 @@ Module
 
 ```python
 Id(str)
-  .str      # source name
-  .c        # C backend output name
-  .llvm     # LLVM backend output name
-  .cm       # Modest backend output name
-  .c_alias  # alternate C name (e.g. for typedefs)
+  .str         # source name
+  .prefix      # module prefix of a global symbol (`m_`)
+  .c_alias     # output name from @alias(..., backend="c11")
+  .llvm_alias  # output name from @alias(..., backend="llvm")
+  .common      # output name from @alias / @extern (all backends)
+  .is_builtin  # the name is the language's (Word32, Bool, Size); builtin_id()
 ```
 
-Always set `.c`, `.llvm`, `.cm` when creating a new `Id` for a named entity.
+Each backend builds its own output name from `str` and `prefix`; a builtin
+type gets its backend name by kind and width (`c_builtin_name` in
+`c11.py`: `Word32` -> `uint32_t`).  Create the Id of a builtin type with
+`builtin_id()`, not `Id()`.
 
 ---
 

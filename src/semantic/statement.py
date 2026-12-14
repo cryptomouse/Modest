@@ -120,7 +120,6 @@ def do_stmt_type(x):
 		if nt.is_bad():
 			state.csymtab.type_add(x['id']['str'], nt, is_public=False)
 		return StmtBad(x['ti'])
-	df.id.llvm = state.cfunc.id.str + '.' + df.id.str
 	state.csymtab.type_add(df.id.str, nt, is_public=False)
 
 	state.cfunc.typedefs.append(df)

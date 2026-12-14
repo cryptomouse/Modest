@@ -170,10 +170,81 @@ def need_ptr_to_item_instead_of_ptr_to_array(t):
 
 
 
+# Имена встроенных типов в C.  Встроенный тип узнается по Id.is_builtin,
+# а не по имени: локальный `type Size` (builtin_name_allowed) - свой тип,
+# а аннотированная копия (`@branded Word32`) делит Id с оригиналом
+C_BUILTIN_NAMES = {
+	'Unit': 'void',
+	'Bool': 'bool',
+	'Byte': 'uint8_t',
+	'Size': 'size_t',
+	'va_list': 'va_list',
+}
+
+BUILTIN_SIZED = re.compile(r'(Word|Int|Nat|Char|Float|Fixed)(\d+)$')
+
+
+#   Word32 -> uint32_t   Int128 -> __int128   Char8 -> char   Float16 -> _Float16
+def c_sized_builtin_name(kind, width):
+	if kind in ('Word', 'Nat'):
+		return 'uint%d_t' % width if width <= 64 else 'unsigned __int%d' % width
+	if kind == 'Int':
+		return 'int%d_t' % width if width <= 64 else '__int%d' % width
+	if kind == 'Char':
+		return 'char' if width == 8 else 'char%d_t' % width
+	if kind == 'Float':
+		# _Float16 - C23; clang/gcc знают его и до C23, но не на всякой
+		# машине (нет на ppc64le, wasm, msp430).  То же допущение, что и
+		# у __int128 в Word128/Int128
+		return {16: '_Float16', 32: 'float', 64: 'double'}[width]
+	# (!) не int32_t/int64_t: FixedX это не целое, и в C оно должно быть
+	# видно как отдельное имя - иначе объявления теряют тип (хелпер
+	# use_fixed_point)
+	return '__fixed%d' % width
+
+
+# Имя встроенного типа в C или None, если t не встроенный.  Обобщенные
+# Integer и String (у литералов) - по ширине:
+#   Integer(8) -> int8_t   Integer(0) -> int   String(16) -> char16_t
+def c_builtin_name(t):
+	if not isinstance(t, Type) or getattr(t, 'id', None) == None or not t.id.is_builtin:
+		return None
+	if isinstance(t, TypeInteger):
+		if t.width > 0:
+			return '%sint%d_t' % ('u' if t.unsigned else '', align_bits_up(t.width))
+		return 'unsigned int' if t.unsigned else 'int'
+	if isinstance(t, TypeString):
+		return 'char%d_t' % align_bits_up(t.width) if t.width > 0 else 'char'
+	s = t.id.str
+	if s in C_BUILTIN_NAMES:
+		return C_BUILTIN_NAMES[s]
+	m = BUILTIN_SIZED.match(s or '')
+	if m:
+		return c_sized_builtin_name(m.group(1), int(m.group(2)))
+	return None
+
+
+# Строки и Rational имени в C не имеют: их печатают по устройству
+NO_C_NAME = ('Str8', 'Str16', 'Str32', 'Rational')
+
+
+# Имя x в C без префикса: у встроенного типа свое, у прочего - имя из
+# исходника.  None - имени нет (обобщенный тип, строка)
+def c_name(x):
+	if isinstance(x, Type) and x.id.is_builtin:
+		if isinstance(x, (TypeInteger, TypeString)) or x.id.str in NO_C_NAME:
+			return None
+		b = c_builtin_name(x)
+		if b != None:
+			return b
+	return x.id.str
+
+
 def get_record_tag(x):
-	if hasattr(x, 'id'):
-		if hasattr(x.id, 'c') and x.id.c != None:
-			id_str = x.id.prefix + x.id.c
+	if getattr(x, 'id', None) != None:
+		c = c_name(x)
+		if c != None:
+			id_str = x.id.prefix + c
 			return camel_to_lower_snake(id_str)
 
 	if (x.is_record() or x.is_variant()) and anon_key(x) in anon_names:
@@ -243,10 +314,14 @@ def get_type_id_str(t):
 		if t.id.common != None:
 			return t.id.common
 
+		b = c_builtin_name(t)
+		if b != None:
+			return b
+
 	if isinstance(t, TypeRecord):
 		if has_typedef(t):
 			if hasattr(t, 'id'):
-				return t.id.prefix + t.id.c
+				return t.id.prefix + c_name(t)
 
 		tag = get_record_tag(t)
 		if tag != None:
@@ -255,8 +330,9 @@ def get_type_id_str(t):
 			return kisa
 
 	if hasattr(t, 'id') and t.id != None:
-		if t.id.c != None:
-			return t.id.prefix + t.id.c
+		c = c_name(t)
+		if c != None:
+			return t.id.prefix + c
 
 	return None
 
@@ -280,8 +356,13 @@ def get_id_str(x):
 		if x.id.common != None:
 			return x.id.common
 
-		if x.id.c != None:
-			return x.id.prefix + x.id.c
+		b = c_builtin_name(x)
+		if b != None:
+			return b
+
+		c = c_name(x)
+		if c != None:
+			return x.id.prefix + c
 
 	return None
 

@@ -266,7 +266,7 @@ def init(settings):
 	INTEGER_WIDTH = int(settings['integer_width'])
 	llvm_value_num_zero = LLValue.num(typeInt32, 0)
 	typeSize = type_select_nat(int(SIZE_WIDTH)).copy()
-	typeSize.id = Id('Size')
+	typeSize.id = builtin_id('Size')
 
 
 def locals_push():
@@ -319,6 +319,23 @@ def quote_id(s):
 	return '"' + s + '"'
 
 
+# У встроенных типов имя в LLVM - их же имя (%Word32), кроме этих
+LLVM_BUILTIN_NAMES = {'Unit': 'void', 'va_list': '__VA_List'}
+
+# Локальные типы печатаются на уровне модуля как %<func>.<name>, а
+# одноименные из разных блоков различает суффикс (print_def_func):
+# id(Id) -> имя.  Id общий у определения и самого типа (BUG#113)
+local_type_names = {}
+
+
+def llvm_name(x):
+	if id(x.id) in local_type_names:
+		return local_type_names[id(x.id)]
+	if x.id.is_builtin and x.id.str in LLVM_BUILTIN_NAMES:
+		return LLVM_BUILTIN_NAMES[x.id.str]
+	return x.id.str
+
+
 def get_id_str(x):
 	if hasattr(x, 'id') and x.id != None:
 		# @alias / @extern: имя в выводе задано явно (сначала для LLVM, потом общее)
@@ -326,7 +343,7 @@ def get_id_str(x):
 			return quote_id(x.id.llvm_alias)
 		if x.id.common != None:
 			return quote_id(x.id.common)
-		return x.id.prefix + x.id.llvm
+		return x.id.prefix + llvm_name(x)
 	return None
 
 
@@ -3586,7 +3603,8 @@ def print_def_func(x):
 	# типа, так что его подхватят и все упоминания типа (BUG#113)
 	taken = set()
 	for typedef in fn.typedefs:
-		typedef.id.llvm = unique_slot_name(typedef.id.llvm, taken)
+		name = fn.id.str + '.' + typedef.id.str
+		local_type_names[id(typedef.id)] = unique_slot_name(name, taken)
 		print_def_type(typedef)
 
 	for funcdef in fn.funcs:
@@ -4238,6 +4256,7 @@ def run(module, outname):
 	string_count = 0
 	uses.clear()
 	frozen_volumes.clear()
+	local_type_names.clear()
 	eq_helpers = []
 	used_symbols = []
 	collect_defined_funcs(module)

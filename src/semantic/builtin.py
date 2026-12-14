@@ -20,8 +20,7 @@ def init_sys_types(word_width, char_width, int_width, size_width):
 	state.typeSysFloat = typeFloat64
 
 	state.typeSysSize = type_select_nat(size_width).copy()
-	state.typeSysSize.id = Id('Size')
-	state.typeSysSize.id.c = 'size_t'
+	state.typeSysSize.id = builtin_id('Size')
 
 	volume = ValueUndefined(type_select_nat(int_width), ti=None)
 	state.typeSysStr = TypePointer(TypeArray(state.typeSysChar, volume))
