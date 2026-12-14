@@ -13,10 +13,25 @@ from .cons import value_cons_implicit, value_float_create, value_record_create
 from .symtab import Symtab
 
 
+def init_sys_types(word_width, char_width, int_width, size_width):
+	state.typeSysWord = type_word_create(word_width)
+	state.typeSysChar = type_select_char(char_width)
+	state.typeSysInt = type_select_int(int_width)
+	state.typeSysFloat = typeFloat64
+
+	state.typeSysSize = type_select_nat(size_width).copy()
+	state.typeSysSize.id = Id('Size')
+	state.typeSysSize.id.c = 'size_t'
+
+	volume = ValueUndefined(type_select_nat(int_width), ti=None)
+	state.typeSysStr = TypePointer(TypeArray(state.typeSysChar, volume))
+
+
 def init():
 	#lib_path = get_setting('lib')
-	types.init(
-		pwidth=int(get_setting('pointer_width')),
+	# до первого TypePointer: его ширина берется оттуда
+	target.init(int(get_setting('pointer_width')))
+	init_sys_types(
 		word_width=int(get_setting('word_width')),
 		char_width=int(get_setting('char_width')),
 		int_width=int(get_setting('integer_width')),
@@ -87,18 +102,18 @@ def init():
 	typeStr16.definition = builtin_type_definition(typeStr16)
 	typeStr32.definition = builtin_type_definition(typeStr32)
 
-	state.builtinSymtab.type_add('Ptr', types.typeFreePointer)
-	types.typeFreePointer.definition = builtin_type_definition(types.typeFreePointer, Id('Ptr'))
+	state.builtinSymtab.type_add('Ptr', target.typeFreePointer)
+	target.typeFreePointer.definition = builtin_type_definition(target.typeFreePointer, Id('Ptr'))
 
 	state.builtinSymtab.type_add('__VA_List', type__VA_List)
 	type__VA_List.definition = builtin_type_definition(type__VA_List, Id('__VA_List'))
 
 
-	state.builtinSymtab.value_add('nil', ValueLiteral(types.typeNil, 0, ti=builtin_ti))
+	state.builtinSymtab.value_add('nil', ValueLiteral(target.typeNil, 0, ti=builtin_ti))
 	state.builtinSymtab.value_add('true', value_bool_create(1, ti=builtin_ti))
 	state.builtinSymtab.value_add('false', value_bool_create(0, ti=builtin_ti))
 
-	state.builtinSymtab.type_add('Size', types.typeSysSize)
+	state.builtinSymtab.type_add('Size', state.typeSysSize)
 
 	state.builtin_module = create_builtin_module()
 

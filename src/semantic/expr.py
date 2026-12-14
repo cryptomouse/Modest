@@ -284,7 +284,7 @@ def do_value_index(x, ctx):
 
 	
 	if index.type.is_generic():
-		index = value_cons_implicit_check(types.typeSysInt, index)
+		index = value_cons_implicit_check(state.typeSysInt, index)
 
 	if not (array_type.is_array() or array_type.is_string()):
 		error("expected array, pointer to array, or string", left.ti)
@@ -682,7 +682,7 @@ def do_value_rational(x, ctx):
 # только в рантайме, нести в типе нечего - остаётся Size
 def type_for_size(size, is_runtime, ti=None):
 	if is_runtime:
-		return types.typeSysSize
+		return state.typeSysSize
 	return type_size_for(size, ti=ti)
 
 

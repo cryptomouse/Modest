@@ -292,12 +292,12 @@
 
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
-| [backend/llvm.py:374](../src/backend/llvm.py#L374) | error | `value_undef` | `"undefined value in llvm backend"` |
-| [backend/llvm.py:482](../src/backend/llvm.py#L482) | info | `lval` | `"<llvm::unknown_value_kind '%s'>" % k` |
-| [backend/llvm.py:2305](../src/backend/llvm.py#L2305) | info | `do_eval_string` | `"do_eval_string??"` |
-| [backend/llvm.py:2415](../src/backend/llvm.py#L2415) | error | `do_eval_union` | `"LLVM backend: a global union initialised through a field " "other than its most aligned one is not supported yet"` |
-| [backend/llvm.py:2490](../src/backend/llvm.py#L2490) | error | `do_eval_literal` | `"do_eval_literal: unknown literal"` |
-| [backend/llvm.py:2654](../src/backend/llvm.py#L2654) | error | `do_eval` | `"llvm do_eval cannot eval (%s) value" % 'k'` |
+| [backend/llvm.py:381](../src/backend/llvm.py#L381) | error | `value_undef` | `"undefined value in llvm backend"` |
+| [backend/llvm.py:489](../src/backend/llvm.py#L489) | info | `lval` | `"<llvm::unknown_value_kind '%s'>" % k` |
+| [backend/llvm.py:2311](../src/backend/llvm.py#L2311) | info | `do_eval_string` | `"do_eval_string??"` |
+| [backend/llvm.py:2421](../src/backend/llvm.py#L2421) | error | `do_eval_union` | `"LLVM backend: a global union initialised through a field " "other than its most aligned one is not supported yet"` |
+| [backend/llvm.py:2496](../src/backend/llvm.py#L2496) | error | `do_eval_literal` | `"do_eval_literal: unknown literal"` |
+| [backend/llvm.py:2660](../src/backend/llvm.py#L2660) | error | `do_eval` | `"llvm do_eval cannot eval (%s) value" % 'k'` |
 
 ### src/lexer.py
 
@@ -406,13 +406,13 @@
 
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
-| [semantic/builtin.py:181](../src/semantic/builtin.py#L181) | fatal | `add_choices` | `"config: unknown %s = \"%s\" (expected one of %s)" % (cfg_key, cfg_value, known)` |
+| [semantic/builtin.py:196](../src/semantic/builtin.py#L196) | fatal | `add_choices` | `"config: unknown %s = \"%s\" (expected one of %s)" % (cfg_key, cfg_value, known)` |
 
 ### src/semantic/cons/array.py
 
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
-| [semantic/cons/array.py:40](../src/semantic/cons/array.py#L40) | error | `value_array_create` | `"value with unsuitable type"` |
+| [semantic/cons/array.py:41](../src/semantic/cons/array.py#L41) | error | `value_array_create` | `"value with unsuitable type"` |
 
 ### src/semantic/cons/fixed.py
 

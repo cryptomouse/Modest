@@ -4,6 +4,7 @@ from utils.bits import align_to, align_bits_up, nbits_for_num, nbytes_for_bits, 
 from utils.real import pack_float
 # позиция в исходнике - не IR; реэкспорт, чтобы `from hlir import *` ее давал
 from textinfo import TokenInfo, TextInfo, builtin_ti
+from . import target
 
 
 # returns -1 if not found
@@ -522,55 +523,6 @@ class StmtDirectiveCInclude(StmtDirective):
 ######################################################################
 #                            HLIR TYPE                               #
 ######################################################################
-
-
-# Ширину указателя задаёт конфиг, до init() её нет. Указатель, созданный
-# при импорте, падает на int(None), а не остаётся молча 32-битным:
-#   typeFreePointer = TypePointer(to=typeUnit)   # при импорте hlir/defs.py
-#   sizeof(Ptr) == 4 при pointer_width = 64
-pointer_width = None
-
-# Типы цели: их ширины задаёт конфиг, так что появляются они только в
-# init(). Читать через модуль - `from hlir import *` копирует None:
-#   types.typeSysInt   # Int32 при integer_width = 32
-#   typeSysInt         # None
-typeSysWord = None
-typeSysChar = None
-typeSysInt = None
-typeSysFloat = None
-typeSysStr = None
-typeSysSize = None
-
-# type Nil = Generic(*Unit)
-typeNil = None
-
-# type Ptr = *Unit (generic: неявно приводится к любому указателю)
-typeFreePointer = None
-
-
-def init(pwidth, word_width, char_width, int_width, size_width):
-	global pointer_width
-	global typeSysWord, typeSysChar, typeSysInt, typeSysFloat, typeSysStr, typeSysSize
-	global typeNil, typeFreePointer
-	from .defs import typeUnit, typeFloat64, type_word_create, type_select_char, type_select_int, type_select_nat
-
-	# до первого TypePointer: его ширина берётся отсюда
-	pointer_width = pwidth
-
-	typeNil = TypePointer(to=typeUnit, generic=True)
-	typeFreePointer = TypePointer(to=typeUnit, generic=True)
-
-	typeSysWord = type_word_create(word_width)
-	typeSysChar = type_select_char(char_width)
-	typeSysInt = type_select_int(int_width)
-	typeSysFloat = typeFloat64
-
-	typeSysSize = type_select_nat(size_width).copy()
-	typeSysSize.id = Id('Size')
-	typeSysSize.id.c = 'size_t'
-
-	volume = ValueUndefined(type_select_nat(int_width), ti=None)
-	typeSysStr = TypePointer(TypeArray(typeSysChar, volume))
 
 
 HLIR_TYPE_KIND_UNKNOWN = 0
@@ -1341,7 +1293,7 @@ class TypeRecord(Type):
 
 class TypePointer(Type):
 	def __init__(self, to: Type, generic: bool = False, ti: TextInfo | None = None):
-		super().__init__(width=int(pointer_width), generic=generic, ti=ti)
+		super().__init__(width=int(target.pointer_width), generic=generic, ti=ti)
 		self.incomplete = False
 		self.to = to
 
@@ -1374,7 +1326,7 @@ class TypeOpaque(Type):
 
 class TypeVariant(Type):
 	def __init__(self, variants: list[Type], generic: bool = False, ti: TextInfo | None = None):
-		super().__init__(width=int(pointer_width), generic=generic, ti=ti)
+		super().__init__(width=int(target.pointer_width), generic=generic, ti=ti)
 		self.incomplete = False
 		self.variants = variants
 		self.uid = None

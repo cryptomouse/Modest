@@ -16,7 +16,7 @@ from .array import value_array_can, value_array_cons
 from .pointer import value_pointer_can, value_pointer_cons
 from .variant import value_variant_can, value_variant_cons
 from .bad import value_bad_can, value_bad_cons
-from .. import util
+from .. import state, util
 
 
 # can be implicitly constructed value with type a from type b?
@@ -205,23 +205,23 @@ def _select_default_type_for(t):
 		# и её тип по умолчанию - Size: там, где ширину выбирать не из чего
 		# (`var x = sizeof(T)`, extra-аргумент), она ведёт себя как раньше
 		if t.is_unsigned():
-			return types.typeSysSize
-		return types.typeSysInt
+			return state.typeSysSize
+		return state.typeSysInt
 
 	elif t.is_string():
-		return types.typeSysStr
+		return state.typeSysStr
 
 	elif t.is_float():
-		return types.typeSysFloat
+		return state.typeSysFloat
 
 	elif t.is_char():
-		return types.typeSysChar
+		return state.typeSysChar
 
 	elif t.is_word():
-		return types.typeSysWord
+		return state.typeSysWord
 
 	elif t.is_rational():
-		return types.typeSysFloat
+		return state.typeSysFloat
 
 	elif t.is_array():
 		item_type = t.of

@@ -52,8 +52,6 @@ typeUnit          # {} / void — TypeRecord with no fields
 typeBool
 typeInteger       # generic
 typeRational      # generic
-typeNil           # generic *Unit (null pointer)
-typeFreePointer   # *Unit
 typeStr8/16/32    # open []Char* with @zarray attribute
 typeWord8..256
 typeInt8..256
@@ -63,6 +61,19 @@ typeFloat16/32/64
 typeFixed32/64
 typeByte          # alias for typeWord8
 ```
+
+Pointer types live in `hlir/target.py`, filled by `target.init(...)` at
+startup. Read them through the module — `from hlir import *` would copy `None`:
+
+```python
+target.typeNil          # generic *Unit (null pointer)
+target.typeFreePointer  # Ptr: generic *Unit
+target.pointer_width
+```
+
+The types the config picks for `Int`, `Size`, `Str`, … are semantic, not
+HLIR: `state.typeSysInt` etc. in `semantic/state.py`, built by
+`builtin.init()`.
 
 ### Key Type methods
 

@@ -2,4 +2,5 @@
 
 from .types import *
 from .defs import *
+from . import target
 
