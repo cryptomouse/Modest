@@ -4,7 +4,9 @@
 
 - свертка `sizeof`/`lengthof`/`alignof`/`offsetof` — из конструкторов
   узлов в `semantic/expr.py`;
-- сравнение констант `Value.eq` — в `semantic/ops.py` (`value_eq`).
+- сравнение констант `Value.eq` — в `semantic/ops.py` (`value_eq`);
+- таблицы операций (`INT_OPS`, ...), поле `Type.ops` и `Type.supports` —
+  в `semantic/ops.py` (`type_ops`, `type_supports`, по виду типа).
 
 Остальное не сделано.
 
@@ -22,8 +24,8 @@ HLIR — типизированное дерево между семантико
 ## Что в HLIR остается
 
 - узлы `Type*`, `Value*`, `Stmt*`, `Id`, `Field`, `Initializer`;
-- константы операций и видов (`HLIR_VALUE_OP_*`, `HLIR_TYPE_KIND_*`,
-  `*_OPS`), классы хранения и стадии значений;
+- константы операций и видов (`HLIR_VALUE_OP_*`, `HLIR_TYPE_KIND_*`),
+  классы хранения и стадии значений;
 - структурное `Type.eq`, предикаты вида `is_*`;
 - раскладка записей `calc_record_size_align` — это свойство типа;
 - встроенные типы и фабрики литералов в `defs.py`;
@@ -61,11 +63,6 @@ from hlir import *                     # parser.py - а нужен ему тол
   Зовут только `semantic/define.py`, `semantic/typeexpr.py`.
 - **`Value.is_pure_expr`, `TypeFunc.is_pure_func`, `type_has_ref`**:
   анализ чистоты, нужен только `semantic/define.py` и `semantic/cons/record.py`.
-- **Таблицы операций** `WORD_OPS`, `INT_OPS`, ... и `Type.ops`,
-  `Type.supports(op)`: какие операторы допустимы для типа. `supports` зовет
-  только `semantic/ops.py`; туда же функцией `supports(t, op)` по виду
-  типа, и поле `ops` не нужно. Заодно: `TypeVariant` получает `PTR_OPS`
-  (с `deref`), похоже на копипасту с `TypePointer`.
 - **`ValueRef.__init__`** ставит глобалу `COMPILETIME` и `asset = 1`, а
   `do_value_ref` потом переписывает stage на `LINKTIME`/`RUNTIME`. Проверки
   расходятся: конструктор смотрит на сам `value.is_global()`, `expr` - на
@@ -166,7 +163,7 @@ typeSysInt         # None: from hlir import * скопировал его до i
 - `Type.is_composite_type()`, `Type.is_numeric_type()` — не вызываются нигде;
 - `Type.is_composite_type2()` — псевдоним `is_aggregate()`, зовется только
   из `get_dir_deps` внутри пакета;
-- `Type.deep_copy()`, `HLIR_TYPE_SIGNEDNESS_*`, `UNIT_OPS` — не
+- `Type.deep_copy()`, `HLIR_TYPE_SIGNEDNESS_*` — не
   используются;
 - закомментированная старая версия `TypeFunc.get_dir_deps`;
 - ветка `item['id']` (словари AST) в `get_index_of_item_with_id`, похоже,

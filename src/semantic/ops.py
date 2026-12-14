@@ -65,6 +65,52 @@ def value_shift_create(op, left, right, ti):
 BINARY_BITWISE_OPS = (HLIR_VALUE_OP_BITWISE_AND, HLIR_VALUE_OP_BITWISE_OR, HLIR_VALUE_OP_BITWISE_XOR)
 
 
+# Какие операторы есть у типа.  Спрашивают об этом только операторы этого
+# модуля, поэтому в таблицах лишь бинарные и унарные `not`, `~`, `-`, `+`:
+# разыменование, индекс и доступ к полю проверяют каждый у себя (expr.py)
+EQ_OPS = (HLIR_VALUE_OP_EQ, HLIR_VALUE_OP_NE)
+RELATIONAL_OPS = (HLIR_VALUE_OP_LT, HLIR_VALUE_OP_GT, HLIR_VALUE_OP_LE, HLIR_VALUE_OP_GE)
+ARITHMETICAL_OPS = (HLIR_VALUE_OP_ADD, HLIR_VALUE_OP_SUB, HLIR_VALUE_OP_MUL, HLIR_VALUE_OP_DIV, HLIR_VALUE_OP_NEG, HLIR_VALUE_OP_POS)
+REM_OP = (HLIR_VALUE_OP_REM,)
+LOGICAL_OPS = (HLIR_VALUE_OP_LOGIC_OR, HLIR_VALUE_OP_LOGIC_AND, HLIR_VALUE_OP_LOGIC_NOT)
+BITWISE_OPS = (HLIR_VALUE_OP_BITWISE_OR, HLIR_VALUE_OP_BITWISE_XOR, HLIR_VALUE_OP_BITWISE_AND, HLIR_VALUE_OP_BITWISE_NOT)
+
+WORD_OPS = EQ_OPS + BITWISE_OPS
+INT_OPS = EQ_OPS + RELATIONAL_OPS + ARITHMETICAL_OPS + REM_OP
+FLOAT_OPS = EQ_OPS + RELATIONAL_OPS + ARITHMETICAL_OPS
+BOOL_OPS = EQ_OPS + LOGICAL_OPS
+STRING_OPS = EQ_OPS + (HLIR_VALUE_OP_ADD,)
+ARRAY_OPS = EQ_OPS + (HLIR_VALUE_OP_ADD,)
+# Пара литералов в `&`, `|`, `^` сворачивается в Integer, который потом
+# принимает тип того, с чем встретится - как и одиночный литерал (BUG#28).
+# `~` инвертирует литерал в его собственной ширине (do_value_bitwise_not)
+INTEGER_OPS = EQ_OPS + RELATIONAL_OPS + ARITHMETICAL_OPS + REM_OP + BITWISE_OPS
+RATIONAL_OPS = EQ_OPS + RELATIONAL_OPS + ARITHMETICAL_OPS
+
+
+# String, Integer и Rational проверяются раньше IntX и прочих: у них
+# свой класс, а вид (kind) - нет, у Rational он такой же, как у Integer
+def type_ops(t):
+	if t.is_string(): return STRING_OPS
+	if t.is_integer(): return INTEGER_OPS
+	if t.is_rational(): return RATIONAL_OPS
+	if t.is_word(): return WORD_OPS
+	if t.is_int() or t.is_nat(): return INT_OPS
+	if t.is_float() or t.is_fixed(): return FLOAT_OPS
+	if t.is_bool(): return BOOL_OPS
+	if t.is_char(): return EQ_OPS
+	if t.is_array(): return ARRAY_OPS
+	if t.is_record() or t.is_pointer() or t.is_func() or t.is_variant(): return EQ_OPS
+	return ()
+
+
+def type_supports(t, op):
+	if t.is_bad():
+		# у плохого типа есть любая операция - иначе ошибки посыпятся каскадом
+		return True
+	return op in type_ops(t)
+
+
 def is_spelled(t):
 	return t.is_integer() and t.spelled
 
@@ -128,11 +174,11 @@ def do_value_bin_op(op, l, r, ti, ctx):
 		return ValueBad(type=t, ti=ti)
 
 	# Check if arguments are valid for the operation
-	if not l.type.supports(op):
+	if not type_supports(l.type, op):
 		error("unsuitable value type '%s' for '%s' operation" % (l.type.to_str(), op), l.ti)
 		return ValueBad(type=t, ti=ti)
 
-	if not r.type.supports(op):
+	if not type_supports(r.type, op):
 		error("unsuitable value type '%s' for '%s' operation" % (r.type.to_str(), op), r.ti)
 		return ValueBad(type=t, ti=ti)
 
@@ -247,7 +293,7 @@ def do_bin_immediate(op, l, r, ti):
 
 
 def do_value_unary_check(v, op, ctx):
-	if not v.type.supports(op):
+	if not type_supports(v.type, op):
 		error("unsuitable value type '%s' for '%s' operation" % (v.type.to_str(), op), v.ti)
 		return False
 	return True

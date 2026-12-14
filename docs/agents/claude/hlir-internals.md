@@ -6,7 +6,7 @@ All definitions live in `src/hlir/types.py`. Singletons and factory functions in
 
 ```
 Entity          — has .ti (TextInfo), .attributes dict, .parent
-  ├─ Type       — has .kind, .width, .size, .align, .ops, .generic, .brand
+  ├─ Type       — has .kind, .width, .size, .align, .generic, .brand
   ├─ Value      — has .type, .id, .asset, .stage, .is_lvalue, .is_immutable
   └─ Stmt       — has .ti, .nl (newlines before), .deps
 ```
@@ -169,8 +169,8 @@ HLIR_VALUE_OP_LOGIC_OR, LOGIC_AND, LOGIC_NOT
 # bitwise
 HLIR_VALUE_OP_BITWISE_AND, BITWISE_OR, BITWISE_XOR, BITWISE_NOT
 HLIR_VALUE_OP_SHL, SHR
-# special
-HLIR_VALUE_OP_CONS, CALL, REF, DEREF, INDEX, SLICE, ACCESS
+# string / array concatenation (`+`), set by semantic/cons
+HLIR_VALUE_OP_STRCAT, ARRCAT
 ```
 
 ---

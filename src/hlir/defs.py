@@ -55,7 +55,7 @@ def type_word_create(width, ti=None):
 	else:
 		id.c = 'unsigned __int%d' % width
 	id.llvm = 'Word%d' % width
-	nt = TypeSimple(width, HLIR_TYPE_KIND_WORD, id, WORD_OPS, ti)
+	nt = TypeSimple(width, HLIR_TYPE_KIND_WORD, id, ti)
 	nt.definition = builtin_type_definition(nt)
 	#nt.access_level = HLIR_ACCESS_LEVEL_PUBLIC
 	return nt
@@ -71,7 +71,7 @@ def type_int_create(width, ti=None):
 	else:
 		id.c = '__int%d' % width
 	id.llvm = 'Int%d' % width
-	nt = TypeSimple(width, HLIR_TYPE_KIND_INT, id, INT_OPS, ti)
+	nt = TypeSimple(width, HLIR_TYPE_KIND_INT, id, ti)
 	nt.definition = builtin_type_definition(nt)
 	#nt.access_level = HLIR_ACCESS_LEVEL_PUBLIC
 	return nt
@@ -87,7 +87,7 @@ def type_nat_create(width, ti=None):
 	else:
 		id.c = 'unsigned __int%d' % width
 	id.llvm = 'Nat%d' % width
-	nt = TypeSimple(width, HLIR_TYPE_KIND_NAT, id, NAT_OPS, ti)
+	nt = TypeSimple(width, HLIR_TYPE_KIND_NAT, id, ti)
 	nt.definition = builtin_type_definition(nt)
 	#nt.access_level = HLIR_ACCESS_LEVEL_PUBLIC
 	return nt
@@ -103,7 +103,7 @@ def type_char_create(width, ti=None):
 	else:
 		id.c = 'char%d_t' % width
 	id.llvm = 'Char%d' % width
-	nt = TypeSimple(width, HLIR_TYPE_KIND_CHAR, id, CHAR_OPS, ti)
+	nt = TypeSimple(width, HLIR_TYPE_KIND_CHAR, id, ti)
 	nt.definition = builtin_type_definition(nt)
 	#nt.access_level = HLIR_ACCESS_LEVEL_PUBLIC
 	return nt
@@ -124,7 +124,7 @@ def type_float_create(width, ti=None):
 	else:
 		id.c = 'double'
 	id.llvm = 'Float%d' % width
-	nt = TypeSimple(width, HLIR_TYPE_KIND_FLOAT, id, FLOAT_OPS, ti)
+	nt = TypeSimple(width, HLIR_TYPE_KIND_FLOAT, id, ti)
 	nt.definition = builtin_type_definition(nt)
 	#nt.access_level = HLIR_ACCESS_LEVEL_PUBLIC
 	return nt
@@ -140,7 +140,7 @@ def type_fixed_create(width, ti=None):
 	# use_fixed_point в backend/c11.py). Симметрично %FixedX в LLVM.
 	id.c = '__fixed%d' % width
 	id.llvm = 'Fixed%d' % width
-	nt = TypeSimple(width, HLIR_TYPE_KIND_FIXED, id, FLOAT_OPS, ti)
+	nt = TypeSimple(width, HLIR_TYPE_KIND_FIXED, id, ti)
 	nt.fraction = width // 2
 	nt.definition = builtin_type_definition(nt)
 	#nt.access_level = HLIR_ACCESS_LEVEL_PUBLIC
@@ -157,7 +157,7 @@ typeUnit.id.c_alias = 'void'
 bool_id = Id('Bool')
 bool_id.c = 'bool'
 bool_id.llvm = 'Bool'
-typeBool = TypeSimple(8, HLIR_TYPE_KIND_BOOL, bool_id, BOOL_OPS)
+typeBool = TypeSimple(8, HLIR_TYPE_KIND_BOOL, bool_id)
 
 # generic built-in types
 typeInteger = type_integer_create()

@@ -97,11 +97,6 @@ HLIR_VALUE_OP_REM = 'rem'
 HLIR_VALUE_OP_NEG = 'neg'
 HLIR_VALUE_OP_POS = 'pos'
 
-HLIR_VALUE_OP_CONS = 'cons'
-HLIR_VALUE_OP_DEREF = 'deref'
-HLIR_VALUE_OP_INDEX = 'index'
-HLIR_VALUE_OP_ACCESS = 'access'
-
 
 HLIR_VALUE_OP_STRCAT = 50
 HLIR_VALUE_OP_ARRCAT = 51
@@ -580,33 +575,6 @@ class StmtDirectiveCInclude(StmtDirective):
 ######################################################################
 
 
-CONS_OP = (HLIR_VALUE_OP_CONS,)
-EQ_OPS = (HLIR_VALUE_OP_EQ, HLIR_VALUE_OP_NE)
-RELATIONAL_OPS = (HLIR_VALUE_OP_LT, HLIR_VALUE_OP_GT, HLIR_VALUE_OP_LE, HLIR_VALUE_OP_GE)
-ARITHMETICAL_OPS = (HLIR_VALUE_OP_ADD, HLIR_VALUE_OP_SUB, HLIR_VALUE_OP_MUL, HLIR_VALUE_OP_DIV, HLIR_VALUE_OP_NEG, HLIR_VALUE_OP_POS)
-REM_OP = (HLIR_VALUE_OP_REM,)
-LOGICAL_OPS = (HLIR_VALUE_OP_LOGIC_OR, HLIR_VALUE_OP_LOGIC_AND, HLIR_VALUE_OP_LOGIC_NOT)
-BITWISE_OPS = (HLIR_VALUE_OP_BITWISE_OR, HLIR_VALUE_OP_BITWISE_XOR, HLIR_VALUE_OP_BITWISE_AND, HLIR_VALUE_OP_BITWISE_NOT)
-
-
-UNIT_OPS = CONS_OP
-WORD_OPS = CONS_OP + EQ_OPS + BITWISE_OPS
-INT_OPS = CONS_OP + EQ_OPS + RELATIONAL_OPS + ARITHMETICAL_OPS + REM_OP
-NAT_OPS = CONS_OP + EQ_OPS + RELATIONAL_OPS + ARITHMETICAL_OPS + REM_OP
-FLOAT_OPS = CONS_OP + EQ_OPS + RELATIONAL_OPS + ARITHMETICAL_OPS
-BOOL_OPS = CONS_OP + EQ_OPS + LOGICAL_OPS
-CHAR_OPS = CONS_OP + EQ_OPS
-PTR_OPS = CONS_OP + EQ_OPS + (HLIR_VALUE_OP_DEREF,)
-ARR_OPS = CONS_OP + EQ_OPS + (HLIR_VALUE_OP_ADD, HLIR_VALUE_OP_INDEX)
-REC_OPS = CONS_OP + EQ_OPS + (HLIR_VALUE_OP_ACCESS,)
-STRING_OPS = CONS_OP + EQ_OPS + (HLIR_VALUE_OP_ADD,)
-# Пара литералов в `&`, `|`, `^` сворачивается в Integer, который потом
-# принимает тип того, с чем встретится - как и одиночный литерал (BUG#28).
-# `~` инвертирует литерал в его собственной ширине (do_value_bitwise_not)
-NUMBER_BITWISE_OPS = BITWISE_OPS
-NUMBER_OPS = CONS_OP + EQ_OPS + RELATIONAL_OPS + ARITHMETICAL_OPS + REM_OP + NUMBER_BITWISE_OPS
-RATIONAL_OPS = CONS_OP + EQ_OPS + RELATIONAL_OPS + ARITHMETICAL_OPS
-
 # Ширину указателя задаёт конфиг, до init() её нет. Указатель, созданный
 # при импорте, падает на int(None), а не остаётся молча 32-битным:
 #   typeFreePointer = TypePointer(to=typeUnit)   # при импорте hlir/defs.py
@@ -680,7 +648,7 @@ def get_brand():
 class Type(Entity):
 	definition: StmtDefType | None
 
-	def __init__(self, generic: bool = False, width: int = 0, ops: tuple[str, ...] | list[str] = [], ti: TextInfo | None = None):
+	def __init__(self, generic: bool = False, width: int = 0, ti: TextInfo | None = None):
 		super().__init__(ti)
 		size = 0
 		align = 1
@@ -701,7 +669,6 @@ class Type(Entity):
 
 		self.size = size
 		self.align = align
-		self.ops = ops
 		self.attributes = {}
 		# аннотации из AST как они написаны в исходнике (список ast_annotation);
 		# нужны бекенду modest чтобы напечатать тип как он был написан -
@@ -738,13 +705,6 @@ class Type(Entity):
 
 	def is_bad(self):
 		return isinstance(self, TypeBad)
-
-
-	def supports(self, operation):
-		if self.is_bad():
-			# bad type supports any operation to prevent errors
-			return True
-		return operation in self.ops
 
 
 	# TypeFunc бывает incomplete
@@ -1555,8 +1515,8 @@ class TypeUndefined(Type):
 
 
 class TypeSimple(Type):
-	def __init__(self, width: int, kind: int, id: Id, ops: tuple[str, ...], ti: TextInfo | None = None):
-		super().__init__(width=width, ops=ops, ti=ti)
+	def __init__(self, width: int, kind: int, id: Id, ti: TextInfo | None = None):
+		super().__init__(width=width, ti=ti)
 		self.kind = kind
 		self.incomplete = False
 		self.id = id
@@ -1578,7 +1538,7 @@ class TypeString(TypeSimple):
 		else:
 			string_id.c_alias = 'char'
 
-		super().__init__(width=width, kind=HLIR_TYPE_KIND_STRING, id=string_id, ops=STRING_OPS, ti=ti)
+		super().__init__(width=width, kind=HLIR_TYPE_KIND_STRING, id=string_id, ti=ti)
 		self.length = length
 		self.generic = True
 
@@ -1597,7 +1557,7 @@ class TypeInteger(TypeSimple):
 		else:
 			integer_id.c_alias = 'unsigned int' if unsigned else 'int'
 
-		super().__init__(width=width, kind=HLIR_TYPE_KIND_INTEGER, id=integer_id, ops=NUMBER_OPS, ti=ti)
+		super().__init__(width=width, kind=HLIR_TYPE_KIND_INTEGER, id=integer_id, ti=ti)
 		self.generic = True
 
 		# Знаковость generic-числа: беззнаковым его делают только величины,
@@ -1617,13 +1577,13 @@ class TypeRational(TypeSimple):
 		rational_id = Id("Rational")
 		rational_id.c = None
 		rational_id.llvm = None
-		super().__init__(width=0, kind=HLIR_TYPE_KIND_INTEGER, id=rational_id, ops=RATIONAL_OPS, ti=ti)
+		super().__init__(width=0, kind=HLIR_TYPE_KIND_INTEGER, id=rational_id, ti=ti)
 		self.generic = True
 
 
 class TypeFunc(Type):
 	def __init__(self, params: list[Field], to: Type, va_args: bool = False, ti: TextInfo | None = None):
-		super().__init__(width=0, ops=PTR_OPS, ti=ti)
+		super().__init__(width=0, ti=ti)
 		self.incomplete = False
 		self.params = params
 		self.to = to
@@ -1701,7 +1661,7 @@ class TypeArray(Type):
 				if volume.asset != None:  # check for ValueUndefined
 					array_size = item_size * volume.asset
 
-		super().__init__(generic=generic, ops=ARR_OPS, ti=ti)
+		super().__init__(generic=generic, ti=ti)
 		self.incomplete = False
 		self.of = of
 		self.volume = volume
@@ -1786,7 +1746,7 @@ class TypeRecord(Type):
 		# размер и выравнивание записи задаёт раскладка её полей, а не ширина
 		# в битах: nbytes_for_bits округляет биты вверх до степени двойки, что
 		# верно для скалярных типов и неверно для агрегата (см. TypeArray)
-		super().__init__(generic=generic, ops=REC_OPS, ti=ti)
+		super().__init__(generic=generic, ti=ti)
 		self.incomplete = False
 		self.fields = fields
 		self.size = record_size
@@ -1818,7 +1778,7 @@ class TypeRecord(Type):
 
 class TypePointer(Type):
 	def __init__(self, to: Type, generic: bool = False, ti: TextInfo | None = None):
-		super().__init__(width=int(pointer_width), generic=generic, ops=PTR_OPS, ti=ti)
+		super().__init__(width=int(pointer_width), generic=generic, ti=ti)
 		self.incomplete = False
 		self.to = to
 
@@ -1851,7 +1811,7 @@ class TypeOpaque(Type):
 
 class TypeVariant(Type):
 	def __init__(self, variants: list[Type], generic: bool = False, ti: TextInfo | None = None):
-		super().__init__(width=int(pointer_width), generic=generic, ops=PTR_OPS, ti=ti)
+		super().__init__(width=int(pointer_width), generic=generic, ti=ti)
 		self.incomplete = False
 		self.variants = variants
 		self.uid = None

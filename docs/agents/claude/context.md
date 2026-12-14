@@ -30,7 +30,8 @@ Quick orientation for working on this codebase without re-reading everything.
 
 ### Add a new binary operator
 1. Add `HLIR_VALUE_OP_XXX` constant in `src/hlir/types.py`
-2. Add it to the allowed ops tuple for the relevant types (e.g. `INT_OPS`)
+2. Add it to the ops tables in `src/semantic/ops.py` for the types that
+   support it (`type_ops`, e.g. `INT_OPS`)
 3. Parse in `src/parser.py` (find `parse_binary` or similar)
 4. Translate in `src/semantic/ops.py` (`do_value_bin_op`) → return `ValueBin(type, op, left, right, ti)`
 5. Emit in both backends
