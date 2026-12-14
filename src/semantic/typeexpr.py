@@ -188,8 +188,10 @@ def do_type_array(x, anno, ctx):
 
 
 # Нужен для анонимных структур
-# и чтобы отличать копии типа структура от реально другой структуры (C)
-rec_uid = 0
+# и чтобы отличать копии типа структура от реально другой структуры (C).
+# С 1: 0 - у записей, собранных не здесь (Type.uid по умолчанию), иначе
+# C-бэкенд принял бы такую за первую анонимную (anon_names)
+rec_uid = 1
 
 
 def get_record_uid():
@@ -210,7 +212,7 @@ def get_brand():
 	return brand_cnt
 
 
-var_uid = 0
+var_uid = 1  # с 1, как rec_uid
 
 
 def get_var_uid():
@@ -319,29 +321,12 @@ def do_type(x, ctx, on_demand=True):
 
 	t.ast_annotations = x['annos']  # FIXME: портим глобальный обьект типа локальными аннотациями
 
-	if k == 'record' and not t.is_unit():
-		# кароч прикол такой:
-		# тк t.add_atts вызывается здесь и создает НОВЫЙ тип то в таблице cmodule.anon_recs
-		# оказывается оригинальная структура, а при поиске для удаления ее оттуда ищется новая (обернутая)
-		# поэтому этот костыль тут а не в do_type_record где ему казалось бы - место
-		t.c_anon_id = anon_c_tag('struct')
-		state.cmodule.anon_recs.append(t)
-
-	if k == 'variant':
-		t.c_anon_id = anon_c_tag('variant')
-		state.cmodule.anon_vars.append(t)
+	# Здесь, а не в do_type_record: аннотации выше дают новый тип, и
+	# def_type_common потом ищет в списке именно его
+	if (k == 'record' and not t.is_unit()) or k == 'variant':
+		state.cmodule.anon_types.append(t)
 
 	return t
-
-
-# C-имя анонимного типа. Не uid: тот сквозной на весь процесс, и модуль,
-# разобранный при импорте, получил бы другие номера, чем при собственной
-# сборке - а имя должно совпасть в его .h и в .c импортирующего.
-# Отсюда префикс модуля и счетчик внутри него
-def anon_c_tag(kind):
-	n = state.cmodule.anon_count
-	state.cmodule.anon_count += 1
-	return '%s_anonymous_%s_%d' % (state.global_prefix, kind, n)
 
 
 def append_common_type_annos(t, ast_annos):

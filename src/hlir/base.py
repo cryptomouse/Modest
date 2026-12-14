@@ -126,9 +126,10 @@ class Module:
 		self.ast = ast
 		#self.prefix = idStr
 		self.strings = []   # for LLVM backend
-		self.anon_recs = [] # anonymous records for C backend
-		self.anon_vars = [] # anonymous variant types for C backend
-		self.anon_count = 0 # numbers them for their C names
+		# anonymous record & variant types written in the module, in order;
+		# a type leaves it once `type T = ...` names it
+		self.anon_types = []
+		self.symbol_prefix = ''  # of the module's symbols, `m_` in `m_f`
 		self.imports = {}   # '<import_id>' => {'isa': 'module'}
 		self.included_modules = []
 		self.symtab = symtab

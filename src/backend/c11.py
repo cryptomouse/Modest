@@ -163,8 +163,8 @@ def get_record_tag(x):
 			id_str = x.id.prefix + x.id.c
 			return camel_to_lower_snake(id_str)
 
-	if hasattr(x, 'c_anon_id'):
-		return x.c_anon_id
+	if (x.is_record() or x.is_variant()) and anon_key(x) in anon_names:
+		return anon_names[anon_key(x)]
 
 	return None
 
@@ -340,7 +340,7 @@ def do_ctype_named(t, specs):
 
 
 def do_ctype_variant(t, specs):
-	return CTypeIdentifier('struct ' + t.c_anon_id, specifiers=specs)
+	return CTypeIdentifier('struct ' + anon_name(t), specifiers=specs)
 
 
 def do_def_type_variant(t, tag=None):
@@ -357,7 +357,7 @@ def do_def_type_variant(t, tag=None):
 		CField(id='tag', type=CTypeIdentifier('uint8_t'), specifiers=[], nl=1),
 		CField(id='value', type=union_type, specifiers=[], nl=1),
 	]
-	struct_type = CTypeStruct(outer_fields, specifiers=[], tag='struct ' + (tag or t.c_anon_id))
+	struct_type = CTypeStruct(outer_fields, specifiers=[], tag='struct ' + (tag or anon_name(t)))
 	result.append(CStmtDefVar('', struct_type, storage_class='', attributes={}))
 	return result
 
@@ -3370,6 +3370,48 @@ pending_anons = []
 anons_done = []
 
 
+# C-имена анонимных типов: (вид, uid) -> имя.  Имя должно совпасть в .h
+# модуля и в .c того, кто его импортирует, а uid сквозной на весь процесс
+# и при отдельной сборке модуля другой.  Поэтому номер - место типа в
+# Module.anon_types, а префикс - модуля:
+#   module m:  var p: record {x: Int32}  ->  struct m__anonymous_struct_0
+# По uid, а не по объекту: копии типа (аннотации, приведения) сохраняют uid
+anon_names = {}
+
+
+def anon_key(t):
+	return ('variant' if t.is_variant() else 'struct', t.uid)
+
+
+def anon_name(t):
+	return anon_names[anon_key(t)]
+
+
+def collect_anon_names(module):
+	seen = []
+
+	def walk(m):
+		if m == None or m in seen:
+			return
+		seen.append(m)
+		for i, t in enumerate(m.anon_types):
+			kind, _ = key = anon_key(t)
+			anon_names[key] = '%s_anonymous_%s_%d' % (m.symbol_prefix, kind, i)
+		for imp in m.imports.values():
+			walk(imp.module)
+		for im in m.included_modules:
+			walk(im)
+
+	anon_names.clear()
+	walk(module)
+
+
+# записи раньше вариантов - как выходили прежде
+def module_anons(module):
+	recs = [t for t in module.anon_types if t.is_record()]
+	return recs + [t for t in module.anon_types if t.is_variant()]
+
+
 def type_children(t):
 	if t.is_record():
 		return [f.type for f in t.fields]
@@ -3387,7 +3429,7 @@ def type_children(t):
 # Анонимные типы, видимые снаружи модуля: в полях публичных типов, в
 # сигнатурах публичных функций, в типах публичных переменных и констант
 def public_anons(module):
-	anons = module.anon_recs + module.anon_vars
+	anons = module_anons(module)
 	found = []
 
 	def walk(t):
@@ -3527,7 +3569,7 @@ def do_cfile(module, hname):
 	xdefs.extend(do_helpers(module))
 
 	global pending_anons
-	pending_anons = [t for t in module.anon_recs + module.anon_vars if not t in anons_done]
+	pending_anons = [t for t in module_anons(module) if not t in anons_done]
 	xdefs.extend(flush_anons(module))
 
 	for x in defs:
@@ -3625,6 +3667,7 @@ def run(module, _outname):
 
 	global anons_done
 	anons_done = []
+	collect_anon_names(module)
 
 	# the module's own header is named after -o, and so are its guard and
 	# the .c file's self-include (BUG#68)

@@ -302,6 +302,7 @@ def process_module(idStr, sourcename, ast):
 			state.cmodule.defs.append(entity.hlir)
 
 	m = state.cmodule
+	m.symbol_prefix = state.global_prefix
 
 	state.cmodule = prev_module
 	state.csymtab = prev_symtab

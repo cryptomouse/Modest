@@ -98,11 +98,8 @@ def def_type_common(x, nt):
 
 	# поскольку этот тип здесь связывается с идентификатором
 	# он уже не анонимный
-	if ty in state.cmodule.anon_recs:
-		state.cmodule.anon_recs.remove(ty)
-	if ty in state.cmodule.anon_vars:
-		state.cmodule.anon_vars.remove(ty)
-	ty.c_anon_id = None
+	if ty in state.cmodule.anon_types:
+		state.cmodule.anon_types.remove(ty)
 
 	# Замещаем внутренности undefined типа на тип справа
 	# расширяем атрибуты

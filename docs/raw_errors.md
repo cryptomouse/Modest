@@ -137,30 +137,30 @@
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
 | [semantic/define.py:27](../src/semantic/define.py#L27) | error | `def_type1` | `` "redefinition of builtin type `%s`" % id_str `` |
-| [semantic/define.py:132](../src/semantic/define.py#L132) | error | `def_type_global` | `"type redefinition"` |
-| [semantic/define.py:142](../src/semantic/define.py#L142) | error | `error_extern_type_value` | `"value of extern type '%s', use a pointer" % str_type(t)` |
-| [semantic/define.py:149](../src/semantic/define.py#L149) | error | `def_type_extern` | `"type declaration without @extern, expected '='"` |
-| [semantic/define.py:158](../src/semantic/define.py#L158) | error | `def_type_extern` | `"@extern on a type takes a typedef name, like \"FILE\""` |
-| [semantic/define.py:197](../src/semantic/define.py#L197) | error | `process_field_common` | `"type mismatch %s & %s" % (str_type(var_type), str_type(init_value.type))` |
-| [semantic/define.py:207](../src/semantic/define.py#L207) | error | `error_not_exported` | `` "access to private %s `%s.%s`" % (kind, ns, name) `` |
-| [semantic/define.py:209](../src/semantic/define.py#L209) | error | `error_not_exported` | `` "%s `%s.%s` is not exported: `%s` includes it without `public`" % (kind, ns, name, ns) `` |
-| [semantic/define.py:216](../src/semantic/define.py#L216) | error | `error_private_in_public` | `` "public %s `%s` exposes private type `%s`" % (kind, name, str_type(pt)) `` |
-| [semantic/define.py:302](../src/semantic/define.py#L302) | error | `def_const_common` | `"unsuitable type"` |
-| [semantic/define.py:355](../src/semantic/define.py#L355) | error | `def_var_common` | `"public variables are forbidden"` |
-| [semantic/define.py:364](../src/semantic/define.py#L364) | error | `def_var_common` | `"unsuitable type"` |
-| [semantic/define.py:372](../src/semantic/define.py#L372) | error | `def_var_common` | `"initializer in extern variable definition"` |
-| [semantic/define.py:377](../src/semantic/define.py#L377) | error | `def_var_common` | `"extern variable of array of unsized arrays type"` |
-| [semantic/define.py:381](../src/semantic/define.py#L381) | error | `def_var_common` | `"variable of unsized array type requires an initializer"` |
-| [semantic/define.py:421](../src/semantic/define.py#L421) | error | `def_const_global` | `"redefinition of '%s'" % x['id']['str']` |
-| [semantic/define.py:432](../src/semantic/define.py#L432) | error | `def_const_global` | `"expected immediate value"` |
-| [semantic/define.py:441](../src/semantic/define.py#L441) | error | `def_const_global` | `` "@%s needs a constant of a concrete type, like `const k: Int32 = 4`" % a['kind'] `` |
-| [semantic/define.py:453](../src/semantic/define.py#L453) | error | `def_var_global` | `"redefinition of '%s'" % x['id']['str']` |
-| [semantic/define.py:467](../src/semantic/define.py#L467) | error | `def_var_global` | `"a global initializer must be a compile-time expression"` |
-| [semantic/define.py:495](../src/semantic/define.py#L495) | error | `def_func1` | `"redefinition of '%s'" % x['id']['str']` |
-| [semantic/define.py:496](../src/semantic/define.py#L496) | info | `def_func1` | `"previous definition was here"` |
-| [semantic/define.py:607](../src/semantic/define.py#L607) | warning | `def_func2` | `"expected return operator at end"` |
-| [semantic/define.py:640](../src/semantic/define.py#L640) | error | `build_func_type` | `"expected a function type"` |
-| [semantic/define.py:656](../src/semantic/define.py#L656) | warning | `check_unused_params` | `"parameter '%s' is not used" % p.id.str` |
+| [semantic/define.py:129](../src/semantic/define.py#L129) | error | `def_type_global` | `"type redefinition"` |
+| [semantic/define.py:139](../src/semantic/define.py#L139) | error | `error_extern_type_value` | `"value of extern type '%s', use a pointer" % str_type(t)` |
+| [semantic/define.py:146](../src/semantic/define.py#L146) | error | `def_type_extern` | `"type declaration without @extern, expected '='"` |
+| [semantic/define.py:155](../src/semantic/define.py#L155) | error | `def_type_extern` | `"@extern on a type takes a typedef name, like \"FILE\""` |
+| [semantic/define.py:194](../src/semantic/define.py#L194) | error | `process_field_common` | `"type mismatch %s & %s" % (str_type(var_type), str_type(init_value.type))` |
+| [semantic/define.py:204](../src/semantic/define.py#L204) | error | `error_not_exported` | `` "access to private %s `%s.%s`" % (kind, ns, name) `` |
+| [semantic/define.py:206](../src/semantic/define.py#L206) | error | `error_not_exported` | `` "%s `%s.%s` is not exported: `%s` includes it without `public`" % (kind, ns, name, ns) `` |
+| [semantic/define.py:213](../src/semantic/define.py#L213) | error | `error_private_in_public` | `` "public %s `%s` exposes private type `%s`" % (kind, name, str_type(pt)) `` |
+| [semantic/define.py:299](../src/semantic/define.py#L299) | error | `def_const_common` | `"unsuitable type"` |
+| [semantic/define.py:352](../src/semantic/define.py#L352) | error | `def_var_common` | `"public variables are forbidden"` |
+| [semantic/define.py:361](../src/semantic/define.py#L361) | error | `def_var_common` | `"unsuitable type"` |
+| [semantic/define.py:369](../src/semantic/define.py#L369) | error | `def_var_common` | `"initializer in extern variable definition"` |
+| [semantic/define.py:374](../src/semantic/define.py#L374) | error | `def_var_common` | `"extern variable of array of unsized arrays type"` |
+| [semantic/define.py:378](../src/semantic/define.py#L378) | error | `def_var_common` | `"variable of unsized array type requires an initializer"` |
+| [semantic/define.py:418](../src/semantic/define.py#L418) | error | `def_const_global` | `"redefinition of '%s'" % x['id']['str']` |
+| [semantic/define.py:429](../src/semantic/define.py#L429) | error | `def_const_global` | `"expected immediate value"` |
+| [semantic/define.py:438](../src/semantic/define.py#L438) | error | `def_const_global` | `` "@%s needs a constant of a concrete type, like `const k: Int32 = 4`" % a['kind'] `` |
+| [semantic/define.py:450](../src/semantic/define.py#L450) | error | `def_var_global` | `"redefinition of '%s'" % x['id']['str']` |
+| [semantic/define.py:464](../src/semantic/define.py#L464) | error | `def_var_global` | `"a global initializer must be a compile-time expression"` |
+| [semantic/define.py:492](../src/semantic/define.py#L492) | error | `def_func1` | `"redefinition of '%s'" % x['id']['str']` |
+| [semantic/define.py:493](../src/semantic/define.py#L493) | info | `def_func1` | `"previous definition was here"` |
+| [semantic/define.py:604](../src/semantic/define.py#L604) | warning | `def_func2` | `"expected return operator at end"` |
+| [semantic/define.py:637](../src/semantic/define.py#L637) | error | `build_func_type` | `"expected a function type"` |
+| [semantic/define.py:653](../src/semantic/define.py#L653) | warning | `check_unused_params` | `"parameter '%s' is not used" % p.id.str` |
 
 ### src/semantic/ops.py
 
@@ -216,10 +216,10 @@
 | [semantic/typeexpr.py:130](../src/semantic/typeexpr.py#L130) | error | `change_type_layout` | `"unsupported layout"` |
 | [semantic/typeexpr.py:164](../src/semantic/typeexpr.py#L164) | error | `do_type_array` | `"array of an extern type, use a pointer"` |
 | [semantic/typeexpr.py:180](../src/semantic/typeexpr.py#L180) | error | `do_type_array` | `"non local VLA are forbidden"` |
-| [semantic/typeexpr.py:235](../src/semantic/typeexpr.py#L235) | error | `do_type_record` | `"redefinition of '%s' field" % field_id_str` |
-| [semantic/typeexpr.py:263](../src/semantic/typeexpr.py#L263) | error | `check_no_vla` | `"VLA in %s is forbidden" % where` |
-| [semantic/typeexpr.py:283](../src/semantic/typeexpr.py#L283) | error | `do_type_func` | `"forbidden param type"` |
-| [semantic/typeexpr.py:297](../src/semantic/typeexpr.py#L297) | error | `do_type_func` | `"forbidden retval type"` |
+| [semantic/typeexpr.py:237](../src/semantic/typeexpr.py#L237) | error | `do_type_record` | `"redefinition of '%s' field" % field_id_str` |
+| [semantic/typeexpr.py:265](../src/semantic/typeexpr.py#L265) | error | `check_no_vla` | `"VLA in %s is forbidden" % where` |
+| [semantic/typeexpr.py:285](../src/semantic/typeexpr.py#L285) | error | `do_type_func` | `"forbidden param type"` |
+| [semantic/typeexpr.py:299](../src/semantic/typeexpr.py#L299) | error | `do_type_func` | `"forbidden retval type"` |
 
 ### src/semantic/toplevel.py
 
@@ -234,7 +234,7 @@
 | [semantic/toplevel.py:172](../src/semantic/toplevel.py#L172) | error | `do_directive_pragma` | `"unknown pragma '%s'" % id` |
 | [semantic/toplevel.py:252](../src/semantic/toplevel.py#L252) | error | `do_directive_module` | `"bad module name \"%s\": expected identifiers separated by '/'" % name` |
 | [semantic/toplevel.py:258](../src/semantic/toplevel.py#L258) | error | `do_directive_module` | `"module name \"%s\" does not match the file name: expected it to end in \"%s\"" % (name, state.cmodule.id)` |
-| [semantic/toplevel.py:313](../src/semantic/toplevel.py#L313) | warning | `process_module` | `"unised import"` |
+| [semantic/toplevel.py:314](../src/semantic/toplevel.py#L314) | warning | `process_module` | `"unised import"` |
 
 ### src/backend/c11.py
 
@@ -246,8 +246,8 @@
 | [backend/c11.py:2049](../src/backend/c11.py#L2049) | error | `do_cvalue` | `"value undef in C backend"` |
 | [backend/c11.py:2052](../src/backend/c11.py#L2052) | error | `do_cvalue` | `"value bad in C backend"` |
 | [backend/c11.py:2474](../src/backend/c11.py#L2474) | warning | `warn_alignment_below_natural` | `"@alignment(%d) is below the natural alignment %d of the type; C ignores it, the variable stays aligned to %d" % (n, natural, natural)` |
-| [backend/c11.py:3605](../src/backend/c11.py#L3605) | fatal | `copy_runtime_headers` | `"runtime header not found: %s" % src` |
-| [backend/c11.py:3717](../src/backend/c11.py#L3717) | error | `do_cvalue_mem` | `"attempt to load non aggregate"` |
+| [backend/c11.py:3647](../src/backend/c11.py#L3647) | fatal | `copy_runtime_headers` | `"runtime header not found: %s" % src` |
+| [backend/c11.py:3760](../src/backend/c11.py#L3760) | error | `do_cvalue_mem` | `"attempt to load non aggregate"` |
 
 ### src/semantic/call.py
 
@@ -430,10 +430,10 @@
 
 | Сообщение | Раз | Где |
 |---|---|---|
-| `"redefinition of '%s'" % x['id']['str']` | 5 | [semantic/define.py:421](../src/semantic/define.py#L421), [semantic/define.py:453](../src/semantic/define.py#L453), [semantic/define.py:495](../src/semantic/define.py#L495), [semantic/statement.py:14](../src/semantic/statement.py#L14), [semantic/statement.py:39](../src/semantic/statement.py#L39) |
+| `"redefinition of '%s'" % x['id']['str']` | 5 | [semantic/define.py:418](../src/semantic/define.py#L418), [semantic/define.py:450](../src/semantic/define.py#L450), [semantic/define.py:492](../src/semantic/define.py#L492), [semantic/statement.py:14](../src/semantic/statement.py#L14), [semantic/statement.py:39](../src/semantic/statement.py#L39) |
 | `"integer overflow"` | 4 | [semantic/cons/int.py:41](../src/semantic/cons/int.py#L41), [semantic/cons/int.py:121](../src/semantic/cons/int.py#L121), [semantic/cons/nat.py:77](../src/semantic/cons/nat.py#L77), [semantic/cons/nat.py:80](../src/semantic/cons/nat.py#L80) |
 | `"expected '}' (unexpected end of file)"` | 3 | [parser.py:434](../src/parser.py#L434), [parser.py:1414](../src/parser.py#L1414), [parser.py:2078](../src/parser.py#L2078) |
-| `"unsuitable type"` | 3 | [semantic/define.py:302](../src/semantic/define.py#L302), [semantic/define.py:364](../src/semantic/define.py#L364), [semantic/typeexpr.py:20](../src/semantic/typeexpr.py#L20) |
+| `"unsuitable type"` | 3 | [semantic/define.py:299](../src/semantic/define.py#L299), [semantic/define.py:361](../src/semantic/define.py#L361), [semantic/typeexpr.py:20](../src/semantic/typeexpr.py#L20) |
 | `` "attempt to construct `%s` from `%s`" % (str_type(t), str_type(v.type)) `` | 3 | [semantic/cons/int.py:42](../src/semantic/cons/int.py#L42), [semantic/cons/int.py:122](../src/semantic/cons/int.py#L122), [semantic/cons/nat.py:81](../src/semantic/cons/nat.py#L81) |
 | `"slice index out of bounds"` | 2 | [semantic/expr.py:403](../src/semantic/expr.py#L403), [semantic/expr.py:406](../src/semantic/expr.py#L406) |
 | `"sizeof of an extern type: its size is unknown"` | 2 | [semantic/expr.py:718](../src/semantic/expr.py#L718), [semantic/expr.py:732](../src/semantic/expr.py#L732) |

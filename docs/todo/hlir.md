@@ -83,17 +83,26 @@ HLIR — типизированное дерево между семантико
 Поля, которые заводит и читает конкретный бэкенд:
 
 - `Module.strings` — для LLVM;
-- `Module.anon_recs`, `Module.anon_vars`, `Module.anon_count` — для C;
 - `Module.helpers` — для обоих;
-- `TypeVariant.c_anon_id`;
 - `TypeRecord.is_open_record`, `is_open_access` (комментарий: «идет через
   typedef в C backend»);
 - `TypeArray.frozen_volume` (комментарий: «заполняет backend»).
 
-Хуже того, состояние C-бэкенда правит семантика: `semantic/define.py`
-при связывании типа с именем вычищает его из `anon_recs`/`anon_vars` и
-сбрасывает `c_anon_id`. Семантика не должна знать, что C-бэкенду нужны
-имена для анонимных типов, — бэкенд может собрать их сам, обходя HLIR.
+Сделано: C-имена анонимных типов. Были `Module.anon_recs`, `anon_vars`,
+`anon_count` и `TypeVariant.c_anon_id`; имя считала семантика, она же
+вычищала его, когда тип получал имя. Теперь в HLIR нейтральный список
+`Module.anon_types` (анонимные записи и варианты модуля по порядку) и
+`Module.symbol_prefix`, а имя строит C-бэкенд (`anon_names` в `c11.py`)
+по месту типа в списке:
+
+```c
+struct shape__anonymous_struct_1 shape_origin(shape_Id id);  // в .h и у импортирующего
+```
+
+Ищет по `(вид, uid)`: копии типа сохраняют `uid`. Номера стали плотными
+(тип, получивший имя, номер больше не занимает); `rec_uid`/`var_uid`
+начинаются с 1, чтобы запись с `uid` по умолчанию 0 не совпала с
+анонимной.
 
 Имена C и LLVM в `defs.py`: `uint%d_t`, `__int128`, `_Float16`,
 `__fixed32` и комментарии про ppc64le, wasm и msp430. Это знания C-бэкенда;

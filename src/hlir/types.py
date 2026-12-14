@@ -734,7 +734,6 @@ class TypeVariant(Type):
 		self.incomplete = False
 		self.variants = variants
 		self.uid = None
-		self.c_anon_id = None
 
 
 	def getVariantId(self, t):

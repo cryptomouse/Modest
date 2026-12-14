@@ -237,7 +237,8 @@ Module
   .imports      # dict id_str → StmtImport
   .defs         # list of top-level Stmt
   .strings      # for LLVM backend
-  .anon_recs    # anonymous records for C backend
+  .anon_types   # anonymous record & variant types of the module, in order
+  .symbol_prefix  # `m_` of the module's symbols
 ```
 
 ---
