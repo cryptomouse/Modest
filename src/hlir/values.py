@@ -435,7 +435,6 @@ class ValueVar(Value):
 		self.id = id
 		self.init_value = init_value
 		self.stage = HLIR_VALUE_STAGE_RUNTIME
-		self.usecnt = 0
 		self.is_lvalue = True
 		self.is_initialized = False
 
@@ -449,7 +448,6 @@ class ValueConst(Value):
 		self.id = id
 		self.init_value = init_value
 		self.usecnt = 0
-		self.used_in_global = False
 
 
 class ValueFunc(Value):
@@ -461,7 +459,6 @@ class ValueFunc(Value):
 		self.is_pure = False
 		self.pure_retval = None  # выражение под return чистой функции
 		self.param_values = []   # ValueConst параметров (см. create_params)
-		self.usecnt = 0
 		self.typedefs = []
 		self.funcs = []
 
