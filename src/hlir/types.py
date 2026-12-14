@@ -677,10 +677,6 @@ class TypeRecord(Type):
 			field.field_no = i
 		self.layout = TYPE_RECORD_LAYOUT_UNKNOWN
 
-		# это структура с открытыми полями -> она идет через typedef в C backend
-		self.is_open_record = False
-		self.is_open_access = False
-
 
 	# ищем поле с таким id в типе record
 	def record_field_get(t, id):

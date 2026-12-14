@@ -137,30 +137,30 @@
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
 | [semantic/define.py:27](../src/semantic/define.py#L27) | error | `def_type1` | `` "redefinition of builtin type `%s`" % id_str `` |
-| [semantic/define.py:129](../src/semantic/define.py#L129) | error | `def_type_global` | `"type redefinition"` |
-| [semantic/define.py:139](../src/semantic/define.py#L139) | error | `error_extern_type_value` | `"value of extern type '%s', use a pointer" % str_type(t)` |
-| [semantic/define.py:146](../src/semantic/define.py#L146) | error | `def_type_extern` | `"type declaration without @extern, expected '='"` |
-| [semantic/define.py:155](../src/semantic/define.py#L155) | error | `def_type_extern` | `"@extern on a type takes a typedef name, like \"FILE\""` |
-| [semantic/define.py:194](../src/semantic/define.py#L194) | error | `process_field_common` | `"type mismatch %s & %s" % (str_type(var_type), str_type(init_value.type))` |
-| [semantic/define.py:204](../src/semantic/define.py#L204) | error | `error_not_exported` | `` "access to private %s `%s.%s`" % (kind, ns, name) `` |
-| [semantic/define.py:206](../src/semantic/define.py#L206) | error | `error_not_exported` | `` "%s `%s.%s` is not exported: `%s` includes it without `public`" % (kind, ns, name, ns) `` |
-| [semantic/define.py:213](../src/semantic/define.py#L213) | error | `error_private_in_public` | `` "public %s `%s` exposes private type `%s`" % (kind, name, str_type(pt)) `` |
-| [semantic/define.py:299](../src/semantic/define.py#L299) | error | `def_const_common` | `"unsuitable type"` |
-| [semantic/define.py:352](../src/semantic/define.py#L352) | error | `def_var_common` | `"public variables are forbidden"` |
-| [semantic/define.py:361](../src/semantic/define.py#L361) | error | `def_var_common` | `"unsuitable type"` |
-| [semantic/define.py:369](../src/semantic/define.py#L369) | error | `def_var_common` | `"initializer in extern variable definition"` |
-| [semantic/define.py:374](../src/semantic/define.py#L374) | error | `def_var_common` | `"extern variable of array of unsized arrays type"` |
-| [semantic/define.py:378](../src/semantic/define.py#L378) | error | `def_var_common` | `"variable of unsized array type requires an initializer"` |
-| [semantic/define.py:418](../src/semantic/define.py#L418) | error | `def_const_global` | `"redefinition of '%s'" % x['id']['str']` |
-| [semantic/define.py:429](../src/semantic/define.py#L429) | error | `def_const_global` | `"expected immediate value"` |
-| [semantic/define.py:438](../src/semantic/define.py#L438) | error | `def_const_global` | `` "@%s needs a constant of a concrete type, like `const k: Int32 = 4`" % a['kind'] `` |
-| [semantic/define.py:450](../src/semantic/define.py#L450) | error | `def_var_global` | `"redefinition of '%s'" % x['id']['str']` |
-| [semantic/define.py:464](../src/semantic/define.py#L464) | error | `def_var_global` | `"a global initializer must be a compile-time expression"` |
-| [semantic/define.py:492](../src/semantic/define.py#L492) | error | `def_func1` | `"redefinition of '%s'" % x['id']['str']` |
-| [semantic/define.py:493](../src/semantic/define.py#L493) | info | `def_func1` | `"previous definition was here"` |
-| [semantic/define.py:600](../src/semantic/define.py#L600) | warning | `def_func2` | `"expected return operator at end"` |
-| [semantic/define.py:633](../src/semantic/define.py#L633) | error | `build_func_type` | `"expected a function type"` |
-| [semantic/define.py:649](../src/semantic/define.py#L649) | warning | `check_unused_params` | `"parameter '%s' is not used" % p.id.str` |
+| [semantic/define.py:123](../src/semantic/define.py#L123) | error | `def_type_global` | `"type redefinition"` |
+| [semantic/define.py:133](../src/semantic/define.py#L133) | error | `error_extern_type_value` | `"value of extern type '%s', use a pointer" % str_type(t)` |
+| [semantic/define.py:140](../src/semantic/define.py#L140) | error | `def_type_extern` | `"type declaration without @extern, expected '='"` |
+| [semantic/define.py:149](../src/semantic/define.py#L149) | error | `def_type_extern` | `"@extern on a type takes a typedef name, like \"FILE\""` |
+| [semantic/define.py:188](../src/semantic/define.py#L188) | error | `process_field_common` | `"type mismatch %s & %s" % (str_type(var_type), str_type(init_value.type))` |
+| [semantic/define.py:198](../src/semantic/define.py#L198) | error | `error_not_exported` | `` "access to private %s `%s.%s`" % (kind, ns, name) `` |
+| [semantic/define.py:200](../src/semantic/define.py#L200) | error | `error_not_exported` | `` "%s `%s.%s` is not exported: `%s` includes it without `public`" % (kind, ns, name, ns) `` |
+| [semantic/define.py:207](../src/semantic/define.py#L207) | error | `error_private_in_public` | `` "public %s `%s` exposes private type `%s`" % (kind, name, str_type(pt)) `` |
+| [semantic/define.py:293](../src/semantic/define.py#L293) | error | `def_const_common` | `"unsuitable type"` |
+| [semantic/define.py:346](../src/semantic/define.py#L346) | error | `def_var_common` | `"public variables are forbidden"` |
+| [semantic/define.py:355](../src/semantic/define.py#L355) | error | `def_var_common` | `"unsuitable type"` |
+| [semantic/define.py:363](../src/semantic/define.py#L363) | error | `def_var_common` | `"initializer in extern variable definition"` |
+| [semantic/define.py:368](../src/semantic/define.py#L368) | error | `def_var_common` | `"extern variable of array of unsized arrays type"` |
+| [semantic/define.py:372](../src/semantic/define.py#L372) | error | `def_var_common` | `"variable of unsized array type requires an initializer"` |
+| [semantic/define.py:412](../src/semantic/define.py#L412) | error | `def_const_global` | `"redefinition of '%s'" % x['id']['str']` |
+| [semantic/define.py:423](../src/semantic/define.py#L423) | error | `def_const_global` | `"expected immediate value"` |
+| [semantic/define.py:432](../src/semantic/define.py#L432) | error | `def_const_global` | `` "@%s needs a constant of a concrete type, like `const k: Int32 = 4`" % a['kind'] `` |
+| [semantic/define.py:444](../src/semantic/define.py#L444) | error | `def_var_global` | `"redefinition of '%s'" % x['id']['str']` |
+| [semantic/define.py:458](../src/semantic/define.py#L458) | error | `def_var_global` | `"a global initializer must be a compile-time expression"` |
+| [semantic/define.py:486](../src/semantic/define.py#L486) | error | `def_func1` | `"redefinition of '%s'" % x['id']['str']` |
+| [semantic/define.py:487](../src/semantic/define.py#L487) | info | `def_func1` | `"previous definition was here"` |
+| [semantic/define.py:594](../src/semantic/define.py#L594) | warning | `def_func2` | `"expected return operator at end"` |
+| [semantic/define.py:627](../src/semantic/define.py#L627) | error | `build_func_type` | `"expected a function type"` |
+| [semantic/define.py:643](../src/semantic/define.py#L643) | warning | `check_unused_params` | `"parameter '%s' is not used" % p.id.str` |
 
 ### src/semantic/ops.py
 
@@ -240,14 +240,14 @@
 
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
-| [backend/c11.py:707](../src/backend/c11.py#L707) | error | `do_cvalue_from_fixed` | `"FixedX -> FloatX requires floating point (-fnofp)"` |
-| [backend/c11.py:783](../src/backend/c11.py#L783) | error | `do_cvalue_literal_with_type` | `"str_value_literal not implemented for %s" % str(t)` |
-| [backend/c11.py:1395](../src/backend/c11.py#L1395) | error | `do_cvalue_cons_fixed` | `"FloatX -> FixedX at runtime requires floating point (-fnofp)"` |
-| [backend/c11.py:2097](../src/backend/c11.py#L2097) | error | `do_cvalue` | `"value undef in C backend"` |
-| [backend/c11.py:2100](../src/backend/c11.py#L2100) | error | `do_cvalue` | `"value bad in C backend"` |
-| [backend/c11.py:2523](../src/backend/c11.py#L2523) | warning | `warn_alignment_below_natural` | `"@alignment(%d) is below the natural alignment %d of the type; C ignores it, the variable stays aligned to %d" % (n, natural, natural)` |
-| [backend/c11.py:3700](../src/backend/c11.py#L3700) | fatal | `copy_runtime_headers` | `"runtime header not found: %s" % src` |
-| [backend/c11.py:3815](../src/backend/c11.py#L3815) | error | `do_cvalue_mem` | `"attempt to load non aggregate"` |
+| [backend/c11.py:759](../src/backend/c11.py#L759) | error | `do_cvalue_from_fixed` | `"FixedX -> FloatX requires floating point (-fnofp)"` |
+| [backend/c11.py:835](../src/backend/c11.py#L835) | error | `do_cvalue_literal_with_type` | `"str_value_literal not implemented for %s" % str(t)` |
+| [backend/c11.py:1447](../src/backend/c11.py#L1447) | error | `do_cvalue_cons_fixed` | `"FloatX -> FixedX at runtime requires floating point (-fnofp)"` |
+| [backend/c11.py:2149](../src/backend/c11.py#L2149) | error | `do_cvalue` | `"value undef in C backend"` |
+| [backend/c11.py:2152](../src/backend/c11.py#L2152) | error | `do_cvalue` | `"value bad in C backend"` |
+| [backend/c11.py:2575](../src/backend/c11.py#L2575) | warning | `warn_alignment_below_natural` | `"@alignment(%d) is below the natural alignment %d of the type; C ignores it, the variable stays aligned to %d" % (n, natural, natural)` |
+| [backend/c11.py:3750](../src/backend/c11.py#L3750) | fatal | `copy_runtime_headers` | `"runtime header not found: %s" % src` |
+| [backend/c11.py:3866](../src/backend/c11.py#L3866) | error | `do_cvalue_mem` | `"attempt to load non aggregate"` |
 
 ### src/semantic/call.py
 
@@ -430,10 +430,10 @@
 
 | Сообщение | Раз | Где |
 |---|---|---|
-| `"redefinition of '%s'" % x['id']['str']` | 5 | [semantic/define.py:418](../src/semantic/define.py#L418), [semantic/define.py:450](../src/semantic/define.py#L450), [semantic/define.py:492](../src/semantic/define.py#L492), [semantic/statement.py:14](../src/semantic/statement.py#L14), [semantic/statement.py:39](../src/semantic/statement.py#L39) |
+| `"redefinition of '%s'" % x['id']['str']` | 5 | [semantic/define.py:412](../src/semantic/define.py#L412), [semantic/define.py:444](../src/semantic/define.py#L444), [semantic/define.py:486](../src/semantic/define.py#L486), [semantic/statement.py:14](../src/semantic/statement.py#L14), [semantic/statement.py:39](../src/semantic/statement.py#L39) |
 | `"integer overflow"` | 4 | [semantic/cons/int.py:41](../src/semantic/cons/int.py#L41), [semantic/cons/int.py:121](../src/semantic/cons/int.py#L121), [semantic/cons/nat.py:76](../src/semantic/cons/nat.py#L76), [semantic/cons/nat.py:79](../src/semantic/cons/nat.py#L79) |
 | `"expected '}' (unexpected end of file)"` | 3 | [parser.py:434](../src/parser.py#L434), [parser.py:1414](../src/parser.py#L1414), [parser.py:2078](../src/parser.py#L2078) |
-| `"unsuitable type"` | 3 | [semantic/define.py:299](../src/semantic/define.py#L299), [semantic/define.py:361](../src/semantic/define.py#L361), [semantic/typeexpr.py:20](../src/semantic/typeexpr.py#L20) |
+| `"unsuitable type"` | 3 | [semantic/define.py:293](../src/semantic/define.py#L293), [semantic/define.py:355](../src/semantic/define.py#L355), [semantic/typeexpr.py:20](../src/semantic/typeexpr.py#L20) |
 | `` "attempt to construct `%s` from `%s`" % (str_type(t), str_type(v.type)) `` | 3 | [semantic/cons/int.py:42](../src/semantic/cons/int.py#L42), [semantic/cons/int.py:122](../src/semantic/cons/int.py#L122), [semantic/cons/nat.py:80](../src/semantic/cons/nat.py#L80) |
 | `"slice index out of bounds"` | 2 | [semantic/expr.py:394](../src/semantic/expr.py#L394), [semantic/expr.py:397](../src/semantic/expr.py#L397) |
 | `"sizeof of an extern type: its size is unknown"` | 2 | [semantic/expr.py:706](../src/semantic/expr.py#L706), [semantic/expr.py:720](../src/semantic/expr.py#L720) |

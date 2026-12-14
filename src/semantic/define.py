@@ -62,17 +62,13 @@ def def_type_common(x, nt):
 		resolver.error_incompleted_type(state.cmodule, ty, x['type']['ti'])
 		ty = TypeBad(x['ti'])
 
-	is_open_record = False
 	if ty.is_record():
 		# 'default' -> 'private' &
 		# 'default' -> 'public' for @public record
 		for f in ty.fields:
-			if f.access_level == HLIR_ACCESS_LEVEL_PUBLIC:
-				is_open_record = True
-			elif f.access_level == HLIR_ACCESS_LEVEL_UNDEFINED:
+			if f.access_level == HLIR_ACCESS_LEVEL_UNDEFINED:
 				if ty.hasAttribute("public"): #or is_local_context():
 					f.access_level = HLIR_ACCESS_LEVEL_PUBLIC
-					is_open_record = True
 				else:
 					f.access_level = HLIR_ACCESS_LEVEL_PRIVATE
 
@@ -108,8 +104,6 @@ def def_type_common(x, nt):
 
 	nt.definition = definition
 	nt.module = state.cmodule
-	nt.is_open_record = is_open_record
-	nt.is_open_access = is_open_record or hasattr(ty, 'id')
 
 	if nt.is_record() and nt.layout == TYPE_RECORD_LAYOUT_UNKNOWN:
 		nt.layout = TYPE_RECORD_LAYOUT_EXACT

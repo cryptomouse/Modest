@@ -1,0 +1,36 @@
+// TEST: run
+// BACKENDS: c11, llvm
+// EXPECT-EXIT: 0
+// EXPECT-CODE(c11): annotated_alias_copy_Alias q =
+// EXPECT-CODE(c11): annotated_alias_copy_Alias r =
+// EXPECT-OUT: passed: annotated_alias_copy
+//
+// An annotated use of a named record is a copy of the type without its
+// definition.  The C backend still names it by its typedef, found through
+// the shared Id; an alias has no struct tag of its own:
+//   var q: @branded Alias   ->   m_Alias q;   not   struct m_alias q;
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type Rec = @public {x: Int32, y: Int32}
+type Alias = Rec
+type Closed = {a: Int32}
+type ClosedAlias = Closed
+
+
+func main () -> Int {
+	var q: @branded Alias
+	var r: @branded Alias
+	var c: @branded ClosedAlias
+	q.x = 1
+	r.y = 2
+	if q.x + r.y != 3 {
+		return exitFailure
+	}
+	printf("passed: annotated_alias_copy\n")
+	return exitSuccess
+}
+

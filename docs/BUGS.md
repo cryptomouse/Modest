@@ -259,8 +259,9 @@ void f(struct padded v) { ... }   /* the padded one, unpacked */
   `ast_annotations` (`@layout`, `@alignment`, ...), it prints a full struct
   literal tagged with the alias's own name instead of a `typedef` to the
   original tag — `do_def_type_record` emits both the forward `typedef` and
-  the tagged definition, gated on `is_open_access` (not `is_open_record`:
-  an alias needs the C name even when every field stays private).
+  the tagged definition, gated on `has_typedef` in `c11.py` (not
+  `has_public_fields`: an alias needs the C name even when every field
+  stays private).
 - What is still lost is any *other* position that carries such an
   annotation directly on a named type reference — a `var` type, a function
   parameter or return type, a field type — since those go straight through

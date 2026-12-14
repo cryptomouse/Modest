@@ -182,6 +182,58 @@ def get_record_tag(x):
 	return None
 
 
+# У записи с открытыми полями есть typedef, и в C ее зовут по имени
+# (`m_Point p`), у закрытой - только тег (`struct m_point *p`)
+def has_public_fields(t):
+	return any(f.access_level == HLIR_ACCESS_LEVEL_PUBLIC for f in t.fields)
+
+
+# typedef получает именованная запись с открытыми полями, а также
+# псевдоним другой записи: у `type Packed = @layout("packed") Record`
+# поля закрыты, но имя Packed в C все равно нужно
+def has_typedef(t):
+	d = type_definition(t)
+	if d == None:
+		return False
+	return has_public_fields(t) or hasattr(d.original_type, 'id')
+
+
+# Определение именованного типа - и у его копии.  Аннотированная копия
+# definition теряет, но Id у нее общий с оригиналом (`t.id = definition.id`,
+# копия неглубокая), и по нему определение находится:
+#   type Alias = Rec;  var q: @branded Alias  ->  m_Alias q, а не struct m_alias
+definitions_by_id = {}  # id(Id) -> StmtDefType
+
+
+def type_definition(t):
+	d = getattr(t, 'definition', None)
+	if d != None:
+		definitions_by_id[id(d.id)] = d
+		return d
+	if getattr(t, 'id', None) != None:
+		return definitions_by_id.get(id(t.id))
+	return None
+
+
+def collect_type_definitions(module):
+	seen = []
+
+	def walk(m):
+		if m == None or m in seen:
+			return
+		seen.append(m)
+		for x in m.defs:
+			if x.is_stmt_def_type():
+				definitions_by_id[id(x.id)] = x
+		for imp in m.imports.values():
+			walk(imp.module)
+		for im in m.included_modules:
+			walk(im)
+
+	definitions_by_id.clear()
+	walk(module)
+
+
 def get_type_id_str(t):
 	use_for_type(t)
 	if hasattr(t, 'id') and t.id != None:
@@ -192,7 +244,7 @@ def get_type_id_str(t):
 			return t.id.common
 
 	if isinstance(t, TypeRecord):
-		if t.is_open_access:
+		if has_typedef(t):
 			if hasattr(t, 'id'):
 				return t.id.prefix + t.id.c
 
@@ -2884,10 +2936,8 @@ def do_def_type_record(t):
 	defs = ()
 
 	# Печатаем typedef, если у типа есть собственное имя, которым он может
-	# быть упомянут в C (is_open_record - публичные поля; is_open_access -
-	# ещё и alias'ы вроде `type Packed = @layout("packed") Record`, где
-	# поля остаются закрытыми, но идентификатор "Packed" всё равно нужен)
-	if (not id_str in declared) and t.is_open_access:
+	# быть упомянут в C (см. has_typedef)
+	if (not id_str in declared) and has_typedef(t):
 		tag = get_record_tag(t)
 		isa = 'struct' if not t.layout == TYPE_RECORD_LAYOUT_UNION else 'union'
 		kisa = isa + ' ' + tag
@@ -3187,7 +3237,7 @@ def do_decl_type_record(x):
 	kisa = isa + ' ' + tag
 	dt = CStmtDeclType(CTypeIdentifier(kisa))
 	declared.append(x)
-	if t.is_open_record:
+	if has_public_fields(t):
 		df = CStmtDefType(get_id_str(t), CTypeIdentifier(kisa))
 		return (dt, df)
 	return (dt,)
@@ -3721,6 +3771,7 @@ def run(module, _outname):
 	global anons_done
 	anons_done = []
 	collect_anon_names(module)
+	collect_type_definitions(module)
 	uses.clear()
 	frozen_volumes.clear()
 
