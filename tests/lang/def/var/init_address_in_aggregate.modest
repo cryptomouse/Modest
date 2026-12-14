@@ -1,0 +1,42 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: init_address_in_aggregate
+//
+// An address of a global, or of its part, inside an array or a record:
+// global, constant and local.  The address is a link-time constant set by
+// `&` itself; it has no value of its own, so no element of the literal
+// may be taken for zero and left out:
+//   var ptrs: [2]*Int32 = [&x, &table[1]]   ->   [ptr @x, ptr getelementptr (...)]
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type Pair = {a: *Int32, b: *Int32}
+
+var x: Int32 = 1
+var y: Int32 = 2
+var table: [4]Int32 = [10, 20, 30, 40]
+
+var gptrs: [3]*Int32 = [&x, &y, &table[1]]
+var gpair: Pair = {a = &x, b = &table[2]}
+
+const cptrs: [2]*Int32 = [&y, &table[3]]
+
+
+func main () -> Int {
+	var lptrs: [2]*Int32 = [&x, &table[0]]
+	var lpair: Pair = {a = &y, b = &table[3]}
+	let g = *gptrs[0] + *gptrs[1] + *gptrs[2] + *gpair.a + *gpair.b
+	let c = *cptrs[0] + *cptrs[1]
+	let l = *lptrs[0] + *lptrs[1] + *lpair.a + *lpair.b
+	if g != 54 or c != 42 or l != 53 {
+		printf("a pointer in an aggregate is lost: %d %d %d\n", g, c, l)
+		return exitFailure
+	}
+	printf("passed: init_address_in_aggregate\n")
+	return exitSuccess
+}
+

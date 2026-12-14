@@ -458,13 +458,6 @@ class ValueRef(Value):
 		super().__init__(type=type, ti=ti)
 		self.value = value
 
-		if value.is_global():
-			self.stage = HLIR_VALUE_STAGE_COMPILETIME
-			# не можно поставить 0 тк иначе значение будет трактоваться как zero
-			# и LLVM printer его не всунет в композитный тип (пропустит insertelement)
-			# поэтому временно заткнул единицей, но вообще нужно будет обдумать
-			self.set_asset(1)
-
 
 class ValueDeref(Value):
 	def __init__(self, value: Value, ti: TextInfo | None = None):
