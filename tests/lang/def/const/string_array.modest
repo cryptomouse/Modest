@@ -1,0 +1,51 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// LINK: ./_fixture/units.modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: ab|abcd|x|
+// EXPECT-OUT: ab|cd|
+// EXPECT-OUT: ab|abcd|x|
+// EXPECT-CODE(llvm): @units_words = available_externally constant [3 x ptr]
+// EXPECT-CODE(llvm): @words = internal constant [3 x ptr]
+//
+// A constant array of strings keeps its generic type, and a stored one
+// holds each string as a pointer to its data, as a string literal in C:
+//   const words = ["ab", "x"]  ->  @words = constant [2 x ptr] [ptr @.str1, ...]
+// A `var` copy gets the default type, `[3]Str`, and is indexed at run
+// time; the importer's copy of `units.words` comes the same way.
+// Guards BUG#163 (fixed 2026-12-15).
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+import "./_fixture/units"
+
+
+const words = ["ab", "abcd", "x"]
+const same = ["ab", "cd"]
+const unused = ["never", "read"]
+
+
+func main () -> Int {
+	var w = words
+	var i = 0
+	while i < 3 {
+		printf("%s|", w[i])
+		i = i + 1
+	}
+	printf("\n")
+
+	var s = same
+	printf("%s|%s|\n", s[0], s[1])
+
+	var u = units.words
+	i = 0
+	while i < 3 {
+		printf("%s|", u[i])
+		i = i + 1
+	}
+	printf("\n")
+
+	return exitSuccess
+}
+

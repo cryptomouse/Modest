@@ -6,5 +6,6 @@ public const bigCount = 5000000000                // > Int32: needs a wide type 
 public const half = 1.0 / 3.0 * 1.5
 public const greeting = "hello"
 public const primes = [2, 3, 5, 7]
+public const words = ["ab", "abcd", "x"]
 public const origin = {x = 10, y = 20}
 

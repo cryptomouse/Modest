@@ -11,6 +11,7 @@ from error import info, warning, error, fatal
 import printer
 import layout
 from utils.bits import align_bits_up
+from utils.unicode import utf32_chars_to_utfx_cc
 from pprint import pprint
 from utils.real import str_fractional, pack_float, float_special
 from backend.llshape import *
@@ -1179,6 +1180,11 @@ def ltype(t):
 	if t.is_integer():
 		return LTypeInt(align_bits_up(t.width))
 
+	# generic-строка в памяти (элемент хранимой константы) - указатель
+	# на ее данные, как строковый литерал в C, см. do_eval_string
+	if t.is_string():
+		return LTypePtr()
+
 	# псевдоним @extern типа - тот же тип: в LLVM разные именованные
 	# opaque типы несовместимы, поэтому везде пишем исходное имя
 	if t.is_opaque():
@@ -2346,9 +2352,21 @@ bin_ops = [
 ]
 
 
+# Generic-строка доходит до бэкенда только элементом хранимой константы
+# (do_eval_literal для прочих строк не зовется: их конструируют в *StrX).
+# В памяти она - указатель на свои данные, как "ab" в C:
+#   const words = ["ab", "x"]  ->  @words = constant [2 x ptr] [ptr @.str1, ptr @.str2]
 def do_eval_string(x):
-	info("do_eval_string??", x.ti)
-	1/0
+	global string_count
+	key = id(x)
+	if key not in string_ids:
+		string_count += 1
+		strid = '.str%d' % string_count
+		string_ids[key] = strid
+		width = align_bits_up(max(x.type.width, 8))
+		codes = utf32_chars_to_utfx_cc(x.asset, width)
+		string_globals.append(string_global_codes(strid, codes, width))
+	return LLValue.string(string_ids[key], x.type)
 
 
 
@@ -4000,8 +4018,13 @@ def print_string_as_array(strid, string, char_width, linkage='private', section=
 
 
 def string_global(strid, string, char_width, linkage='private', section=None, alignment=0):
+	codes = [char.asset for char in string.strdata]
+	return string_global_codes(strid, codes, char_width, linkage, section, alignment)
+
+
+def string_global_codes(strid, codes, char_width, linkage='private', section=None, alignment=0):
 	# zero-terminated
-	codes = [char.asset for char in string.strdata] + [0]
+	codes = codes + [0]
 	ct = LTypeInt(align_bits_up(char_width))
 	init = LValueArray([LOp(ct, LValueInt(c)) for c in codes])
 	t = LTypeArray(len(codes), LTypeInt(char_width))

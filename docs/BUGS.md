@@ -668,21 +668,6 @@ var y: [2][]Int32 = []                // the same
   rows), or something else.  Either way not a crash.
 - Not covered by a test yet, for that reason.
 
-## BUG#163: A global constant array of strings crashes the LLVM backend
-
-```modest
-const words = ["ab", "abcd", "x"]    // ZeroDivisionError in the LLVM backend
-```
-
-- The constant does not even have to be used: defining it is enough.
-  Strings of the same length crash it as well (`["ab", "cd"]`).
-- The global initializer reaches `do_eval_string` (`src/backend/llvm.py`),
-  which is a bare `1/0`: the LLVM backend cannot print a generic string
-  as a constant element.
-- A local `var a = ["ab", "abcd"]` works in both backends, and so does
-  the C backend for the global.
-- Coverage: none yet.
-
 ## BUG#164: The C backend casts a constant array of strings to an undeclared `char8_t`
 
 ```modest
