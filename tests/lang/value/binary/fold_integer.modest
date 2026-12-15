@@ -7,7 +7,7 @@
 // A literal expression is folded exactly by the compiler, and the C
 // backend prints the folded value, not the expression — in C each operand
 // is an `int`, and the sum overflows it:
-//   var x: Int64 = 0x7FFFFFFF + 1  ->  int64_t x = 0x7FFFFFFF + 1;  // -2147483648
+//   var x: Int64 = 2147483647 + 1  ->  int64_t x = 2147483647 + 1;  // -2147483648
 // The same goes for a generic constant out of a typed one: `Integer i16`
 // is printed as -7, and `k * 1000000000` was done in `int`.
 //
@@ -22,17 +22,17 @@ include "libc/stdio"
 include "libc/stdlib"
 
 
-const big = 0x7FFFFFFF + 1
+const big = 2147483647 + 1
 const i16: Int16 = -7
 const k = Integer i16
 
 
 func testOverflow () -> Bool {
-	var x: Int64 = 0x7FFFFFFF + 1
-	var w: Int64 = 0x40000000 * 2
+	var x: Int64 = 2147483647 + 1
+	var w: Int64 = 1073741824 * 2
 	let z: Int64 = big
 	if x != 2147483648 or w != 2147483648 or z != 2147483648 {
-		printf("0x7FFFFFFF + 1 = %lld, 0x40000000 * 2 = %lld, big = %lld, expected 2147483648\n", x, w, z)
+		printf("2147483647 + 1 = %lld, 1073741824 * 2 = %lld, big = %lld, expected 2147483648\n", x, w, z)
 		return false
 	}
 
@@ -53,9 +53,9 @@ func testNested () -> Bool {
 		return false
 	}
 
-	let n: Int64 = (0x7FFFFFFF + 1) * 2 + 1
+	let n: Int64 = (2147483647 + 1) * 2 + 1
 	if n != 4294967297 {
-		printf("(0x7FFFFFFF + 1) * 2 + 1 = %lld, expected 4294967297\n", n)
+		printf("(2147483647 + 1) * 2 + 1 = %lld, expected 4294967297\n", n)
 		return false
 	}
 

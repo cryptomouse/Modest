@@ -232,7 +232,7 @@ NO_C_NAME = ('Str8', 'Str16', 'Str32', 'Rational')
 # исходника.  None - имени нет (обобщенный тип, строка)
 def c_name(x):
 	if isinstance(x, Type) and x.id.is_builtin:
-		if isinstance(x, (TypeInteger, TypeString)) or x.id.str in NO_C_NAME:
+		if isinstance(x, (TypeInteger, TypeGenericWord, TypeString)) or x.id.str in NO_C_NAME:
 			return None
 		b = c_builtin_name(x)
 		if b != None:
@@ -905,15 +905,22 @@ def do_cvalue_from_fixed_nat(t, x, ctx):
 
 
 
+def is_generic_number(t):
+	return t.is_integer() or t.is_generic_word()
+
+
 # сам заботится о том чтобы литерал соответствовал типу (int/longlong)
 def do_cvalue_literal_number(t, v, ctx):
 	#if not (t.is_generic()):
 	#	info("??", v.ti)
 	# Integer - точное значение со знаком, как у литерала без суффикса в C
 	is_unsigned = t.is_nat() or t.is_word()
-	# nsigns есть только у ValueLiteral; свернутый доступ к полю (acc) его не несет
-	as_hex = v.hasAttribute('hexadecimal') or t.is_word()
-	cv = cvalue_literal_integer(int(v.asset), is_unsigned=is_unsigned, as_hex=as_hex, nsigns=getattr(v, 'nsigns', 0), ctx=ctx)
+	# hex-литерал пишем, как он записан:  var w: Word16 = 0x0F  ->  0x0F
+	nsigns = 0
+	if v.type.is_generic_word():
+		nsigns = (v.type.width + 3) // 4
+	as_hex = v.type.is_generic_word() or t.is_word()
+	cv = cvalue_literal_integer(int(v.asset), is_unsigned=is_unsigned, as_hex=as_hex, nsigns=nsigns, ctx=ctx)
 	return cv
 
 
@@ -1168,7 +1175,7 @@ def do_cvalue_cons(x, ctx):
 	# целый литерал пишем по типу цели (суффикс - см. cvalue_literal_integer);
 	# явное конструирование оставляет приведение - оно задает тип выражения
 	#   Nat64 4000000000  ->  (uint64_t)4000000000U
-	if x.value.is_literal() and x.value.type.is_integer() and (t.is_int() or t.is_nat() or t.is_word()):
+	if x.value.is_literal() and is_generic_number(x.value.type) and (t.is_int() or t.is_nat() or t.is_word()):
 		cv = do_cvalue_literal_number(t, x.value, ctx)
 		if x.method == 'explicit':
 			cv = CValueCast(do_ctype(t), cv)
@@ -1733,29 +1740,17 @@ def do_cvalue_access(x, ctx):
 
 
 
-# `~` и сдвиг над литералом (тип Integer) semantic уже свернул в asset -
-# печатаем его: у C свои ширина и знак литерала, и его запись дала бы
-# другое значение
+# Значение generic-слова semantic уже свернул в asset - печатаем его: у C
+# свои ширина и знак литерала, и запись выражения дала бы другое значение
 #   ~0x0F      // C: -16, у нас 0xF0
 #   0x01 << 8  // C: 256, у нас 0 (сдвиг в ширине записи, 8 бит)
-# Запись литерала (hex и число цифр) берем из типа: у hex-литерала он
-# `spelled` и хранит ширину записи - 0x0F -> 8 бит -> две цифры
-def cvalue_folded_literal_bits(x, ctx):
-	t = x.type
-	if not (t.is_integer() and x.is_immediate() and x.asset != None):
-		return None
-	num = int(x.asset)
-	if t.spelled:
-		return cvalue_literal_integer(num, is_unsigned=True,
-			as_hex=True, nsigns=(t.width + 3) // 4, ctx=ctx)
-	return cvalue_literal_integer(num, ctx=ctx)
+# Число цифр - из ширины типа: 0x0F -> 8 бит -> две цифры
+def cvalue_generic_word(x, ctx):
+	return cvalue_literal_integer(int(x.asset), is_unsigned=True,
+		as_hex=True, nsigns=(x.type.width + 3) // 4, ctx=ctx)
 
 
 def do_cvalue_shl(x, ctx):
-	folded = cvalue_folded_literal_bits(x, ctx)
-	if folded != None:
-		return folded
-
 	left = do_cvalue(x.left)
 	#left.mark = '~~~' + str(left.__class__)
 
@@ -1781,10 +1776,6 @@ def cvalue_narrow_word(x, cv):
 
 
 def do_cvalue_shr(x, ctx):
-	folded = cvalue_folded_literal_bits(x, ctx)
-	if folded != None:
-		return folded
-
 	left = do_cvalue(x.left)
 
 	if x.type.width > 32 and x.left.type.width < x.type.width:
@@ -1836,10 +1827,6 @@ def do_cvalue_subexpr(x, ctx):
 
 
 def do_cvalue_not(x, ctx):
-	folded = cvalue_folded_literal_bits(x, ctx)
-	if folded != None:
-		return folded
-
 	v = do_cvalue(x.value)
 	if x.value.type.is_bool():
 		return CValueLogicalNot(v)
@@ -2234,6 +2221,9 @@ cvalue_override = {}
 
 def do_cvalue(x, ctx=[]):
 	if id(x) in cvalue_override: return cvalue_override[id(x)]
+	# у generic-слова нет рантайма: оно всегда свернуто (см. do_value_shift_op)
+	if x.type.is_generic_word() and x.is_immediate() and x.asset != None:
+		return cvalue_generic_word(x, ctx)
 	if x.is_cons(): return do_cvalue_cons(x, ctx)
 	elif x.is_literal(): return do_cvalue_literal_with_type(x, x.type, ctx)
 	elif x.is_const(): return do_cvalue_const(x, ctx)
@@ -2405,7 +2395,7 @@ def do_cvalue_initializer(_type, value, ctx, is_macro=False):
 					return do_cvalue(v, ctx=ctx)
 				# литерал по типу цели, а не по своему Integer:
 				#   uint32_t n = 3000000000LL;  ->  uint32_t n = 3000000000U;
-				if v.is_literal() and v.type.is_integer() and (to.is_int() or to.is_nat() or to.is_word()):
+				if v.is_literal() and is_generic_number(v.type) and (to.is_int() or to.is_nat() or to.is_word()):
 					return do_cvalue_literal_number(to, v, ctx)
 				if not (to.is_fixed() or to.is_char()):
 					return do_cvalue(v, ctx=ctx)

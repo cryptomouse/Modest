@@ -50,9 +50,9 @@ def value_nat_cons(t, v, method, ti):
 	from_width = v.type.width
 	to_width = t.width
 
-	# hex-литерал - битовый шаблон только для WordX, в NatX он число:
-	# проверяем значение, а не ширину записи (Nat8 0x00FF влезает)
-	if v.is_immediate() and v.type.is_integer():
+	# hex-литерал в NatX (только явно) - число: проверяем значение,
+	# а не ширину записи (Nat8 0x00FF влезает)
+	if v.is_immediate() and (v.type.is_integer() or v.type.is_generic_word()):
 		from_width = nbits_for_num(v.asset)
 
 	special = frac_special_to_int(t, v, method, ti)

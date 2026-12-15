@@ -13,7 +13,7 @@ from . import (
 	annotations, attributes, expr, purity, resolver, state, statement,
 	typeexpr, util,
 )
-from .cons import value_cons_implicit, value_cons_default
+from .cons import value_cons_implicit, value_cons_default, info_number_into_word
 from .symtab import Symtab
 
 
@@ -186,6 +186,7 @@ def process_field_common(x, allow_cons_default=False, *, ctx):
 
 	if not Type.eq(var_type, init_value.type):
 		error("type mismatch %s & %s" % (str_type(var_type), str_type(init_value.type)), x['ti'])
+		info_number_into_word(var_type, init_value.type, init_value.ti)
 
 	return var_type, init_value, written_type
 

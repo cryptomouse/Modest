@@ -100,7 +100,8 @@ class Value(Entity):
 	# Нормализует и присваивает asset (согласно типу значения)
 	def set_asset(self, a):
 		t = self.type
-		if not t.is_generic():
+		# generic-слово - тоже биты своей ширины:  ~0x0F  ->  0xF0, а не -16
+		if not t.is_generic() or t.is_word():
 			try:
 				if t.is_int():
 					a = pack_int(int(a), width=t.width, signed=True)
@@ -341,7 +342,6 @@ class ValueLiteral(Value):
 		super().__init__(type=type, ti=ti)
 		self.set_asset(asset)
 		self.stage = HLIR_VALUE_STAGE_COMPILETIME
-		self.nsigns = 0
 
 
 class ValueArray(Value):
@@ -350,7 +350,6 @@ class ValueArray(Value):
 		super().__init__(type=type, ti=ti)
 		self.set_asset(items)
 		self.stage = HLIR_VALUE_STAGE_COMPILETIME
-		self.nsigns = 0
 
 
 class ValueRecord(Value):
@@ -359,7 +358,6 @@ class ValueRecord(Value):
 		super().__init__(type=type, ti=ti)
 		self.set_asset(initializers)
 		self.stage = HLIR_VALUE_STAGE_COMPILETIME
-		self.nsigns = 0
 
 
 # ищем инициализатор поля id в asset литерала записи

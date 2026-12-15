@@ -348,8 +348,8 @@ of any program that compiles today. It would only turn some of the
 currently rejected lines back into legal ones.
 
 The other half of the C fix is already settled and is not in question:
-the comparisons sit *above* the bitwise operators, so `crc & 1 != 0` means
-`(crc & 1) != 0` and needs no parentheses. Both arrangements keep that.
+the comparisons sit *above* the bitwise operators, so `crc & 0x1 != 0x0` means
+`(crc & 0x1) != 0x0` and needs no parentheses. Both arrangements keep that.
 
 ### The options
 

@@ -618,10 +618,14 @@ class TypeInteger(TypeSimple):
 		self.signed = False
 		self.unsigned = unsigned
 
-		# Ширину задала запись hex-литерала (0x0F - 8 бит), а не его значение:
-		# такой литерал - битовый шаблон, и `~` и сдвиги работают в этой
-		# ширине.  Десятичный литерал и арифметика дают ширину по значению
-		self.spelled = False
+
+# Тип hex-литерала: битовый шаблон, а не число.  Ширина - как он записан,
+# ведущие нули тоже биты:  0x7 - 3 бита, 0x0F - 8, 0x000F - 16.
+# Как и WordX, он знает только `==`, `!=` и побитовые операции
+class TypeGenericWord(TypeSimple):
+	def __init__(self, width: int, ti: TextInfo | None = None):
+		super().__init__(width=width, kind=HLIR_TYPE_KIND_WORD, id=builtin_id(None), ti=ti)
+		self.generic = True
 
 
 class TypeRational(TypeSimple):

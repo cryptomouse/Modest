@@ -21,7 +21,7 @@
 
 from .cons import (
 	value_cons, value_cons_implicit, value_cons_implicit_check,
-	value_cons_explicit, value_cons_default,
+	value_cons_explicit, value_cons_default, info_number_into_word,
 )
 from .array import value_array_create, value_array_concat
 from .record import value_record_create

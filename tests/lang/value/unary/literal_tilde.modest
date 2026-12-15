@@ -2,7 +2,6 @@
 // BACKENDS: c11, llvm, modest
 // EXPECT-EXIT: 0
 // EXPECT-OUT: passed: hex
-// EXPECT-OUT: passed: decimal
 // EXPECT-OUT: passed: not wider
 // EXPECT-OUT: passed: any spelling
 // EXPECT-OUT: passed: literal tilde
@@ -11,20 +10,16 @@
 //
 // `~` applied to a *bare* literal.
 //
-// A literal has a width, and `~` inverts it there; the result is a literal
-// again.  A hex literal is as wide as it is written (literal/hex_width.modest):
-// `~0x0F` is `0xF0`, `~0x0000000F` is `0xFFFFFFF0`, `~0xF` is `0`, `~0x0` is
-// `0xF`.  The result keeps that width, so `~~` gives the literal back.
-//
-// A decimal literal is as wide as its value, never less than one bit: `~0` is
-// `1`.  Its top bit is always set, so `~` always clears it, and the result
-// may be narrower — `~~165` is `~90`, 7 bits, which is `37`.
+// A hex literal is a word as wide as it is written (literal/hex_width.modest),
+// and `~` inverts it there; the result is a literal again.  `~0x0F` is
+// `0xF0`, `~0x0000000F` is `0xFFFFFFF0`, `~0xF` is `0`, `~0x0` is `0xF`.
+// The result keeps that width, so `~~` gives the literal back.
 //
 // The result never grows past the width: constructed into a wider Word,
 // `~0x0F` is `0x000000F0`.  A full-width mask is written to the width, or
 // with its type — `~Word32 0x0F` (literal_width.modest).
 //
-// A negative literal has no such width and is refused
+// A decimal literal is a number, not bits, and is refused
 // (literal/reject_bitwise.modest).
 //
 // The value is folded, but the `~` node stays, as with any other folding:
@@ -92,27 +87,6 @@ func testHex () -> Bool {
 }
 
 
-func testDecimal () -> Bool {
-	var a: Word8 = ~0
-	var b: Word8 = ~1
-	var c: Word8 = ~165
-	if a != 1 or b != 0 or c != 90 {
-		printf("~0 / ~1 / ~165 = %u / %u / %u, expected 1 / 0 / 90\n", Nat32 a, Nat32 b, Nat32 c)
-		return false
-	}
-
-	// The result is as wide as its own value: 90 is 7 bits.
-	var d: Word8 = ~~165
-	if d != 37 {
-		printf("~~165 = %u, expected 37\n", Nat32 d)
-		return false
-	}
-
-	printf("passed: decimal\n")
-	return true
-}
-
-
 func testNotWider () -> Bool {
 	// In a Word32 the upper bits stay zero: the literal was 8 bits wide.
 	var a: Word32 = ~0x0F
@@ -149,13 +123,12 @@ func testNotWider () -> Bool {
 
 func testAnySpelling () -> Bool {
 	// `|` keeps the hex width, so the folded pair inverts like the literal
-	// written out; arithmetic gives the width of the value.
+	// written out
 	var a: Word8 = ~(0x0F | 0x00)
 	var b: Word8 = ~(0x80 | 0x01)
-	var c: Word8 = ~(0x0F + 0)
-	if a != 0xF0 or b != 0x7E or c != 0x00 {
-		printf("~(0x0F | 0x00) / ~(0x80 | 0x01) / ~(0x0F + 0) = 0x%02x / 0x%02x / 0x%02x, expected 0xF0 / 0x7E / 0x00\n",
-			Word32 a, Word32 b, Word32 c)
+	if a != 0xF0 or b != 0x7E {
+		printf("~(0x0F | 0x00) / ~(0x80 | 0x01) = 0x%02x / 0x%02x, expected 0xF0 / 0x7E\n",
+			Word32 a, Word32 b)
 		return false
 	}
 
@@ -166,7 +139,6 @@ func testAnySpelling () -> Bool {
 
 func main () -> Int {
 	var ok = testHex()
-	ok = testDecimal() and ok
 	ok = testNotWider() and ok
 	ok = testAnySpelling() and ok
 	if not ok {

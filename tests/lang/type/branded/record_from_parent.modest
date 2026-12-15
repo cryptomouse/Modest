@@ -79,7 +79,7 @@ func testParentFromBrand () -> Bool {
 
 
 func testRoundTrip () -> Bool {
-	var p: Point = {tag = 0x33, x = 0x7FFFFFFF, y = -0x7FFFFFFF}
+	var p: Point = {tag = 0x33, x = Int32 0x7FFFFFFF, y = -Int32 0x7FFFFFFF}
 	var q: Point = Point (Brand p)
 
 	if not isPoint(q, p.tag, p.x, p.y) {

@@ -61,12 +61,7 @@ def value_integer_cons(t, v, method, ti):
 		# цель с шириной: общий тип в бинарной операции, Integer(3) -> Integer(30)
 		nt = t
 	elif from_type.is_integer():
-		# Integer 0x000F остается Integer(16)
 		nt = from_type
-	elif from_type.is_word():
-		# Word - это биты, ширина - часть значения:
-		# m: Word8 = 0x0F  ->  ~Integer m == 0xF0, а не 0x0
-		nt = type_integer_create(width=from_type.width, ti=ti)
 	else:
 		# Integer 100000 -> Integer(18): не влезет в Int8 неявно
 		nt = type_integer_for(Fraction(a), ti=ti)

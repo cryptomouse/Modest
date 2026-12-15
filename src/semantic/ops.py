@@ -9,7 +9,7 @@ from ct import arith
 from utils.bits import nbits_for_num
 from utils.real import float_max, str_fractional
 from .common_type import common_type
-from .cons import value_cons_implicit, value_array_concat, value_string_concat
+from .cons import value_cons_implicit, value_array_concat, value_string_concat, info_number_into_word
 
 
 def do_value_shift_op(op, left, right, ti):
@@ -18,29 +18,23 @@ def do_value_shift_op(op, left, right, ti):
 			return ValueShl(left.type, left, right, ti=ti)
 		return ValueShr(left.type, left, right, ti=ti)
 
-	# Слева может быть только word (!) - или hex-литерал: у него есть
-	# ширина записи, и в ней он и сдвигается (0x01 << 4 это 0x10, а
-	# 0x01 << 8 - уже 0). Десятичный литерал такой ширины не имеет,
-	# ему сперва нужен тип: Word32 1 << n
-	if not (left.type.is_word() or is_spelled(left.type)):
-		error("expected word value", left.ti)
+	# Слева только слово: hex-литерал сдвигается в ширине своей записи
+	# (0x01 << 4 это 0x10, а 0x01 << 8 - уже 0), а десятичный - число,
+	# ширины бит у него нет.  Справа - число, и десятичное тоже
+	if not left.type.is_word():
+		expected_word_error(left)
 		return ValueBad(ti=ti)
 
 	if not (right.type.is_nat() or (right.type.is_integer() and right.asset >= 0)):
 		error("expected natural or non-negative integer value", right.ti)
 		return ValueBad(ti=ti)
 
-	if left.type.is_integer():
-		# у литерала нет типа времени исполнения, так что и сдвиг
-		# свертывается сразу - на сколько, надо знать уже сейчас
-		if not right.is_immediate():
-			error("a literal can only be shifted by a compile-time count", right.ti)
-			info("give the literal a type first, e.g. `Word32 0x01 << n`", left.ti)
-			return ValueBad(ti=ti)
-		if left.asset == None or right.asset == None:  # ValueUndefined
-			return ValueBad(type=left.type, ti=ti)
-		asset = arith.shift(op, num_of_type(left.type), left.asset, right.asset)
-		return value_integer_bits(value_shift_create(op, left, right, ti), asset, left)
+	# у литерала нет типа времени исполнения - на сколько сдвигать,
+	# надо знать уже сейчас
+	if left.type.is_generic() and not right.is_immediate():
+		error("a literal can only be shifted by a compile-time count", right.ti)
+		info("give the literal a type first, e.g. `Word32 0x01 << n`", left.ti)
+		return ValueBad(ti=ti)
 
 	asset = None
 	stage = HLIR_VALUE_STAGE_RUNTIME
@@ -53,6 +47,16 @@ def do_value_shift_op(op, left, right, ti):
 	nv.set_asset(asset)
 	nv.stage = stage
 	return nv
+
+
+# Побитовые операции - только над словами.  Десятичный литерал - число, а
+# не биты, даже рядом с WordX:
+#   w & 1      // ошибка: w & 0x1
+#   ~0         // ошибка: ~Word32 0
+def expected_word_error(v):
+	error("expected word value", v.ti)
+	if v.type.is_integer():
+		info("a decimal number is not a bit pattern: write it in hex (`0x1`) or construct a word (`Word32 n`)", v.ti)
 
 
 BINARY_BITWISE_OPS = (HLIR_VALUE_OP_BITWISE_AND, HLIR_VALUE_OP_BITWISE_OR, HLIR_VALUE_OP_BITWISE_XOR)
@@ -74,10 +78,7 @@ FLOAT_OPS = EQ_OPS + RELATIONAL_OPS + ARITHMETICAL_OPS
 BOOL_OPS = EQ_OPS + LOGICAL_OPS
 STRING_OPS = EQ_OPS + (HLIR_VALUE_OP_ADD,)
 ARRAY_OPS = EQ_OPS + (HLIR_VALUE_OP_ADD,)
-# Пара литералов в `&`, `|`, `^` сворачивается в Integer, который потом
-# принимает тип того, с чем встретится - как и одиночный литерал (BUG#28).
-# `~` инвертирует литерал в его собственной ширине (do_value_bitwise_not_op)
-INTEGER_OPS = EQ_OPS + RELATIONAL_OPS + ARITHMETICAL_OPS + REM_OP + BITWISE_OPS
+INTEGER_OPS = EQ_OPS + RELATIONAL_OPS + ARITHMETICAL_OPS + REM_OP
 RATIONAL_OPS = EQ_OPS + RELATIONAL_OPS + ARITHMETICAL_OPS
 
 
@@ -102,16 +103,6 @@ def type_supports(t, op):
 		# у плохого типа есть любая операция - иначе ошибки посыпятся каскадом
 		return True
 	return op in type_ops(t)
-
-
-def is_spelled(t):
-	return t.is_integer() and t.spelled
-
-
-def type_integer_spelled(width, ti=None):
-	t = type_integer_create(width=width, ti=ti)
-	t.spelled = True
-	return t
 
 
 # Type -> Num: то, что нужно от типа свертке (ct/arith.py)
@@ -142,14 +133,19 @@ def do_value_bin_op(op, l, r, ti, ctx):
 		if l.type.is_string() and r.type.is_string():
 			return value_string_concat(l, r, ti)
 
-	# ширина и происхождение литералов - до того, как их сконструируют
-	# в общий тип и оба станут одинаковыми
-	spelled = is_spelled(l.type) or is_spelled(r.type)
-	operand_width = max(l.type.width, r.type.width)
+	# до общего типа: в нем десятичное число уже стало бы словом.  Рядом
+	# с IntX ошибка в самом IntX, о нем и скажет type_supports
+	if op in BINARY_BITWISE_OPS:
+		for v, other in ((l, r), (r, l)):
+			if v.type.is_integer() and (other.type.is_word() or other.type.is_integer()):
+				expected_word_error(v)
+				return ValueBad(ti=ti)
 
 	ct = common_type(l.type, r.type, ti)
 	if ct == None:
 		error("different types '%s' & '%s' in operation" % (str_type(l.type), str_type(r.type)), ti)
+		info_number_into_word(l.type, r.type, r.ti)
+		info_number_into_word(r.type, l.type, l.ti)
 		return ValueBad(ti=ti)
 
 	if l.is_undefined() or r.is_undefined():
@@ -199,7 +195,7 @@ def do_value_bin_op(op, l, r, ti, ctx):
 			# ширина по значению - только для Integer; дробному она не нужна,
 			# а у nan/inf ее и не посчитать:  builtin.nan + 1  ->  int(nan)
 			if t.is_integer():
-				t = integer_fold_type(t, op, asset, operand_width, spelled, ti)
+				t = type_integer_create(width=nbits_for_num(asset, signed=t.is_signed()), ti=ti)
 			else:
 				check_fold_fits(t, asset, ti)
 
@@ -207,19 +203,6 @@ def do_value_bin_op(op, l, r, ti, ctx):
 	nv.set_asset(asset)
 	nv.stage = stage
 	return nv
-
-
-# Тип свертки двух литералов: Integer шириной по значению. `&`, `|`, `^`
-# не меняют ширину битового шаблона - результат так же широк, как самый
-# широкий операнд, и hex-запись сохраняется:
-#   0x0F | 0x00    // 8 бит, а не 4
-def integer_fold_type(t, op, asset, operand_width, spelled, ti):
-	need_width = nbits_for_num(asset, signed=t.is_signed())
-	if op in BINARY_BITWISE_OPS:
-		nt = type_integer_create(width=max(operand_width, need_width), ti=ti)
-		nt.spelled = spelled
-		return nt
-	return type_integer_create(width=need_width, ti=ti)
 
 
 # Свернутое значение должно поместиться в тип - как при бинарной
@@ -327,21 +310,12 @@ def do_value_bitwise_not_op(v, ti, ctx):
 	if v.is_bad() or v.is_undefined():
 		return v
 
-	if not do_value_unary_check(v, HLIR_VALUE_OP_BITWISE_NOT, ctx=ctx):
+	if v.type.is_integer():
+		expected_word_error(v)
 		return ValueBad(ti=ti)
 
-	# `~` на литерале инвертирует его в его же ширине: у hex-литерала это
-	# ширина записи (~0x0F это 0xF0, ~0xF это 0), у десятичного - по
-	# значению (~0 это 1). Результат - снова литерал, и шире исходного он
-	# не становится (Word32 ~0x0F это 0x000000F0). Hex-литерал ширину
-	# сохраняет, десятичный может сузиться. У отрицательного литерала
-	# такой ширины нет - его сперва надо сконструировать в WordX
-	if v.type.is_integer():
-		if v.asset < 0:
-			error("expected non-negative integer value", v.ti)
-			return ValueBad(ti=ti)
-		asset = arith.unary(HLIR_VALUE_OP_BITWISE_NOT, num_of_type(v.type), v.asset)
-		return value_integer_bits(ValueNot(v.type, v, ti=ti), asset, v)
+	if not do_value_unary_check(v, HLIR_VALUE_OP_BITWISE_NOT, ctx=ctx):
+		return ValueBad(ti=ti)
 
 	nv = ValueNot(v.type, v, ti=ti)
 
@@ -351,23 +325,6 @@ def do_value_bitwise_not_op(v, ti, ctx):
 		if v.asset != None:  # for ValueUndefined
 			nv.set_asset(arith.unary(HLIR_VALUE_OP_BITWISE_NOT, num_of_type(v.type), v.asset))
 
-	return nv
-
-
-# `~` или сдвиг `nv` над литералом `v`: у литерала нет типа времени
-# исполнения, так что значение `num` сворачивается сразу - в asset, а
-# узел остается, как у любой другой свертки (бэкенд выбирает, что
-# печатать: modest - запись, C - asset, ведь у C свои ширина и знак:
-#   ~0x0F      // modest: ~0x0F    C: 0xF0, не ~0x0F (это -16)
-# Тип результата - снова литерал: hex-литерал сохраняет ширину записи
-# (Word32 ~0x0F это 0x000000F0), десятичный получает ширину по значению
-def value_integer_bits(nv, num, v):
-	if is_spelled(v.type):
-		nv.change_type(type_integer_spelled(v.type.width, ti=nv.ti))
-	else:
-		nv.change_type(value_integer_create(num, ti=nv.ti).type)
-	nv.set_asset(num)
-	nv.stage = HLIR_VALUE_STAGE_COMPILETIME
 	return nv
 
 

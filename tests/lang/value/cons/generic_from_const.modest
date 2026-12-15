@@ -80,11 +80,11 @@ func testFractional () -> Bool {
 }
 
 
-func testWordWidth () -> Bool {
-	// a Word keeps its width: ~ over 8 bits, not over the 4 that 0xF needs
-	let w: Word8 = ~Integer mask
-	if w != 0xF0 {
-		printf("~Integer mask = 0x%x, expected 0xF0\n", Word32 w)
+func testWord () -> Bool {
+	// a Word becomes a number: its value, not its bits (Integer has no `~`)
+	let n: Int8 = Integer mask
+	if n != 15 {
+		printf("Integer mask = %d, expected 15\n", Int32 n)
 		return false
 	}
 
@@ -96,7 +96,7 @@ func main () -> Int {
 	var result = true
 	result = testAdapts() and result
 	result = testFractional() and result
-	result = testWordWidth() and result
+	result = testWord() and result
 
 	if not result {
 		printf("failed: generic from const\n")

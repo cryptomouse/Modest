@@ -150,7 +150,7 @@ func testMasking () -> Bool {
 	var bit: Word32 = 0x00000004
 
 	flags = flags | bit
-	if flags & bit == 0 {
+	if flags & bit == 0x0 {
 		printf("the bit that was just set does not read back\n")
 		return false
 	}

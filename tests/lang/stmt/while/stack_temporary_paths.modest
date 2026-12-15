@@ -38,7 +38,7 @@ const iterations: Int32 = 4000000
 
 
 func makeHalf () -> Half {
-	return {bytes = [1, 2]}
+	return {bytes = [0x1, 0x2]}
 }
 
 
@@ -75,7 +75,7 @@ func testUnionLiteral () -> Bool {
 	var sum: Int32 = 0
 	var i: Int32 = 0
 	while i < iterations {
-		h = {bytes = [3, 4]}
+		h = {bytes = [0x3, 0x4]}
 		sum = sum + Int32 h.bytes[0]
 		i = i + 1
 	}

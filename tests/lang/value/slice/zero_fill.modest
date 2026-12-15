@@ -130,7 +130,7 @@ func testPointer () -> Bool {
 
 	// The misc/sha256 shape: a field of a record behind a pointer.
 	p.data[i:n] = []
-	if p.data[4] != 0xFF or p.data[5] != 0 or p.data[13] != 0 or p.data[14] != 0xFF {
+	if p.data[4] != 0xFF or p.data[5] != 0x0 or p.data[13] != 0x0 or p.data[14] != 0xFF {
 		printf("p.data[i:n] = [] wrong at the edges\n")
 		return false
 	}

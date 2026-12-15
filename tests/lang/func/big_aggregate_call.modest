@@ -171,9 +171,9 @@ func main () -> Int {
 		return exitFailure
 	}
 
-	var u: Wide = {w = 7}
+	var u: Wide = {w = 0x7}
 	let v = wide(u)
-	if v.w != 7 or v.arr[7] != 7 or v.arr[1] != 0 {
+	if v.w != 0x7 or v.arr[7] != 0x7 or v.arr[1] != 0x0 {
 		printf("wide = {w = %u, arr[7] = %u, arr[1] = %u}, expected {7, 7, 0}\n", v.w, v.arr[7], v.arr[1])
 		return exitFailure
 	}

@@ -46,7 +46,7 @@ func testOperators () -> Bool {
 	// Logical and comparison operators continue the same way.
 	let t: Bool = s ==  // equal
 		3 and   // both
-		a != 0 or   // either
+		a != 0x0 or   // either
 		false
 	if not t {
 		printf("continued `== and != or` is false, expected true\n")

@@ -623,27 +623,13 @@ def do_value_number(x, ctx):
 
 
 def do_value_integer(x, ctx):
-	base = 10
 	s = x['str']
-	num_string_len = len(s)
-	if num_string_len > 2 and x['str'][0:2] == '0x':
-		num_string_len -= 2
-		base = 16
+	if len(s) > 2 and s[0:2] == '0x':
+		digits = s[2:]
+		num = int(digits, 16)
+		return value_generic_word_create(num, hex_literal_width(digits, num), ti=x['ti'])
 
-	num = int(s, base)
-	v = value_integer_create(num, ti=x['ti'])
-#	if base == 10:
-#		v = value_integer_create(num, ti=x['ti'])
-#	else:
-#		v = value_word_create(num, x['ti'])
-
-	v.nsigns = num_string_len
-
-	if base == 16:
-		v.addAttribute('hexadecimal', {})
-		v.change_type(ops.type_integer_spelled(hex_literal_width(s[2:], num), ti=x['ti']))
-
-	return v
+	return value_integer_create(int(s), ti=x['ti'])
 
 
 # Ширина hex-литерала - по его записи: каждая цифра после первой значащей

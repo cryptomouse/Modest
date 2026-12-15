@@ -74,7 +74,7 @@ backends, a scalar too. The constant still has no address in Modest.
 const sinTable: [4]Int16 = [0, 23170, 32767, 23170]
 
 @used @alias("fw_version")
-const version: Nat32 = 0x0102
+const version: Nat32 = Nat32 0x0102
 ```
 
 | | C11 | LLVM |

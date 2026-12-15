@@ -8,7 +8,8 @@ implicitly construct a value of the required concrete type.
 
 | Generic type | Produced by | Implicitly converts to |
 | :--- | :--- | :--- |
-| `Integer` | `0`, `42`, `0xFF` | IntX, NatX, WordX, FloatX, FixedX (width permitting) |
+| `Integer` | `0`, `42`, `1_000` | IntX, NatX, FloatX, FixedX (width permitting) |
+| `GenericWord` | `0xFF`, `0x0F` | WordX at least as wide as written |
 | `Rational` | `3.14`, `0.5` | FloatX, FixedX |
 | `String` | `"abc"`, `'abc'` | `[N]CharX` arrays (see [array](./array.md)), `StrX`, and `CharX` if the length is exactly 1 |
 | generic char | `"A"[0]` | CharX |
@@ -17,22 +18,34 @@ implicitly construct a value of the required concrete type.
 
 ## Semantics
 
-- A generic integer tracks a width. For a decimal literal and for
-  arithmetic it is the fewest bits that hold the value, and never fewer
-  than one: `Integer(6)` for `42`, `Integer(1)` for `0`. A hex literal
-  is as wide as it is *written*: every digit after the first significant
-  one is 4 bits, the first one as many as it needs, and a leading zero
-  is a digit too — `0x7` is `Integer(3)`, `0xF` `Integer(4)`, `0x0F`
-  `Integer(8)`, `0x000F` `Integer(16)`, `0x0` `Integer(4)`. `&`, `|`,
-  `^`, `~` and the shifts keep it (see [binary](../value/binary.md) and
-  [unary](../value/unary.md)). No width is rounded up to 8/16/32 bits.
-- Into `IntX` and `NatX` the value is what has to fit, sign included,
-  for decimal and hex alike: `var a: Int8 = 127` and `Nat8 = 0x00FF`
-  are fine, `var a: Int8 = 200` and `var b: Int8 = 0xFF` are not. A
-  negative value does not fit `NatX` even explicitly (`Nat8 -1`): the
-  `abs()` of `IntY → NatX` is for a value that has a signed type. Where
-  nothing gives a type (`var x = 3000000000`, a variadic argument) the
-  default (`Int32`) has to hold the value just the same.
+- A decimal literal is a number, `Integer`. It tracks a width: the
+  fewest bits that hold the value, and never fewer than one —
+  `Integer(6)` for `42`, `Integer(1)` for `0`; arithmetic gives the width
+  of its result the same way. No width is rounded up to 8/16/32 bits.
+  `Integer` has arithmetic and ordering, but no bitwise operators: a
+  number is not a bit pattern (see [binary](../value/binary.md)). For
+  the same reason it goes into a `WordX` only explicitly, by its value:
+  `Word8 255`, `Word32 -1`; `var w: Word8 = 0` and `w == 1` are errors.
+- Into `IntX` and `NatX` the value is what has to fit, sign included:
+  `var a: Int8 = 127` is fine, `var a: Int8 = 200` is not. A negative
+  value does not fit `NatX` even explicitly (`Nat8 -1`): the `abs()` of
+  `IntY → NatX` is for a value that has a signed type. Where nothing
+  gives a type (`var x = 3000000000`, a variadic argument) the default
+  (`Int32`) has to hold the value just the same.
+- A hex literal is a word, `GenericWord`: a bit pattern as wide as it is
+  *written*. Every digit after the first significant one is 4 bits, the
+  first one as many as it needs, and a leading zero is a digit too —
+  `0x7` is `GenericWord(3)`, `0xF` `GenericWord(4)`, `0x0F`
+  `GenericWord(8)`, `0x000F` `GenericWord(16)`, `0x0` `GenericWord(4)`.
+  Like `WordX` it has `==`, `!=`, `~`, `&`, `|`, `^` and the shifts, and
+  they keep the width (see [binary](../value/binary.md) and
+  [unary](../value/unary.md)); it has no arithmetic, no ordering and no
+  sign, and it does not meet a decimal `Integer` in one operation
+  (`0xFF == 255` is an error).
+- Into `IntX` and `NatX` a hex literal goes only explicitly, and there
+  it is a number whose value has to fit: `Nat8 0x00FF` is fine,
+  `Int8 0xFF` is not. Where nothing gives a type (`var x = 0xFF`) the
+  default is the target's machine word, `Word`.
 - A variable initialized by a generic array or record literal gets the
   default type for every item or field: `var a = [1, 2]` is `[2]Int32`,
   `var w = {a = 2.5, n = 1}` is `{a: Float64, n: Int32}`. The record
@@ -45,7 +58,8 @@ implicitly construct a value of the required concrete type.
   explicit form checks only the value. Overflow is a compile-time error
   either way.
 - Expressions over generic values are evaluated at compile time and stay
-  generic: `const two = 1 + 1` is still `Integer`.
+  generic: `const two = 1 + 1` is still `Integer`, `const m = 0x0F | 0x30`
+  a `GenericWord(8)`.
 - `Rational` is backed by an exact arbitrary-precision fraction (unlike
   `FloatX`, which is a fixed-width IEEE754 value) — a literal can carry
   more significant digits than any `FloatX` can hold, and folding
@@ -94,7 +108,7 @@ implicitly construct a value of the required concrete type.
 const n = 42        // Integer
 var a: Int8 = n     // fits: ok
 var b: Float64 = n  // Integer -> Float64
-var w: Word16 = n   // Integer -> Word16
+var w = Word16 n    // Integer -> Word16: only explicitly
 
 var buf: [256]Word8 = []  // zero-filled
 var v: [4]Int32 = [1, 2, 3, 4]

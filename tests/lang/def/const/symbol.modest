@@ -45,7 +45,7 @@ const lutAlign = 16
 const lut: [4]Int32 = [10, 20, 30, 40]
 
 @used @alias("fw_version")
-const version: Nat32 = 0x0102
+const version: Nat32 = Nat32 0x0102
 
 @section("__DATA,.org")
 const origin: Point = {x = 1, y = 2}
@@ -97,7 +97,7 @@ func main () -> Int {
 		return exitFailure
 	}
 
-	if version != 0x0102 or versionCopy != 0x0102 or width != 640 {
+	if version != 258 or versionCopy != 258 or width != 640 {
 		printf("version = %u, versionCopy = %u, width = %u\n", version, versionCopy, width)
 		return exitFailure
 	}

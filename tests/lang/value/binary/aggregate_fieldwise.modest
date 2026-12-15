@@ -101,8 +101,8 @@ func testFloat () -> Bool {
 func testNested () -> Bool {
 	var a: Nested
 	var b: Nested
-	memset(&a, 0x11, sizeof(Nested))
-	memset(&b, 0x22, sizeof(Nested))
+	memset(&a, 17, sizeof(Nested))
+	memset(&b, 34, sizeof(Nested))
 
 	var i: Int32 = 0
 	while i < 2 {
@@ -119,8 +119,8 @@ func testNested () -> Bool {
 	b.head = {tag = 0x01, value = 7}
 	a.point = {x = -0.0, y = 2.5}
 	b.point = {x = 0.0, y = 2.5}
-	a.bytes = [1, 2, 3]
-	b.bytes = [1, 2, 3]
+	a.bytes = [0x1, 0x2, 0x3]
+	b.bytes = [0x1, 0x2, 0x3]
 
 	if not (a == b) {
 		printf("equal Nested values compare unequal\n")
@@ -134,7 +134,7 @@ func testNested () -> Bool {
 	}
 	b.grid[1][1].value = 3
 
-	b.bytes[2] = 4
+	b.bytes[2] = 0x4
 	if a == b {
 		printf("Nested values differing in bytes[2] compare equal\n")
 		return false
@@ -169,7 +169,7 @@ func testLocalAndAnonymous () -> Bool {
 
 	var a: Local = {flag = true, count = 5}
 	var b: Local = {flag = true, count = 5}
-	memset(&a, 0xAA, sizeof(Local))
+	memset(&a, 170, sizeof(Local))
 	a.flag = true
 	a.count = 5
 	if a != b {
@@ -177,10 +177,10 @@ func testLocalAndAnonymous () -> Bool {
 		return false
 	}
 
-	var c: {q: Word8, r: Int64} = {q = 1, r = 2}
-	var d: {q: Word8, r: Int64} = {q = 1, r = 2}
-	memset(&c, 0xAA, sizeof(Int64))
-	c.q = 1
+	var c: {q: Word8, r: Int64} = {q = 0x1, r = 2}
+	var d: {q: Word8, r: Int64} = {q = 0x1, r = 2}
+	memset(&c, 170, sizeof(Int64))
+	c.q = 0x1
 	if not (c == d) {
 		printf("equal anonymous records compare unequal\n")
 		return false

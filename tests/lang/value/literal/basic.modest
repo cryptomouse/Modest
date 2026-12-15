@@ -73,26 +73,26 @@ func testInteger () -> Bool {
 
 
 func testHex () -> Bool {
-	var b: Nat32 = 0xFF
+	var b = Nat32 0xFF
 	if b != 255 {
 		printf("b = %u, expected 255\n", b)
 		return false
 	}
 
 	// The digits are case-insensitive; the 'x' is not.
-	var lower: Nat32 = 0xff
+	var lower = Nat32 0xff
 	if lower != b {
 		printf("lower = %u, expected 255\n", lower)
 		return false
 	}
 
-	var w: Nat32 = 0xFF_FF
+	var w = Nat32 0xFF_FF
 	if w != 65535 {
 		printf("w = %u, expected 65535\n", w)
 		return false
 	}
 
-	var zero: Nat32 = 0x0
+	var zero = Nat32 0x0
 	if zero != 0 {
 		printf("zero = %u, expected 0\n", zero)
 		return false
@@ -120,7 +120,7 @@ func testLarge () -> Bool {
 
 	// The same value written in both bases must arrive as the same bits.
 	var nmax: Nat64 = 18_446_744_073_709_551_615
-	var hmax: Nat64 = 0xFFFF_FFFF_FFFF_FFFF
+	var hmax = Nat64 0xFFFF_FFFF_FFFF_FFFF
 	if nmax != hmax {
 		printf("nmax = %llu, hmax = %llu, expected equal\n", nmax, hmax)
 		return false

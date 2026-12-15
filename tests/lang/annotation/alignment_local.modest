@@ -31,7 +31,7 @@ func main () -> Int {
 
 	@alignment(align)
 	var buf: [8]Word8
-	buf[0] = 2
+	buf[0] = 0x2
 
 	@alignment(1)
 	var small: Int16 = 3

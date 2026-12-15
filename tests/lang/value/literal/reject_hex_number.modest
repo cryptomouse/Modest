@@ -1,0 +1,31 @@
+// TEST: reject
+// EXPECT-ERROR: type mismatch Nat8 & GenericWord(8)
+// EXPECT-ERROR: type mismatch Int32 & GenericWord(7)
+// EXPECT-ERROR: unsuitable value type 'GenericWord(8)' for 'add' operation
+// EXPECT-ERROR: unsuitable value type 'GenericWord(8)' for 'lt' operation
+// EXPECT-ERROR: unsuitable value type 'GenericWord(1)' for 'neg' operation
+// EXPECT-ERROR: different types 'GenericWord(8)' & 'Integer(8)' in operation
+// EXPECT-ERROR-COUNT: 6
+//
+// A hex literal is a word, not a number.  Into IntX and NatX it goes only
+// explicitly, and there its value has to fit (`Nat8 0xFF`,
+// int_overflow_reject.modest).  It has no arithmetic, no order and no
+// sign, and it is not equal to a number either — the two are different
+// kinds of value:
+//   0x0F + 0x01    // a word has no `+`
+//   0xFF == 255    // a word and a number
+// The passing side is in hex_width.modest.
+
+include "libc/ctypes64"
+
+
+func main () -> Int {
+	var n: Nat8 = 0xFF
+	var i: Int32 = 0x7F
+	var s = 0x0F + 0x01
+	var l = 0x0F < 0x10
+	var g = -0x1
+	var e = 0xFF == 255
+	return 0
+}
+

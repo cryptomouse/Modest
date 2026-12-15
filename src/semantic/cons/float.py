@@ -17,7 +17,8 @@ def value_float_create(val, ti=None):
 
 
 def value_float_can(to, from_type, method, ti):
-	if from_type.is_generic():
+	# hex-литерал - биты, а не число: только явно, как WordX
+	if from_type.is_generic() and not from_type.is_word():
 		return from_type.is_int() or from_type.is_float() or from_type.is_integer() or from_type.is_rational()
 
 	if method == 'implicit':

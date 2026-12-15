@@ -86,8 +86,8 @@ func testNoPaddingAtEnd () -> Bool {
 func testFieldsWork () -> Bool {
 	// An unaligned field is still a field: it is constructed, read and
 	// assigned like any other.
-	var h: Header = {tag = 0x7F, len = 0x11223344}
-	if h.tag != 0x7F or h.len != 0x11223344 {
+	var h: Header = {tag = 0x7F, len = Nat32 0x11223344}
+	if h.tag != 0x7F or h.len != Nat32 0x11223344 {
 		printf("h = {%x, %x}, expected {7F, 11223344}\n", Nat32 h.tag, h.len)
 		return false
 	}
@@ -111,11 +111,11 @@ func testInArray () -> Bool {
 	}
 
 	var hs: [2]Header = []
-	hs[0].tag = 1
+	hs[0].tag = 0x1
 	hs[0].len = 10
-	hs[1].tag = 2
+	hs[1].tag = 0x2
 	hs[1].len = 20
-	if hs[0].tag != 1 or hs[0].len != 10 or hs[1].tag != 2 or hs[1].len != 20 {
+	if hs[0].tag != 0x1 or hs[0].len != 10 or hs[1].tag != 0x2 or hs[1].len != 20 {
 		printf("hs = [{%x, %u}, {%x, %u}], expected [{1, 10}, {2, 20}]\n",
 			Nat32 hs[0].tag, hs[0].len, Nat32 hs[1].tag, hs[1].len)
 		return false

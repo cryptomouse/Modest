@@ -79,7 +79,7 @@ refused in the parser rather than left to the types.
 Binding examples (lower level = binds tighter):
 
 ```modest
-w & mask == 0      // (w & mask) == 0   — bitwise tighter than ==
+w & mask == 0x0    // (w & mask) == 0x0 — bitwise tighter than ==
 a == 1 and b == 2  // (a == 1) and (b == 2)
 w << 3 == 0x18     // (w << 3) == 0x18
 w << n * 2         // w << (n * 2)      — `*` tighter than the shift

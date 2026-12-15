@@ -1177,7 +1177,7 @@ def ltype(t):
 
 	# иногда сюда залетают дженерики например в to левое:
 	# let p = 0x12345678 to *Nat32
-	if t.is_integer():
+	if t.is_integer() or t.is_generic_word():
 		return LTypeInt(align_bits_up(t.width))
 
 	# generic-строка в памяти (элемент хранимой константы) - указатель
@@ -2184,6 +2184,10 @@ def do_eval_cons(x: Value) -> LLValue:
 	from_type = value.type
 	type = x.type
 
+	# свернутое значение hex-литерала - литералом цели:  Word8 0x000F
+	if from_type.is_generic_word() and x.is_immediate() and x.asset != None:
+		return do_eval_literal(x)
+
 	if (from_type.is_float() and type.is_word()) or (from_type.is_word() and type.is_float()):
 		return do_eval_float_bits(x)
 
@@ -2668,6 +2672,10 @@ def do_eval(x: Value) -> LLValue:
 
 	if id(x) in eval_override:
 		return eval_override[id(x)]
+
+	# у generic-слова нет рантайма: оно всегда свернуто (см. do_value_shift_op)
+	if x.type.is_generic_word() and x.is_immediate() and x.asset != None:
+		return do_eval_literal(x)
 
 	y = None
 	if x.is_undefined(): y = value_undef(x)

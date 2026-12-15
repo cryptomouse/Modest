@@ -43,16 +43,16 @@ Per-target rules (`X`, `Y` — widths; verified against the compiler):
 
 | Target | Implicit | Explicit | Unsafe only |
 | :-- | :-- | :-- | :-- |
-| `IntX` | `Integer`, `IntY` Y≤X | + `NatY`, `WordY` Y≤X; `FloatY`, `FixedY`; `Rational` | wider sources; `*T` |
-| `NatX` | `Integer`, `NatY` Y≤X | + `IntY`, `WordY` Y≤X; `FloatY`, `FixedY` (`IntY` applies `abs`; `FloatY` and `FixedY` truncate, then `abs`) | wider sources; `*T` |
-| `WordX` | `Integer`, `WordY` Y≤X | + `WordY` any Y (truncates); `IntY`, `NatY`, `CharY`, `FloatY` Y≤X; `Bool` | wider `IntY`/`NatY`/`FloatY`; `*T` |
+| `IntX` | `Integer`, `IntY` Y≤X | + `NatY`, `WordY` Y≤X; `FloatY`, `FixedY`; `Rational`; hex literal (its value) | wider sources; `*T` |
+| `NatX` | `Integer`, `NatY` Y≤X | + `IntY`, `WordY` Y≤X; `FloatY`, `FixedY` (`IntY` applies `abs`; `FloatY` and `FixedY` truncate, then `abs`); hex literal (its value) | wider sources; `*T` |
+| `WordX` | `WordY` Y≤X, hex literal written ≤X | + `Integer` and a hex literal of any width (their value); `WordY` any Y (truncates); `IntY`, `NatY`, `CharY`, `FloatY` Y≤X; `Bool` | wider `IntY`/`NatY`/`FloatY`; `*T` |
 | `FloatX` | `Rational`, `Integer` | + `FloatY` any Y; `IntY`, `NatY`, `FixedY` | `WordY` (bit reinterpret) |
 | `CharX` | length-1 `String`; generic char | + `Integer`, `WordY` Y≤X | any numeric but `FloatY` (never: go through `IntY`) |
 | `Bool` | `Bool` | — (use `x != 0`) | — |
 | `*T` | `nil`; `*[N]T`→`*[]T`; `String`→`*[]CharX` | `*Unit`→`*T`, `*T`→`*Unit` | `*U` (other pointee); integer sources |
 | `[N]T` | generic array, same length | generic array, shorter (zero-fills tail); `[M]T` M≤N (tail takes the element default) | — |
 | record | generic record, same fields | generic record, missing fields zero-fill | — |
-| `Integer` | `Integer` | + `Rational`; **constant** `IntY`, `NatY`, `WordY`, `CharY`, `FloatY`, `FixedY` | — |
+| `Integer` | `Integer` | + `Rational`; hex literal; **constant** `IntY`, `NatY`, `WordY`, `CharY`, `FloatY`, `FixedY` | — |
 | `Rational` | `Integer`, `Rational` | + **constant** `IntY`, `NatY`, `FloatY`, `FixedY` | — |
 | `Unit` | — | any (discards the value) | — |
 | `@branded T` | nothing implicit | parent `T` and back | — |
@@ -107,8 +107,8 @@ Key behaviors:
   constant holds: a `FloatY` is already rounded to its width
   (`Rational f` with `f: Float32 = 0.1` is not `0.1`), and `Integer`
   drops a fraction toward zero. The result is as wide as its value,
-  except out of a `WordY`, where it keeps the width Y: `~Integer m` with
-  `m: Word8 = 0x0F` is `0xF0`. `WordY` and `CharY` are not numbers and
+  out of a `WordY` too: `Integer m` with `m: Word8 = 0x0F` is `15`, a
+  number with no bitwise operators. `WordY` and `CharY` are not numbers and
   do not go into `Rational` — write `Rational Integer w`. A brand is
   dropped.
 - Operands of binary operations are **not** promoted implicitly —

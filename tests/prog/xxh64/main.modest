@@ -113,7 +113,7 @@ func round (acc: Word64, input: Word64) -> Word64 {
 
 // вливает аккумулятор acc в hash
 func mergeRound (hash: Word64, acc: Word64) -> Word64 {
-	var h = hash ^ round(0, acc)
+	var h = hash ^ round(0x0, acc)
 	h = mul(h, prime64_1)
 	return add(h, prime64_4)
 }
@@ -180,7 +180,7 @@ func xxh64 (input: *[]Word8, length: SizeT, seed: Word64) -> Word64 {
 
 	// хвост: по 8 байт
 	while remaining >= 8 {
-		hash = hash ^ round(0, read64(input, offset))
+		hash = hash ^ round(0x0, read64(input, offset))
 		hash = rotl64(hash, 27)
 		hash = mul(hash, prime64_1)
 		hash = add(hash, prime64_4)
@@ -269,13 +269,13 @@ func main () -> Int {
 
 	var success = true
 
-	if not testSequence(nil, 0, 0, 0xEF46DB3751D8E999) { success = false }
+	if not testSequence(nil, 0, 0x0, 0xEF46DB3751D8E999) { success = false }
 	if not testSequence(nil, 0, prime, 0xAC75FDA2929B17EF) { success = false }
-	if not testSequence(data, 1, 0, 0x4FCE394CC88952D8) { success = false }
+	if not testSequence(data, 1, 0x0, 0x4FCE394CC88952D8) { success = false }
 	if not testSequence(data, 1, prime, 0x739840CB819FA723) { success = false }
-	if not testSequence(data, 14, 0, 0xCFFA8DB881BC3A3D) { success = false }
+	if not testSequence(data, 14, 0x0, 0xCFFA8DB881BC3A3D) { success = false }
 	if not testSequence(data, 14, prime, 0x5B9611585EFCC9CB) { success = false }
-	if not testSequence(data, testDataSize, 0, 0x0EAB543384F878AD) { success = false }
+	if not testSequence(data, testDataSize, 0x0, 0x0EAB543384F878AD) { success = false }
 	if not testSequence(data, testDataSize, prime, 0xCAA65939306F1E21) { success = false }
 
 	if not success {

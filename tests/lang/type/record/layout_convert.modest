@@ -41,10 +41,10 @@ type Packed = @layout("packed") {
 
 
 func testExactToPacked () -> Bool {
-	var e: Exact = {tag = 0x7F, len = 0x11223344}
+	var e: Exact = {tag = 0x7F, len = Nat32 0x11223344}
 	var p = Packed e
 
-	if p.tag != 0x7F or p.len != 0x11223344 {
+	if p.tag != 0x7F or p.len != Nat32 0x11223344 {
 		printf("p = {%x, %x}, expected {7F, 11223344}\n", Nat32 p.tag, p.len)
 		return false
 	}
@@ -79,12 +79,12 @@ func testPackedToExact () -> Bool {
 func testSourceUntouched () -> Bool {
 	// Construction copies field values; it does not alias the source's
 	// storage the way reinterpreting its bytes would.
-	var e: Exact = {tag = 1, len = 1000}
+	var e: Exact = {tag = 0x1, len = 1000}
 	var p = Packed e
 
-	p.tag = 2
+	p.tag = 0x2
 	p.len = 2000
-	if e.tag != 1 or e.len != 1000 {
+	if e.tag != 0x1 or e.len != 1000 {
 		printf("e = {%x, %u} after mutating p, expected {1, 1000}\n", Nat32 e.tag, e.len)
 		return false
 	}
@@ -95,7 +95,7 @@ func testSourceUntouched () -> Bool {
 
 
 func testRoundTrip () -> Bool {
-	var e: Exact = {tag = 0xAB, len = 0xCAFEBABE}
+	var e: Exact = {tag = 0xAB, len = Nat32 0xCAFEBABE}
 	var back = Exact (Packed e)
 
 	if back.tag != e.tag or back.len != e.len {

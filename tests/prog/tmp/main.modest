@@ -249,7 +249,7 @@ func testRefuse () -> Bool {
 
 	// a name that does not fit into a path
 	var tooLong: [fs.pathMax + 16]Char8
-	memset(&tooLong, 0x61, SizeT fs.pathMax + 15)
+	memset(&tooLong, 97, SizeT fs.pathMax + 15)
 	if tmp.create(&d, &tooLong) {
 		printf("a too long prefix was accepted\n")
 		tmp.remove(&d)

@@ -22,7 +22,8 @@ Type
   ├─ TypeBad                      # error sentinel — eq to anything
   ├─ TypeUndefined
   ├─ TypeSimple                   # all scalar types
-  │    ├─ TypeInteger             # generic Integer literal type
+  │    ├─ TypeInteger             # generic Integer: decimal literal, width by value
+  │    ├─ TypeGenericWord         # hex literal: kind WORD + generic, width as written
   │    └─ TypeRational            # generic Rational literal type
   ├─ TypeFunc      .params .to .extra_args(bool)
   ├─ TypeArray     .of .volume(Value)
@@ -37,7 +38,7 @@ Type
 |----------|-------|
 | `HLIR_TYPE_KIND_INT` | Int8..Int256 |
 | `HLIR_TYPE_KIND_NAT` | Nat8..Nat256 |
-| `HLIR_TYPE_KIND_WORD` | Word8..Word256 |
+| `HLIR_TYPE_KIND_WORD` | Word8..Word256; generic `TypeGenericWord` (`is_generic_word()`) |
 | `HLIR_TYPE_KIND_FLOAT` | Float16, Float32, Float64 |
 | `HLIR_TYPE_KIND_FIXED` | Fixed32, Fixed64 |
 | `HLIR_TYPE_KIND_CHAR` | Char8, Char16, Char32 |

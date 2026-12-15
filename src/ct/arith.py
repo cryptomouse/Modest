@@ -22,7 +22,7 @@ from utils.real import float_overflows, fixed_from_number, fixed_to_number
 
 
 # Num.kind
-NUM_INTEGER = 'integer'    # generic-литерал: ширина - это ширина записи
+NUM_INTEGER = 'integer'    # generic-число: ширина - по значению
 NUM_RATIONAL = 'rational'  # точная дробь (Fraction), ширины нет
 NUM_INT = 'int'
 NUM_NAT = 'nat'
@@ -109,14 +109,11 @@ def _fixed_mul_div(op, fraction, a, b):
 
 
 # a << n, a >> n
-# Литерал сдвигается в ширине своей записи: 0x01 << 4 это 0x10,
-# а 0x01 << 8 - уже 0. WordX до своей ширины обрезает Value.set_asset
+# Слово, и generic тоже, до своей ширины обрезает Value.set_asset:
+#   0x01 << 8   // 0, а не 0x100
 def shift(op, num, a, n):
 	if op == HLIR_VALUE_OP_SHL:
-		x = a << n
-		if num.kind == NUM_INTEGER:
-			x &= _mask(num.width)
-		return x
+		return a << n
 	return a >> n
 
 
@@ -129,10 +126,7 @@ def unary(op, num, a):
 		return not a
 
 	assert(op == HLIR_VALUE_OP_BITWISE_NOT)
-	# Литерал инвертируется в ширине своей записи:
-	#   ~0x0F    // 0xF0, а не -16
-	if num.kind == NUM_INTEGER:
-		return ~a & _mask(num.width)
+	# ширину вернет Value.set_asset (см. shift)
 	return ~a
 
 
@@ -156,7 +150,3 @@ def div_trunc(a, b):
 
 def rem_trunc(a, b):
 	return a - div_trunc(a, b) * b
-
-
-def _mask(width):
-	return (1 << width) - 1

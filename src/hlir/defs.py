@@ -11,6 +11,10 @@ def type_integer_create(width=0, unsigned=False, ti=None):
 	return TypeInteger(width, unsigned=unsigned, ti=ti)
 
 
+def type_generic_word_create(width, ti=None):
+	return TypeGenericWord(width, ti=ti)
+
+
 def type_rational_create(ti=None):
 	return TypeRational(ti=ti)
 
@@ -205,8 +209,8 @@ def type_select_nat(sz):
 
 
 # Ширина по значению - минимально необходимая (15 - 4 бита, 511 - 9), без
-# округления до 8/16/32: так же ее считает и свертка арифметики. У hex-литерала
-# ширина своя - по записи (hex_literal_width в semantic/expr.py)
+# округления до 8/16/32: так же ее считает и свертка арифметики. Hex-литерал -
+# не Integer, а generic-слово шириной по записи (hex_literal_width в semantic/expr.py)
 def type_integer_for(num, unsigned=False, ti=None):
 	required_width = nbits_for_num(num)
 	return type_integer_create(width=required_width, unsigned=unsigned, ti=ti)
@@ -228,6 +232,10 @@ def value_integer_create(num, ti=None):
 	t = type_integer_for(Fraction(num), ti=ti)
 	v = ValueLiteral(t, asset=num, ti=ti)
 	return v
+
+
+def value_generic_word_create(num, width, ti=None):
+	return ValueLiteral(type_generic_word_create(width, ti=ti), asset=num, ti=ti)
 
 
 def value_rational_create(x, ti=None):

@@ -57,7 +57,7 @@ func crc32 (data: *[]Byte, len: Size) -> Word32 {
 
 		var bit = Nat8 0
 		while bit < 8 {
-			if crc & 1 != 0 {  // `&` binds tighter than `!=` — no C parens needed
+			if crc & 0x1 != 0x0 {  // `&` binds tighter than `!=` — no C parens needed
 				crc = crc >> 1 ^ 0xEDB88320
 			} else {
 				crc = crc >> 1

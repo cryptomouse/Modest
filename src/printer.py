@@ -231,6 +231,7 @@ def str_type2(t, indent=0):
 	# у значения ширина не бывает меньше 1
 	elif t.is_integer() and t.width == 0: return "Integer"
 	elif t.is_integer(): return "Integer(%d)" % t.width
+	elif t.is_generic_word(): return "GenericWord(%d)" % t.width
 	elif t.is_rational(): return "Rational"
 	elif t.is_undefined(): return "Undefined"
 	elif t.is_bad(): return "<bad>"
@@ -537,22 +538,12 @@ def str_value_char_create(x, ctx, indent=0):
 
 
 # print Int literal
+# Hex пишет только generic-слово, и столько цифр, сколько дает его ширина:
+# запись восстанавливается точно (0x7 - 3 бита, 0x0F - 8, 0x000F - 16)
 def str_value_integral(x, ctx, indent=0):
-	num = x.asset
-	as_hex = x.hasAttribute('hexadecimal')
-
-	nsigns = 0
-	if hasattr(x, 'nsigns'):
-		nsigns = x.nsigns
-
-	spec = 'd'
-	pre = ''
-	if as_hex:
-		spec = 'X'
-		pre = '0x'
-
-	fmt = "%s%%0%d%s" % (pre, nsigns, spec)
-	return fmt % num
+	if x.type.is_generic_word():
+		return "0x%0*X" % ((x.type.width + 3) // 4, x.asset)
+	return "%d" % x.asset
 
 
 

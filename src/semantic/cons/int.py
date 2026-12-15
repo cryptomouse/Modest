@@ -53,13 +53,16 @@ def frac_special_to_int(t, v, method, ti):
 
 
 def value_int_can(to, from_type, method, ti):
-	# hex-литерал - битовый шаблон только для WordX; в IntX он число,
-	# и его значение проверит value_int_cons, а не ширина записи
 	if from_type.is_integer():
-		return method != 'implicit' or from_type.spelled or from_type.width <= to.width
+		return method != 'implicit' or from_type.width <= to.width
 
 	if method == 'implicit':
 		return False
+
+	# hex-литерал в IntX - только явно, и проверяется его значение
+	# (value_int_cons), а не ширина записи:  Int8 0x007F
+	if from_type.is_generic_word():
+		return True
 
 	# explicit or unsafe cons method
 
@@ -101,8 +104,8 @@ def value_int_cons(t, v, method, ti):
 
 	# ширина Integer - по модулю, без знакового бита: проверяем значение
 	#   var a: Int8 = 200         // 8 бит по модулю, но в Int8 это -56
-	#   var b: Int8 = 0xFF        // hex в IntX - число 255, не шаблон -1
-	if v.is_immediate() and v.type.is_integer():
+	#   Int8 0xFF                 // hex в IntX - число 255, не шаблон -1
+	if v.is_immediate() and (v.type.is_integer() or v.type.is_generic_word()):
 		from_width = nbits_for_num(v.asset, signed=True)
 
 	special = frac_special_to_int(t, v, method, ti)

@@ -31,8 +31,8 @@ var dmaBuf: [64]Word8
 
 
 func main () -> Int {
-	buf[0] = 1
-	dmaBuf[0] = 2
+	buf[0] = 0x1
+	dmaBuf[0] = 0x2
 	if Int32 buf[0] + Int32 dmaBuf[0] != 3 {
 		printf("buf[0] + dmaBuf[0] != 3\n")
 		return exitFailure

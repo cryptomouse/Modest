@@ -32,12 +32,12 @@ const reg8 = unsafe(*@volatile Word8 Word32 0x60099000)
 
 
 func poke () -> Word32 {
-	*reg = 1
+	*reg = 0x1
 	let x = *reg
-	**regPtr = 2
+	**regPtr = 0x2
 	let p = &*reg
-	*p = 3
-	*zero = 4
+	*p = 0x3
+	*zero = 0x4
 	*reg8 = 0x5A
 	let y = *reg8
 	return x | Word32 (y)

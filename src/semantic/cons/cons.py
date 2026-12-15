@@ -133,6 +133,13 @@ def value_cons_implicit(t, v):
 
 
 
+# Десятичное число в слово неявно не входит: оно число, а не биты
+#   var w: Word8 = 0    // 0x0 или Word8 0
+def info_number_into_word(to, from_type, ti):
+	if to.is_word() and not to.is_generic() and from_type.is_integer():
+		info("a decimal number is not bits: write it in hex (`0x0`) or construct the word (`%s n`)" % str_type(to), ti)
+
+
 def value_cons_implicit_check(t, v):
 	#info("value_cons_implicit_check", v.ti)
 	nv = value_cons_implicit(t, v)
@@ -149,6 +156,7 @@ def value_cons_implicit_check(t, v):
 
 	elif not Type.eq(t, nv.type):
 		error("cannot implicitly construct `%s` from `%s`" % (str_type(t), str_type(v.type)), v.ti)
+		info_number_into_word(t, v.type, v.ti)
 
 	return nv
 
