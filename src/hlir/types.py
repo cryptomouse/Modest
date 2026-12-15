@@ -67,7 +67,6 @@ class Type(Entity):
 		self.signed = False
 		self.unsigned = False
 
-		self.attributes = {}
 		# аннотации из AST как они написаны в исходнике (список ast_annotation);
 		# нужны бекенду modest чтобы напечатать тип как он был написан -
 		# часть аннотаций (@layout, @branded, @fraction) семантика съедает,
@@ -77,9 +76,7 @@ class Type(Entity):
 		self.definition = None
 		self.uid = 0
 		self.fraction = 0  # for Fixed types (here for faster Type.eq(!))
-		#self.id = id
 
-		#self.parent_type = None
 		# особое поле - если оно ненулевое значит это brand тип
 		# такие типы будут признаны неравными если их поля dictinct отличны
 		# 0 - зарезервирован для не brand типов (см. @branded аттрибут)

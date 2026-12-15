@@ -14,3 +14,7 @@ tests/**/out/**
 
 # MkDocs output
 site/
+
+# example binaries, rebuilt on every make
+examples/10.sockets/client
+examples/10.sockets/server
