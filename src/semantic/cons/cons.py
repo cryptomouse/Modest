@@ -16,7 +16,7 @@ from .array import value_array_can, value_array_cons
 from .pointer import value_pointer_can, value_pointer_cons
 from .variant import value_variant_can, value_variant_cons
 from .bad import value_bad_can, value_bad_cons
-from .string import value_string_can
+from .string import value_string_can, value_string_cons
 from .. import state, systypes, util
 
 
@@ -299,6 +299,7 @@ def value_cons(t, v, method, ti):
 	elif t.is_pointer(): constructor = value_pointer_cons
 	elif t.is_fixed(): constructor = value_fixed_cons
 	elif t.is_float(): constructor = value_float_cons
+	elif t.is_string(): constructor = value_string_cons
 	elif t.is_variant(): constructor = value_variant_cons
 	elif t.is_bad(): constructor = value_bad_cons
 	else:

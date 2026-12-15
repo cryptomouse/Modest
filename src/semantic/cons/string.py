@@ -8,6 +8,15 @@ def value_string_can(to, from_type, method, ti):
 	return from_type.is_string() and from_type.length <= to.length
 
 
+# Строка в более длинный String - то же значение с другим типом, а не
+# узел ValueCons: бэкенды печатают строку по ее узлу (литерал, константа)
+#   ["ab", "abcd"]:  "ab": String(2)  ->  "ab": String(4)
+def value_string_cons(t, v, method, ti):
+	nv = v.copy()
+	nv.type = t
+	return nv
+
+
 def value_string_concat(l, r, ti):
 	asset = l.asset + r.asset
 	max_char_width = max(l.type.width, r.type.width)

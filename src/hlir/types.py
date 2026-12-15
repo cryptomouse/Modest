@@ -497,8 +497,11 @@ class Type(Entity):
 		if a.brand != b.brand:
 			return False
 
+		# строки разной длины - разные типы, иначе общий тип литерала
+		# берется по первому элементу:
+		#   ["ab", "abcd"]  ->  [2]String(length=2), а не length=4
 		if a.is_string() and b.is_string():
-			return True
+			return a.length == b.length and a.width == b.width
 
 		if id(a) == id(b):
 			return True

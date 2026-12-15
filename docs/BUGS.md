@@ -668,19 +668,39 @@ var y: [2][]Int32 = []                // the same
   rows), or something else.  Either way not a crash.
 - Not covered by a test yet, for that reason.
 
-## BUG#162: `Type.eq` takes any two strings for equal, whatever their lengths
+## BUG#163: A global constant array of strings crashes the LLVM backend
 
 ```modest
-let x = ["ab", "abcd"]           // [2]String(length=2), not length=4
+const words = ["ab", "abcd", "x"]    // ZeroDivisionError in the LLVM backend
 ```
 
-- `Type.eq` (`src/hlir/types.py`) returns `True` for two strings right
-  away, so `common_type` stops at its first check and keeps the type of
-  the first item.  `value_string_can` (`src/semantic/cons/string.py`),
-  which compares lengths, is never reached for a pair of strings.
-- No wrong code is known to come of it yet — each item is still
-  constructed on its own — but the literal's type is wrong as printed,
-  and anything that takes the length from it gets the shorter one.
-- Whether `Type.eq` should compare lengths (and what else relies on it
-  not doing so) has to be checked first.
+- The constant does not even have to be used: defining it is enough.
+  Strings of the same length crash it as well (`["ab", "cd"]`).
+- The global initializer reaches `do_eval_string` (`src/backend/llvm.py`),
+  which is a bare `1/0`: the LLVM backend cannot print a generic string
+  as a constant element.
+- A local `var a = ["ab", "abcd"]` works in both backends, and so does
+  the C backend for the global.
+- Coverage: none yet.
+
+## BUG#164: The C backend casts a constant array of strings to an undeclared `char8_t`
+
+```modest
+const words = ["ab", "abcd", "x"]
+printf("%s\n", words[1])            // also: let c = words; c[1]
+```
+
+```c
+#define WORDS {"ab", "abcd", "x"}
+printf("%s\n", ((char8_t [3])WORDS)[1]);   // error: undeclared 'char8_t'
+```
+
+- The C backend prints a constant array as a macro with its initializer
+  list and indexes it through a compound-literal cast.  For an array of
+  generic strings the item type comes out as `char8_t` — a name C11 does
+  not have (`c_builtin_name` for a `TypeString` of width 8,
+  `src/backend/c11.py`).
+- Even with a known name the cast would be wrong: the items are strings,
+  so the type should be `char *` (`[3]` of pointers), not `[3]` of chars.
+- An array of numbers (`const nums = [1, 2, 3]; nums[1]`) works.
 - Coverage: none yet.
