@@ -1,0 +1,39 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: яю|яю|ж|жё|ok|эй|эй|
+// EXPECT-OUT: 1102 1105 107
+//
+// A string becomes as wide as the type it is constructed into, not as
+// its own characters: by default that is `Str`, UTF-8, whatever is
+// written in the literal.  In C the literal prefix follows the target:
+//   var s = "яю"           ->  char *s = "яю", not u"яю"
+//   var w: *Str16 = "яю"   ->  char16_t *w = u"яю"
+// A constant's macro is used as it is where its prefix fits the target.
+// Guards BUG#166 (fixed 2026-12-15).
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+const wideConst = "жё"
+const asciiConst = "ok"
+
+
+func main () -> Int {
+	var s = "яю"
+	var u = ["яю", "ж"]
+	var t = wideConst
+	var a = asciiConst
+	let l = "эй"
+	printf("%s|%s|%s|%s|%s|%s|%s|\n", s, u[0], u[1], t, a, l, "эй")
+
+	var w: *Str16 = "яю"
+	var wc: *Str16 = wideConst
+	var wa: *Str16 = asciiConst
+	printf("%d %d %d\n", Int32 Word16 w[1], Int32 Word16 wc[1], Int32 Word16 wa[1])
+
+	return exitSuccess
+}
+

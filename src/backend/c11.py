@@ -561,15 +561,22 @@ def do_ctype(t, is_param=False):
 # Символ generic-строки - той же ширины, что у ее литерала
 # (string_literal_prefix):  "ab" -> char,  u"я" -> char16_t,  U"😀" -> char32_t
 def c_string_char_name(t):
-	if t.width > 16:
-		width = 32
-	elif t.width > 8:
-		width = 16
-	else:
-		width = 8
+	width = c_string_char_width(t)
 	if width > 8:
 		use('use_unicode')
 	return c_sized_builtin_name('Char', width)
+
+
+def c_string_char_width(t):
+	return c_string_char_width_of(t.width)
+
+
+def c_string_char_width_of(width):
+	if width > 16:
+		return 32
+	if width > 8:
+		return 16
+	return 8
 
 
 # Переводим представление о типе в Modest в представление о типе C backend
@@ -1394,13 +1401,39 @@ def do_cvalue_cons_char(x, ctx):
 
 
 
+# Generic-строка как указатель на символы ширины char_width: префикс
+# литерала - по цели, а не по самой строке (у нее он - по ее символам):
+#   var s = "яю"          ->  char *s = "яю", а не u"яю"
+#   var w: *Str16 = "ok"  ->  char16_t *w = u"ok"
+# Макрос константы годится как есть, если его префикс тот же; макрос
+# без префикса (ASCII) _STRn делает широким, иначе - литерал заново
+def cvalue_string_as(value, char_width, ctx):
+	if value.is_bin() and value.op == HLIR_VALUE_OP_STRCAT:
+		return do_cvalue(value, ctx=ctx)
+
+	own = c_string_char_width(value.type)
+	target = c_string_char_width_of(char_width)
+	if target > 8:
+		use('use_unicode')
+
+	if value.is_const():
+		if own == target:
+			return do_cvalue(value)
+		if own == 8:
+			return CValueCall(CValueIdentifier("_STR%d" % target), [do_cvalue(value)])
+
+	return do_cvalue_literal_string(value.asset, width=char_width)
+
+
 def do_cvalue_cons_pointer(x, ctx):
 	type = x.type
 	value = x.value
 
 	cv = None
 
-	if x.method == 'default':
+	# строку - ниже: ширину символа задает тип по умолчанию (Str), а не
+	# сам литерал:  var s = "яю"  ->  char *s = "яю", а не u"яю"
+	if x.method == 'default' and not value.type.is_string():
 		cv = do_cvalue(value, ctx=ctx)
 		return cv
 
@@ -1423,19 +1456,7 @@ def do_cvalue_cons_pointer(x, ctx):
 
 	elif type.is_pointer_to_array():
 		if type.is_pointer_to_array_of_char() and value.type.is_string():
-
-			if value.type.is_string():
-				if value.is_bin() and value.op == HLIR_VALUE_OP_STRCAT:
-					return do_cvalue(x.value, ctx=ctx)
-
-			if not value.is_const():
-				cv = do_cvalue_literal_string(value.asset, width=type.to.of.width)
-			elif type.to.of.width > 8:
-				use('use_unicode')
-				cv = CValueCall(CValueIdentifier("_STR%d" % type.to.of.width), [do_cvalue(value)])
-			else:
-				cv = do_cvalue(value)
-			return cv
+			return cvalue_string_as(value, type.to.of.width, ctx)
 
 		if x.method in ['explicit', 'unsafe']:
 			cv = do_cvalue_cast(type, value, ctx)
@@ -2342,6 +2363,9 @@ def do_cvalue_initializer(_type, value, ctx, is_macro=False):
 
 	v = value.value
 	to = value.type
+
+	if to.is_pointer_to_array_of_char() and v.type.is_string():
+		return cvalue_string_as(v, to.to.of.width, ctx)
 
 	# ⚠️ C не позволяет приводить литерал массива к типу массива в инициализаторах
 	# Вот все можно приводить, все ок, а массив - нет.

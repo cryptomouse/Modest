@@ -695,23 +695,3 @@ public const words = ["ab", "abcd", "x"]
   a copy (`var u = units.words`) and a pointer comparison of its items
   would show it.
 - Coverage: none yet.
-
-## BUG#166: The C backend prints a non-ASCII string as `u"..."` into a `char *`
-
-```modest
-var s = "яю"                  // also: var u = ["яю", "ж"]
-```
-
-```c
-char *s = u"яю";              // error: incompatible pointer types
-```
-
-- A variable of a generic string gets the default type `Str`, a pointer
-  to `Char8` (UTF-8), but the C backend picks the literal's prefix from
-  the generic string's own width: a character past 8 bits makes it
-  `u"..."` (`do_cvalue_literal_with_type`, `string_literal_prefix` in
-  cshape) — a `char16_t` array that does not fit `char *`.
-- The LLVM backend encodes the same string as UTF-8 and prints `яю`.
-- The prefix has to come from the target's character width (`Char8` here
-  → no prefix, UTF-8 bytes), not from the literal's.
-- Coverage: none yet.
