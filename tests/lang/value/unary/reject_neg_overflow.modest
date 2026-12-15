@@ -1,0 +1,27 @@
+// TEST: reject
+// EXPECT-ERROR: integer overflow
+// EXPECT-ERROR: integer overflow
+// EXPECT-ERROR: integer overflow
+// EXPECT-ERROR-COUNT: 3
+//
+// A folded `-` must fit its type, as a folded binary operation does.  The
+// minimum of IntX has no positive twin, and its negation used to fold
+// silently, out of range:
+//   const b = -(Int8 -128)    // asset 128; C: #define B (-A), int 128
+// The edge one step inside (-127) is in range and must stay accepted.
+
+include "libc/ctypes64"
+
+
+const minI8 = Int8 -128
+const negI8 = -minI8
+const negI16 = -(Int16 -32768)
+const okI8 = -(Int8 -127)
+
+
+func main () -> Int {
+	let minI64 = Int64 -9223372036854775808
+	let negI64 = -minI64
+	return 0
+}
+

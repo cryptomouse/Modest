@@ -172,7 +172,7 @@ def do_value_bin_op(op, l, r, ti, ctx):
 
 	if not Type.eq(l.type, r.type, []):
 		error("cannot implicitly cons to common type '%s' & '%s'" % (str_type(l.type), str_type(r.type)), ti)
-		return ValueBad(type=t, ti=ti)
+		return ValueBad(type=ct, ti=ti)
 
 	# Now and further types must be equal (!)
 
@@ -199,29 +199,45 @@ def do_value_bin_op(op, l, r, ti, ctx):
 			# ширина по значению - только для Integer; дробному она не нужна,
 			# а у nan/inf ее и не посчитать:  builtin.nan + 1  ->  int(nan)
 			if t.is_integer():
-				need_width = nbits_for_num(asset, signed=t.is_signed())
-				if op in BINARY_BITWISE_OPS:
-					# `&`, `|`, `^` не меняют ширину битового шаблона: результат
-					# так же широк, как самый широкий операнд (0x0F | 0x00 - 8 бит)
-					t = type_integer_create(width=max(operand_width, need_width), ti=ti)
-					t.spelled = spelled
-				else:
-					t = type_integer_create(width=need_width, ti=ti)
-			elif not arith.fits(num_of_type(t), asset):
-				if t.is_float():
-					error("float overflow", ti)
-					info("`%s` holds at most %s"
-						% (str_type(t), str_fractional(float_max(t.width), 64)), ti)
-				else:
-					# у FixedX разрядность съедает масштаб, и "integer overflow"
-					# на дробном типе читается странно
-					error("fixed point overflow" if t.is_fixed() else "integer overflow", ti)
-
+				t = integer_fold_type(t, op, asset, operand_width, spelled, ti)
+			else:
+				check_fold_fits(t, asset, ti)
 
 	nv = ValueBin(t, op, l, r, ti=ti)
 	nv.set_asset(asset)
 	nv.stage = stage
 	return nv
+
+
+# Тип свертки двух литералов: Integer шириной по значению. `&`, `|`, `^`
+# не меняют ширину битового шаблона - результат так же широк, как самый
+# широкий операнд, и hex-запись сохраняется:
+#   0x0F | 0x00    // 8 бит, а не 4
+def integer_fold_type(t, op, asset, operand_width, spelled, ti):
+	need_width = nbits_for_num(asset, signed=t.is_signed())
+	if op in BINARY_BITWISE_OPS:
+		nt = type_integer_create(width=max(operand_width, need_width), ti=ti)
+		nt.spelled = spelled
+		return nt
+	return type_integer_create(width=need_width, ti=ti)
+
+
+# Свернутое значение должно поместиться в тип - как при бинарной
+# операции, так и при унарном минусе:
+#   Int8 100 + Int8 100    // integer overflow
+#   -(Int8 -128)           // integer overflow
+def check_fold_fits(t, asset, ti):
+	if arith.fits(num_of_type(t), asset):
+		return
+
+	if t.is_float():
+		error("float overflow", ti)
+		info("`%s` holds at most %s"
+			% (str_type(t), str_fractional(float_max(t.width), 64)), ti)
+	else:
+		# у FixedX разрядность съедает масштаб, и "integer overflow"
+		# на дробном типе читается странно
+		error("fixed point overflow" if t.is_fixed() else "integer overflow", ti)
 
 
 # Равенство двух констант при свертке `==`/`!=`. У массива asset - список
@@ -383,7 +399,9 @@ def do_value_neg_op(v, ti, ctx):
 	if v.is_immediate():
 		nv.stage = HLIR_VALUE_STAGE_COMPILETIME
 		if v.asset != None:  # for ValueUndefined
-			nv.set_asset(arith.unary(HLIR_VALUE_OP_NEG, num_of_type(v.type), v.asset))
+			asset = arith.unary(HLIR_VALUE_OP_NEG, num_of_type(v.type), v.asset)
+			check_fold_fits(nv.type, asset, ti)
+			nv.set_asset(asset)
 
 		# generic Float (builtin.inf) так и остается generic Float:
 		# у Rational бесконечности не бывает
