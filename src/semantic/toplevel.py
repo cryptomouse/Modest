@@ -454,3 +454,4 @@ def get_import_abspath(s, ext='.modest'):
 		return None
 
 	return os.path.abspath(full_name)
+

@@ -187,3 +187,4 @@ def ast_annos_not_allowed(ast_annos, not_allowed, for_what):
 def reject_unknown_annos(ast_annos):
 	for a in ast_annos:
 		error("annotation '%s' not defined\n" % a['kind'], a['ti'])
+

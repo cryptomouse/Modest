@@ -846,7 +846,6 @@ def do_value_bad(x, ctx):
 
 
 def do_value_undefined(x, ctx):
-	#t = TypeBad(x['ti'])
 	t = TypeUndefined(x['ti'])
 	return ValueUndefined(t, x['ti'])
 

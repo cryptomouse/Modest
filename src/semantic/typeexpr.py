@@ -425,4 +425,3 @@ def is_forbidden_var(t):
 def is_forbidden_const(t):
 	return is_forbidden_var(t)
 
-

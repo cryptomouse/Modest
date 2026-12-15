@@ -342,7 +342,6 @@ def do_stmt(x):
 
 
 def do_stmt_block(x):
-
 	state.csymtab = Symtab(parent=state.csymtab)
 
 	block = StmtBlock([], ti=x['ti'])
@@ -359,3 +358,4 @@ def do_stmt_block(x):
 	state.csymtab = state.csymtab.parent_get()
 
 	return block
+

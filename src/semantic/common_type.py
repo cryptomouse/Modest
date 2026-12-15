@@ -131,3 +131,4 @@ def _common_generic_array(a, b, ti):
 	if of is longer.of:
 		return longer
 	return TypeArray(of, volume=longer.volume, generic=True, ti=longer.ti)
+

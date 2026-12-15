@@ -34,3 +34,4 @@ def init(word_width, char_width, int_width, size_width):
 
 	volume = ValueUndefined(type_select_nat(int_width), ti=None)
 	Str = TypePointer(TypeArray(Char, volume))
+

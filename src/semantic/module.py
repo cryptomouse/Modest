@@ -65,3 +65,4 @@ class SemModule:
 #   imp.module.public_type_get(n)  ->  sem_of(imp.module).public_type_get(n)
 def sem_of(m):
 	return state.sem_modules[m]
+

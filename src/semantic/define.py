@@ -694,5 +694,3 @@ def new_def_type(x, nt):
 	nt.definition = definition
 	return definition
 
-
-

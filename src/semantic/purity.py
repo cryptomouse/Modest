@@ -117,3 +117,4 @@ def value_is_pure_expr(v):
 	# ValueVar (любая переменная), ValueFunc как значение, ValueRef,
 	# ValueDeref, ValueNew, va_* и всё, что появится потом
 	return False
+

@@ -87,4 +87,3 @@ def check_deprecated(entity, what, ti):
 	else:
 		warning("using a deprecated %s" % what, ti)
 
-
