@@ -19,27 +19,36 @@ def common_type(a, b, ti):
 	# он уступает любому, и раньше проверки на generic (сам он не generic):
 	#   [[1], []]: Integer, Undefined -> Integer, а не Undefined
 	# Два Undefined не равны друг другу, общего типа у них нет
-	if a.is_undefined() != b.is_undefined():
-		if a.is_undefined(): return b
-		if b.is_undefined(): return a
-	if a.is_undefined() and b.is_undefined():
-		return None
+	if a.is_undefined() or b.is_undefined():
+		if a.is_undefined() and b.is_undefined():
+			return None
+		if a.is_undefined():
+			return b
+		else:
+			return a
 
 	if Type.eq(a, b):
 		return a
 
-	if a.is_string() and b.is_string():
-		if a.length > b.length:
-			return a
-		else:
-			return b
+	if a.is_generic() or b.is_generic():
+		if a.is_string() or b.is_string():
+			if a.is_string():
+				if b.is_pointer() or b.is_array() or b.is_char(): return b
+			
+			if b.is_string():
+				if a.is_pointer() or a.is_array() or a.is_char(): return a
 
-	if a.is_generic() != b.is_generic():
-		if a.is_generic(): return b
-		if b.is_generic(): return a
+			if a.is_string() and b.is_string():
+				if a.length > b.length:
+					return a
+				else:
+					return b
 
-	# 22.0 / 7 - Rational поглощает Integer
-	if a.is_generic() and b.is_generic():
+		if a.is_generic() != b.is_generic():
+			if a.is_generic(): return b
+			if b.is_generic(): return a
+
+		# 22.0 / 7 - Rational поглощает Integer
 		if a.is_rational() and b.is_integer(): return a
 		if b.is_rational() and a.is_integer(): return b
 
@@ -62,9 +71,6 @@ def common_type(a, b, ti):
 def _common_simple(a, b, ti):
 	# вид типа обычно должен совпадать, но есть и исключения!
 
-	if a.is_char() and b.is_string(): return a
-	if b.is_char() and a.is_string(): return b
-
 	if a.is_word():
 		if b.generic and (b.is_int() or b.is_nat()):
 			return a
@@ -72,25 +78,6 @@ def _common_simple(a, b, ti):
 
 	if b.is_word():
 		if a.generic and (a.is_int() or a.is_nat()):
-			return b
-
-	# array && string | string && array
-	if a.is_array():
-		if b.is_string():
-			return a
-
-	if b.is_array():
-		if a.is_string():
-			return b
-
-
-	# array && string | string && array
-	if a.is_pointer():
-		if b.is_string():
-			return a
-
-	if b.is_pointer():
-		if a.is_string():
 			return b
 
 
