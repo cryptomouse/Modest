@@ -31,24 +31,17 @@ def common_type(a, b, ti):
 		return a
 
 	if a.is_generic() or b.is_generic():
-		if a.is_string() or b.is_string():
-			if a.is_string():
-				if b.is_pointer() or b.is_array() or b.is_char(): return b
-			
-			if b.is_string():
-				if a.is_pointer() or a.is_array() or a.is_char(): return a
-
-			if a.is_string() and b.is_string():
-				if a.length > b.length:
-					return a
-				else:
-					return b
-
 		if a.is_generic() != b.is_generic():
 			if a.is_generic(): return b
 			if b.is_generic(): return a
 
-		# 22.0 / 7 - Rational поглощает Integer
+		if a.is_string() and b.is_string():
+			if a.length > b.length:
+				return a
+			else:
+				return b
+
+		# Rational поглощает Integer
 		if a.is_rational() and b.is_integer(): return a
 		if b.is_rational() and a.is_integer(): return b
 
@@ -71,22 +64,6 @@ def common_type(a, b, ti):
 def _common_simple(a, b, ti):
 	# вид типа обычно должен совпадать, но есть и исключения!
 
-	if a.is_word():
-		if b.generic and (b.is_int() or b.is_nat()):
-			return a
-
-
-	if b.is_word():
-		if a.generic and (a.is_int() or a.is_nat()):
-			return b
-
-
-	if a.is_unit():
-		return b
-
-	if b.is_unit():
-		return a
-
 	if a.is_float():
 		if b.is_int() or b.is_nat():
 			return a
@@ -95,6 +72,7 @@ def _common_simple(a, b, ti):
 		if a.is_int() or a.is_nat():
 			return b
 
+
 	if a.is_fixed():
 		if b.is_int() or b.is_nat():
 			return a
@@ -102,6 +80,7 @@ def _common_simple(a, b, ti):
 	if b.is_fixed():
 		if a.is_int() or a.is_nat():
 			return b
+
 
 	if a.is_integer() or a.is_rational():
 		if b.is_int() or b.is_nat() or b.is_word() or b.is_float() or b.is_fixed():

@@ -1,0 +1,26 @@
+// TEST: reject
+// BACKENDS: c11, llvm, modest
+// EXPECT-ERROR: unsuitable type
+// EXPECT-ERROR: unsuitable type
+// EXPECT-ERROR: unsuitable type
+// EXPECT-ERROR: unsuitable type
+// EXPECT-ERROR-COUNT: 4
+//
+// `{}` has a common type only with another record; next to a number or a
+// string there is none, and the literal is refused instead of zeroing `{}`:
+//
+//   let a = [{}, 5]   ->   #define a__ {{0}, 5}   // was accepted
+//
+// With a record next to it `{}` yields, see `docs/lang/type/generic.md`.
+
+include "libc/ctypes64"
+
+
+func main () -> Int {
+	let a = [{}, 5]
+	let b = [5, {}]
+	let c = [{}, 1.5]
+	let d = [{}, "abc"]
+	return 0
+}
+
