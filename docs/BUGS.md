@@ -668,24 +668,50 @@ var y: [2][]Int32 = []                // the same
   rows), or something else.  Either way not a crash.
 - Not covered by a test yet, for that reason.
 
-## BUG#164: The C backend casts a constant array of strings to an undeclared `char8_t`
+## BUG#165: Strings in an imported generic string array are the importer's own copies
 
 ```modest
-const words = ["ab", "abcd", "x"]
-printf("%s\n", words[1])            // also: let c = words; c[1]
+// units.modest
+public const words = ["ab", "abcd", "x"]
+```
+
+```llvm
+; in the importer
+@units_words = available_externally constant [3 x ptr] [ptr @.str1, ...]
+@.str1 = private constant [3 x i8] c"ab\00"     ; not @units_words.str1
+```
+
+- `docs/lang/def/const.md` ("Storage") promises that a string inside a
+  public aggregate is a symbol of its module (`@m_items.str1`), so the
+  importer and the module see the same pointer whether LLVM folds a read
+  or links it to the definition.  For a concrete `*StrX` that holds
+  (`const_inner_strings`, `src/backend/llvm.py`).
+- A generic string has no `strdata`, so `collect_strings` skips it, and
+  `do_eval_string` gives it an anonymous `@.strN` in every module that
+  prints the constant.  Which pointer a copy of `units.words` ends up
+  holding then depends on whether LLVM used the `available_externally`
+  value or the module's definition.
+- Hard to reach: a generic array cannot be indexed at run time, so only
+  a copy (`var u = units.words`) and a pointer comparison of its items
+  would show it.
+- Coverage: none yet.
+
+## BUG#166: The C backend prints a non-ASCII string as `u"..."` into a `char *`
+
+```modest
+var s = "яю"                  // also: var u = ["яю", "ж"]
 ```
 
 ```c
-#define WORDS {"ab", "abcd", "x"}
-printf("%s\n", ((char8_t [3])WORDS)[1]);   // error: undeclared 'char8_t'
+char *s = u"яю";              // error: incompatible pointer types
 ```
 
-- The C backend prints a constant array as a macro with its initializer
-  list and indexes it through a compound-literal cast.  For an array of
-  generic strings the item type comes out as `char8_t` — a name C11 does
-  not have (`c_builtin_name` for a `TypeString` of width 8,
-  `src/backend/c11.py`).
-- Even with a known name the cast would be wrong: the items are strings,
-  so the type should be `char *` (`[3]` of pointers), not `[3]` of chars.
-- An array of numbers (`const nums = [1, 2, 3]; nums[1]`) works.
+- A variable of a generic string gets the default type `Str`, a pointer
+  to `Char8` (UTF-8), but the C backend picks the literal's prefix from
+  the generic string's own width: a character past 8 bits makes it
+  `u"..."` (`do_cvalue_literal_with_type`, `string_literal_prefix` in
+  cshape) — a `char16_t` array that does not fit `char *`.
+- The LLVM backend encodes the same string as UTF-8 and prints `яю`.
+- The prefix has to come from the target's character width (`Char8` here
+  → no prefix, UTF-8 bytes), not from the literal's.
 - Coverage: none yet.

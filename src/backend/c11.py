@@ -543,6 +543,12 @@ def do_ctype(t, is_param=False):
 
 	specs = ctype_qualifiers(t)
 
+	# generic-строка в памяти (элемент константы-массива) - указатель на
+	# символы, во что и распадается литерал, которым она напечатана:
+	#   ["ab", "x"][i]  ->  ((char *[2]){"ab", "x"})[i], а не (char8_t [2])
+	if t.is_string():
+		return CTypePointer(to=CTypeIdentifier(c_string_char_name(t)), specifiers=specs)
+
 	if is_named(t): return do_ctype_named(t, specs=specs)
 	if t.is_pointer(): return do_ctype_pointer(t, specs=specs)
 	if t.is_func(): return do_ctype_func(t, specs=specs)
@@ -550,6 +556,20 @@ def do_ctype(t, is_param=False):
 	if t.is_record(): return do_ctype_struct(t, specs=specs)
 	if t.is_variant(): return do_ctype_variant(t, specs=specs)
 	return None
+
+
+# Символ generic-строки - той же ширины, что у ее литерала
+# (string_literal_prefix):  "ab" -> char,  u"я" -> char16_t,  U"😀" -> char32_t
+def c_string_char_name(t):
+	if t.width > 16:
+		width = 32
+	elif t.width > 8:
+		width = 16
+	else:
+		width = 8
+	if width > 8:
+		use('use_unicode')
+	return c_sized_builtin_name('Char', width)
 
 
 # Переводим представление о типе в Modest в представление о типе C backend
