@@ -36,10 +36,9 @@ def common_type(a, b, ti):
 			if b.is_generic(): return a
 
 		if a.is_string() and b.is_string():
-			if a.length > b.length:
-				return a
-			else:
+			if a.length < b.length:
 				return b
+			return a
 
 		if a.is_integer() or a.is_rational():
 			if b.is_int() or b.is_nat() or b.is_word() or b.is_float() or b.is_fixed():
