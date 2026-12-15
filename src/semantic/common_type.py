@@ -30,16 +30,26 @@ def common_type(a, b, ti):
 		else:
 			return a
 
-	if a.is_generic() or b.is_generic():
-		if a.is_generic() != b.is_generic():
-			if a.is_generic(): return b
-			if b.is_generic(): return a
+	# generic и конкретный: общий - конкретный, если generic в него
+	# конструируется, иначе общего нет:
+	#   Int32 & Integer  ->  Int32
+	#   Int32 & "abc"    ->  None
+	if a.is_generic() != b.is_generic():
+		# cons/ сам импортирует common_type - импорт здесь, а не наверху
+		from .cons.cons import cons_can
+		g, c = (a, b) if a.is_generic() else (b, a)
+		if cons_can(c, g, 'implicit', ti):
+			return c
+		return None
 
+	if a.is_generic() and b.is_generic():
 		if a.is_string() and b.is_string():
 			if a.length < b.length:
 				return b
 			return a
 
+		# числовой литерал уступает generic-числу другого вида:
+		#   builtin.nan < 1.0:  Float & Rational  ->  Float
 		if a.is_integer() or a.is_rational():
 			if b.is_int() or b.is_nat() or b.is_word() or b.is_float() or b.is_fixed():
 				return b

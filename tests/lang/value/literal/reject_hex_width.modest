@@ -3,7 +3,7 @@
 // EXPECT-ERROR: type mismatch Word8 & Integer(16)
 // EXPECT-ERROR: type mismatch Word8 & Integer(16)
 // EXPECT-ERROR: type mismatch Word8 & Integer(16)
-// EXPECT-ERROR: cannot implicitly cons to common type 'Word8' & 'Integer(16)'
+// EXPECT-ERROR: different types 'Word8' & 'Integer(16)' in operation
 // EXPECT-ERROR: word overflow
 //
 // A hex literal is as wide as it is written — `0x000F` is 16 bits, however
