@@ -641,7 +641,7 @@ def do_value_integer(x, ctx):
 
 	if base == 16:
 		v.addAttribute('hexadecimal', {})
-		v.change_type(type_integer_spelled(hex_literal_width(s[2:], num), ti=x['ti']))
+		v.change_type(ops.type_integer_spelled(hex_literal_width(s[2:], num), ti=x['ti']))
 
 	return v
 
@@ -654,12 +654,6 @@ def hex_literal_width(digits, num):
 	if digits[0] == '0':
 		return 4 * len(digits)
 	return nbits_for_num(num)
-
-
-def type_integer_spelled(width, ti=None):
-	t = type_integer_create(width=width, ti=ti)
-	t.spelled = True
-	return t
 
 
 def do_value_rational(x, ctx):
@@ -857,6 +851,40 @@ def do_value_undefined(x, ctx):
 	return ValueUndefined(t, x['ti'])
 
 
+def do_value_bin(x, ctx):
+	op = hlir_op_of_ast[x['kind']]
+	l = do_rvalue(x['left'], ctx=ctx)
+	r = do_rvalue(x['right'], ctx=ctx)
+	return ops.do_value_bin_op(op, l, r, x['ti'], ctx=ctx)
+
+
+def do_value_shift(x, ctx):
+	op = hlir_op_of_ast[x['kind']]  # HLIR_VALUE_OP_SHL | HLIR_VALUE_OP_SHR
+	left = do_rvalue(x['left'], ctx=ctx)
+	right = do_rvalue(x['right'], ctx=ctx)
+	return ops.do_value_shift_op(op, left, right, x['ti'])
+
+
+def do_value_not(x, ctx):
+	v = do_rvalue(x['value'], ctx=ctx)
+	return ops.do_value_not_op(v, x['ti'], ctx=ctx)
+
+
+def do_value_bitwise_not(x, ctx):
+	v = do_rvalue(x['value'], ctx=ctx)
+	return ops.do_value_bitwise_not_op(v, x['ti'], ctx=ctx)
+
+
+def do_value_neg(x, ctx):
+	v = do_rvalue(x['value'], ctx=ctx)
+	return ops.do_value_neg_op(v, x['ti'], ctx=ctx)
+
+
+def do_value_pos(x, ctx):
+	v = do_rvalue(x['value'], ctx=ctx)
+	return ops.do_value_pos_op(v, x['ti'], ctx=ctx)
+
+
 def do_rvalue(x, ctx):
 	v = do_value(x, ctx=ctx)
 	if not v.is_initialized:
@@ -887,18 +915,18 @@ def do_value(x, ctx):
 	elif k == AST_VALUE_ARRAY: v = do_value_array(x, ctx=ctx)
 	elif k == AST_VALUE_OP_CONS: v = do_value_cons(x, ctx=ctx)
 	elif k == AST_VALUE_OP_CALL: v = call.do_value_call(x, ctx=ctx)
-	elif k in bin_ops: v = ops.do_value_bin(x, ctx=ctx)
+	elif k in bin_ops: v = do_value_bin(x, ctx=ctx)
 	elif k == AST_VALUE_OP_REF: v = do_value_ref(x, ctx=ctx)
-	elif k == AST_VALUE_OP_LOGIC_NOT: v = ops.do_value_not(x, ctx=ctx)
-	elif k == AST_VALUE_OP_BITWISE_NOT: v = ops.do_value_bitwise_not(x, ctx=ctx)
+	elif k == AST_VALUE_OP_LOGIC_NOT: v = do_value_not(x, ctx=ctx)
+	elif k == AST_VALUE_OP_BITWISE_NOT: v = do_value_bitwise_not(x, ctx=ctx)
 	elif k == AST_VALUE_OP_DEREF: v = do_value_deref(x, ctx=ctx)
 	elif k == AST_VALUE_OP_INDEX: v = do_value_index(x, ctx=ctx)
 	elif k == AST_VALUE_OP_SLICE: v = do_value_slice(x, ctx=ctx)
 	elif k == AST_VALUE_OP_ACCESS: v = do_value_access(x, ctx=ctx)
-	elif k == AST_VALUE_OP_NEG: v = ops.do_value_neg(x, ctx=ctx)
-	elif k == AST_VALUE_OP_POS: v = ops.do_value_pos(x, ctx=ctx)
-	elif k == AST_VALUE_OP_SHL: v = ops.do_value_shift(x, ctx=ctx)
-	elif k == AST_VALUE_OP_SHR: v = ops.do_value_shift(x, ctx=ctx)
+	elif k == AST_VALUE_OP_NEG: v = do_value_neg(x, ctx=ctx)
+	elif k == AST_VALUE_OP_POS: v = do_value_pos(x, ctx=ctx)
+	elif k == AST_VALUE_OP_SHL: v = do_value_shift(x, ctx=ctx)
+	elif k == AST_VALUE_OP_SHR: v = do_value_shift(x, ctx=ctx)
 	elif k == AST_VALUE_OP_NEW: v = do_value_new(x, ctx=ctx)  # just experimental
 	elif k == AST_VALUE_OP_UNSAFE: v = do_value_unsafe(x, ctx=ctx)
 	elif k == AST_VALUE_OP_SUBEXPR: v = do_value_subexpr(x, ctx=ctx)

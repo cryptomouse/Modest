@@ -8,19 +8,16 @@ from error import *
 from ct import arith
 from utils.bits import nbits_for_num
 from utils.real import float_max, str_fractional
-from . import expr
 from .common_type import select_common_type
 from .cons import value_cons_implicit, value_array_concat, value_string_concat
 
 
-def do_value_shift(x, ctx):
-	op = expr.hlir_op_of_ast[x['kind']]  # HLIR_VALUE_OP_SHL | HLIR_VALUE_OP_SHR
-	left = expr.do_rvalue(x['left'], ctx=ctx)
-	right = expr.do_rvalue(x['right'], ctx=ctx)
-	return do_value_shift_op(op, left, right, x['ti'])
-
-
 def do_value_shift_op(op, left, right, ti):
+	def value_shift_create(op, left, right, ti):
+		if op == HLIR_VALUE_OP_SHL:
+			return ValueShl(left.type, left, right, ti=ti)
+		return ValueShr(left.type, left, right, ti=ti)
+
 	# Слева может быть только word (!) - или hex-литерал: у него есть
 	# ширина записи, и в ней он и сдвигается (0x01 << 4 это 0x10, а
 	# 0x01 << 8 - уже 0). Десятичный литерал такой ширины не имеет,
@@ -58,12 +55,6 @@ def do_value_shift_op(op, left, right, ti):
 	return nv
 
 
-def value_shift_create(op, left, right, ti):
-	if op == HLIR_VALUE_OP_SHL:
-		return ValueShl(left.type, left, right, ti=ti)
-	return ValueShr(left.type, left, right, ti=ti)
-
-
 BINARY_BITWISE_OPS = (HLIR_VALUE_OP_BITWISE_AND, HLIR_VALUE_OP_BITWISE_OR, HLIR_VALUE_OP_BITWISE_XOR)
 
 
@@ -85,7 +76,7 @@ STRING_OPS = EQ_OPS + (HLIR_VALUE_OP_ADD,)
 ARRAY_OPS = EQ_OPS + (HLIR_VALUE_OP_ADD,)
 # Пара литералов в `&`, `|`, `^` сворачивается в Integer, который потом
 # принимает тип того, с чем встретится - как и одиночный литерал (BUG#28).
-# `~` инвертирует литерал в его собственной ширине (do_value_bitwise_not)
+# `~` инвертирует литерал в его собственной ширине (do_value_bitwise_not_op)
 INTEGER_OPS = EQ_OPS + RELATIONAL_OPS + ARITHMETICAL_OPS + REM_OP + BITWISE_OPS
 RATIONAL_OPS = EQ_OPS + RELATIONAL_OPS + ARITHMETICAL_OPS
 
@@ -117,6 +108,12 @@ def is_spelled(t):
 	return t.is_integer() and t.spelled
 
 
+def type_integer_spelled(width, ti=None):
+	t = type_integer_create(width=width, ti=ti)
+	t.spelled = True
+	return t
+
+
 # Type -> Num: то, что нужно от типа свертке (ct/arith.py)
 def num_of_type(t):
 	if t.is_integer(): kind = arith.NUM_INTEGER
@@ -130,13 +127,6 @@ def num_of_type(t):
 	elif t.is_char(): kind = arith.NUM_CHAR
 	else: kind = arith.NUM_OTHER
 	return arith.Num(kind, t.width, t.is_signed(), t.fraction)
-
-
-def do_value_bin(x, ctx):
-	op = expr.hlir_op_of_ast[x['kind']]
-	l = expr.do_rvalue(x['left'], ctx=ctx)
-	r = expr.do_rvalue(x['right'], ctx=ctx)
-	return do_value_bin_op(op, l, r, x['ti'], ctx=ctx)
 
 
 def do_value_bin_op(op, l, r, ti, ctx):
@@ -300,11 +290,6 @@ def do_value_unary_check(v, op, ctx):
 
 
 # `not` - только Bool, `~` - только WordX: две разные операции (docs/lang/value/unary.md)
-def do_value_not(x, ctx):
-	v = expr.do_rvalue(x['value'], ctx=ctx)
-	return do_value_not_op(v, x['ti'], ctx=ctx)
-
-
 def do_value_not_op(v, ti, ctx):
 	if v.is_bad() or v.is_undefined():
 		return v
@@ -321,11 +306,6 @@ def do_value_not_op(v, ti, ctx):
 			nv.set_asset(arith.unary(HLIR_VALUE_OP_LOGIC_NOT, num_of_type(v.type), v.asset))
 
 	return nv
-
-
-def do_value_bitwise_not(x, ctx):
-	v = expr.do_rvalue(x['value'], ctx=ctx)
-	return do_value_bitwise_not_op(v, x['ti'], ctx=ctx)
 
 
 def do_value_bitwise_not_op(v, ti, ctx):
@@ -368,17 +348,12 @@ def do_value_bitwise_not_op(v, ti, ctx):
 # (Word32 ~0x0F это 0x000000F0), десятичный получает ширину по значению
 def value_integer_bits(nv, num, v):
 	if is_spelled(v.type):
-		nv.change_type(expr.type_integer_spelled(v.type.width, ti=nv.ti))
+		nv.change_type(type_integer_spelled(v.type.width, ti=nv.ti))
 	else:
 		nv.change_type(value_integer_create(num, ti=nv.ti).type)
 	nv.set_asset(num)
 	nv.stage = HLIR_VALUE_STAGE_COMPILETIME
 	return nv
-
-
-def do_value_neg(x, ctx):
-	v = expr.do_rvalue(x['value'], ctx=ctx)
-	return do_value_neg_op(v, x['ti'], ctx=ctx)
 
 
 def do_value_neg_op(v, ti, ctx):
@@ -422,11 +397,6 @@ def do_value_neg_op(v, ti, ctx):
 		return nv
 
 	return nv
-
-
-def do_value_pos(x, ctx):
-	v = expr.do_rvalue(x['value'], ctx=ctx)
-	return do_value_pos_op(v, x['ti'], ctx=ctx)
 
 
 def do_value_pos_op(v, ti, ctx):
