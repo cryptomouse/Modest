@@ -1157,6 +1157,12 @@ def do_cvalue_cons(x, ctx):
 	if (t.is_integer() or t.is_rational()) and not x.value.type.is_generic():
 		return do_cvalue_literal_with_type(x, t, ctx)
 
+	# hex-литерал без типа цели (extra-аргумент) - системное слово: без
+	# приведения C передал бы int, а LLVM передает i64
+	#   printf("%llx", 0x1)  ->  printf("%llx", (uint64_t)0x1)
+	if x.method == 'default' and x.value.type.is_generic_word():
+		return CValueCast(do_ctype(t), do_cvalue(x.value, ctx))
+
 	if x.value.type.is_fixed() and not t.is_fixed():
 		# (!) WordX сюда не попадает намеренно: он забирает сырое
 		# хранилище как есть, без снятия масштаба (docs/CHEATSHEET.md)

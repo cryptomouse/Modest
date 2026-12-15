@@ -1,0 +1,32 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: 1 ff 0xffffffffff
+// EXPECT-OUT: passed: hex default
+// EXPECT-CODE(c11): printf("%llx %llx 0x%llx\n", (uint64_t)0x1, (uint64_t)0xFF, (uint64_t)0xFFFFFFFFFFULL)
+//
+// A hex literal with nothing to give it a type — `var x = 0xFF`, an extra
+// argument of printf — becomes the target's word, `Word` (`word_width` in
+// cfg/*.toml), the way a decimal one becomes `Int`.  As an extra argument
+// C used to get the bare literal, an `int`, while LLVM passed the word:
+//   printf("%llx", 0x1)  ->  printf("%llx", 0x1)  // int read as 64 bits
+// now it is `(uint64_t)0x1` in C too.
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+func main () -> Int {
+	var x = 0xFF
+	let y = 0x0F | 0xF0
+	if sizeof(x) != sizeof(builtin.Word) {
+		printf("var x = 0xFF is %u bytes, expected %u\n", Nat32 sizeof(x), Nat32 sizeof(builtin.Word))
+		return exitFailure
+	}
+
+	printf("%llx %llx 0x%llx\n", 0x1, y, 0xFFFFFFFFFF)
+	printf("passed: hex default\n")
+	return exitSuccess
+}
+

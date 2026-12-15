@@ -236,7 +236,7 @@ let local = 42               // immutable binding — only inside functions
 
 > `let` is only allowed inside function bodies. For module-level values use `var` or `const`.
 
-> `var` always gets a concrete type: declared explicitly, inferred from the initializer, or — for generic literals (`var i = 0`) — the target default type set by `integer_width` / `float_width` in `cfg/*.toml` (`Int32` and `Float64` in `cfg/default.toml`); the value must fit it: `var x = 3000000000` is an error, write `var x: Int64 = 3000000000`. `const` and `let` retain the compile-time generic type of their initializer.
+> `var` always gets a concrete type: declared explicitly, inferred from the initializer, or — for generic literals (`var i = 0`) — the target default type set by `integer_width` / `float_width` / `word_width` in `cfg/*.toml` (`Int32`, `Float64` and, for a hex literal (`var w = 0xFF`), `Word64` in `cfg/default.toml`); the value must fit it: `var x = 3000000000` is an error, write `var x: Int64 = 3000000000`. `const` and `let` retain the compile-time generic type of their initializer.
 
 > A `public const` may stay generic too (`public const msInSecond = 1000`): importers adapt it at each use site; in the C header it is a macro with the bare value.
 
