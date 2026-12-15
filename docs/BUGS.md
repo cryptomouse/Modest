@@ -667,3 +667,53 @@ var y: [2][]Int32 = []                // the same
 - What it should give is still to be decided: an error (no length for the
   rows), or something else.  Either way not a crash.
 - Not covered by a test yet, for that reason.
+
+## BUG#160: Constant folding of `builtin.nan` / `builtin.inf` crashes the compiler
+
+```modest
+const e = builtin.nan + 1        // ValueError: cannot convert float NaN to integer
+const f = builtin.inf - 1.5      // OverflowError: cannot convert float infinity to integer
+```
+
+- Any arithmetic folding with a NaN or an infinity crashes: `+`, `-`, `*`,
+  with an `Integer` or a `Rational` on the other side alike.  The
+  comparisons (`builtin.nan < 1.0`) are fine.
+- `do_value_bin_op` (`src/semantic/ops.py`) sizes the folded result by
+  `nbits_for_num(asset, ...)` (`src/utils/bits.py`), and that starts with
+  `int(x)` — which has no answer for `nan` and `inf`.
+- A `Float` result needs no width from its value at all, so the sizing
+  should be skipped for it (or `nbits_for_num` taught the special values).
+- Coverage: none yet; `tests/lang/builtin/nan_inf.modest` only compares.
+
+## BUG#161: A local generic record with a fractional field crashes the C backend
+
+```modest
+var w = {a = 2.5}                // AssertionError in cshape's str_ctype
+var v = [{a = 1}, {a = 2.5}]     // the same: elements are {a: Rational}
+```
+
+- The C backend cannot print the type of a field that stayed `Rational`:
+  `str_ctype` (`cshape.py`) gets `None` for it and asserts.
+- Neighbours work: `var w = {a = 1}` (an `Integer` field),
+  `var w = 2.5`, `var w = [2.5, 1.5]`.  So a `Rational` *field* is the
+  one place where a variable's generic type is not turned into a concrete
+  one before the backend.
+- The LLVM backend compiles both lines.
+- Coverage: none yet.
+
+## BUG#162: `Type.eq` takes any two strings for equal, whatever their lengths
+
+```modest
+let x = ["ab", "abcd"]           // [2]String(length=2), not length=4
+```
+
+- `Type.eq` (`src/hlir/types.py`) returns `True` for two strings right
+  away, so `common_type` stops at its first check and keeps the type of
+  the first item.  `value_string_can` (`src/semantic/cons/string.py`),
+  which compares lengths, is never reached for a pair of strings.
+- No wrong code is known to come of it yet — each item is still
+  constructed on its own — but the literal's type is wrong as printed,
+  and anything that takes the length from it gets the shorter one.
+- Whether `Type.eq` should compare lengths (and what else relies on it
+  not doing so) has to be checked first.
+- Coverage: none yet.

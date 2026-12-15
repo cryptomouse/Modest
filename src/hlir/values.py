@@ -735,3 +735,4 @@ def zero_default_value(t, ti=None):
 	v = zero_literal(t, ti)
 	v.default_value = True
 	return v
+
