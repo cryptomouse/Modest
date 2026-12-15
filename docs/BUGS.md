@@ -668,22 +668,6 @@ var y: [2][]Int32 = []                // the same
   rows), or something else.  Either way not a crash.
 - Not covered by a test yet, for that reason.
 
-## BUG#161: A local generic record with a fractional field crashes the C backend
-
-```modest
-var w = {a = 2.5}                // AssertionError in cshape's str_ctype
-var v = [{a = 1}, {a = 2.5}]     // the same: elements are {a: Rational}
-```
-
-- The C backend cannot print the type of a field that stayed `Rational`:
-  `str_ctype` (`cshape.py`) gets `None` for it and asserts.
-- Neighbours work: `var w = {a = 1}` (an `Integer` field),
-  `var w = 2.5`, `var w = [2.5, 1.5]`.  So a `Rational` *field* is the
-  one place where a variable's generic type is not turned into a concrete
-  one before the backend.
-- The LLVM backend compiles both lines.
-- Coverage: none yet.
-
 ## BUG#162: `Type.eq` takes any two strings for equal, whatever their lengths
 
 ```modest

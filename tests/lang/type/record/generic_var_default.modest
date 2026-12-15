@@ -1,0 +1,62 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: generic record var
+//
+// A variable initialized by a generic record literal gets the default type
+// for each field, as an array literal does for its items:
+//   var w = {a = 2.5, n = 1}  ->  {a: Float64, n: Int}
+// The record itself stays generic, so it still converts to a named record
+// with the same field names.
+// Guards BUG#161 (fixed 2026-12-15).
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type Point = {x: Float64, y: Float64}
+
+
+func check () -> Bool {
+	var ok = true
+
+	// a fractional field is a Float64, not a Rational with no storage
+	var w = {a = 2.5, n = 1}
+	ok = w.a == 2.5 and ok
+	w.a = w.a * 2.0
+	ok = w.a == 5.0 and ok
+
+	// an Integer field is an Int: it takes a run-time Int value of any size
+	var big: Int = 1000
+	w.n = big
+	ok = w.n == 1000 and ok
+
+	// items of an array literal: the common type, then the defaults
+	var arr = [{a = 1}, {a = 2.5}]
+	ok = arr[0].a == 1.0 and ok
+	ok = arr[1].a == 2.5 and ok
+
+	// nested records and arrays get theirs too
+	let nested = {a = 1, b = {c = 2.5, d = [1, 2]}}
+	ok = nested.b.c == 2.5 and ok
+	ok = nested.b.d[1] == 2 and ok
+
+	// still generic: converts to a named record by field names
+	var g = {x = 1.5, y = 2.5}
+	var p: Point = g
+	ok = p.x == 1.5 and p.y == 2.5 and ok
+
+	return ok
+}
+
+
+func main () -> Int {
+	if not check() {
+		printf("failed: generic record var\n")
+		return exitFailure
+	}
+	printf("passed: generic record var\n")
+	return exitSuccess
+}
+

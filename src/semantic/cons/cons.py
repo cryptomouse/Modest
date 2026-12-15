@@ -239,7 +239,26 @@ def _select_default_type_for(t):
 		nt = TypeArray(item_type, t.volume, ti=t.ti)
 		return nt
 	elif t.is_record():
-		return t
+		# как и у массива, полям - тип по умолчанию, иначе в переменной
+		# остается тип литерала, у которого нет устройства в памяти:
+		#   var w = {a = 2.5}  ->  {a: Float64}, а не {a: Rational}
+		# Сама запись остается generic: ее по-прежнему приводят по
+		# именам полей (docs/lang/type/generic.md)
+		if not any(f.type.is_generic() for f in t.fields):
+			return t
+
+		fields = []
+		for f in t.fields:
+			ft = f.type
+			if ft.is_generic():
+				ft = _select_default_type_for(ft)
+				if ft == None:
+					return None
+			fields.append(Field(f.id, ft, init_value=ValueUndefined(ft), ti=f.ti))
+
+		nt = TypeRecord(fields, ti=t.ti)
+		nt.generic = True
+		return nt
 
 	# corresponded type not found!
 	return None

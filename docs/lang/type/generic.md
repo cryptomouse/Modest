@@ -33,6 +33,11 @@ implicitly construct a value of the required concrete type.
   `abs()` of `IntY → NatX` is for a value that has a signed type. Where
   nothing gives a type (`var x = 3000000000`, a variadic argument) the
   default (`Int32`) has to hold the value just the same.
+- A variable initialized by a generic array or record literal gets the
+  default type for every item or field: `var a = [1, 2]` is `[2]Int32`,
+  `var w = {a = 2.5, n = 1}` is `{a: Float64, n: Int32}`. The record
+  stays generic and still converts to any record with the same field
+  names.
 - Into `WordX` a hex literal is a bit pattern of its written width: the
   implicit conversion succeeds if the target is at least that wide —
   `var w: Word8 = 0x000F` is an error, even though 15 fits. Write the
