@@ -102,6 +102,16 @@ def _array_widening_can(to, from_type, method):
 def _resolve(t1, t2):
 	if t1.is_array():
 
+		# an empty literal has no rows, so they are empty, as `[]Int32 []`
+		# is `[0]Int32`; the definition then refuses the empty level:
+		#   [2][]Int32 []   ->   [2][0]Int32
+		if not t2.is_array() and not t2.is_string():
+			nt = t1.copy()
+			if t1.is_unsized_array():
+				nt.volume = value_integer_create(0, ti=builtin_ti)
+			nt.of = _resolve(t1.of, t2)
+			return nt
+
 		if t2.is_string():
 			volume = value_integer_create(t2.length, ti=builtin_ti)
 			t2 = TypeArray(t1.of, volume=volume, ti=None)

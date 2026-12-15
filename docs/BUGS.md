@@ -652,22 +652,6 @@ func cRetI3 () -> I3        // C returns {1, 2, 3}, Modest reads {1, 3, garbage}
   without a C source of its own.  The runner's `LINK` takes Modest
   sources only, so a parameter and a big result are not covered yet.
 
-## BUG#156: An empty literal for `[N][]T` crashes the compiler
-
-```modest
-let x = [2][]Int32 []                 // AttributeError in _resolve
-var y: [2][]Int32 = []                // the same
-```
-
-- An initializer gives the rows of `[N][]T` their length, as it gives
-  `[]T` its own: `[[1, 2], [3, 4]]` makes it `[2][2]Int32`.  An empty
-  literal has no rows to take a length from, and `_resolve`
-  (`src/semantic/cons/array.py`) reaches for `.of` of its undefined
-  element type: `'TypeUndefined' object has no attribute 'of'`.
-- What it should give is still to be decided: an error (no length for the
-  rows), or something else.  Either way not a crash.
-- Not covered by a test yet, for that reason.
-
 ## BUG#165: Strings in an imported generic string array are the importer's own copies
 
 ```modest
