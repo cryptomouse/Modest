@@ -252,12 +252,12 @@ class Metrics:
 		if isinstance(x, StmtImport):
 			self.imports['total'] += 1
 			if x.include:
-				# у include usecnt не ведётся: такой StmtImport не попадает
+				# у include is_used не ведётся: такой StmtImport не попадает
 				# в module.imports, считать его неиспользуемым нельзя
 				self.imports['includes'] += 1
 			else:
 				self.imports['modules'] += 1
-				if x.usecnt == 0:
+				if not x.is_used:
 					self.imports['unused'] += 1
 			self.count_stmt(x)
 			return

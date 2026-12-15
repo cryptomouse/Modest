@@ -104,7 +104,7 @@ class StmtImport(Stmt):
 		self.include = include
 		self.module = module
 		self.name = name
-		self.usecnt = 0
+		self.is_used = False  # set by the semantic pass, a module import only
 		# `public include` re-exports the included module's names
 		self.is_public = False
 

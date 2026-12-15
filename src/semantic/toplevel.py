@@ -276,7 +276,7 @@ def process_module(idStr, sourcename, ast):
 	state.sem_modules[m] = state.csem
 
 	import_builtin = StmtImport(impline="builtin", name="builtin", module=state.builtin_module, ti=builtin_ti, include=False)
-	import_builtin.usecnt = 1
+	state.csem.used_imports.add(id(import_builtin))
 	# синтетический импорт: модуля 'builtin' на диске нет, и напечатанный
 	# 'import "builtin"' не импортируется обратно ("module builtin not found")
 	import_builtin.addAttribute('no_print')
@@ -303,14 +303,14 @@ def process_module(idStr, sourcename, ast):
 		if entity.hlir != None:
 			state.csem.hlir.defs.append(entity.hlir)
 
+	for imp in m.imports.values():
+		imp.is_used = id(imp) in state.csem.used_imports
+		if not imp.is_used:
+			warning("unused import", imp.ti)
+
 	state.csem = prev_sem
 	state.csymtab = prev_symtab
 	state.global_prefix = prev_global_prefix
-
-	for k in m.imports:
-		imp = m.imports[k]
-		if imp.usecnt == 0:
-			warning("unused import", imp.ti)
 
 	return m
 

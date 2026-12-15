@@ -447,7 +447,6 @@ class ValueConst(Value):
 		super().__init__(type=type, ti=ti)
 		self.id = id
 		self.init_value = init_value
-		self.usecnt = 0
 
 
 class ValueFunc(Value):

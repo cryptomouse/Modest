@@ -33,6 +33,10 @@ sem_modules = {}  # hlir.Module -> its SemModule, the builtin one included
 csymtab = None  # current symtab (symtab)
 cdef = None     # current definition
 cfunc = None	# current function
+# id() of the parameters a body read (an unused one is a warning,
+# define.check_unused_params); one set for the whole run, so a nested
+# function reading an outer parameter counts too
+used_params = set()
 loop_depth = 0	# number of `while` statements around the current statement
 
 import_stack = []

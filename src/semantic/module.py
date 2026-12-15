@@ -26,6 +26,10 @@ class SemModule:
 		# prototype (types, functions) or since resolve_entity
 		self.entity_by_def = {}
 
+		# id(StmtImport) of the imports used; toplevel.process_module turns
+		# it into StmtImport.is_used
+		self.used_imports = set()
+
 
 	# what an importer sees: `m.x` and `include "m"` look only here
 	def public_value_get(self, id_str):
@@ -51,7 +55,7 @@ class SemModule:
 	def get_import(self, id_str):
 		imp = self.hlir.imports.get(id_str)
 		if imp != None:
-			imp.usecnt += 1
+			self.used_imports.add(id(imp))
 		return imp
 
 

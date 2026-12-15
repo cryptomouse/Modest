@@ -539,7 +539,7 @@ def do_value_named(x, ctx):
 		return v
 
 	if isinstance(v, ValueConst) and v.is_param():
-		v.usecnt += 1
+		state.used_params.add(id(v))
 
 	# no cdef: an argument of @deprecated, read before any definition
 	if v.is_const() and v.is_global() and state.cdef != None:

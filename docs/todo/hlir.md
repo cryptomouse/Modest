@@ -200,8 +200,12 @@ func f () -> Unit {
 imp.module.public_type_get(n)  ->  sem_of(imp.module).public_type_get(n)
 ```
 
-Счетчик `StmtImport.usecnt` (предупреждение о неиспользуемом импорте,
-`--metrics`) остался в узле: той же природы, что `usecnt` у значений.
+Счетчики `usecnt` (2026-12-14) тоже ушли из HLIR: это рабочее состояние
+прохода, а не результат.  Использованные параметры —
+`state.used_params`, импорты — `SemModule.used_imports` (оба — множества
+`id()` узлов).  В узле остался только итог, который читает `--metrics`:
+`StmtImport.is_used`, его ставит `process_module`.  Мертвые `usecnt` у
+`ValueVar`/`ValueFunc` и `ValueConst.used_in_global` удалены.
 
 
 ## 5. Печать: HLIR зависит от бэкенда

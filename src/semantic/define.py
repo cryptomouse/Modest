@@ -486,7 +486,6 @@ def create_params(fn):
 		param_value = ValueConst(param.type, param.id, init_value=ValueUndefined(param.type), ti=param.ti)
 		param_value.storage_class = HLIR_VALUE_STORAGE_CLASS_PARAM
 		param_value.stage = HLIR_VALUE_STAGE_RUNTIME
-		param_value.usecnt = 0  # см. check_unused_params
 		state.csymtab.value_add(param.id.str, param_value, is_public=False)
 		fn.param_values.append(param_value)
 		i += 1
@@ -653,7 +652,7 @@ def build_func_type(x, fn):
 # Функции без тела (объявления) сюда не попадают.
 def check_unused_params(fn):
 	for p in fn.param_values:
-		if p.usecnt == 0 and not p.type.hasAttribute('unused'):
+		if id(p) not in state.used_params and not p.type.hasAttribute('unused'):
 			warning("parameter '%s' is not used" % p.id.str, p.ti)
 
 

@@ -93,10 +93,10 @@ command line rather than silently ignored.
 
 Two things the report cannot know:
 
-- **`imports.unused` covers `import` only.** `usecnt` is tracked for modules
+- **`imports.unused` covers `import` only.** Use is tracked for modules
   registered in `module.imports`; an `include` is not one of them, so its
-  use is invisible and it is never reported as unused. The same counter does
-  not exist for functions, variables and constants at all.
+  use is invisible and it is never reported as unused. Nothing like it
+  exists for functions, variables and constants at all.
 - **`lines` is counted over the text, not the HLIR.** The parser keeps only
   the comment that sits directly before a statement, so counting comment
   lines from the AST would under-report them.
