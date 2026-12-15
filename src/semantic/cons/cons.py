@@ -16,6 +16,7 @@ from .array import value_array_can, value_array_cons
 from .pointer import value_pointer_can, value_pointer_cons
 from .variant import value_variant_can, value_variant_cons
 from .bad import value_bad_can, value_bad_cons
+from .string import value_string_can
 from .. import state, systypes, util
 
 
@@ -63,6 +64,7 @@ def cons_can(to, from_type, method, ti):
 	elif to.is_float(): checker = value_float_can
 	elif to.is_fixed(): checker = value_fixed_can
 	elif to.is_char(): checker = value_char_can
+	elif to.is_string(): checker = value_string_can
 	elif to.is_variant(): checker = value_variant_can
 	elif to.is_bad(): checker = value_bad_can
 	else:

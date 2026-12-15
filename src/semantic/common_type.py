@@ -34,51 +34,40 @@ def common_type(a, b, ti):
 	# конструируется, иначе общего нет:
 	#   Int32 & Integer  ->  Int32
 	#   Int32 & "abc"    ->  None
+	# cons/ сам импортирует common_type - импорт здесь, а не наверху
+	from .cons.cons import cons_can
+
 	if a.is_generic() != b.is_generic():
-		# cons/ сам импортирует common_type - импорт здесь, а не наверху
-		from .cons.cons import cons_can
 		g, c = (a, b) if a.is_generic() else (b, a)
 		if cons_can(c, g, 'implicit', ti):
 			return c
 		return None
 
 	if a.is_generic() and b.is_generic():
-		if a.is_string() and b.is_string():
-			if a.length < b.length:
-				return b
-			return a
-
-		# числовой литерал уступает generic-числу другого вида:
-		#   builtin.nan < 1.0:  Float & Rational  ->  Float
-		if a.is_integer() or a.is_rational():
-			if b.is_int() or b.is_nat() or b.is_word() or b.is_float() or b.is_fixed():
-				return b
-
-		if b.is_integer() or b.is_rational():
-			if a.is_int() or a.is_nat() or a.is_word() or a.is_float() or a.is_fixed():
-				return a
-
-		# Rational поглощает Integer
-		if a.is_rational() and b.is_integer(): return a
-		if b.is_rational() and a.is_integer(): return b
-
-		# сливаются только generic-записи и массивы; две разные конкретные
-		# записи - разные типы, даже с одинаковыми полями:
-		#   Exact == Packed  ->  None, а не новая {tag, len}
+		# записи и массивы сливаются: общим может не подойти ни один из двух
+		#   [{m = 1}] & [{}, {}]  ->  [2]{m}
 		if a.is_record() and b.is_record():
 			return _common_generic_record(a, b, ti)
 		if a.is_array() and b.is_array():
 			return _common_generic_array(a, b, ti)
 
-	if a.__class__.__name__ == b.__class__.__name__:
-		# разные конкретные типы одного вида (Int32 & Int64) - общего нет
-		if not (a.is_generic() and b.is_generic()):
-			return None
+		# остальные - общий тот, в который конструируется другой:
+		#   Float & Rational  ->  Float      (builtin.nan < 1.0)
+		#   Rational & Nat    ->  None       (1.5 не Nat)
+		# оба направления - один вид разной ширины, берем более широкий:
+		#   Integer(8) & Integer(16)  ->  Integer(16)
+		to_a = cons_can(a, b, 'implicit', ti)
+		to_b = cons_can(b, a, 'implicit', ti)
+		if to_a and to_b:
+			return a if a.width > b.width else b
+		if to_a: return a
+		if to_b: return b
+		return None
 
-		if a.width > b.width:
-			return a
-		else:
-			return b
+	# оба конкретные: разные типы одного вида (Int32 & Int64, две разные
+	# записи, даже с одинаковыми полями: Exact & Packed) - общего нет
+	if a.__class__.__name__ == b.__class__.__name__:
+		return None
 
 	return _common_simple(a, b, ti)
 

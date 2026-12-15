@@ -12,11 +12,12 @@ from utils.real import float_special, fixed_to_number
 # в value_integer_cons): `Integer n` возвращает типизированной константе
 # поведение литерала, приведения рантайм-значения к generic не бывает
 def value_integer_can(to, from_type, method, ti):
-	if from_type.is_integer() or from_type.is_rational():
+	if from_type.is_integer():
 		return True
+	# дробное в целое - только явно: Integer 1.5
 	if method == 'implicit':
 		return False
-	return (from_type.is_int() or from_type.is_nat() or from_type.is_word()
+	return (from_type.is_rational() or from_type.is_int() or from_type.is_nat() or from_type.is_word()
 		or from_type.is_char() or from_type.is_float() or from_type.is_fixed())
 
 
