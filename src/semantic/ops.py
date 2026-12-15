@@ -142,45 +142,43 @@ def do_value_bin_op(op, l, r, ti, ctx):
 		if l.type.is_string() and r.type.is_string():
 			return value_string_concat(l, r, ti)
 
-
-	# Now and further types must be equal (!)
-
 	# ширина и происхождение литералов - до того, как их сконструируют
 	# в общий тип и оба станут одинаковыми
 	spelled = is_spelled(l.type) or is_spelled(r.type)
 	operand_width = max(l.type.width, r.type.width)
 
-	t = common_type(l.type, r.type, ti)
-	if t == None:
+	ct = common_type(l.type, r.type, ti)
+	if ct == None:
 		error("different types '%s' & '%s' in operation" % (str_type(l.type), str_type(r.type)), ti)
 		return ValueBad(ti=ti)
 
-
 	if l.is_undefined() or r.is_undefined():
-		return ValueBad(type=t, ti=ti)
+		return ValueBad(type=ct, ti=ti)
 
-	l = value_cons_implicit(t, l)
-	r = value_cons_implicit(t, r)
+	l = value_cons_implicit(ct, l)
+	r = value_cons_implicit(ct, r)
 
 	if l.is_bad() or r.is_bad():
-		return ValueBad(type=t, ti=ti)
+		return ValueBad(type=ct, ti=ti)
 
 	# Check if arguments are valid for the operation
 	if not type_supports(l.type, op):
 		error("unsuitable value type '%s' for '%s' operation" % (str_type(l.type), op), l.ti)
-		return ValueBad(type=t, ti=ti)
+		return ValueBad(type=ct, ti=ti)
 
 	if not type_supports(r.type, op):
 		error("unsuitable value type '%s' for '%s' operation" % (str_type(r.type), op), r.ti)
-		return ValueBad(type=t, ti=ti)
+		return ValueBad(type=ct, ti=ti)
 
 	if not Type.eq(l.type, r.type, []):
 		error("cannot implicitly cons to common type '%s' & '%s'" % (str_type(l.type), str_type(r.type)), ti)
 		return ValueBad(type=t, ti=ti)
 
+	# Now and further types must be equal (!)
+
+	t = ct
 	if (op in EQ_OPS) or (op in RELATIONAL_OPS):
 		t = typeBool
-
 
 	asset = None
 	stage = HLIR_VALUE_STAGE_RUNTIME
