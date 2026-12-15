@@ -51,7 +51,7 @@ Quick orientation for working on this codebase without re-reading everything.
 ### Fix a type-check error
 - Type equality: `Type.eq(a, b)` — structural, brand-aware
 - Type compatibility for assignment: see `src/type.py` `can_assign()` or similar
-- Common type selection: `select_common_type(a, b, ti)` in `src/semantic/common_type.py`
+- Common type: `common_type(a, b, ti)` in `src/semantic/common_type.py`
 
 ## Pipeline flow
 

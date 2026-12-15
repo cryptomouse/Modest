@@ -8,7 +8,7 @@ from error import *
 from ct import arith
 from utils.bits import nbits_for_num
 from utils.real import float_max, str_fractional
-from .common_type import select_common_type
+from .common_type import common_type
 from .cons import value_cons_implicit, value_array_concat, value_string_concat
 
 
@@ -131,7 +131,7 @@ def num_of_type(t):
 
 def do_value_bin_op(op, l, r, ti, ctx):
 	if l.is_bad() or r.is_bad():
-		t = select_common_type(l.type, r.type, ti)
+		t = common_type(l.type, r.type, ti)
 		return ValueBad(type=t, ti=ti)
 
 	# Ops with different types
@@ -150,7 +150,7 @@ def do_value_bin_op(op, l, r, ti, ctx):
 	spelled = is_spelled(l.type) or is_spelled(r.type)
 	operand_width = max(l.type.width, r.type.width)
 
-	t = select_common_type(l.type, r.type, ti)
+	t = common_type(l.type, r.type, ti)
 	if t == None:
 		error("different types '%s' & '%s' in operation" % (str_type(l.type), str_type(r.type)), ti)
 		return ValueBad(ti=ti)

@@ -3,22 +3,8 @@ from hlir import *
 from printer import str_type
 from error import info, warning, error
 from .. import systypes
-from ..common_type import select_common_type
+from ..common_type import common_type
 from .char import utf32_chars_to_utfx_char_values
-
-
-# def select_common_type(values, ti):
-# 	if len(values) == 0:
-# 		return typeUnit
-
-# 	item_type = values[0].type
-# 	for item in values:
-# 		item_type = select_common_type(item_type, item.type, ti)
-# 		if item_type == None or item_type.is_bad():
-# 			error("value with unsuitable type", item.ti)
-# 			return ValueBad(ti=ti)
-
-# 	return item_type
 
 
 def value_array_create(t, items, ti):
@@ -36,7 +22,7 @@ def value_array_create(t, items, ti):
 		# Получаем наиболее подходящий общий тип элементов массива
 		item_type = items[0].type
 		for item in items:
-			item_type = select_common_type(item_type, item.type, item.ti)
+			item_type = common_type(item_type, item.type, item.ti)
 			if item_type == None or item_type.is_bad():
 				error("value with unsuitable type", item.ti)
 				return ValueBad(ti=ti)
@@ -58,7 +44,7 @@ def value_array_create(t, items, ti):
 	return nv
 
 
-# TODO: see select_common_type!
+# TODO: see common_type!
 def value_array_can(to, from_type, method, ti):
 	# String -> []CharX
 	if from_type.is_string():
@@ -77,7 +63,7 @@ def value_array_can(to, from_type, method, ti):
 	# проверяем может ли тип элемента из v
 	# быть приведен к типу элемента t
 	# (это обязательное требование к типу v)
-	ct = select_common_type(to.of, from_type.of, ti)
+	ct = common_type(to.of, from_type.of, ti)
 
 	if ct == None:
 		return False
@@ -264,7 +250,7 @@ def value_array_concat(l, r, ti):
 	items = l.asset + r.asset
 	length = len(items)
 	str_array_volume = value_integer_create(length, ti=builtin_ti)
-	item_type = select_common_type(l.type.of, r.type.of, ti)
+	item_type = common_type(l.type.of, r.type.of, ti)
 
 	# неявно приводим все элементы к общему типу
 	items = implicit_cons_list(items, item_type)

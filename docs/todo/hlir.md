@@ -8,7 +8,7 @@
 - таблицы операций (`INT_OPS`, ...), поле `Type.ops` и `Type.supports` —
   в `semantic/ops.py` (`type_ops`, `type_supports`, по виду типа);
 - вывод общего типа `Type.select_common_type` — в
-  `semantic/common_type.py`; `backend/c11.py` больше не выводит его
+  `semantic/common_type.py` (`common_type`); `backend/c11.py` больше не выводит его
   заново для `memcmp`, а берет тип операнда;
 - где тип допустим, `Type.is_forbidden_*` — функциями в
   `semantic/typeexpr.py`;
