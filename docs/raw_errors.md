@@ -242,12 +242,12 @@
 |---|---|---|---|
 | [backend/c11.py:867](../src/backend/c11.py#L867) | error | `do_cvalue_from_fixed` | `"FixedX -> FloatX requires floating point (-fnofp)"` |
 | [backend/c11.py:950](../src/backend/c11.py#L950) | error | `do_cvalue_literal_with_type` | `"str_value_literal not implemented for %s" % str(t)` |
-| [backend/c11.py:1576](../src/backend/c11.py#L1576) | error | `do_cvalue_cons_fixed` | `"FloatX -> FixedX at runtime requires floating point (-fnofp)"` |
-| [backend/c11.py:2261](../src/backend/c11.py#L2261) | error | `do_cvalue` | `"value undef in C backend"` |
-| [backend/c11.py:2264](../src/backend/c11.py#L2264) | error | `do_cvalue` | `"value bad in C backend"` |
-| [backend/c11.py:2690](../src/backend/c11.py#L2690) | warning | `warn_alignment_below_natural` | `"@alignment(%d) is below the natural alignment %d of the type; C ignores it, the variable stays aligned to %d" % (n, natural, natural)` |
-| [backend/c11.py:3869](../src/backend/c11.py#L3869) | fatal | `copy_runtime_headers` | `"runtime header not found: %s" % src` |
-| [backend/c11.py:3985](../src/backend/c11.py#L3985) | error | `do_cvalue_mem` | `"attempt to load non aggregate"` |
+| [backend/c11.py:1582](../src/backend/c11.py#L1582) | error | `do_cvalue_cons_fixed` | `"FloatX -> FixedX at runtime requires floating point (-fnofp)"` |
+| [backend/c11.py:2267](../src/backend/c11.py#L2267) | error | `do_cvalue` | `"value undef in C backend"` |
+| [backend/c11.py:2270](../src/backend/c11.py#L2270) | error | `do_cvalue` | `"value bad in C backend"` |
+| [backend/c11.py:2696](../src/backend/c11.py#L2696) | warning | `warn_alignment_below_natural` | `"@alignment(%d) is below the natural alignment %d of the type; C ignores it, the variable stays aligned to %d" % (n, natural, natural)` |
+| [backend/c11.py:3875](../src/backend/c11.py#L3875) | fatal | `copy_runtime_headers` | `"runtime header not found: %s" % src` |
+| [backend/c11.py:3991](../src/backend/c11.py#L3991) | error | `do_cvalue_mem` | `"attempt to load non aggregate"` |
 
 ### src/semantic/call.py
 
