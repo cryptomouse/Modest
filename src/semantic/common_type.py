@@ -41,6 +41,14 @@ def common_type(a, b, ti):
 			else:
 				return b
 
+		if a.is_integer() or a.is_rational():
+			if b.is_int() or b.is_nat() or b.is_word() or b.is_float() or b.is_fixed():
+				return b
+
+		if b.is_integer() or b.is_rational():
+			if a.is_int() or a.is_nat() or a.is_word() or a.is_float() or a.is_fixed():
+				return a
+
 		# Rational поглощает Integer
 		if a.is_rational() and b.is_integer(): return a
 		if b.is_rational() and a.is_integer(): return b
@@ -71,14 +79,6 @@ def _common_simple(a, b, ti):
 	if b.is_float() or b.is_fixed():
 		if a.is_int() or a.is_nat():
 			return b
-
-	if a.is_integer() or a.is_rational():
-		if b.is_int() or b.is_nat() or b.is_word() or b.is_float() or b.is_fixed():
-			return b
-
-	if a.is_int() or a.is_nat() or a.is_word() or a.is_float() or a.is_fixed():
-		if b.is_integer() or b.is_rational():
-			return a
 
 	return None
 
