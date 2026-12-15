@@ -326,14 +326,12 @@ class ValueBad(Value):
 			type=TypeBad(ti)
 		super().__init__(type=type, ti=ti)
 		self.id = Id('<value_bad>')
-		#self.stage = HLIR_VALUE_STAGE_UNKNOWN  #! unknown compile stage is important for bad value!
 
 
 class ValueUndefined(Value):
 	def __init__(self, type: Type, ti: TextInfo | None = None):
 		assert(isinstance(type, Type))
 		super().__init__(type=type, ti=ti)
-		#self.stage = HLIR_VALUE_STAGE_UNKNOWN  #! unknown compile stage is important for undefined value!
 		self.asset = None
 
 
