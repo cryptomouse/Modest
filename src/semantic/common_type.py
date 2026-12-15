@@ -15,6 +15,9 @@ def common_type(a, b, ti):
 	if a.is_bad(): return b
 	if b.is_bad(): return a
 
+	if Type.eq(a, b):
+		return a
+
 	# Undefined - тип элементов пустого литерала [], взять его неоткуда;
 	# он уступает любому, и раньше проверки на generic (сам он не generic):
 	#   [[1], []]: Integer, Undefined -> Integer, а не Undefined
@@ -26,9 +29,6 @@ def common_type(a, b, ti):
 			return b
 		else:
 			return a
-
-	if Type.eq(a, b):
-		return a
 
 	if a.is_generic() or b.is_generic():
 		if a.is_generic() != b.is_generic():
