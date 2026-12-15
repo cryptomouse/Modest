@@ -156,7 +156,7 @@ Its mutable state — current module, symtab, definition — lives in
 
 | Area | Module | Functions |
 | :-- | :-- | :-- |
-| Startup | `builtin` | `init()` — reads `settings`, hands the pointer width to `hlir_init(...)`, builds the `typeSys*` types (`init_sys_types`, into `state`), then builds the `builtin`, `builtin/target` and `builtin/compiler` modules via `create_builtin_module()` |
+| Startup | `builtin` | `init()` — reads `settings`, hands the pointer width to `hlir_init(...)`, builds the `systypes.*` types (`systypes.init`), then builds the `builtin`, `builtin/target` and `builtin/compiler` modules via `create_builtin_module()` |
 | Driving | `toplevel` | `translate(abspath)` — lex → parse → `process_module` |
 | Module processing | `toplevel` | `collect_entities` (`semantic/resolver.py`) puts the module, its directives, definitions and comments, into a list of `Entity`; `resolver.resolve_directives` does the imports and the pragmas; `create_type_and_func_prototypes` gives types and functions their prototypes; `resolver.resolve_outlines` resolves the headers (constants, types, variables, function signatures) in source order, then `resolver.resolve_bodies` the function bodies, and a lookup resolves a definition on demand, wherever it stands (see [the resolver plan](../todo/resolver.md)) |
 | Node translation | `typeexpr`, `ops`, `expr`, `call`, `statement`, `define` | one `do_*` per AST kind: `do_type_*`, `do_value_*`, `do_stmt_*`, `def_*` |
@@ -272,7 +272,7 @@ globals. Who owns what:
 | `error` | `errcnt`, `warncnt`, `verbose_mode`, `log_ind` | never (counters accumulate across input files) |
 | `hlir.types` | `_pointer_width` (read by `TypePointer.width`) | `hlir_init(...)`, by `builtin.init()`, once per run |
 | `semantic.state` | `csem` (the `SemModule` of the module being built: the symbol table, the resolver's state and the IR, `csem.hlir`; `semantic/module.py`), `sem_modules` (`hlir.Module` → `SemModule`, for `sem_of`), `csymtab`, `cdef`, `cfunc`, `modules`, `import_stack`, `builtin_module`, `global_prefix` (the record uid and `@branded` counters stay in `semantic/typeexpr.py`, never reset) | `semantic.init()` per input file |
-| `semantic.state` | `typeSys*` — what `Int`, `Size`, `Str`, … mean under the config | `builtin.init()`, once per run |
+| `semantic.systypes` | `Word`, `Char`, `Int`, `Float`, `Str`, `Size` — what `Int`, `Size`, `Str`, … mean under the config | `builtin.init()`, once per run |
 | `backend.c11` | `csettings`, context stack | `init(settings)` |
 | `backend.llvm` | target strings, register counter, locals stack, output handle | `init(settings)` + `run()` |
 | `printer` | `cmodule` | set by `backend.modest.run()` |

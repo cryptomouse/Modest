@@ -41,17 +41,6 @@ loop_depth = 0	# number of `while` statements around the current statement
 
 import_stack = []
 
-# Типы, которые конфиг выбирает за `Int`, `Size`, `Str`, ...: правило
-# языка, а не устройство машины.  Строит builtin.init() один раз на весь
-# запуск, semantic.init() их не сбрасывает:
-#   state.typeSysInt   # Int32 при integer_width = 32
-typeSysWord = None
-typeSysChar = None
-typeSysInt = None
-typeSysFloat = None
-typeSysStr = None
-typeSysSize = None
-
 # TODO: attribute 'unsafe' for cast operation
 unsafe_mode = False
 

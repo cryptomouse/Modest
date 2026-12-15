@@ -75,7 +75,7 @@ layout.size_of(t)   layout.align_of(t)   layout.offset_of(record, field)
 ```
 
 The types the config picks for `Int`, `Size`, `Str`, … are semantic, not
-HLIR: `state.typeSysInt` etc. in `semantic/state.py`, built by
+HLIR: `systypes.Int` etc. in `semantic/systypes.py`, built by
 `builtin.init()`.
 
 ### Key Type methods

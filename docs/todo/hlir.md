@@ -223,7 +223,7 @@ imp.module.public_type_get(n)  ->  sem_of(imp.module).public_type_get(n)
 `typeFreePointer` и `init()` — в `src/hlir/target.py`; читаются как
 `target.typeSysInt`, `TypePointer` берет ширину оттуда же.  Ширина
 указателя по-прежнему глобал, а не параметр.  Затем `typeSys*` ушли в
-`semantic/state.py`: в HLIR остались `pointer_width`, `typeNil`,
+`semantic/systypes.py` (`systypes.Int`, ...): в HLIR остались `pointer_width`, `typeNil`,
 `typeFreePointer` — их уберет вынос раскладки (п. 8).  Было:
 
 `pointer_width`, `typeSysWord/Char/Int/Float/Str/Size`, `typeNil`,

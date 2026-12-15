@@ -25,7 +25,7 @@ from parser import (
 	AST_VALUE_OP_VA_COPY, AST_VALUE_OP_VA_END,
 )
 from utils.bits import nbits_for_num
-from . import call, define, ops, resolver, state, typeexpr, util
+from . import call, define, ops, resolver, state, systypes, typeexpr, util
 from .module import sem_of
 from .cons import (
 	value_cons_implicit_check, value_cons_explicit, value_array_create,
@@ -277,7 +277,7 @@ def do_value_index(x, ctx):
 
 	
 	if index.type.is_generic():
-		index = value_cons_implicit_check(state.typeSysInt, index)
+		index = value_cons_implicit_check(systypes.Int, index)
 
 	if not (array_type.is_array() or array_type.is_string()):
 		error("expected array, pointer to array, or string", left.ti)
@@ -666,7 +666,7 @@ def do_value_rational(x, ctx):
 # только в рантайме, нести в типе нечего - остаётся Size
 def type_for_size(size, is_runtime, ti=None):
 	if is_runtime:
-		return state.typeSysSize
+		return systypes.Size
 	return type_size_for(size, ti=ti)
 
 

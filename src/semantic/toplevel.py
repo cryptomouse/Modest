@@ -17,8 +17,6 @@ from .symtab import Symtab
 
 
 lexer = CmLexer()
-
-
 parser = Parser()
 
 

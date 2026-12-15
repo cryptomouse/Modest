@@ -8,29 +8,16 @@ import decimal
 from hlir import *
 from error import *
 from settings import get_setting
-from . import state, typeexpr
+from . import state, systypes, typeexpr
 from .cons import value_cons_implicit, value_float_create, value_record_create
 from .module import SemModule
 from .symtab import Symtab
 
 
-def init_sys_types(word_width, char_width, int_width, size_width):
-	state.typeSysWord = type_word_create(word_width)
-	state.typeSysChar = type_select_char(char_width)
-	state.typeSysInt = type_select_int(int_width)
-	state.typeSysFloat = typeFloat64
-
-	state.typeSysSize = type_select_nat(size_width).copy()
-	state.typeSysSize.id = builtin_id('Size')
-
-	volume = ValueUndefined(type_select_nat(int_width), ti=None)
-	state.typeSysStr = TypePointer(TypeArray(state.typeSysChar, volume))
-
-
 def init():
 	#lib_path = get_setting('lib')
 	hlir_init(pointer_width=int(get_setting('pointer_width')))
-	init_sys_types(
+	systypes.init(
 		word_width=int(get_setting('word_width')),
 		char_width=int(get_setting('char_width')),
 		int_width=int(get_setting('integer_width')),
@@ -112,7 +99,7 @@ def init():
 	state.builtinSymtab.value_add('true', value_bool_create(1, ti=builtin_ti))
 	state.builtinSymtab.value_add('false', value_bool_create(0, ti=builtin_ti))
 
-	state.builtinSymtab.type_add('Size', state.typeSysSize)
+	state.builtinSymtab.type_add('Size', systypes.Size)
 
 	state.builtin_module = create_builtin_module()
 
