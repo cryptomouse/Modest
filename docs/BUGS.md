@@ -668,23 +668,6 @@ var y: [2][]Int32 = []                // the same
   rows), or something else.  Either way not a crash.
 - Not covered by a test yet, for that reason.
 
-## BUG#160: Constant folding of `builtin.nan` / `builtin.inf` crashes the compiler
-
-```modest
-const e = builtin.nan + 1        // ValueError: cannot convert float NaN to integer
-const f = builtin.inf - 1.5      // OverflowError: cannot convert float infinity to integer
-```
-
-- Any arithmetic folding with a NaN or an infinity crashes: `+`, `-`, `*`,
-  with an `Integer` or a `Rational` on the other side alike.  The
-  comparisons (`builtin.nan < 1.0`) are fine.
-- `do_value_bin_op` (`src/semantic/ops.py`) sizes the folded result by
-  `nbits_for_num(asset, ...)` (`src/utils/bits.py`), and that starts with
-  `int(x)` — which has no answer for `nan` and `inf`.
-- A `Float` result needs no width from its value at all, so the sizing
-  should be skipped for it (or `nbits_for_num` taught the special values).
-- Coverage: none yet; `tests/lang/builtin/nan_inf.modest` only compares.
-
 ## BUG#161: A local generic record with a fractional field crashes the C backend
 
 ```modest

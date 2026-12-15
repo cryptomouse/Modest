@@ -1,0 +1,86 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: nan fold
+// EXPECT-OUT: passed: inf fold
+//
+// Arithmetic on `builtin.nan` and `builtin.inf` folds at compile time like
+// any other generic Float, whatever the other operand: an Integer, a
+// Rational, another special value.  The result follows IEEE 754: NaN
+// stays NaN, inf absorbs a finite operand, inf - inf and inf * 0 are NaN.
+// Guards BUG#160 (fixed 2026-12-15).
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+const nanPlusInteger = builtin.nan + 1
+const nanTimesInteger = builtin.nan * 2
+const nanPlusRational = builtin.nan + 1.0
+const nanDivInteger = builtin.nan / 2
+const infPlusInteger = builtin.inf + 1
+const infMinusRational = builtin.inf - 1.5
+const infDivInteger = builtin.inf / 2
+const minusInfPlusInteger = -builtin.inf + 1
+const infMinusInf = builtin.inf - builtin.inf
+const infTimesZero = builtin.inf * 0
+const nan32: Float32 = builtin.nan + 1
+const inf32: Float32 = builtin.inf * 2
+
+
+func checkNan () -> Bool {
+	var ok = true
+
+	var a: Float64 = nanPlusInteger
+	var b: Float64 = nanTimesInteger
+	var c: Float64 = nanPlusRational
+	var d: Float64 = nanDivInteger
+	var e: Float64 = infMinusInf
+	var f: Float64 = infTimesZero
+	ok = a != a and ok
+	ok = b != b and ok
+	ok = c != c and ok
+	ok = d != d and ok
+	ok = e != e and ok
+	ok = f != f and ok
+	ok = nan32 != nan32 and ok
+
+	return ok
+}
+
+
+func checkInf () -> Bool {
+	var ok = true
+
+	var inf: Float64 = builtin.inf
+	var a: Float64 = infPlusInteger
+	var b: Float64 = infMinusRational
+	var c: Float64 = infDivInteger
+	var d: Float64 = minusInfPlusInteger
+	ok = a == inf and ok
+	ok = b == inf and ok
+	ok = c == inf and ok
+	ok = d == -inf and ok
+	ok = Float64 inf32 == inf and ok
+
+	return ok
+}
+
+
+func main () -> Int {
+	if not checkNan() {
+		printf("failed: nan fold\n")
+		return exitFailure
+	}
+	printf("passed: nan fold\n")
+
+	if not checkInf() {
+		printf("failed: inf fold\n")
+		return exitFailure
+	}
+	printf("passed: inf fold\n")
+
+	return exitSuccess
+}
+

@@ -198,9 +198,10 @@ def do_value_bin_op(op, l, r, ti, ctx):
 			if l.asset != None and r.asset != None:  # protection from ValueUndefined
 				asset = do_bin_immediate(op, l, r, ti)
 
-			need_width = nbits_for_num(asset, signed=t.is_signed())
-
+			# ширина по значению - только для Integer; дробному она не нужна,
+			# а у nan/inf ее и не посчитать:  builtin.nan + 1  ->  int(nan)
 			if t.is_integer():
+				need_width = nbits_for_num(asset, signed=t.is_signed())
 				if op in BINARY_BITWISE_OPS:
 					# `&`, `|`, `^` не меняют ширину битового шаблона: результат
 					# так же широк, как самый широкий операнд (0x0F | 0x00 - 8 бит)
