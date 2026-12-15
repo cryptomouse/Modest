@@ -64,23 +64,13 @@ def common_type(a, b, ti):
 def _common_simple(a, b, ti):
 	# вид типа обычно должен совпадать, но есть и исключения!
 
-	if a.is_float():
+	if a.is_float() or a.is_fixed():
 		if b.is_int() or b.is_nat():
 			return a
 
-	if b.is_float():
+	if b.is_float() or b.is_fixed():
 		if a.is_int() or a.is_nat():
 			return b
-
-
-	if a.is_fixed():
-		if b.is_int() or b.is_nat():
-			return a
-
-	if b.is_fixed():
-		if a.is_int() or a.is_nat():
-			return b
-
 
 	if a.is_integer() or a.is_rational():
 		if b.is_int() or b.is_nat() or b.is_word() or b.is_float() or b.is_fixed():
