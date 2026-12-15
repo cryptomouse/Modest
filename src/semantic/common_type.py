@@ -52,13 +52,19 @@ def common_type(a, b, ti):
 		if a.is_rational() and b.is_integer(): return a
 		if b.is_rational() and a.is_integer(): return b
 
+
+	if a.is_record() and b.is_record():
+		return _common_generic_record(a, b, ti)
+	if a.is_array() and b.is_array():
+		return _common_generic_array(a, b, ti)
+
 	if a.__class__.__name__ == b.__class__.__name__:
 		# разные конкретные типы одного вида (Int32 & Int64) - общего нет
 		if not (a.is_generic() and b.is_generic()):
 			return None
 
-		if a.is_record(): return _common_record(a, b, ti)
-		elif a.is_array(): return _common_array(a, b, ti)
+		#if a.is_record(): return _common_generic_record(a, b, ti)
+		#elif a.is_array(): return _common_generic_array(a, b, ti)
 
 		if a.width > b.width:
 			return a
@@ -85,7 +91,7 @@ def _common_simple(a, b, ti):
 # получает на вход два типа GenericRecord
 # и создает третий тип который является общим для двух входных
 # (тк в случае записей ни один из двух может не подходить как общий)
-def _common_record(a, b, ti):
+def _common_generic_record(a, b, ti):
 	# `{}` приводится к любой записи - он и уступает (docs/lang/type/generic.md);
 	# иначе zip ниже обрезал бы поля: [{m = 5}, {}] - элементы {}, а не {m}
 	if a.is_unit(): return b
@@ -112,7 +118,7 @@ def _common_record(a, b, ti):
 	return newRecord
 
 
-def _common_array(a, b, ti):
+def _common_generic_array(a, b, ti):
 	# общий тип элементов, а не тип одной из строк, длина - большая
 	# (короткая строка дополнится хвостом по умолчанию):
 	#   [[{m = 1}], [{}, {}]] -> [2]{m}, а не [2]{} (тогда {m = 1} не влез бы)
