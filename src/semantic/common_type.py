@@ -62,19 +62,18 @@ def common_type(a, b, ti):
 		if a.is_rational() and b.is_integer(): return a
 		if b.is_rational() and a.is_integer(): return b
 
-
-	if a.is_record() and b.is_record():
-		return _common_generic_record(a, b, ti)
-	if a.is_array() and b.is_array():
-		return _common_generic_array(a, b, ti)
+		# сливаются только generic-записи и массивы; две разные конкретные
+		# записи - разные типы, даже с одинаковыми полями:
+		#   Exact == Packed  ->  None, а не новая {tag, len}
+		if a.is_record() and b.is_record():
+			return _common_generic_record(a, b, ti)
+		if a.is_array() and b.is_array():
+			return _common_generic_array(a, b, ti)
 
 	if a.__class__.__name__ == b.__class__.__name__:
 		# разные конкретные типы одного вида (Int32 & Int64) - общего нет
 		if not (a.is_generic() and b.is_generic()):
 			return None
-
-		#if a.is_record(): return _common_generic_record(a, b, ti)
-		#elif a.is_array(): return _common_generic_array(a, b, ti)
 
 		if a.width > b.width:
 			return a

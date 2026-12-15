@@ -44,7 +44,6 @@ def value_array_create(t, items, ti):
 	return nv
 
 
-# TODO: see common_type!
 def value_array_can(to, from_type, method, ti):
 	# String -> []CharX
 	if from_type.is_string():
@@ -59,37 +58,21 @@ def value_array_can(to, from_type, method, ti):
 	if from_type.is_empty_array():
 		return True
 
-	# Check item type
-	# проверяем может ли тип элемента из v
-	# быть приведен к типу элемента t
-	# (это обязательное требование к типу v)
-	ct = common_type(to.of, from_type.of, ti)
-
-	if ct == None:
+	# элементы generic-литерала конструируются неявно, каким бы ни был
+	# method у самого массива:  [3]Int32 [1, 2, 3]
+	from .cons import cons_can
+	if not cons_can(to.of, from_type.of, 'implicit', ti):
 		return False
 
-	if not Type.eq(to.of, ct):
-		return False
+	# GenericArray -> Array
+	if to.volume.is_undefined():
+		return True
 
-	if from_type.is_generic():
-		# GenericArray -> Array
-		if to.volume.is_undefined():
-			return True
+	if not to.volume.is_immediate():
+		return True
 
-		if not to.volume.is_immediate():
-			return True
-
-		# Check array length
-		n_from = from_type.volume.asset
-		n_to = to.volume.asset
-
-		# (нельзя неявно построить меньший массив из большего)
-		return n_from <= n_to
-
-	if method == 'implicit':
-		return False
-
-	return True
+	# нельзя неявно построить меньший массив из большего
+	return from_type.volume.asset <= to.volume.asset
 
 
 # `[N]T a` из `[M]T a` при M <= N: хвост заполняется значениями по умолчанию.
