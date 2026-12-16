@@ -1,0 +1,74 @@
+// TEST: run
+// BACKENDS: llvm
+// FLAGS: -g
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: debug info
+// EXPECT-CODE(llvm): declare void @llvm.dbg.declare(metadata, metadata, metadata)
+// EXPECT-CODE(llvm): @calls = internal global %Int32 0, !dbg !
+// EXPECT-CODE(llvm): define internal %Int32 @add(%Int32 %a, %Int32 %b) "frame-pointer"="non-leaf" !dbg !
+// EXPECT-CODE(llvm): call void @llvm.dbg.declare(metadata ptr %s, metadata !
+// EXPECT-CODE(llvm): call %Int32 @add(
+// EXPECT-CODE(llvm): !llvm.dbg.cu = !{!
+// EXPECT-CODE(llvm): !DIFile(filename: "debug_info.modest"
+// EXPECT-CODE(llvm): emissionKind: FullDebug, globals: !
+// EXPECT-CODE(llvm): !DIDerivedType(tag: DW_TAG_typedef, name: "Int32"
+// EXPECT-CODE(llvm): distinct !DIGlobalVariable(name: "calls", scope: !
+// EXPECT-CODE(llvm): line: 48, type: !
+// EXPECT-CODE(llvm): distinct !DISubprogram(name: "add", linkageName: "add",
+// EXPECT-CODE(llvm): line: 51,
+// EXPECT-CODE(llvm): !DILocalVariable(name: "a", arg: 1,
+// EXPECT-CODE(llvm): !DILocation(line: 52, column: 2,
+// EXPECT-CODE(llvm): distinct !DICompositeType(tag: DW_TAG_structure_type, name: "Point", size: 64,
+// EXPECT-CODE(llvm): !DIDerivedType(tag: DW_TAG_member, name: "y",
+// EXPECT-CODE(llvm): size: 32, offset: 32)
+// EXPECT-CODE(llvm): !DILocalVariable(name: "p", scope: !
+// EXPECT-CODE(llvm): distinct !DILexicalBlock(scope: !
+// EXPECT-CODE(llvm): !DILocalVariable(name: "step", scope: !
+//
+// Under -g every function gets a !DISubprogram, every instruction the
+// !DILocation of the statement it came from, and every variable a
+// !DILocalVariable tied to its slot (a global - !DIGlobalVariable, listed
+// in the compile unit), so a debugger steps through the .modest lines and
+// shows the variables with their Modest types:
+//
+//   %7 = call %Int32 @add(%Int32 %5, %Int32 %6), !dbg !15
+//   call void @llvm.dbg.declare(metadata ptr %s, metadata !12, metadata !DIExpression())
+//
+// clang's verifier rejects a call without !dbg inside such a function and
+// a variable whose scope is not the function's, so building the program is
+// the check that none is left wrong.
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type Point = {x: Int32, y: Int32}
+
+var calls: Int32 = 0
+
+
+func add (a: Int32, b: Int32) -> Int32 {
+	var s = a + b
+	calls = calls + 1
+	return s
+}
+
+
+func main () -> Int {
+	var p = Point {x = 1, y = 2}
+	var i: Int32 = 0
+	var acc: Int32 = 0
+	while i < 4 {
+		let step = i
+		acc = add(acc, step)
+		i = i + 1
+	}
+	if acc != 6 or p.y != 2 or calls != 4 {
+		printf("acc = %d, p.y = %d, calls = %d, expected 6, 2, 4\n", acc, p.y, calls)
+		return exitFailure
+	}
+	printf("passed: debug info\n")
+	return exitSuccess
+}
+

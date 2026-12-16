@@ -17,6 +17,7 @@ modest -o <out> [options] <files.modest>
 | `-o <path>` | output base name (`<path>.c`, `<path>.h`, `<path>.ll`, ...) |
 | `-mbackend=c11\|llvm\|modest` | backend selection (any `-m<key>=<value>` overrides a config key) |
 | `--config=<file.toml>` | target config, applied over `cfg/default.toml` |
+| `-g` | llvm: debug info — a debugger steps through the `.modest` lines and shows variables with their Modest types ([details](./debugging.md)) |
 | `--metrics` | print a report about each source (see below) |
 | `--metrics-format=yaml\|json` | format of that report (default `yaml`; implies `--metrics`) |
 | `-f <feature>` | enable a feature (`unsafe`, `paranoid`) |

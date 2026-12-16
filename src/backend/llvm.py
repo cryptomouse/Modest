@@ -15,6 +15,7 @@ from utils.unicode import utf32_chars_to_utfx_cc
 from pprint import pprint
 from utils.real import str_fractional, pack_float, float_special
 from backend.llshape import *
+from backend import lldebug
 
 
 VOID = LTypeVoid()
@@ -130,6 +131,7 @@ LLVM_TARGET_TRIPLE = ""
 LLVM_TARGET_DATALAYOUT = ""
 SIZE_WIDTH = 0
 INTEGER_WIDTH = 32  # ширина C-шного int цели (integer_width из cfg)
+debug = False
 
 
 # LLVM не умеет нативно возвращать большие значения
@@ -261,6 +263,8 @@ def init(settings):
 	global LLVM_TARGET_TRIPLE, LLVM_TARGET_DATALAYOUT, llvm_value_num_zero, SIZE_WIDTH
 	global typeSize
 	global INTEGER_WIDTH
+	global debug
+	debug = bool(settings.get('debug', False))  # -g, see lldebug
 	LLVM_TARGET_TRIPLE = settings['target_triple']
 	LLVM_TARGET_DATALAYOUT = settings['target_datalayout']
 	SIZE_WIDTH = settings['size_width']
@@ -1051,6 +1055,7 @@ def print_function():
 	ir = fctx['ir']
 	fctx_pop()
 	module_add(ir)
+
 
 
 def llvm_alloca(typ: Type, id_str=None, size: LLValue | None = None, alignment=0) -> LLValue:
@@ -3265,6 +3270,8 @@ def print_stmt_var(x):
 		left = llvm_alloca(t, size=sz, alignment=layout.align_of(t))
 
 	locals_add(id_str, left)
+	if not t.contains_vla():
+		dbg_declare(var.id.str, t, left, x.ti)
 
 	init_value = x.init_value
 	if is_vla_copy(var.type, init_value):
@@ -3289,6 +3296,7 @@ def print_stmt_const(x):
 		if need_sret(iv.func.type):
 			v = do_eval_call(iv)
 			locals_add(id_str, v)
+			dbg_spill(x.value.id.str, x.value.type, v, x.ti)
 			return None
 
 	freeze_vla_volumes(x.value.type)
@@ -3314,6 +3322,7 @@ def print_stmt_const(x):
 	#   let f = [1.5, 2]   ->   %f = alloca [2 x ???]
 	t = x.value.type
 	if t.is_generic() and iv.is_immediate():
+		dbg_literal(x.value.id.str, t, iv, x.ti)
 		return None
 
 	# массив или запись без VLA - в именованный слот
@@ -3321,6 +3330,7 @@ def print_stmt_const(x):
 		slot = llvm_alloca(t, id_str=id_str)
 		llvm_store_value(slot, iv, t)
 		locals_add(id_str, slot)
+		dbg_declare(x.value.id.str, t, slot, x.ti)
 		return None
 
 	v = do_reval(iv)
@@ -3342,12 +3352,18 @@ def print_stmt_const(x):
 		v = llvm_alloca_store(t, id_str=None, init_value=v)
 
 	locals_add(id_str, v)
+	dbg_spill(x.value.id.str, x.value.type, v, x.ti)
 	return None
 
 
 # own_stack=False: the stack of the block's VLAs is given back by its
 # owner - the loop (see print_stmt_while) or `ret` of the function
-def print_stmt_block(s, own_stack=True):
+# own_scope=False: тело функции - область видимости самой функции,
+# а не вложенный в нее блок (see lldebug.push_scope)
+def print_stmt_block(s, own_stack=True, own_scope=True):
+	scope = None
+	if own_scope:
+		scope = lldebug.push_scope(fctx['ir'], s.ti)
 	locals_push()
 	mark = {'own': own_stack, 'sp': None}
 	fctx['block_marks'].append(mark)
@@ -3360,6 +3376,8 @@ def print_stmt_block(s, own_stack=True):
 		stackrestore(mark['sp'])
 
 	locals_pop()
+	if own_scope:
+		lldebug.pop_scope(fctx['ir'], scope)
 
 
 # Called before a VLA's alloca.  A block takes its stack mark on its
@@ -3458,6 +3476,14 @@ def print_stmt_asm(x):
 
 def print_stmt(x):
 	assert(isinstance(x, Stmt))
+	if x.is_stmt_block() or x.is_stmt_comment():
+		return print_stmt_(x)
+	loc = lldebug.set_loc(fctx['ir'], x.ti)
+	print_stmt_(x)
+	lldebug.restore_loc(fctx['ir'], loc)
+
+
+def print_stmt_(x):
 	if x.is_stmt_block(): print_stmt_block(x)
 	elif x.is_stmt_value_expr(): do_eval(x.value)
 	elif x.is_stmt_assign(): print_stmt_assign(x)
@@ -3673,6 +3699,7 @@ def print_def_func(x):
 	# адрес результата у функции с sret - ее первый параметр (see func_params)
 	fctx['sret'] = LValueReg() if need_sret(ftype) else None
 	ir.signature = func_signature(ftype, get_id_str(fn), fctx['sret'])
+	lldebug.subprogram(ir, fn.id.str, x.ti, ftype)
 
 
 	if x.hasAttribute('inlinehint'):
@@ -3764,12 +3791,21 @@ def print_def_func(x):
 			# генерировался %2 = va_arg i8** %1, i32 (обращ. к указ. на лок. перем.)
 			locals_add(va_list_param_id, va_list_srorage)
 
+	# -g: параметры видны отладчику
+	for i, param in enumerate(params):
+		if not param.type.is_va_list():
+			ti = param.ti if param.ti != None else x.ti
+			dbg_spill(param.id.str, param.type, locals_get(get_id_str(param)), ti, arg=i + 1)
+
 	fctx['temps'] = []
 
-	print_stmt_block(x.stmt, own_stack=False)
+	print_stmt_block(x.stmt, own_stack=False, own_scope=False)
 
+	# неявный `ret` - на строке `}` тела, как у clang: иначе отладчик в
+	# конце функции прыгает назад, на строку ее заголовка
 	def return_default_value():
 		from hlir.values import create_default_value
+		lldebug.set_loc(fctx['ir'], x.stmt.end_ti)
 		print_stmt_return(StmtReturn(create_default_value(ftype.to, ti=x.ti), ti=x.ti))
 
 	if len(x.stmt.stmts) > 0:
@@ -3850,7 +3886,10 @@ def print_def_var(x, as_extern=False):
 			init = LValueZero()
 
 	section, alignment = placement(x, as_extern)
-	module_add(LGlobal(get_id_str(var), linkage, mod, ltype(var.type), init, section, alignment))
+	g = LGlobal(get_id_str(var), linkage, mod, ltype(var.type), init, section, alignment)
+	if not is_extern:
+		lldebug.global_var(g, var.id.str, var.type, x.ti)
+	module_add(g)
 
 
 # (section, alignment) глобала (var или const): `, section "..."` и
@@ -3945,7 +3984,10 @@ def print_def_const(x, as_extern=False):
 		width = string.type.to.of.width
 		string_ids[id(string)] = id_str
 		section, alignment = placement(x, as_extern)
-		print_string_as_array(id_str, string, width, linkage, section, alignment)
+		g = string_global(id_str, string, width, linkage, section, alignment)
+		if not as_extern:
+			lldebug.global_string(g, v.id.str, string.type.to.of, len(string.strdata) + 1, x.ti)
+		module_add(g)
 		if not as_extern:
 			note_used(x, id_str)
 		return
@@ -3970,7 +4012,10 @@ def print_def_const(x, as_extern=False):
 		t = ltype(v.type)
 
 	section, alignment = placement(x, as_extern)
-	module_add(LGlobal(id_str, linkage, "constant", t, lval(init), section, alignment))
+	g = LGlobal(id_str, linkage, "constant", t, lval(init), section, alignment)
+	if not as_extern:
+		lldebug.global_var(g, v.id.str, init.type if x.init_value.type.is_array() else v.type, x.ti)
+	module_add(g)
 	if not as_extern:
 		note_used(x, id_str)
 
@@ -4322,6 +4367,7 @@ def run(module, outname):
 
 	impls_at = len(ir_module.items)
 
+	lldebug.init(ir_module, module.sourcename, debug)
 	print_module(module)
 	print_eq_helpers()
 	print_memfill_helper()
@@ -4626,3 +4672,44 @@ def stacksave(sptr: LLValue) -> LLValue:
 #	#ex: @str_1 = private constant [4 x i8] c"Hi!\00"
 #	lo("@%s = private constant [%d x i8] c\"%s\\00\"" % (strid, slen, ss))
 #
+
+
+
+#
+# Debug info (-g): переменные для отладчика, см. lldebug
+#
+
+# -g: переменная name видна отладчику по адресу slot (регистр-адрес)
+def dbg_declare(name, t: Type, slot: LLValue, ti, arg=0):
+	lldebug.declare(fctx['ir'], name, t, LOp(LTypePtr(), slot.reg), ti, arg)
+
+
+# -g: generic-литералу (`let k = 5`) слот не завести - у него нет
+# LLVM-типа, - и отладчику достается само значение
+#   let k = 5   ->   call void @llvm.dbg.value(metadata i64 5, ...)
+def dbg_literal(name, t: Type, iv: Value, ti):
+	if not lldebug.enabled(fctx['ir']):
+		return
+	bits = lldebug.literal_bits(t, iv.asset)
+	if bits == None:
+		return
+	if bits == 'double':
+		op = LOp(LTypeFloat('double'), LValueFloat(str_rational(LLValue.num(typeRational, iv.asset))))
+	else:
+		op = LOp(LTypeInt(bits), LValueInt(iv.asset))
+	lldebug.value(fctx['ir'], name, t, op, ti)
+
+
+# -g: значению без адреса (параметр, let) - слот, иначе отладчику не на
+# что указать; код при этом читает значение, как и читал
+#   let k = n * 2   ->   %.tmp3 = alloca i32 ; store i32 %5, ptr %.tmp3
+def dbg_spill(name, t: Type, v: LLValue, ti, arg=0):
+	if not lldebug.enabled(fctx['ir']) or t.is_generic() or t.contains_vla():
+		return
+	if v.is_adr:
+		if v.kind != 'reg':
+			return
+		slot = v
+	else:
+		slot = llvm_alloca_store(t, init_value=v)
+	dbg_declare(name, t, slot, ti, arg)

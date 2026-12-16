@@ -345,6 +345,7 @@ def do_stmt_block(x):
 	state.csymtab = Symtab(parent=state.csymtab)
 
 	block = StmtBlock([], ti=x['ti'])
+	block.end_ti = x.get('end_ti')
 
 	stmts = []
 	for stmt in x['stmts']:

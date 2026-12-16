@@ -180,6 +180,9 @@ class StmtBlock(Stmt):
 		# the comments after the last statement, before '}' — kept out of
 		# stmts, where the last statement is checked to be a return
 		self.end_comments = []
+		# where the closing '}' is: the debugger's line for leaving the
+		# block, e.g. a function's implicit return (see lldebug)
+		self.end_ti = None
 
 
 class StmtValueExpression(Stmt):

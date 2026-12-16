@@ -109,6 +109,7 @@ nav:
   - Compiler:
     - compiler/README.md
     - compiler/usage.md
+    - compiler/debugging.md
     - compiler/overview.md
     - compiler/STRUCTURE.md
     - compiler/modules.md

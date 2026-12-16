@@ -418,3 +418,24 @@ up.
 Also open: `unnamed_addr` on a stored constant. The language takes no
 address of a constant, so LLVM could merge equal ones, but C code linked
 against a public constant still may compare addresses.
+
+## Debug info (`-g`): what is left
+
+Status (2026-12-16): lines, local and global variables, parameters,
+strings and generic `let` literals are shown
+(`docs/compiler/debugging.md`). Not yet:
+
+- **VLA variables.** Plan: save each frozen dimension
+    (`frozen_volumes`) in a slot, tie an artificial variable to it
+    (`DIFlagArtificial`), and describe the array with
+    `!DISubrange(count: !<that variable>)`, as clang does for `int a[n]`.
+    Each VLA variable gets its own type node, past the type cache. Out of
+    scope: VLA in records, pointers to VLA, VLA parameters.
+- **Variant** — shown as a number; an enumeration type
+    (`DW_TAG_enumeration_type`) would show the names.
+- **`FixedX`** — shown as the raw integer; DWARF has a fixed-point
+    encoding, but lldb hardly supports it.
+- **`let` of a generic string or array** — no slot and no LLVM type;
+    a string could be tied to its `@.strN`, an array would need a slot.
+- Checked with lldb on macOS only; gdb on Linux not tried. The tests
+    check the `.ll` and that clang accepts it, not a debugger session.
