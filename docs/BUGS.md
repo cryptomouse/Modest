@@ -34,43 +34,6 @@ return 0            // error: undefined value 'return'
   line". For a trailing operator with nothing to continue into — point at the
   operator, not at the innocent token on the next line that got swallowed.
 
-## BUG#25: `Fixed64` `*` and `/` do not compile for a 32-bit target in C
-
-```modest
-func mul(a: Fixed64, b: Fixed64) -> Fixed64 {
-	return a * b
-}
-```
-
-```c
-return __fixed64_mul(a, b, 32);   // armv7: call to undeclared function '__fixed64_mul'
-```
-
-- The `Fixed64` helpers need a `__int128` intermediate, which exists only
-  on 64-bit targets, so `rt/c/fixed.h` keeps them under
-  `#ifdef __SIZEOF_INT128__`. On a 32-bit target the C backend still calls
-  them, and the translation unit does not compile; the diagnostic points
-  at C the author never wrote.
-- `Fixed32`, and `Fixed64` `+`, `-`, comparisons and construction, are
-  unaffected. So is the LLVM backend: `i128` is a native IR type there.
-- Fix: a 32-bit fallback for `__fixed64_mul` / `__fixed64_div` (a 64×64
-  product built from 32-bit halves), or at least a Modest diagnostic
-  instead of broken C.
-- Related, deliberate: for a literal or a `const` operand the C backend
-  emits `FIXED64(1.5, 32)` rather than the folded number, for readable C
-  (`fixed_cons_via_macro`, `src/backend/c11.py`). The macro scales in
-  `double`, so beyond 53 significant bits it is one LSB off the exact fold
-  that LLVM emits — about 1 in 50000 random 12-decimal `Fixed64` literals:
-
-    ```c
-    FIXED64(1312230.071214217469, 32)   // C:    0x001405e6123b1850
-                                        // fold: 0x001405e6123b184f
-    ```
-
-- No reproducer in the suite: the tests run on the host target only.
-  `tests/lang/type/fixed/runtime.modest` and `comptime.modest` cover the
-  type itself.
-
 ## BUG#50: C backend emits an identifier that is a C keyword as it stands
 
 ```modest

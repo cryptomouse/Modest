@@ -46,11 +46,14 @@ Target-width aliases (resolved from target config): `Int`, `Nat`, `Word`,
 
 > `FixedX` is experimental. Literals, constants, arithmetic between them,
 > and construction to and from other types — at compile time and at run time
-> alike — all apply the scale, and both backends agree. What is left sits
-> around the type rather than in it: `Fixed64` `*` and `/` need a 128-bit
-> intermediate and so do not compile for a 32-bit target in C. See BUG#25,
-> `tests/lang/type/fixed/runtime.modest` (the type at run time) and
-> `tests/lang/type/fixed/comptime.modest` (the compile-time fold).
+> alike — all apply the scale, and both backends agree. `Fixed64` `*` and `/`
+> work on 32-bit targets too: without `__int128` the C helpers fall back to
+> 64-bit halves. One deliberate exception: a `Fixed64` literal or `const`
+> operand goes into C as `FIXED64(1.5, 32)`, which scales in `double`, so a
+> value with more than 53 significant bits can come out one LSB off the exact
+> fold that LLVM uses. See `tests/lang/type/fixed/runtime.modest` (the type at
+> run time), `comptime.modest` (the compile-time fold) and `no_int128.modest`
+> (`Fixed64` without `__int128`).
 
 > `FloatX` is IEEE 754 and complete for arithmetic, ordering and the
 > conversions to and from the other numeric types. `Float16` is binary16 in

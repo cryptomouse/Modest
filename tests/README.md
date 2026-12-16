@@ -99,6 +99,7 @@ prints nothing and returns 0 also "passes" otherwise.
 | `EXPECT-ERROR-COUNT: 1` | — | exact number of errors a `reject` test must produce — catches a cascade after the right ones |
 | `LINK: misc/crc32.modest` | — | extra sources compiled and linked with this one; see below |
 | `FLAGS: -fparanoid` | — | extra flags passed to `modest` |
+| `CFLAGS: -U__SIZEOF_INT128__` | — | extra flags passed to clang under `c11`; to make the host look like a target it is not, e.g. one without `__int128` |
 | `EXPECTED-FAIL: reason` | — | known-broken; see below |
 
 A directive may be narrowed to some backends by naming them in
