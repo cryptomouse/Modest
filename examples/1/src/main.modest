@@ -22,6 +22,9 @@ func sum (a: Int32, b: Int32) -> Int32 {
 
 
 func main () -> Int32 {
+	var c = sum(1, 2)
+	var d = sum(c, 3)
+	let e = d
 	return 0
 }
 

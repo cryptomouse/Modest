@@ -215,6 +215,14 @@ def unique_slot_name(id_str, taken):
 	return name
 
 
+# Регистр `let` называется по переменной, как и слот `var`:
+#   let b = x + a   ->   %b = add i32 %x, 5   (а не %1)
+# Уже именованный не трогаем: `let c = b` - это тот же %b, а не новый регистр
+def name_reg(v: LLValue, id_str):
+	if v.kind == 'reg' and v.reg.name == None:
+		v.reg.name = unique_slot_name(id_str, fctx['slot_names'])
+
+
 # Слоты фиксированного размера - в начало entry-блока: такие alloca
 # статические уже при -O0, а не только после слияния блоков на -O2
 # Комментарий-хвост (без перевода строки) остается на своей строке:
@@ -3267,7 +3275,8 @@ def print_stmt_var(x):
 		if t.is_runtime_sized():
 			t = t.get_array_root()
 		block_stack_mark()
-		left = llvm_alloca(t, size=sz, alignment=layout.align_of(t))
+		name = unique_slot_name(id_str, fctx['slot_names'])
+		left = llvm_alloca(t, id_str=name, size=sz, alignment=layout.align_of(t))
 
 	locals_add(id_str, left)
 	if not t.contains_vla():
@@ -3295,6 +3304,10 @@ def print_stmt_const(x):
 	if iv.is_call():
 		if need_sret(iv.func.type):
 			v = do_eval_call(iv)
+			# слот результата - свежий .tmpN этого вызова: называем по переменной
+			#   %.tmp1 = alloca %Point   ->   %p = alloca %Point
+			if v.kind == 'reg' and v.is_adr:
+				v.reg.name = unique_slot_name(id_str, fctx['slot_names'])
 			locals_add(id_str, v)
 			dbg_spill(x.value.id.str, x.value.type, v, x.ti)
 			return None
@@ -3307,7 +3320,8 @@ def print_stmt_const(x):
 		t = x.value.type
 		handleVLA(t)
 		block_stack_mark()
-		v = llvm_alloca(t.get_array_root(), size=t.runtimeSizeRoots, alignment=layout.align_of(t))
+		name = unique_slot_name(id_str, fctx['slot_names'])
+		v = llvm_alloca(t.get_array_root(), id_str=name, size=t.runtimeSizeRoots, alignment=layout.align_of(t))
 		if is_literal:
 			llvm_copy_vla_literal(v, t, iv)
 		else:
@@ -3349,7 +3363,9 @@ def print_stmt_const(x):
 	# поскольку их могут индексировать переменной
 	# а массив-значение в "регистре" невозможно индексировать переменной
 	if t.is_sized_array() or t.is_record():
-		v = llvm_alloca_store(t, id_str=None, init_value=v)
+		v = llvm_alloca_store(t, id_str=id_str, init_value=v)
+	else:
+		name_reg(v, id_str)
 
 	locals_add(id_str, v)
 	dbg_spill(x.value.id.str, x.value.type, v, x.ti)
