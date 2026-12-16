@@ -567,6 +567,19 @@ class LInstrDbgDeclare(LInstr):
 			self.ptr.typed(), self.var)
 
 
+# переменная var (номер !DILocalVariable) равна значению op - у нее нет
+# слота, только под -g:
+#   call void @llvm.dbg.value(metadata i64 5, metadata !12, metadata !DIExpression())
+class LInstrDbgValue(LInstr):
+	def __init__(self, op, var):
+		self.op = op
+		self.var = var
+
+	def text(self):
+		return 'call void @llvm.dbg.value(metadata %s, metadata !%d, metadata !DIExpression())' % (
+			self.op.typed(), self.var)
+
+
 # комментарий готовым текстом, с переводами строк и ';':
 #   LComment('\n; if_0')
 class LComment:

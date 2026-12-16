@@ -1088,26 +1088,6 @@ def llvm_alloca_store(typ: Type, id_str=None, init_value: LLValue | None = None)
 	return nv
 
 
-# -g: переменная name видна отладчику по адресу slot (регистр-адрес)
-def dbg_declare(name, t: Type, slot: LLValue, ti, arg=0):
-	lldebug.declare(fctx['ir'], name, t, LOp(LTypePtr(), slot.reg), ti, arg)
-
-
-# -g: значению без адреса (параметр, let) - слот, иначе отладчику не на
-# что указать; код при этом читает значение, как и читал
-#   let k = n * 2   ->   %.tmp3 = alloca i32 ; store i32 %5, ptr %.tmp3
-def dbg_spill(name, t: Type, v: LLValue, ti, arg=0):
-	if not lldebug.enabled(fctx['ir']) or t.is_generic() or t.contains_vla():
-		return
-	if v.is_adr:
-		if v.kind != 'reg':
-			return
-		slot = v
-	else:
-		slot = llvm_alloca_store(t, init_value=v)
-	dbg_declare(name, t, slot, ti, arg)
-
-
 # получает на вход llvm_value
 # и если оно adr то загружает его в регистр
 # в любом другом случае просто возвращает исходное значение
@@ -3342,6 +3322,7 @@ def print_stmt_const(x):
 	#   let f = [1.5, 2]   ->   %f = alloca [2 x ???]
 	t = x.value.type
 	if t.is_generic() and iv.is_immediate():
+		dbg_literal(x.value.id.str, t, iv, x.ti)
 		return None
 
 	# массив или запись без VLA - в именованный слот
@@ -4691,3 +4672,44 @@ def stacksave(sptr: LLValue) -> LLValue:
 #	#ex: @str_1 = private constant [4 x i8] c"Hi!\00"
 #	lo("@%s = private constant [%d x i8] c\"%s\\00\"" % (strid, slen, ss))
 #
+
+
+
+#
+# Debug info (-g): переменные для отладчика, см. lldebug
+#
+
+# -g: переменная name видна отладчику по адресу slot (регистр-адрес)
+def dbg_declare(name, t: Type, slot: LLValue, ti, arg=0):
+	lldebug.declare(fctx['ir'], name, t, LOp(LTypePtr(), slot.reg), ti, arg)
+
+
+# -g: generic-литералу (`let k = 5`) слот не завести - у него нет
+# LLVM-типа, - и отладчику достается само значение
+#   let k = 5   ->   call void @llvm.dbg.value(metadata i64 5, ...)
+def dbg_literal(name, t: Type, iv: Value, ti):
+	if not lldebug.enabled(fctx['ir']):
+		return
+	bits = lldebug.literal_bits(t, iv.asset)
+	if bits == None:
+		return
+	if bits == 'double':
+		op = LOp(LTypeFloat('double'), LValueFloat(str_rational(LLValue.num(typeRational, iv.asset))))
+	else:
+		op = LOp(LTypeInt(bits), LValueInt(iv.asset))
+	lldebug.value(fctx['ir'], name, t, op, ti)
+
+
+# -g: значению без адреса (параметр, let) - слот, иначе отладчику не на
+# что указать; код при этом читает значение, как и читал
+#   let k = n * 2   ->   %.tmp3 = alloca i32 ; store i32 %5, ptr %.tmp3
+def dbg_spill(name, t: Type, v: LLValue, ti, arg=0):
+	if not lldebug.enabled(fctx['ir']) or t.is_generic() or t.contains_vla():
+		return
+	if v.is_adr:
+		if v.kind != 'reg':
+			return
+		slot = v
+	else:
+		slot = llvm_alloca_store(t, init_value=v)
+	dbg_declare(name, t, slot, ti, arg)

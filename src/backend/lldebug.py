@@ -17,7 +17,7 @@
 import os
 
 from hlir import TYPE_RECORD_LAYOUT_UNION
-from backend.llshape import LRaw, LInstrDbgDeclare
+from backend.llshape import LRaw, LInstrDbgDeclare, LInstrDbgValue
 import layout
 import printer
 from utils.bits import align_bits_up
@@ -51,7 +51,8 @@ def init(module_ir, source, enabled):
 	if not enabled:
 		return
 	_module = module_ir
-	_module.add(LRaw('\ndeclare void @llvm.dbg.declare(metadata, metadata, metadata)\n'))
+	_module.add(LRaw('\ndeclare void @llvm.dbg.declare(metadata, metadata, metadata)'))
+	_module.add(LRaw('\ndeclare void @llvm.dbg.value(metadata, metadata, metadata)\n'))
 	f = _file(source)
 	# глобальные переменные LLVM находит только по этому списку, а он
 	# известен лишь к концу модуля: номер сейчас, текст - в global_var
@@ -156,25 +157,71 @@ def global_string(g, name, char_t, count, ti):
 # Переменная name типа t (ti - ее определение) лежит по адресу ptr (LOp);
 # arg - номер параметра с 1, 0 - локальная. Тип без описания - не видна
 def declare(ir, name, t, ptr, ti, arg=0):
-	p = _pos(ti)
-	if ir.dbg_subprogram == None or p == None:
+	if ir.dbg_subprogram == None:
 		return
-	ty = _type(t)
-	if ty == None:
+	var = _local_var(ir, name, _type(t), ti, arg)
+	if var != None:
+		ir.add(LInstrDbgDeclare(ptr, var))
+
+
+# `let` с generic-литералом (t - Integer, Rational, ...): слота у него нет,
+# отладчику - само значение op (LOp: i64 или double, см. literal_bits)
+#   let k = 5   ->   call void @llvm.dbg.value(metadata i64 5, metadata !12, ...)
+def value(ir, name, t, op, ti):
+	if ir.dbg_subprogram == None:
 		return
-	s_arg = ''
-	if arg != 0:
-		s_arg = ', arg: %d' % arg
-	var = _module.md(
-		'!DILocalVariable(name: %s%s, scope: !%d, file: !%d, line: %d, type: !%d)' % (
-			_md_str(name), s_arg, ir.dbg_scope, _file(p[0]), p[1], ty))
-	ir.add(LInstrDbgDeclare(ptr, var))
+	var = _local_var(ir, name, _literal_type(t), ti)
+	if var != None:
+		ir.add(LInstrDbgValue(op, var))
+
+
+# Ширина generic-литерала для value: в памяти его нет, так что не по
+# значению, как у Integer (_bits), а с запасом - 64 бита; 'double' -
+# дробный. None - такой литерал не описать (строка, массив, > 64 бит)
+def literal_bits(t, asset):
+	if t.is_rational() or t.is_float():
+		return 'double'
+	if t.is_integer() and -2**63 <= asset < 2**63:
+		return 64
+	if t.is_generic_word() and 0 <= asset < 2**64:
+		return 64
+	return None
 
 
 
 #
 # Helpers
 #
+
+# !DILocalVariable name типа ty (номер узла) в текущем блоке ir;
+# None - нет типа или позиции
+def _local_var(ir, name, ty, ti, arg=0):
+	p = _pos(ti)
+	if ty == None or p == None:
+		return None
+	s_arg = ''
+	if arg != 0:
+		s_arg = ', arg: %d' % arg
+	return _module.md(
+		'!DILocalVariable(name: %s%s, scope: !%d, file: !%d, line: %d, type: !%d)' % (
+			_md_str(name), s_arg, ir.dbg_scope, _file(p[0]), p[1], ty))
+
+
+# тип значения generic-литерала, как его передает value: 64 бита
+#   let k = 5      ->  (Integer) k = 5
+#   let r = 1.5    ->  (Rational) r = 1.5
+def _literal_type(t):
+	if t.is_float() and not t.is_rational():
+		return _type(t)
+	encoding = 'DW_ATE_signed'
+	if t.is_rational():
+		encoding = 'DW_ATE_float'
+	elif t.is_generic_word():
+		encoding = 'DW_ATE_unsigned'
+	name = _md_str(_type_name(t))
+	base = _module.md('!DIBasicType(name: %s, size: 64, encoding: %s)' % (name, encoding))
+	return _module.md('!DIDerivedType(tag: DW_TAG_typedef, name: %s, baseType: !%d)' % (name, base))
+
 
 # g - описание типа ty (номер узла) для отладчика; см. global_var
 def _global_var(g, name, ty, ti):
@@ -360,6 +407,10 @@ def _bits(t):
 def _type_name(t):
 	if t.is_integer():
 		return 'Integer'
+	if t.is_rational():
+		return 'Rational'
+	if t.is_generic_word():
+		return 'GenericWord'
 	if getattr(t, 'id', None) != None and t.id.str != None:
 		return t.id.str
 	return printer.str_type(t)
