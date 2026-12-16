@@ -414,3 +414,4 @@ def _type_name(t):
 	if getattr(t, 'id', None) != None and t.id.str != None:
 		return t.id.str
 	return printer.str_type(t)
+
