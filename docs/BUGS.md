@@ -34,64 +34,42 @@ return 0            // error: undefined value 'return'
   line". For a trailing operator with nothing to continue into — point at the
   operator, not at the innocent token on the next line that got swallowed.
 
-## BUG#25: `FixedX` — the gaps left around a working type
+## BUG#25: `Fixed64` `*` and `/` do not compile for a 32-bit target in C
 
-The scale itself is right everywhere now: constant folding, run-time
-construction and run-time `*` and `/` all apply it, in both backends.  What
-is listed here is what still surrounds that.
-
-Constant folding of `FixedX` is implemented: literals, `const`s, arithmetic
-between them, array elements, `@fraction(N)` and every construction into and
-out of `FixedX` apply the scale. A `FixedX` value stores the number multiplied
-by `2^fraction`; the `asset` of an HLIR value with a `FixedX` type is that raw
-storage, and `fixed_from_number` / `fixed_to_number` in `src/utils/real.py` are the
-only place the scale is applied or removed. Rounding is to the nearest representable step, a half step going away
-from zero. Covered by `tests/lang/type/fixed/comptime.modest`.
-
-Run-time arithmetic and construction apply and remove the scale too, in both
-backends: `*` and `/` correct it through the `__fixedX_mul` / `__fixedX_div`
-helpers (`do_cvalue_fixed_bin` in `src/backend/c11.py`, `llvm_eval_fixed_bin`
-against the `fixed_helpers_impl` blob in `src/backend/llvm.py`), while `+`,
-`-` and the comparisons need no correction — the scale cancels itself there.
-Construction works in every direction the construction table allows — `IntX`,
-`FloatX` and a `FixedY` with a different `@fraction`, with `WordX` staying the
-raw storage on purpose. C11 goes through the `__fixedX_*` helpers, LLVM prints
-the equivalent instructions; both round like the fold.
-
-One deliberate exception, taken for the sake of readable C: where the operand
-is a plain literal or a `const`, the C backend emits `FIXED32(1.5, 16)` rather
-than the folded number (`fixed_cons_via_macro`, `src/backend/c11.py`). The
-macro scales in `double` while the fold is exact, so the two disagree by one
-LSB whenever the value needs more than 53 significant bits — reachable only
-on `Fixed64`, where the fraction is 32 by default:
-
-```c
-FIXED64(1312230.071214217469, 32)   // C:    0x001405e6123b1850
-                                    // fold: 0x001405e6123b184f  (LLVM emits this)
+```modest
+func mul(a: Fixed64, b: Fixed64) -> Fixed64 {
+	return a * b
+}
 ```
 
-`Fixed32` can never hit it (32-bit storage against a 53-bit mantissa). Roughly
-1 in 50000 random 12-decimal `Fixed64` literals diverges. Emitting the folded
-number everywhere removes it — that was the behaviour until 2026-08-23, traded
-away for output that reads like the source.
+```c
+return __fixed64_mul(a, b, 32);   // armv7: call to undeclared function '__fixed64_mul'
+```
 
-Two constraints on that macro, both load-bearing: it must stay a *constant
-expression* (it lands in static initializers, so no function call inside), and
-because that forces it to evaluate `(x)` twice, codegen must never hand it an
-expression with side effects — run-time values go through
-`__fixedX_from_float64` instead.
+- The `Fixed64` helpers need a `__int128` intermediate, which exists only
+  on 64-bit targets, so `rt/c/fixed.h` keeps them under
+  `#ifdef __SIZEOF_INT128__`. On a 32-bit target the C backend still calls
+  them, and the translation unit does not compile; the diagnostic points
+  at C the author never wrote.
+- `Fixed32`, and `Fixed64` `+`, `-`, comparisons and construction, are
+  unaffected. So is the LLVM backend: `i128` is a native IR type there.
+- Fix: a 32-bit fallback for `__fixed64_mul` / `__fixed64_div` (a 64×64
+  product built from 32-bit halves), or at least a Modest diagnostic
+  instead of broken C.
+- Related, deliberate: for a literal or a `const` operand the C backend
+  emits `FIXED64(1.5, 32)` rather than the folded number, for readable C
+  (`fixed_cons_via_macro`, `src/backend/c11.py`). The macro scales in
+  `double`, so beyond 53 significant bits it is one LSB off the exact fold
+  that LLVM emits — about 1 in 50000 random 12-decimal `Fixed64` literals:
 
-What is left: `Fixed64` multiplication and division need a `__int128`
-intermediate, which exists only on 64-bit targets. Those C helpers sit under
-`#ifdef __SIZEOF_INT128__` (`rt/c/fixed.h`), so a module that uses
-`Fixed64 *` or `/` on a 32-bit target fails to compile under C11. The LLVM
-backend does not share the problem: `i128` is a native IR type there.
+    ```c
+    FIXED64(1312230.071214217469, 32)   // C:    0x001405e6123b1850
+                                        // fold: 0x001405e6123b184f
+    ```
 
-Coverage: `tests/lang/type/fixed/runtime.modest` (run-time) and
-`tests/lang/type/fixed/comptime.modest` (compile-time); both pass under c11,
-llvm and modest. `runtime.modest` also checks that the `modest` backend keeps
-the annotation's argument (`@fraction(12) Fixed32`, which once came back out
-as `@fraction Fixed32`).
+- No reproducer in the suite: the tests run on the host target only.
+  `tests/lang/type/fixed/runtime.modest` and `comptime.modest` cover the
+  type itself.
 
 ## BUG#50: C backend emits an identifier that is a C keyword as it stands
 
