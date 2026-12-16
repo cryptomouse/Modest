@@ -34,7 +34,7 @@ func handleRequest (clientSocket: Int32) -> Unit {
 		close(clientSocket)
 		return
 	}
-	buffer[bytesReceived] = 0
+	buffer[bytesReceived] = 0x0
 
 	printf("Received request:\n%s\n", unsafe(*Str8 &buffer))
 
@@ -60,7 +60,7 @@ func main () -> Int32 {
 		sin_addr = {
 			s_addr = inAddrAny
 		}
-		sin_port = UnsignedShort htons(port)
+		sin_port = UnsignedShort htons(Word16 port)
 	}
 
 	// Bind socket to address

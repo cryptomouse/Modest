@@ -303,66 +303,66 @@ define internal %Bool @sendFile(ptr %fp, %Int %sockFd) {
 define %Int @main() {
 	%server_addr = alloca %SockAddrIn, align 4
 	%e = alloca %Int, align 4
-	%1 = call %Int @socket(%AddressFamily 2, %Int 1, %Int 0)
+	%sockFd = call %Int @socket(%AddressFamily 2, %Int 1, %Int 0)
 ; if_0
-	%2 = icmp slt %Int %1, 0
-	br %Bool %2, label %3, label %4
-3:
+	%1 = icmp slt %Int %sockFd, 0
+	br %Bool %1, label %2, label %3
+2:
 	; then_0
 	call void @perror(ptr @.str1)
 	call void @exit(%Int 1)
-	br label %4
-4:
+	br label %3
+3:
 	; endif_0
-	%5 = call %Int (ptr, ...) @printf(ptr @.str2)
-	%6 = call %InAddrT @inet_addr(ptr @.str3)
+	%4 = call %Int (ptr, ...) @printf(ptr @.str2)
+	%5 = call %InAddrT @inet_addr(ptr @.str3)
 	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %server_addr, i8 0, %Nat32 16, i1 0)
-	%7 = getelementptr %SockAddrIn, ptr %server_addr, %Int32 0, %Int32 1
-	store %AddressFamily 2, ptr %7
-	%8 = getelementptr %SockAddrIn, ptr %server_addr, %Int32 0, %Int32 2
-	store %UnsignedShort 8080, ptr %8
-	%9 = getelementptr %SockAddrIn, ptr %server_addr, %Int32 0, %Int32 3
-	%10 = getelementptr %Struct_in_addr, ptr %9, %Int32 0, %Int32 0
-	store %InAddrT %6, ptr %10
-	%11 = call %Int @connect(%Int %1, ptr %server_addr, %SocklenT 16)
-	store %Int %11, ptr %e
+	%6 = getelementptr %SockAddrIn, ptr %server_addr, %Int32 0, %Int32 1
+	store %AddressFamily 2, ptr %6
+	%7 = getelementptr %SockAddrIn, ptr %server_addr, %Int32 0, %Int32 2
+	store %UnsignedShort 8080, ptr %7
+	%8 = getelementptr %SockAddrIn, ptr %server_addr, %Int32 0, %Int32 3
+	%9 = getelementptr %Struct_in_addr, ptr %8, %Int32 0, %Int32 0
+	store %InAddrT %5, ptr %9
+	%10 = call %Int @connect(%Int %sockFd, ptr %server_addr, %SocklenT 16)
+	store %Int %10, ptr %e
 ; if_1
-	%12 = load %Int, ptr %e
-	%13 = icmp slt %Int %12, 0
-	br %Bool %13, label %14, label %15
-14:
+	%11 = load %Int, ptr %e
+	%12 = icmp slt %Int %11, 0
+	br %Bool %12, label %13, label %14
+13:
 	; then_1
 	call void @perror(ptr @.str4)
 	call void @exit(%Int 1)
-	br label %15
-15:
+	br label %14
+14:
 	; endif_1
-	%16 = call %Int (ptr, ...) @printf(ptr @.str5)
-	%17 = call ptr @fopen(ptr @.str6, ptr @.str7)
+	%15 = call %Int (ptr, ...) @printf(ptr @.str5)
+	%fp = call ptr @fopen(ptr @.str6, ptr @.str7)
 ; if_2
-	%18 = icmp eq ptr %17, null
-	br %Bool %18, label %19, label %20
-19:
+	%16 = icmp eq ptr %fp, null
+	br %Bool %16, label %17, label %18
+17:
 	; then_2
 	call void @perror(ptr @.str8)
 	call void @exit(%Int 1)
-	br label %20
-20:
+	br label %18
+18:
 	; endif_2
-	%21 = call %Bool @sendFile(ptr %17, %Int %1)
+	%suc = call %Bool @sendFile(ptr %fp, %Int %sockFd)
 ; if_3
-	br %Bool %21, label %22, label %24
-22:
+	br %Bool %suc, label %19, label %21
+19:
 	; then_3
-	%23 = call %Int (ptr, ...) @printf(ptr @.str9)
-	br label %25
-24:
+	%20 = call %Int (ptr, ...) @printf(ptr @.str9)
+	br label %22
+21:
 	; else_3
 	call void @perror(ptr @.str10)
-	br label %25
-25:
+	br label %22
+22:
 	; endif_3
-	%26 = call %Int @close(%Int %1)
-	%27 = call %Int (ptr, ...) @printf(ptr @.str11)
+	%23 = call %Int @close(%Int %sockFd)
+	%24 = call %Int (ptr, ...) @printf(ptr @.str11)
 	ret %Int 0
 }

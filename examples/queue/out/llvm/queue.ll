@@ -119,58 +119,58 @@ define %Bool @queue_isFull(ptr %q) {
 
 define %Nat32 @queue_getPutPosition(ptr %q) {
 	%1 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 2
-	%2 = load %Nat32, ptr %1
-	%3 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 2
-	%4 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 0
-	%5 = load %Nat32, ptr %4
-	%6 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 2
-	%7 = load %Nat32, ptr %6
-	%8 = call %Nat32 @next(%Nat32 %5, %Nat32 %7)
-	store %Nat32 %8, ptr %3
+	%pos = load %Nat32, ptr %1
+	%2 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 2
+	%3 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 0
+	%4 = load %Nat32, ptr %3
+	%5 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 2
+	%6 = load %Nat32, ptr %5
+	%7 = call %Nat32 @next(%Nat32 %4, %Nat32 %6)
+	store %Nat32 %7, ptr %2
 ; if_0
-	%9 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 1
-	%10 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 0
+	%8 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 1
+	%9 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 0
+	%10 = load %Nat32, ptr %8
 	%11 = load %Nat32, ptr %9
-	%12 = load %Nat32, ptr %10
-	%13 = icmp ult %Nat32 %11, %12
-	br %Bool %13, label %14, label %18
-14:
+	%12 = icmp ult %Nat32 %10, %11
+	br %Bool %12, label %13, label %17
+13:
 	; then_0
-	%15 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 1
-	%16 = load %Nat32, ptr %15
-	%17 = add %Nat32 %16, 1
-	store %Nat32 %17, ptr %15
-	br label %18
-18:
+	%14 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 1
+	%15 = load %Nat32, ptr %14
+	%16 = add %Nat32 %15, 1
+	store %Nat32 %16, ptr %14
+	br label %17
+17:
 	; endif_0
-	ret %Nat32 %2
+	ret %Nat32 %pos
 }
 
 define %Nat32 @queue_getGetPosition(ptr %q) {
 	%1 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 3
-	%2 = load %Nat32, ptr %1
-	%3 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 3
-	%4 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 0
-	%5 = load %Nat32, ptr %4
-	%6 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 3
-	%7 = load %Nat32, ptr %6
-	%8 = call %Nat32 @next(%Nat32 %5, %Nat32 %7)
-	store %Nat32 %8, ptr %3
+	%pos = load %Nat32, ptr %1
+	%2 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 3
+	%3 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 0
+	%4 = load %Nat32, ptr %3
+	%5 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 3
+	%6 = load %Nat32, ptr %5
+	%7 = call %Nat32 @next(%Nat32 %4, %Nat32 %6)
+	store %Nat32 %7, ptr %2
 ; if_0
-	%9 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 1
-	%10 = load %Nat32, ptr %9
-	%11 = icmp ugt %Nat32 %10, 0
-	br %Bool %11, label %12, label %16
-12:
+	%8 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 1
+	%9 = load %Nat32, ptr %8
+	%10 = icmp ugt %Nat32 %9, 0
+	br %Bool %10, label %11, label %15
+11:
 	; then_0
-	%13 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 1
-	%14 = load %Nat32, ptr %13
-	%15 = sub %Nat32 %14, 1
-	store %Nat32 %15, ptr %13
-	br label %16
-16:
+	%12 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 1
+	%13 = load %Nat32, ptr %12
+	%14 = sub %Nat32 %13, 1
+	store %Nat32 %14, ptr %12
+	br label %15
+15:
 	; endif_0
-	ret %Nat32 %2
+	ret %Nat32 %pos
 }
 
 define internal %Nat32 @next(%Nat32 %capacity, %Nat32 %x) {

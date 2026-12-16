@@ -368,61 +368,61 @@ declare %LongDouble @fmal(%LongDouble %a, %LongDouble %b, %LongDouble %c)
 @filename = internal constant [9 x i8] [i8 102, i8 105, i8 108, i8 101, i8 46, i8 116, i8 120, i8 116, i8 0]
 define internal void @write_example() {
 	%1 = call %Int (ptr, ...) @printf(ptr @.str1)
-	%2 = call ptr @fopen(ptr @filename, ptr @.str2)
+	%fp = call ptr @fopen(ptr @filename, ptr @.str2)
 ; if_0
-	%3 = icmp eq ptr %2, null
-	br %Bool %3, label %4, label %7
-4:
+	%2 = icmp eq ptr %fp, null
+	br %Bool %2, label %3, label %6
+3:
 	; then_0
-	%5 = call %Int (ptr, ...) @printf(ptr @.str3, ptr @filename)
+	%4 = call %Int (ptr, ...) @printf(ptr @.str3, ptr @filename)
 	ret void
+5:
+	br label %6
 6:
-	br label %7
-7:
 	; endif_0
-	%8 = call %Int (ptr, ptr, ...) @fprintf(ptr %2, ptr @.str4)
-	%9 = call %Int @fclose(ptr %2)
+	%7 = call %Int (ptr, ptr, ...) @fprintf(ptr %fp, ptr @.str4)
+	%8 = call %Int @fclose(ptr %fp)
 	ret void
 }
 
 define internal void @read_example() {
 	%1 = call %Int (ptr, ...) @printf(ptr @.str5)
-	%2 = call ptr @fopen(ptr @filename, ptr @.str6)
+	%fp = call ptr @fopen(ptr @filename, ptr @.str6)
 ; if_0
-	%3 = icmp eq ptr %2, null
-	br %Bool %3, label %4, label %7
-4:
+	%2 = icmp eq ptr %fp, null
+	br %Bool %2, label %3, label %6
+3:
 	; then_0
-	%5 = call %Int (ptr, ...) @printf(ptr @.str7, ptr @filename)
+	%4 = call %Int (ptr, ...) @printf(ptr @.str7, ptr @filename)
 	ret void
+5:
+	br label %6
 6:
-	br label %7
-7:
 	; endif_0
-	%8 = call %Int (ptr, ...) @printf(ptr @.str8, ptr @filename)
+	%7 = call %Int (ptr, ...) @printf(ptr @.str8, ptr @filename)
 ; while_1
-	br label %9
-9:
+	br label %8
+8:
 	; again_1
-	br %Bool 1, label %10, label %17
-10:
+	br %Bool 1, label %9, label %15
+9:
 	; body_1
-	%11 = call %Int @fgetc(ptr %2)
+	%ch = call %Int @fgetc(ptr %fp)
 ; if_1
-	%12 = icmp eq %Int %11, -1
-	br %Bool %12, label %13, label %15
-13:
+	%10 = icmp eq %Int %ch, -1
+	br %Bool %10, label %11, label %13
+11:
 	; then_1
-	br label %17
-14:
 	br label %15
-15:
+12:
+	br label %13
+13:
 	; endif_1
-	%16 = call %Int @putchar(%Int %11)
-	br label %9
-17:
+	%14 = call %Int @putchar(%Int %ch)
+	br label %8
+15:
 	; break_1
-	%18 = call %Int @fclose(ptr %2)
+	%16 = call %Int @fclose(ptr %fp)
 	ret void
 }
 

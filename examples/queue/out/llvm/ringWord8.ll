@@ -103,17 +103,17 @@ define void @ringWord8_deinit(ptr %q) {
 	%4 = mul %Size %3, 1
 	%5 = mul %Size %3, 1
 	%6 = getelementptr %ringWord8_RingWord8, ptr %q, %Int32 0, %Int32 1
-	%7 = load ptr, ptr %6
+	%pdata = load ptr, ptr %6
+	%7 = mul %Size %3, 1
 	%8 = mul %Size %3, 1
 	%9 = mul %Size %3, 1
 	%10 = mul %Size %3, 1
-	%11 = mul %Size %3, 1
-	%12 = trunc %Size %11 to %Nat32
-	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %7, i8 0, %Nat32 %12, i1 0)
-	%13 = getelementptr %ringWord8_RingWord8, ptr %q, %Int32 0, %Int32 0
-	call void @queue_deinit(ptr %13)
-	%14 = getelementptr %ringWord8_RingWord8, ptr %q, %Int32 0, %Int32 1
-	store ptr null, ptr %14
+	%11 = trunc %Size %10 to %Nat32
+	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %pdata, i8 0, %Nat32 %11, i1 0)
+	%12 = getelementptr %ringWord8_RingWord8, ptr %q, %Int32 0, %Int32 0
+	call void @queue_deinit(ptr %12)
+	%13 = getelementptr %ringWord8_RingWord8, ptr %q, %Int32 0, %Int32 1
+	store ptr null, ptr %13
 	ret void
 }
 
@@ -124,15 +124,15 @@ define void @ringWord8_clear(ptr %q) {
 	%4 = mul %Size %3, 1
 	%5 = mul %Size %3, 1
 	%6 = getelementptr %ringWord8_RingWord8, ptr %q, %Int32 0, %Int32 1
-	%7 = load ptr, ptr %6
+	%pdata = load ptr, ptr %6
+	%7 = mul %Size %3, 1
 	%8 = mul %Size %3, 1
 	%9 = mul %Size %3, 1
 	%10 = mul %Size %3, 1
-	%11 = mul %Size %3, 1
-	%12 = trunc %Size %11 to %Nat32
-	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %7, i8 0, %Nat32 %12, i1 0)
-	%13 = getelementptr %ringWord8_RingWord8, ptr %q, %Int32 0, %Int32 0
-	call void @queue_clear(ptr %13)
+	%11 = trunc %Size %10 to %Nat32
+	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %pdata, i8 0, %Nat32 %11, i1 0)
+	%12 = getelementptr %ringWord8_RingWord8, ptr %q, %Int32 0, %Int32 0
+	call void @queue_clear(ptr %12)
 	ret void
 }
 
@@ -167,12 +167,12 @@ define %Bool @ringWord8_put(ptr %q, %Word8 %b) {
 ;	}
 ;	
 	%1 = getelementptr %ringWord8_RingWord8, ptr %q, %Int32 0, %Int32 0
-	%2 = call %Nat32 @queue_getPutPosition(ptr %1)
-	%3 = getelementptr %ringWord8_RingWord8, ptr %q, %Int32 0, %Int32 1
-	%4 = load ptr, ptr %3
-	%5 = bitcast %Nat32 %2 to %Nat32
-	%6 = getelementptr [0 x %Word8], ptr %4, %Int32 0, %Nat32 %5
-	store %Word8 %b, ptr %6
+	%p = call %Nat32 @queue_getPutPosition(ptr %1)
+	%2 = getelementptr %ringWord8_RingWord8, ptr %q, %Int32 0, %Int32 1
+	%3 = load ptr, ptr %2
+	%4 = bitcast %Nat32 %p to %Nat32
+	%5 = getelementptr [0 x %Word8], ptr %3, %Int32 0, %Nat32 %4
+	store %Word8 %b, ptr %5
 	ret %Bool 1
 }
 
@@ -189,12 +189,12 @@ define %Bool @ringWord8_get(ptr %q, ptr %b) {
 5:
 	; endif_0
 	%6 = getelementptr %ringWord8_RingWord8, ptr %q, %Int32 0, %Int32 0
-	%7 = call %Nat32 @queue_getGetPosition(ptr %6)
-	%8 = getelementptr %ringWord8_RingWord8, ptr %q, %Int32 0, %Int32 1
-	%9 = load ptr, ptr %8
-	%10 = bitcast %Nat32 %7 to %Nat32
-	%11 = getelementptr [0 x %Word8], ptr %9, %Int32 0, %Nat32 %10
-	%12 = load %Word8, ptr %11
-	store %Word8 %12, ptr %b
+	%g = call %Nat32 @queue_getGetPosition(ptr %6)
+	%7 = getelementptr %ringWord8_RingWord8, ptr %q, %Int32 0, %Int32 1
+	%8 = load ptr, ptr %7
+	%9 = bitcast %Nat32 %g to %Nat32
+	%10 = getelementptr [0 x %Word8], ptr %8, %Int32 0, %Nat32 %9
+	%11 = load %Word8, ptr %10
+	store %Word8 %11, ptr %b
 	ret %Bool 1
 }

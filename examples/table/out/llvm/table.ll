@@ -195,288 +195,288 @@ define void @table_print(ptr %table) {
 	%10 = mul %Size %3, %8
 	%11 = mul %Size %3, %9
 	%12 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 1
-	%13 = load ptr, ptr %12
-	%14 = mul %Size 1, 1
-	%15 = mul %Size %6, 1
-	%16 = mul %Size %6, 8
+	%data = load ptr, ptr %12
+	%13 = mul %Size 1, 1
+	%14 = mul %Size %6, 1
+	%15 = mul %Size %6, 8
+	%16 = mul %Size %3, %14
 	%17 = mul %Size %3, %15
-	%18 = mul %Size %3, %16
-	%19 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 3
-	%20 = load %Nat32, ptr %19
-	%21 = zext %Nat32 %20 to %Size
-	%22 = mul %Size %21, 1
-	%23 = mul %Size %21, 4
-	%24 = alloca %Nat32, %Size %22, align 4
-	%25 = mul %Size %21, 1
-	%26 = mul %Size %21, 4
-	%27 = trunc %Size %26 to %Nat32
-	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %24, i8 0, %Nat32 %27, i1 0)
+	%18 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 3
+	%19 = load %Nat32, ptr %18
+	%20 = zext %Nat32 %19 to %Size
+	%21 = mul %Size %20, 1
+	%22 = mul %Size %20, 4
+	%sz = alloca %Nat32, %Size %21, align 4
+	%23 = mul %Size %20, 1
+	%24 = mul %Size %20, 4
+	%25 = trunc %Size %24 to %Nat32
+	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %sz, i8 0, %Nat32 %25, i1 0)
 
 	;
 	; calculate max length (in chars) of column
 	;
 ; if_0
-	%28 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 0
-	%29 = load ptr, ptr %28
-	%30 = icmp ne ptr %29, null
-	br %Bool %30, label %31, label %67
-31:
+	%26 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 0
+	%27 = load ptr, ptr %26
+	%28 = icmp ne ptr %27, null
+	br %Bool %28, label %29, label %64
+29:
 	; then_0
 	store %Nat32 0, ptr %i
 ; while_1
-	br label %32
-32:
+	br label %30
+30:
 	; again_1
-	%33 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 3
-	%34 = load %Nat32, ptr %i
-	%35 = load %Nat32, ptr %33
-	%36 = icmp ult %Nat32 %34, %35
-	br %Bool %36, label %37, label %66
-37:
+	%31 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 3
+	%32 = load %Nat32, ptr %i
+	%33 = load %Nat32, ptr %31
+	%34 = icmp ult %Nat32 %32, %33
+	br %Bool %34, label %35, label %63
+35:
 	; body_1
-	%38 = call ptr @llvm.stacksave()
-	store ptr %38, ptr %.tmp3
-	%39 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 0
-	%40 = load ptr, ptr %39
-	%41 = load %Nat32, ptr %i
-	%42 = bitcast %Nat32 %41 to %Nat32
-	%43 = getelementptr %table_Row, ptr %40, %Int32 0, %Nat32 %42
-	%44 = load ptr, ptr %43
-	%45 = call %SizeT @strlen(ptr %44)
-	%46 = trunc %SizeT %45 to %Nat32
+	%36 = call ptr @llvm.stacksave()
+	store ptr %36, ptr %.tmp3
+	%37 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 0
+	%38 = load ptr, ptr %37
+	%39 = load %Nat32, ptr %i
+	%40 = bitcast %Nat32 %39 to %Nat32
+	%41 = getelementptr %table_Row, ptr %38, %Int32 0, %Nat32 %40
+	%42 = load ptr, ptr %41
+	%43 = call %SizeT @strlen(ptr %42)
+	%len = trunc %SizeT %43 to %Nat32
 ; if_1
-	%47 = load %Nat32, ptr %i
-	%48 = zext %Nat32 %47 to %Size
-	%49 = mul %Size %48, 1
-	%50 = add %Size 0, %49
-	%51 = trunc %Size %50 to %Nat32
-	%52 = getelementptr %Nat32, ptr %24, %Nat32 %51
-	%53 = load %Nat32, ptr %52
-	%54 = icmp ugt %Nat32 %46, %53
-	br %Bool %54, label %55, label %62
-55:
+	%44 = load %Nat32, ptr %i
+	%45 = zext %Nat32 %44 to %Size
+	%46 = mul %Size %45, 1
+	%47 = add %Size 0, %46
+	%48 = trunc %Size %47 to %Nat32
+	%49 = getelementptr %Nat32, ptr %sz, %Nat32 %48
+	%50 = load %Nat32, ptr %49
+	%51 = icmp ugt %Nat32 %len, %50
+	br %Bool %51, label %52, label %59
+52:
 	; then_1
-	%56 = load %Nat32, ptr %i
-	%57 = zext %Nat32 %56 to %Size
-	%58 = mul %Size %57, 1
-	%59 = add %Size 0, %58
-	%60 = trunc %Size %59 to %Nat32
-	%61 = getelementptr %Nat32, ptr %24, %Nat32 %60
-	store %Nat32 %46, ptr %61
-	br label %62
-62:
+	%53 = load %Nat32, ptr %i
+	%54 = zext %Nat32 %53 to %Size
+	%55 = mul %Size %54, 1
+	%56 = add %Size 0, %55
+	%57 = trunc %Size %56 to %Nat32
+	%58 = getelementptr %Nat32, ptr %sz, %Nat32 %57
+	store %Nat32 %len, ptr %58
+	br label %59
+59:
 	; endif_1
-	%63 = load %Nat32, ptr %i
-	%64 = add %Nat32 %63, 1
-	store %Nat32 %64, ptr %i
-	%65 = load ptr, ptr %.tmp3
-	call void @llvm.stackrestore(ptr %65)
-	br label %32
-66:
+	%60 = load %Nat32, ptr %i
+	%61 = add %Nat32 %60, 1
+	store %Nat32 %61, ptr %i
+	%62 = load ptr, ptr %.tmp3
+	call void @llvm.stackrestore(ptr %62)
+	br label %30
+63:
 	; break_1
-	br label %67
-67:
+	br label %64
+64:
 	; endif_0
 	store %Nat32 0, ptr %i
 ; while_2
-	br label %68
-68:
+	br label %65
+65:
 	; again_2
-	%69 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 2
-	%70 = load %Nat32, ptr %i
-	%71 = load %Nat32, ptr %69
-	%72 = icmp ult %Nat32 %70, %71
-	br %Bool %72, label %73, label %122
-73:
+	%66 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 2
+	%67 = load %Nat32, ptr %i
+	%68 = load %Nat32, ptr %66
+	%69 = icmp ult %Nat32 %67, %68
+	br %Bool %69, label %70, label %118
+70:
 	; body_2
-	%74 = call ptr @llvm.stacksave()
-	store ptr %74, ptr %.tmp4
+	%71 = call ptr @llvm.stacksave()
+	store ptr %71, ptr %.tmp4
 	store %Nat32 0, ptr %j
 ; while_3
-	br label %75
-75:
+	br label %72
+72:
 	; again_3
-	%76 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 3
-	%77 = load %Nat32, ptr %j
-	%78 = load %Nat32, ptr %76
-	%79 = icmp ult %Nat32 %77, %78
-	br %Bool %79, label %80, label %118
-80:
+	%73 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 3
+	%74 = load %Nat32, ptr %j
+	%75 = load %Nat32, ptr %73
+	%76 = icmp ult %Nat32 %74, %75
+	br %Bool %76, label %77, label %114
+77:
 	; body_3
-	%81 = call ptr @llvm.stacksave()
-	store ptr %81, ptr %.tmp5
-	%82 = load %Nat32, ptr %i
-	%83 = load %Nat32, ptr %j
-	%84 = zext %Nat32 %82 to %Size
-	%85 = mul %Size 1, 1
-	%86 = mul %Size %6, 1
-	%87 = mul %Size %6, 8
-	%88 = mul %Size %84, %86
-	%89 = add %Size 0, %88
-	%90 = zext %Nat32 %83 to %Size
-	%91 = mul %Size 1, 1
-	%92 = mul %Size %90, 1
-	%93 = add %Size %89, %92
-	%94 = trunc %Size %93 to %Nat32
-	%95 = getelementptr ptr, ptr %13, %Nat32 %94
-	%96 = load ptr, ptr %95
-	%97 = call %SizeT @strlen(ptr %96)
-	%98 = trunc %SizeT %97 to %Nat32
+	%78 = call ptr @llvm.stacksave()
+	store ptr %78, ptr %.tmp5
+	%79 = load %Nat32, ptr %i
+	%80 = load %Nat32, ptr %j
+	%81 = zext %Nat32 %79 to %Size
+	%82 = mul %Size 1, 1
+	%83 = mul %Size %6, 1
+	%84 = mul %Size %6, 8
+	%85 = mul %Size %81, %83
+	%86 = add %Size 0, %85
+	%87 = zext %Nat32 %80 to %Size
+	%88 = mul %Size 1, 1
+	%89 = mul %Size %87, 1
+	%90 = add %Size %86, %89
+	%91 = trunc %Size %90 to %Nat32
+	%92 = getelementptr ptr, ptr %data, %Nat32 %91
+	%93 = load ptr, ptr %92
+	%94 = call %SizeT @strlen(ptr %93)
+	%len.2 = trunc %SizeT %94 to %Nat32
 ; if_2
-	%99 = load %Nat32, ptr %j
-	%100 = zext %Nat32 %99 to %Size
-	%101 = mul %Size %100, 1
-	%102 = add %Size 0, %101
-	%103 = trunc %Size %102 to %Nat32
-	%104 = getelementptr %Nat32, ptr %24, %Nat32 %103
-	%105 = load %Nat32, ptr %104
-	%106 = icmp ugt %Nat32 %98, %105
-	br %Bool %106, label %107, label %114
-107:
+	%95 = load %Nat32, ptr %j
+	%96 = zext %Nat32 %95 to %Size
+	%97 = mul %Size %96, 1
+	%98 = add %Size 0, %97
+	%99 = trunc %Size %98 to %Nat32
+	%100 = getelementptr %Nat32, ptr %sz, %Nat32 %99
+	%101 = load %Nat32, ptr %100
+	%102 = icmp ugt %Nat32 %len.2, %101
+	br %Bool %102, label %103, label %110
+103:
 	; then_2
-	%108 = load %Nat32, ptr %j
-	%109 = zext %Nat32 %108 to %Size
-	%110 = mul %Size %109, 1
-	%111 = add %Size 0, %110
-	%112 = trunc %Size %111 to %Nat32
-	%113 = getelementptr %Nat32, ptr %24, %Nat32 %112
-	store %Nat32 %98, ptr %113
-	br label %114
-114:
+	%104 = load %Nat32, ptr %j
+	%105 = zext %Nat32 %104 to %Size
+	%106 = mul %Size %105, 1
+	%107 = add %Size 0, %106
+	%108 = trunc %Size %107 to %Nat32
+	%109 = getelementptr %Nat32, ptr %sz, %Nat32 %108
+	store %Nat32 %len.2, ptr %109
+	br label %110
+110:
 	; endif_2
-	%115 = load %Nat32, ptr %j
-	%116 = add %Nat32 %115, 1
-	store %Nat32 %116, ptr %j
-	%117 = load ptr, ptr %.tmp5
-	call void @llvm.stackrestore(ptr %117)
-	br label %75
-118:
+	%111 = load %Nat32, ptr %j
+	%112 = add %Nat32 %111, 1
+	store %Nat32 %112, ptr %j
+	%113 = load ptr, ptr %.tmp5
+	call void @llvm.stackrestore(ptr %113)
+	br label %72
+114:
 	; break_3
-	%119 = load %Nat32, ptr %i
-	%120 = add %Nat32 %119, 1
-	store %Nat32 %120, ptr %i
-	%121 = load ptr, ptr %.tmp4
-	call void @llvm.stackrestore(ptr %121)
-	br label %68
-122:
+	%115 = load %Nat32, ptr %i
+	%116 = add %Nat32 %115, 1
+	store %Nat32 %116, ptr %i
+	%117 = load ptr, ptr %.tmp4
+	call void @llvm.stackrestore(ptr %117)
+	br label %65
+118:
 	; break_2
 	store %Nat32 0, ptr %i
 ; while_4
-	br label %123
-123:
+	br label %119
+119:
 	; again_4
-	%124 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 3
-	%125 = load %Nat32, ptr %i
-	%126 = load %Nat32, ptr %124
-	%127 = icmp ult %Nat32 %125, %126
-	br %Bool %127, label %128, label %147
-128:
+	%120 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 3
+	%121 = load %Nat32, ptr %i
+	%122 = load %Nat32, ptr %120
+	%123 = icmp ult %Nat32 %121, %122
+	br %Bool %123, label %124, label %143
+124:
 	; body_4
-	%129 = call ptr @llvm.stacksave()
-	store ptr %129, ptr %.tmp6
-	%130 = load %Nat32, ptr %i
-	%131 = zext %Nat32 %130 to %Size
-	%132 = mul %Size %131, 1
-	%133 = add %Size 0, %132
-	%134 = trunc %Size %133 to %Nat32
-	%135 = getelementptr %Nat32, ptr %24, %Nat32 %134
-	%136 = load %Nat32, ptr %i
-	%137 = zext %Nat32 %136 to %Size
-	%138 = mul %Size %137, 1
-	%139 = add %Size 0, %138
-	%140 = trunc %Size %139 to %Nat32
-	%141 = getelementptr %Nat32, ptr %24, %Nat32 %140
-	%142 = load %Nat32, ptr %141
-	%143 = add %Nat32 %142, 2
-	store %Nat32 %143, ptr %135
-	%144 = load %Nat32, ptr %i
-	%145 = add %Nat32 %144, 1
-	store %Nat32 %145, ptr %i
-	%146 = load ptr, ptr %.tmp6
-	call void @llvm.stackrestore(ptr %146)
-	br label %123
-147:
+	%125 = call ptr @llvm.stacksave()
+	store ptr %125, ptr %.tmp6
+	%126 = load %Nat32, ptr %i
+	%127 = zext %Nat32 %126 to %Size
+	%128 = mul %Size %127, 1
+	%129 = add %Size 0, %128
+	%130 = trunc %Size %129 to %Nat32
+	%131 = getelementptr %Nat32, ptr %sz, %Nat32 %130
+	%132 = load %Nat32, ptr %i
+	%133 = zext %Nat32 %132 to %Size
+	%134 = mul %Size %133, 1
+	%135 = add %Size 0, %134
+	%136 = trunc %Size %135 to %Nat32
+	%137 = getelementptr %Nat32, ptr %sz, %Nat32 %136
+	%138 = load %Nat32, ptr %137
+	%139 = add %Nat32 %138, 2
+	store %Nat32 %139, ptr %131
+	%140 = load %Nat32, ptr %i
+	%141 = add %Nat32 %140, 1
+	store %Nat32 %141, ptr %i
+	%142 = load ptr, ptr %.tmp6
+	call void @llvm.stackrestore(ptr %142)
+	br label %119
+143:
 	; break_4
 
 	;
 	; print table
 	;
-	%148 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 3
-	%149 = load %Nat32, ptr %148
-	call void @separator(ptr %24, %Nat32 %149)
+	%144 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 3
+	%145 = load %Nat32, ptr %144
+	call void @separator(ptr %sz, %Nat32 %145)
 ; if_3
+	%146 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 0
+	%147 = load ptr, ptr %146
+	%148 = icmp ne ptr %147, null
+	br %Bool %148, label %149, label %156
+149:
+	; then_3
 	%150 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 0
 	%151 = load ptr, ptr %150
-	%152 = icmp ne ptr %151, null
-	br %Bool %152, label %153, label %160
-153:
-	; then_3
-	%154 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 0
-	%155 = load ptr, ptr %154
-	%156 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 3
-	%157 = load %Nat32, ptr %156
-	call void @printRow(ptr %155, ptr %24, %Nat32 %157)
-	%158 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 3
-	%159 = load %Nat32, ptr %158
-	call void @separator(ptr %24, %Nat32 %159)
-	br label %160
-160:
+	%152 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 3
+	%153 = load %Nat32, ptr %152
+	call void @printRow(ptr %151, ptr %sz, %Nat32 %153)
+	%154 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 3
+	%155 = load %Nat32, ptr %154
+	call void @separator(ptr %sz, %Nat32 %155)
+	br label %156
+156:
 	; endif_3
 	store %Nat32 0, ptr %i
 ; while_5
-	br label %161
-161:
+	br label %157
+157:
 	; again_5
-	%162 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 2
-	%163 = load %Nat32, ptr %i
-	%164 = load %Nat32, ptr %162
-	%165 = icmp ult %Nat32 %163, %164
-	br %Bool %165, label %166, label %194
-166:
+	%158 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 2
+	%159 = load %Nat32, ptr %i
+	%160 = load %Nat32, ptr %158
+	%161 = icmp ult %Nat32 %159, %160
+	br %Bool %161, label %162, label %190
+162:
 	; body_5
-	%167 = call ptr @llvm.stacksave()
-	store ptr %167, ptr %.tmp7
-	%168 = load %Nat32, ptr %i
-	%169 = zext %Nat32 %168 to %Size
-	%170 = mul %Size 1, 1
-	%171 = mul %Size %6, 1
-	%172 = mul %Size %6, 8
-	%173 = mul %Size %169, %171
-	%174 = add %Size 0, %173
-	%175 = trunc %Size %174 to %Nat32
-	%176 = getelementptr ptr, ptr %13, %Nat32 %175
-	%177 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 3
-	%178 = load %Nat32, ptr %177
-	call void @printRow(ptr %176, ptr %24, %Nat32 %178)
+	%163 = call ptr @llvm.stacksave()
+	store ptr %163, ptr %.tmp7
+	%164 = load %Nat32, ptr %i
+	%165 = zext %Nat32 %164 to %Size
+	%166 = mul %Size 1, 1
+	%167 = mul %Size %6, 1
+	%168 = mul %Size %6, 8
+	%169 = mul %Size %165, %167
+	%170 = add %Size 0, %169
+	%171 = trunc %Size %170 to %Nat32
+	%172 = getelementptr ptr, ptr %data, %Nat32 %171
+	%173 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 3
+	%174 = load %Nat32, ptr %173
+	call void @printRow(ptr %172, ptr %sz, %Nat32 %174)
 ; if_4
-	%179 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 4
-	%180 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 2
-	%181 = load %Nat32, ptr %180
-	%182 = sub %Nat32 %181, 1
-	%183 = load %Nat32, ptr %i
-	%184 = icmp ult %Nat32 %183, %182
-	%185 = load %Bool, ptr %179
-	%186 = and %Bool %185, %184
-	br %Bool %186, label %187, label %190
-187:
+	%175 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 4
+	%176 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 2
+	%177 = load %Nat32, ptr %176
+	%178 = sub %Nat32 %177, 1
+	%179 = load %Nat32, ptr %i
+	%180 = icmp ult %Nat32 %179, %178
+	%181 = load %Bool, ptr %175
+	%182 = and %Bool %181, %180
+	br %Bool %182, label %183, label %186
+183:
 	; then_4
-	%188 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 3
-	%189 = load %Nat32, ptr %188
-	call void @separator(ptr %24, %Nat32 %189)
-	br label %190
-190:
+	%184 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 3
+	%185 = load %Nat32, ptr %184
+	call void @separator(ptr %sz, %Nat32 %185)
+	br label %186
+186:
 	; endif_4
-	%191 = load %Nat32, ptr %i
-	%192 = add %Nat32 %191, 1
-	store %Nat32 %192, ptr %i
-	%193 = load ptr, ptr %.tmp7
-	call void @llvm.stackrestore(ptr %193)
-	br label %161
-194:
+	%187 = load %Nat32, ptr %i
+	%188 = add %Nat32 %187, 1
+	store %Nat32 %188, ptr %i
+	%189 = load ptr, ptr %.tmp7
+	call void @llvm.stackrestore(ptr %189)
+	br label %157
+190:
 	; break_5
-	%195 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 3
-	%196 = load %Nat32, ptr %195
-	call void @separator(ptr %24, %Nat32 %196)
+	%191 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 3
+	%192 = load %Nat32, ptr %191
+	call void @separator(ptr %sz, %Nat32 %192)
 	ret void
 }
 
@@ -500,7 +500,7 @@ define internal void @printRow(ptr %raw_row, ptr %sz, %Nat32 %nCols) {
 	; again_1
 	%9 = load %Nat32, ptr %j
 	%10 = icmp ult %Nat32 %9, %nCols
-	br %Bool %10, label %11, label %51
+	br %Bool %10, label %11, label %50
 11:
 	; body_1
 	%12 = call ptr @llvm.stacksave()
@@ -513,60 +513,60 @@ define internal void @printRow(ptr %raw_row, ptr %sz, %Nat32 %nCols) {
 	%18 = add %Size 0, %17
 	%19 = trunc %Size %18 to %Nat32
 	%20 = getelementptr ptr, ptr %raw_row, %Nat32 %19
-	%21 = load ptr, ptr %20
-	%22 = call %SizeT @strlen(ptr %21)
-	%23 = trunc %SizeT %22 to %Nat32
-	store %Nat32 %23, ptr %len
+	%s = load ptr, ptr %20
+	%21 = call %SizeT @strlen(ptr %s)
+	%22 = trunc %SizeT %21 to %Nat32
+	store %Nat32 %22, ptr %len
 ; if_0
-	%24 = getelementptr %Str8, ptr %21, %Int32 0, %Int32 0
-	%25 = load %Char8, ptr %24
-	%26 = icmp ne %Char8 %25, 0
-	br %Bool %26, label %27, label %31
-27:
+	%23 = getelementptr %Str8, ptr %s, %Int32 0, %Int32 0
+	%24 = load %Char8, ptr %23
+	%25 = icmp ne %Char8 %24, 0
+	br %Bool %25, label %26, label %30
+26:
 	; then_0
-	%28 = load %Nat32, ptr %len
-	%29 = add %Nat32 %28, 1
-	store %Nat32 %29, ptr %len
-	%30 = call %Int (ptr, ...) @printf(ptr @.str2, ptr %21)
-	br label %31
-31:
+	%27 = load %Nat32, ptr %len
+	%28 = add %Nat32 %27, 1
+	store %Nat32 %28, ptr %len
+	%29 = call %Int (ptr, ...) @printf(ptr @.str2, ptr %s)
+	br label %30
+30:
 	; endif_0
 	store %Nat32 0, ptr %k
 ; while_2
-	br label %32
-32:
+	br label %31
+31:
 	; again_2
-	%33 = load %Nat32, ptr %j
-	%34 = bitcast %Nat32 %33 to %Nat32
-	%35 = getelementptr [0 x %Nat32], ptr %sz, %Int32 0, %Nat32 %34
-	%36 = load %Nat32, ptr %35
-	%37 = load %Nat32, ptr %len
-	%38 = sub %Nat32 %36, %37
-	%39 = load %Nat32, ptr %k
-	%40 = icmp ult %Nat32 %39, %38
-	br %Bool %40, label %41, label %47
-41:
+	%32 = load %Nat32, ptr %j
+	%33 = bitcast %Nat32 %32 to %Nat32
+	%34 = getelementptr [0 x %Nat32], ptr %sz, %Int32 0, %Nat32 %33
+	%35 = load %Nat32, ptr %34
+	%36 = load %Nat32, ptr %len
+	%37 = sub %Nat32 %35, %36
+	%38 = load %Nat32, ptr %k
+	%39 = icmp ult %Nat32 %38, %37
+	br %Bool %39, label %40, label %46
+40:
 	; body_2
-	%42 = call ptr @llvm.stacksave()
-	store ptr %42, ptr %.tmp5
-	%43 = call %Int (ptr, ...) @printf(ptr @.str3)
-	%44 = load %Nat32, ptr %k
-	%45 = add %Nat32 %44, 1
-	store %Nat32 %45, ptr %k
-	%46 = load ptr, ptr %.tmp5
-	call void @llvm.stackrestore(ptr %46)
-	br label %32
-47:
+	%41 = call ptr @llvm.stacksave()
+	store ptr %41, ptr %.tmp5
+	%42 = call %Int (ptr, ...) @printf(ptr @.str3)
+	%43 = load %Nat32, ptr %k
+	%44 = add %Nat32 %43, 1
+	store %Nat32 %44, ptr %k
+	%45 = load ptr, ptr %.tmp5
+	call void @llvm.stackrestore(ptr %45)
+	br label %31
+46:
 	; break_2
-	%48 = load %Nat32, ptr %j
-	%49 = add %Nat32 %48, 1
-	store %Nat32 %49, ptr %j
-	%50 = load ptr, ptr %.tmp2
-	call void @llvm.stackrestore(ptr %50)
+	%47 = load %Nat32, ptr %j
+	%48 = add %Nat32 %47, 1
+	store %Nat32 %48, ptr %j
+	%49 = load ptr, ptr %.tmp2
+	call void @llvm.stackrestore(ptr %49)
 	br label %8
-51:
+50:
 	; break_1
-	%52 = call %Int (ptr, ...) @printf(ptr @.str4)
+	%51 = call %Int (ptr, ...) @printf(ptr @.str4)
 	ret void
 }
 

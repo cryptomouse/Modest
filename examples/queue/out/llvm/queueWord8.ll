@@ -103,17 +103,17 @@ define void @queueWord8_deinit(ptr %q) {
 	%4 = mul %Size %3, 1
 	%5 = mul %Size %3, 1
 	%6 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 1
-	%7 = load ptr, ptr %6
+	%pdata = load ptr, ptr %6
+	%7 = mul %Size %3, 1
 	%8 = mul %Size %3, 1
 	%9 = mul %Size %3, 1
 	%10 = mul %Size %3, 1
-	%11 = mul %Size %3, 1
-	%12 = trunc %Size %11 to %Nat32
-	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %7, i8 0, %Nat32 %12, i1 0)
-	%13 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 0
-	call void @queue_deinit(ptr %13)
-	%14 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 1
-	store ptr null, ptr %14
+	%11 = trunc %Size %10 to %Nat32
+	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %pdata, i8 0, %Nat32 %11, i1 0)
+	%12 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 0
+	call void @queue_deinit(ptr %12)
+	%13 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 1
+	store ptr null, ptr %13
 	ret void
 }
 
@@ -154,12 +154,12 @@ define %Bool @queueWord8_put(ptr %q, %Word8 %b) {
 5:
 	; endif_0
 	%6 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 0
-	%7 = call %Nat32 @queue_getPutPosition(ptr %6)
-	%8 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 1
-	%9 = load ptr, ptr %8
-	%10 = bitcast %Nat32 %7 to %Nat32
-	%11 = getelementptr [0 x %Word8], ptr %9, %Int32 0, %Nat32 %10
-	store %Word8 %b, ptr %11
+	%p = call %Nat32 @queue_getPutPosition(ptr %6)
+	%7 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 1
+	%8 = load ptr, ptr %7
+	%9 = bitcast %Nat32 %p to %Nat32
+	%10 = getelementptr [0 x %Word8], ptr %8, %Int32 0, %Nat32 %9
+	store %Word8 %b, ptr %10
 	ret %Bool 1
 }
 
@@ -176,13 +176,13 @@ define %Bool @queueWord8_get(ptr %q, ptr %b) {
 5:
 	; endif_0
 	%6 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 0
-	%7 = call %Nat32 @queue_getGetPosition(ptr %6)
-	%8 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 1
-	%9 = load ptr, ptr %8
-	%10 = bitcast %Nat32 %7 to %Nat32
-	%11 = getelementptr [0 x %Word8], ptr %9, %Int32 0, %Nat32 %10
-	%12 = load %Word8, ptr %11
-	store %Word8 %12, ptr %b
+	%g = call %Nat32 @queue_getGetPosition(ptr %6)
+	%7 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 1
+	%8 = load ptr, ptr %7
+	%9 = bitcast %Nat32 %g to %Nat32
+	%10 = getelementptr [0 x %Word8], ptr %8, %Int32 0, %Nat32 %9
+	%11 = load %Word8, ptr %10
+	store %Word8 %11, ptr %b
 	ret %Bool 1
 }
 
@@ -235,32 +235,32 @@ define %Nat32 @queueWord8_write(ptr %q, ptr %data, %Nat32 %len) {
 	; again_1
 	%2 = load %Nat32, ptr %n
 	%3 = icmp ult %Nat32 %2, %len
-	br %Bool %3, label %4, label %16
+	br %Bool %3, label %4, label %15
 4:
 	; body_1
 	%5 = load %Nat32, ptr %n
 	%6 = bitcast %Nat32 %5 to %Nat32
 	%7 = getelementptr [0 x %Word8], ptr %data, %Int32 0, %Nat32 %6
-	%8 = load %Word8, ptr %7
+	%x = load %Word8, ptr %7
 ; if_0
-	%9 = call %Bool @queueWord8_put(ptr %q, %Word8 %8)
-	%10 = xor %Bool %9, 1
-	br %Bool %10, label %11, label %13
-11:
+	%8 = call %Bool @queueWord8_put(ptr %q, %Word8 %x)
+	%9 = xor %Bool %8, 1
+	br %Bool %9, label %10, label %12
+10:
 	; then_0
-	br label %16
+	br label %15
+11:
+	br label %12
 12:
-	br label %13
-13:
 	; endif_0
-	%14 = load %Nat32, ptr %n
-	%15 = add %Nat32 %14, 1
-	store %Nat32 %15, ptr %n
+	%13 = load %Nat32, ptr %n
+	%14 = add %Nat32 %13, 1
+	store %Nat32 %14, ptr %n
 	br label %1
-16:
+15:
 	; break_1
-	%17 = load %Nat32, ptr %n
-	ret %Nat32 %17
+	%16 = load %Nat32, ptr %n
+	ret %Nat32 %16
 }
 
 define void @queueWord8_clear(ptr %q) {
@@ -270,14 +270,14 @@ define void @queueWord8_clear(ptr %q) {
 	%4 = mul %Size %3, 1
 	%5 = mul %Size %3, 1
 	%6 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 1
-	%7 = load ptr, ptr %6
+	%pdata = load ptr, ptr %6
+	%7 = mul %Size %3, 1
 	%8 = mul %Size %3, 1
 	%9 = mul %Size %3, 1
 	%10 = mul %Size %3, 1
-	%11 = mul %Size %3, 1
-	%12 = trunc %Size %11 to %Nat32
-	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %7, i8 0, %Nat32 %12, i1 0)
-	%13 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 0
-	call void @queue_clear(ptr %13)
+	%11 = trunc %Size %10 to %Nat32
+	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %pdata, i8 0, %Nat32 %11, i1 0)
+	%12 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 0
+	call void @queue_clear(ptr %12)
 	ret void
 }

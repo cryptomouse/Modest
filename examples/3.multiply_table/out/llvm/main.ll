@@ -139,18 +139,18 @@ define internal void @mtab(%Nat32 %n) {
 	; again_1
 	%2 = load %Nat32, ptr %m
 	%3 = icmp ult %Nat32 %2, 10
-	br %Bool %3, label %4, label %11
+	br %Bool %3, label %4, label %10
 4:
 	; body_1
 	%5 = load %Nat32, ptr %m
-	%6 = mul %Nat32 %n, %5
-	%7 = load %Nat32, ptr %m
-	%8 = call %Int (ptr, ...) @printf(ptr @.str1, %Nat32 %n, %Nat32 %7, %Nat32 %6)
-	%9 = load %Nat32, ptr %m
-	%10 = add %Nat32 %9, 1
-	store %Nat32 %10, ptr %m
+	%nm = mul %Nat32 %n, %5
+	%6 = load %Nat32, ptr %m
+	%7 = call %Int (ptr, ...) @printf(ptr @.str1, %Nat32 %n, %Nat32 %6, %Nat32 %nm)
+	%8 = load %Nat32, ptr %m
+	%9 = add %Nat32 %8, 1
+	store %Nat32 %9, ptr %m
 	br label %1
-11:
+10:
 	; break_1
 	ret void
 }

@@ -182,19 +182,19 @@ define %Int @main() {
 	store %Int64 20, ptr %b
 	%2 = load %Int64, ptr %a
 	%3 = load %Int64, ptr %b
-	%4 = call %Int64 @sum64(%Int64 %2, %Int64 %3)
-	%5 = load %Int64, ptr %a
-	%6 = load %Int64, ptr %b
-	%7 = call %Int64 @sub64(%Int64 %5, %Int64 %6)
-	%8 = load %Int64, ptr %a
-	%9 = load %Int64, ptr %b
-	%10 = call %Int (ptr, ...) @printf(ptr @.str4, %Int64 %8, %Int64 %9, %Int64 %4)
-	%11 = load %Int64, ptr %a
-	%12 = load %Int64, ptr %b
-	%13 = call %Int (ptr, ...) @printf(ptr @.str5, %Int64 %11, %Int64 %12, %Int64 %7)
-	%14 = load %Int64, ptr %a
-	%15 = load %Int64, ptr %b
-	call void @sumsub64(%Int64 %14, %Int64 %15)
+	%sum = call %Int64 @sum64(%Int64 %2, %Int64 %3)
+	%4 = load %Int64, ptr %a
+	%5 = load %Int64, ptr %b
+	%sub = call %Int64 @sub64(%Int64 %4, %Int64 %5)
+	%6 = load %Int64, ptr %a
+	%7 = load %Int64, ptr %b
+	%8 = call %Int (ptr, ...) @printf(ptr @.str4, %Int64 %6, %Int64 %7, %Int64 %sum)
+	%9 = load %Int64, ptr %a
+	%10 = load %Int64, ptr %b
+	%11 = call %Int (ptr, ...) @printf(ptr @.str5, %Int64 %9, %Int64 %10, %Int64 %sub)
+	%12 = load %Int64, ptr %a
+	%13 = load %Int64, ptr %b
+	call void @sumsub64(%Int64 %12, %Int64 %13)
 	ret %Int 0
 }
 

@@ -324,7 +324,7 @@ define internal void @fetch(%Nat32 %n) {
 	; again_1
 	%2 = load %Nat32, ptr %i
 	%3 = icmp ult %Nat32 %2, %n
-	br %Bool %3, label %4, label %19
+	br %Bool %3, label %4, label %18
 4:
 	; body_1
 ; if_0
@@ -333,24 +333,24 @@ define internal void @fetch(%Nat32 %n) {
 6:
 	; then_0
 	%7 = call %Int (ptr, ...) @printf(ptr @.str3)
-	br label %19
+	br label %18
 8:
 	br label %9
 9:
 	; endif_0
 	store %Word8 0, ptr %x
-	%10 = call %Bool @queueWord8_get(ptr @bq0, ptr %x)
-	%11 = load %Word8, ptr %x
-	%12 = zext %Word8 %11 to %Int
-	%13 = zext %Bool %10 to %Word8
-	%14 = zext %Word8 %13 to %Word32
-	%15 = bitcast %Word32 %14 to %Int
-	%16 = call %Int (ptr, ...) @printf(ptr @.str4, %Int %12, %Int %15)
-	%17 = load %Nat32, ptr %i
-	%18 = add %Nat32 %17, 1
-	store %Nat32 %18, ptr %i
+	%res = call %Bool @queueWord8_get(ptr @bq0, ptr %x)
+	%10 = load %Word8, ptr %x
+	%11 = zext %Word8 %10 to %Int
+	%12 = zext %Bool %res to %Word8
+	%13 = zext %Word8 %12 to %Word32
+	%14 = bitcast %Word32 %13 to %Int
+	%15 = call %Int (ptr, ...) @printf(ptr @.str4, %Int %11, %Int %14)
+	%16 = load %Nat32, ptr %i
+	%17 = add %Nat32 %16, 1
+	store %Nat32 %17, ptr %i
 	br label %1
-19:
+18:
 	; break_1
 	ret void
 }

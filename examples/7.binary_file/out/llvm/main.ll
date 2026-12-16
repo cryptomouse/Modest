@@ -161,65 +161,65 @@ declare void @perror(ptr %str)
 define internal void @writeExample() {
 	%chunk = alloca %main_Chunk, align 1
 	%1 = call %Int (ptr, ...) @printf(ptr @.str1)
-	%2 = call ptr @fopen(ptr @filename, ptr @.str2)
+	%fp = call ptr @fopen(ptr @filename, ptr @.str2)
 ; if_0
-	%3 = icmp eq ptr %2, null
-	br %Bool %3, label %4, label %7
-4:
+	%2 = icmp eq ptr %fp, null
+	br %Bool %2, label %3, label %6
+3:
 	; then_0
-	%5 = call %Int (ptr, ...) @printf(ptr @.str3, ptr @filename)
+	%4 = call %Int (ptr, ...) @printf(ptr @.str3, ptr @filename)
 	ret void
+5:
+	br label %6
 6:
-	br label %7
-7:
 	; endif_0
 	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %chunk, i8 0, %Nat32 1124, i1 0)
-	%8 = getelementptr %main_Chunk, ptr %chunk, %Int32 0, %Int32 0
-	%9 = getelementptr [100 x %Char], ptr %8, %Int32 0, %Int32 0
-	store %Char 105, ptr %9
-	%10 = getelementptr %main_Chunk, ptr %chunk, %Int32 0, %Int32 0
-	%11 = getelementptr [100 x %Char], ptr %10, %Int32 0, %Int32 1
-	store %Char 100, ptr %11
-	%12 = getelementptr %main_Chunk, ptr %chunk, %Int32 0, %Int32 1
-	%13 = getelementptr [1024 x %Char], ptr %12, %Int32 0, %Int32 0
-	store %Char 100, ptr %13
-	%14 = getelementptr %main_Chunk, ptr %chunk, %Int32 0, %Int32 1
-	%15 = getelementptr [1024 x %Char], ptr %14, %Int32 0, %Int32 1
-	store %Char 97, ptr %15
-	%16 = getelementptr %main_Chunk, ptr %chunk, %Int32 0, %Int32 1
-	%17 = getelementptr [1024 x %Char], ptr %16, %Int32 0, %Int32 2
-	store %Char 116, ptr %17
-	%18 = getelementptr %main_Chunk, ptr %chunk, %Int32 0, %Int32 1
-	%19 = getelementptr [1024 x %Char], ptr %18, %Int32 0, %Int32 3
-	store %Char 97, ptr %19
-	%20 = call %SizeT @fwrite(ptr %chunk, %SizeT 1124, %SizeT 1, ptr %2)
-	%21 = call %Int @fclose(ptr %2)
+	%7 = getelementptr %main_Chunk, ptr %chunk, %Int32 0, %Int32 0
+	%8 = getelementptr [100 x %Char], ptr %7, %Int32 0, %Int32 0
+	store %Char 105, ptr %8
+	%9 = getelementptr %main_Chunk, ptr %chunk, %Int32 0, %Int32 0
+	%10 = getelementptr [100 x %Char], ptr %9, %Int32 0, %Int32 1
+	store %Char 100, ptr %10
+	%11 = getelementptr %main_Chunk, ptr %chunk, %Int32 0, %Int32 1
+	%12 = getelementptr [1024 x %Char], ptr %11, %Int32 0, %Int32 0
+	store %Char 100, ptr %12
+	%13 = getelementptr %main_Chunk, ptr %chunk, %Int32 0, %Int32 1
+	%14 = getelementptr [1024 x %Char], ptr %13, %Int32 0, %Int32 1
+	store %Char 97, ptr %14
+	%15 = getelementptr %main_Chunk, ptr %chunk, %Int32 0, %Int32 1
+	%16 = getelementptr [1024 x %Char], ptr %15, %Int32 0, %Int32 2
+	store %Char 116, ptr %16
+	%17 = getelementptr %main_Chunk, ptr %chunk, %Int32 0, %Int32 1
+	%18 = getelementptr [1024 x %Char], ptr %17, %Int32 0, %Int32 3
+	store %Char 97, ptr %18
+	%19 = call %SizeT @fwrite(ptr %chunk, %SizeT 1124, %SizeT 1, ptr %fp)
+	%20 = call %Int @fclose(ptr %fp)
 	ret void
 }
 
 define internal void @readExample() {
 	%chunk = alloca %main_Chunk, align 1
 	%1 = call %Int (ptr, ...) @printf(ptr @.str4)
-	%2 = call ptr @fopen(ptr @filename, ptr @.str5)
+	%fp = call ptr @fopen(ptr @filename, ptr @.str5)
 ; if_0
-	%3 = icmp eq ptr %2, null
-	br %Bool %3, label %4, label %7
-4:
+	%2 = icmp eq ptr %fp, null
+	br %Bool %2, label %3, label %6
+3:
 	; then_0
-	%5 = call %Int (ptr, ...) @printf(ptr @.str6, ptr @filename)
+	%4 = call %Int (ptr, ...) @printf(ptr @.str6, ptr @filename)
 	ret void
+5:
+	br label %6
 6:
-	br label %7
-7:
 	; endif_0
 	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %chunk, i8 0, %Nat32 1124, i1 0)
-	%8 = call %SizeT @fread(ptr %chunk, %SizeT 1124, %SizeT 1, ptr %2)
-	%9 = call %Int (ptr, ...) @printf(ptr @.str7, ptr @filename)
-	%10 = getelementptr %main_Chunk, ptr %chunk, %Int32 0, %Int32 0
-	%11 = call %Int (ptr, ...) @printf(ptr @.str8, ptr %10)
-	%12 = getelementptr %main_Chunk, ptr %chunk, %Int32 0, %Int32 1
-	%13 = call %Int (ptr, ...) @printf(ptr @.str9, ptr %12)
-	%14 = call %Int @fclose(ptr %2)
+	%7 = call %SizeT @fread(ptr %chunk, %SizeT 1124, %SizeT 1, ptr %fp)
+	%8 = call %Int (ptr, ...) @printf(ptr @.str7, ptr @filename)
+	%9 = getelementptr %main_Chunk, ptr %chunk, %Int32 0, %Int32 0
+	%10 = call %Int (ptr, ...) @printf(ptr @.str8, ptr %9)
+	%11 = getelementptr %main_Chunk, ptr %chunk, %Int32 0, %Int32 1
+	%12 = call %Int (ptr, ...) @printf(ptr @.str9, ptr %11)
+	%13 = call %Int @fclose(ptr %fp)
 	ret void
 }
 

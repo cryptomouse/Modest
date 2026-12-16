@@ -288,23 +288,23 @@ define internal %Double @distance(%main_Point %__a, %main_Point %__b) {
 	%8 = getelementptr %main_Point, ptr %b, %Int32 0, %Int32 0
 	%9 = load %Double, ptr %8
 	%10 = call %Double @min(%Double %7, %Double %9)
-	%11 = fsub %Double %5, %10
-	%12 = getelementptr %main_Point, ptr %a, %Int32 0, %Int32 1
-	%13 = load %Double, ptr %12
-	%14 = getelementptr %main_Point, ptr %b, %Int32 0, %Int32 1
-	%15 = load %Double, ptr %14
-	%16 = call %Double @max(%Double %13, %Double %15)
-	%17 = getelementptr %main_Point, ptr %a, %Int32 0, %Int32 1
-	%18 = load %Double, ptr %17
-	%19 = getelementptr %main_Point, ptr %b, %Int32 0, %Int32 1
-	%20 = load %Double, ptr %19
-	%21 = call %Double @min(%Double %18, %Double %20)
-	%22 = fsub %Double %16, %21
-	%23 = call %Double @pow(%Double %11, %Double 2.0)
-	%24 = call %Double @pow(%Double %22, %Double 2.0)
-	%25 = fadd %Double %23, %24
-	%26 = call %Double @sqrt(%Double %25)
-	ret %Double %26
+	%dx = fsub %Double %5, %10
+	%11 = getelementptr %main_Point, ptr %a, %Int32 0, %Int32 1
+	%12 = load %Double, ptr %11
+	%13 = getelementptr %main_Point, ptr %b, %Int32 0, %Int32 1
+	%14 = load %Double, ptr %13
+	%15 = call %Double @max(%Double %12, %Double %14)
+	%16 = getelementptr %main_Point, ptr %a, %Int32 0, %Int32 1
+	%17 = load %Double, ptr %16
+	%18 = getelementptr %main_Point, ptr %b, %Int32 0, %Int32 1
+	%19 = load %Double, ptr %18
+	%20 = call %Double @min(%Double %17, %Double %19)
+	%dy = fsub %Double %15, %20
+	%dx2 = call %Double @pow(%Double %dx, %Double 2.0)
+	%dy2 = call %Double @pow(%Double %dy, %Double 2.0)
+	%21 = fadd %Double %dx2, %dy2
+	%22 = call %Double @sqrt(%Double %21)
+	ret %Double %22
 }
 
 define internal %Double @lineLength(ptr %__line) {
@@ -319,22 +319,22 @@ define internal %Double @lineLength(ptr %__line) {
 }
 
 define internal void @ptr_example() {
-	%1 = call ptr @malloc(%SizeT 16)
-	%2 = getelementptr %main_Point, ptr %1, %Int32 0, %Int32 0
-	store %Double 1.0e+01, ptr %2
-	%3 = getelementptr %main_Point, ptr %1, %Int32 0, %Int32 1
-	store %Double 2.0e+01, ptr %3
-	%4 = getelementptr %main_Point, ptr %1, %Int32 0, %Int32 0
-	%5 = load %Double, ptr %4
-	%6 = getelementptr %main_Point, ptr %1, %Int32 0, %Int32 1
-	%7 = load %Double, ptr %6
-	%8 = call %Int (ptr, ...) @printf(ptr @.str1, %Double %5, %Double %7)
+	%ptr_p = call ptr @malloc(%SizeT 16)
+	%1 = getelementptr %main_Point, ptr %ptr_p, %Int32 0, %Int32 0
+	store %Double 1.0e+01, ptr %1
+	%2 = getelementptr %main_Point, ptr %ptr_p, %Int32 0, %Int32 1
+	store %Double 2.0e+01, ptr %2
+	%3 = getelementptr %main_Point, ptr %ptr_p, %Int32 0, %Int32 0
+	%4 = load %Double, ptr %3
+	%5 = getelementptr %main_Point, ptr %ptr_p, %Int32 0, %Int32 1
+	%6 = load %Double, ptr %5
+	%7 = call %Int (ptr, ...) @printf(ptr @.str1, %Double %4, %Double %6)
 	ret void
 }
 
 define %Int @main() {
-	%1 = call %Double @lineLength(ptr @line)
-	%2 = call %Int (ptr, ...) @printf(ptr @.str2, %Double %1)
+	%len = call %Double @lineLength(ptr @line)
+	%1 = call %Int (ptr, ...) @printf(ptr @.str2, %Double %len)
 	call void @ptr_example()
 	ret %Int 0
 }

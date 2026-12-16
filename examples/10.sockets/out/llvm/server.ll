@@ -190,40 +190,40 @@ declare %Int @accept(%Int %socket, ptr %addr, ptr %addrlen)
 define internal %Bool @writeFile(%Int %sockFd) {
 	%buffer = alloca [1024 x %Char8], align 1
 	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %buffer, i8 0, %Nat32 1024, i1 0)
-	%1 = call ptr @fopen(ptr @.str1, ptr @.str2)
+	%fp = call ptr @fopen(ptr @.str1, ptr @.str2)
 ; if_0
-	%2 = icmp eq ptr %1, null
-	br %Bool %2, label %3, label %5
-3:
+	%1 = icmp eq ptr %fp, null
+	br %Bool %1, label %2, label %4
+2:
 	; then_0
 	call void @perror(ptr @.str3)
 	ret %Bool 0
+3:
+	br label %4
 4:
-	br label %5
-5:
 	; endif_0
 ; while_1
-	br label %6
-6:
+	br label %5
+5:
 	; again_1
-	br %Bool 1, label %7, label %14
-7:
+	br %Bool 1, label %6, label %12
+6:
 	; body_1
-	%8 = call %SSizeT @recv(%Int %sockFd, ptr %buffer, %SizeT 1024, %Int 0)
+	%n = call %SSizeT @recv(%Int %sockFd, ptr %buffer, %SizeT 1024, %Int 0)
 ; if_1
-	%9 = icmp sle %SSizeT %8, 0
-	br %Bool %9, label %10, label %12
-10:
+	%7 = icmp sle %SSizeT %n, 0
+	br %Bool %7, label %8, label %10
+8:
 	; then_1
-	br label %14
-11:
 	br label %12
-12:
+9:
+	br label %10
+10:
 	; endif_1
-	%13 = call %Int (ptr, ptr, ...) @fprintf(ptr %1, ptr @.str4, ptr %buffer)
+	%11 = call %Int (ptr, ptr, ...) @fprintf(ptr %fp, ptr @.str4, ptr %buffer)
 	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %buffer, i8 0, %Nat32 1024, i1 0)
-	br label %6
-14:
+	br label %5
+12:
 	; break_1
 	ret %Bool 1
 }
@@ -233,70 +233,70 @@ define %Int @main() {
 	%e = alloca %Int, align 4
 	%addrSize = alloca %SocklenT, align 4
 	%newAddr = alloca %SockAddrIn, align 4
-	%1 = call %Int @socket(%AddressFamily 2, %Int 1, %Int 0)
+	%sockFd = call %Int @socket(%AddressFamily 2, %Int 1, %Int 0)
 ; if_0
-	%2 = icmp slt %Int %1, 0
-	br %Bool %2, label %3, label %4
-3:
+	%1 = icmp slt %Int %sockFd, 0
+	br %Bool %1, label %2, label %3
+2:
 	; then_0
 	call void @perror(ptr @.str5)
 	call void @exit(%Int 1)
-	br label %4
-4:
+	br label %3
+3:
 	; endif_0
-	%5 = call %Int (ptr, ...) @printf(ptr @.str6)
-	%6 = call %InAddrT @inet_addr(ptr @.str7)
+	%4 = call %Int (ptr, ...) @printf(ptr @.str6)
+	%5 = call %InAddrT @inet_addr(ptr @.str7)
 	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %serverAddr, i8 0, %Nat32 16, i1 0)
-	%7 = getelementptr %SockAddrIn, ptr %serverAddr, %Int32 0, %Int32 1
-	store %AddressFamily 2, ptr %7
-	%8 = getelementptr %SockAddrIn, ptr %serverAddr, %Int32 0, %Int32 2
-	store %UnsignedShort 8080, ptr %8
-	%9 = getelementptr %SockAddrIn, ptr %serverAddr, %Int32 0, %Int32 3
-	%10 = getelementptr %Struct_in_addr, ptr %9, %Int32 0, %Int32 0
-	store %InAddrT %6, ptr %10
-	%11 = call %Int @bind(%Int %1, ptr %serverAddr, %SocklenT 16)
-	store %Int %11, ptr %e
+	%6 = getelementptr %SockAddrIn, ptr %serverAddr, %Int32 0, %Int32 1
+	store %AddressFamily 2, ptr %6
+	%7 = getelementptr %SockAddrIn, ptr %serverAddr, %Int32 0, %Int32 2
+	store %UnsignedShort 8080, ptr %7
+	%8 = getelementptr %SockAddrIn, ptr %serverAddr, %Int32 0, %Int32 3
+	%9 = getelementptr %Struct_in_addr, ptr %8, %Int32 0, %Int32 0
+	store %InAddrT %5, ptr %9
+	%10 = call %Int @bind(%Int %sockFd, ptr %serverAddr, %SocklenT 16)
+	store %Int %10, ptr %e
 ; if_1
-	%12 = load %Int, ptr %e
-	%13 = icmp slt %Int %12, 0
-	br %Bool %13, label %14, label %15
-14:
+	%11 = load %Int, ptr %e
+	%12 = icmp slt %Int %11, 0
+	br %Bool %12, label %13, label %14
+13:
 	; then_1
 	call void @perror(ptr @.str8)
 	call void @exit(%Int 1)
-	br label %15
-15:
+	br label %14
+14:
 	; endif_1
-	%16 = call %Int (ptr, ...) @printf(ptr @.str9)
-	%17 = call %Int @listen(%Int %1, %Int 10)
-	store %Int %17, ptr %e
+	%15 = call %Int (ptr, ...) @printf(ptr @.str9)
+	%16 = call %Int @listen(%Int %sockFd, %Int 10)
+	store %Int %16, ptr %e
 ; if_2
-	%18 = load %Int, ptr %e
-	%19 = icmp ne %Int %18, 0
-	br %Bool %19, label %20, label %21
-20:
+	%17 = load %Int, ptr %e
+	%18 = icmp ne %Int %17, 0
+	br %Bool %18, label %19, label %20
+19:
 	; then_2
 	call void @perror(ptr @.str10)
 	call void @exit(%Int 1)
-	br label %21
-21:
+	br label %20
+20:
 	; endif_2
-	%22 = call %Int (ptr, ...) @printf(ptr @.str11)
+	%21 = call %Int (ptr, ...) @printf(ptr @.str11)
 	store %SocklenT 16, ptr %addrSize
 	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %newAddr, i8 0, %Nat32 16, i1 0)
-	%23 = call %Int @accept(%Int %1, ptr %newAddr, ptr %addrSize)
-	%24 = call %Bool @writeFile(%Int %23)
+	%newSock = call %Int @accept(%Int %sockFd, ptr %newAddr, ptr %addrSize)
+	%suc = call %Bool @writeFile(%Int %newSock)
 ; if_3
-	br %Bool %24, label %25, label %27
-25:
+	br %Bool %suc, label %22, label %24
+22:
 	; then_3
-	%26 = call %Int (ptr, ...) @printf(ptr @.str12)
-	br label %28
-27:
+	%23 = call %Int (ptr, ...) @printf(ptr @.str12)
+	br label %25
+24:
 	; else_3
 	call void @perror(ptr @.str13)
-	br label %28
-28:
+	br label %25
+25:
 	; endif_3
 	ret %Int 0
 }

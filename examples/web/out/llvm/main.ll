@@ -300,29 +300,29 @@ define internal void @handleRequest(%Int32 %clientSocket) {
 	%buffer = alloca [1024 x %Word8], align 1
 	%response = alloca [1024 x %Char8], align 1
 	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %buffer, i8 0, %Nat32 1024, i1 0)
-	%1 = call %SSizeT @read(%Int32 %clientSocket, ptr %buffer, %SizeT 1023)
+	%bytesReceived = call %SSizeT @read(%Int32 %clientSocket, ptr %buffer, %SizeT 1023)
 ; if_0
-	%2 = icmp slt %SSizeT %1, 0
-	br %Bool %2, label %3, label %6
-3:
+	%1 = icmp slt %SSizeT %bytesReceived, 0
+	br %Bool %1, label %2, label %5
+2:
 	; then_0
 	call void @perror(ptr @.str1)
-	%4 = call %Int @close(%Int32 %clientSocket)
+	%3 = call %Int @close(%Int32 %clientSocket)
 	ret void
+4:
+	br label %5
 5:
-	br label %6
-6:
 	; endif_0
-	%7 = trunc %SSizeT %1 to %Nat32
-	%8 = getelementptr [1024 x %Word8], ptr %buffer, %Int32 0, %Nat32 %7
-	store %Word8 0, ptr %8
-	%9 = call %Int (ptr, ...) @printf(ptr @.str2, ptr %buffer)
+	%6 = trunc %SSizeT %bytesReceived to %Nat32
+	%7 = getelementptr [1024 x %Word8], ptr %buffer, %Int32 0, %Nat32 %6
+	store %Word8 0, ptr %7
+	%8 = call %Int (ptr, ...) @printf(ptr @.str2, ptr %buffer)
 	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %response, i8 0, %Nat32 1024, i1 0)
-	%10 = load %Nat32, ptr @pageCounter
-	%11 = call %Int (ptr, ptr, ...) @sprintf(ptr %response, ptr @.str3, ptr @httpHeader, %Nat32 %10)
-	%12 = call %SizeT @strlen(ptr %response)
-	%13 = call %SSizeT @write(%Int32 %clientSocket, ptr %response, %SizeT %12)
-	%14 = call %Int @close(%Int32 %clientSocket)
+	%9 = load %Nat32, ptr @pageCounter
+	%10 = call %Int (ptr, ptr, ...) @sprintf(ptr %response, ptr @.str3, ptr @httpHeader, %Nat32 %9)
+	%11 = call %SizeT @strlen(ptr %response)
+	%12 = call %SSizeT @write(%Int32 %clientSocket, ptr %response, %SizeT %11)
+	%13 = call %Int @close(%Int32 %clientSocket)
 	ret void
 }
 
@@ -331,79 +331,79 @@ define %Int32 @main() {
 	%rc = alloca %Int, align 4
 	%clientAddr = alloca %SockAddrIn, align 4
 	%clientAdrLen = alloca %SocklenT, align 4
-	%1 = call %Int @socket(%AddressFamily 2, %Int 1, %Int 0)
+	%serverSocket = call %Int @socket(%AddressFamily 2, %Int 1, %Int 0)
 ; if_0
-	%2 = icmp slt %Int %1, 0
-	br %Bool %2, label %3, label %4
-3:
+	%1 = icmp slt %Int %serverSocket, 0
+	br %Bool %1, label %2, label %3
+2:
 	; then_0
 	call void @perror(ptr @.str4)
 	call void @exit(%Int 1)
-	br label %4
-4:
+	br label %3
+3:
 	; endif_0
 	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %serverAddr, i8 0, %Nat32 16, i1 0)
-	%5 = getelementptr %SockAddrIn, ptr %serverAddr, %Int32 0, %Int32 1
-	store %AddressFamily 2, ptr %5
-	%6 = getelementptr %SockAddrIn, ptr %serverAddr, %Int32 0, %Int32 2
-	store %UnsignedShort 36895, ptr %6
-	%7 = call %Int @bind(%Int %1, ptr %serverAddr, %SocklenT 16)
-	store %Int %7, ptr %rc
+	%4 = getelementptr %SockAddrIn, ptr %serverAddr, %Int32 0, %Int32 1
+	store %AddressFamily 2, ptr %4
+	%5 = getelementptr %SockAddrIn, ptr %serverAddr, %Int32 0, %Int32 2
+	store %UnsignedShort 36895, ptr %5
+	%6 = call %Int @bind(%Int %serverSocket, ptr %serverAddr, %SocklenT 16)
+	store %Int %6, ptr %rc
 ; if_1
-	%8 = load %Int, ptr %rc
-	%9 = icmp slt %Int %8, 0
-	br %Bool %9, label %10, label %12
-10:
+	%7 = load %Int, ptr %rc
+	%8 = icmp slt %Int %7, 0
+	br %Bool %8, label %9, label %11
+9:
 	; then_1
 	call void @perror(ptr @.str5)
-	%11 = call %Int @close(%Int %1)
+	%10 = call %Int @close(%Int %serverSocket)
 	call void @exit(%Int 1)
-	br label %12
-12:
+	br label %11
+11:
 	; endif_1
-	%13 = call %Int @listen(%Int %1, %Int 5)
-	store %Int %13, ptr %rc
+	%12 = call %Int @listen(%Int %serverSocket, %Int 5)
+	store %Int %12, ptr %rc
 ; if_2
-	%14 = load %Int, ptr %rc
-	%15 = icmp slt %Int %14, 0
-	br %Bool %15, label %16, label %18
-16:
+	%13 = load %Int, ptr %rc
+	%14 = icmp slt %Int %13, 0
+	br %Bool %14, label %15, label %17
+15:
 	; then_2
 	call void @perror(ptr @.str6)
-	%17 = call %Int @close(%Int %1)
+	%16 = call %Int @close(%Int %serverSocket)
 	call void @exit(%Int 1)
-	br label %18
-18:
+	br label %17
+17:
 	; endif_2
-	%19 = call %Int (ptr, ...) @printf(ptr @.str7, %Nat32 8080)
+	%18 = call %Int (ptr, ...) @printf(ptr @.str7, %Nat32 8080)
 ; while_1
-	br label %20
-20:
+	br label %19
+19:
 	; again_1
-	br %Bool 1, label %21, label %29
-21:
+	br %Bool 1, label %20, label %27
+20:
 	; body_1
 	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %clientAddr, i8 0, %Nat32 16, i1 0)
 	store %SocklenT 16, ptr %clientAdrLen
-	%22 = call %Int @accept(%Int %1, ptr %clientAddr, ptr %clientAdrLen)
+	%clientSocket = call %Int @accept(%Int %serverSocket, ptr %clientAddr, ptr %clientAdrLen)
 ; if_3
-	%23 = icmp slt %Int %22, 0
-	br %Bool %23, label %24, label %26
-24:
+	%21 = icmp slt %Int %clientSocket, 0
+	br %Bool %21, label %22, label %24
+22:
 	; then_3
 	call void @perror(ptr @.str8)
-	br label %20
-25:
-	br label %26
-26:
+	br label %19
+23:
+	br label %24
+24:
 	; endif_3
-	call void @handleRequest(%Int %22)
-	%27 = load %Nat32, ptr @pageCounter
-	%28 = add %Nat32 %27, 1
-	store %Nat32 %28, ptr @pageCounter
-	br label %20
-29:
+	call void @handleRequest(%Int %clientSocket)
+	%25 = load %Nat32, ptr @pageCounter
+	%26 = add %Nat32 %25, 1
+	store %Nat32 %26, ptr @pageCounter
+	br label %19
+27:
 	; break_1
-	%30 = call %Int @close(%Int %1)
+	%28 = call %Int @close(%Int %serverSocket)
 	ret %Int32 0
 }

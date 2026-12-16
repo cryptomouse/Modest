@@ -267,17 +267,17 @@ define internal %Float64 @distance(%main_Point %__a, %main_Point %__b) alwaysinl
 	%2 = getelementptr %main_Point, ptr %b, %Int32 0, %Int32 0
 	%3 = load %Float64, ptr %1
 	%4 = load %Float64, ptr %2
-	%5 = fsub %Float64 %3, %4
-	%6 = getelementptr %main_Point, ptr %a, %Int32 0, %Int32 1
-	%7 = getelementptr %main_Point, ptr %b, %Int32 0, %Int32 1
+	%dx = fsub %Float64 %3, %4
+	%5 = getelementptr %main_Point, ptr %a, %Int32 0, %Int32 1
+	%6 = getelementptr %main_Point, ptr %b, %Int32 0, %Int32 1
+	%7 = load %Float64, ptr %5
 	%8 = load %Float64, ptr %6
-	%9 = load %Float64, ptr %7
-	%10 = fsub %Float64 %8, %9
-	%11 = fmul %Float64 %5, %5
-	%12 = fmul %Float64 %10, %10
-	%13 = fadd %Float64 %11, %12
-	%14 = call %Double @sqrt(%Float64 %13)
-	ret %Double %14
+	%dy = fsub %Float64 %7, %8
+	%9 = fmul %Float64 %dx, %dx
+	%10 = fmul %Float64 %dy, %dy
+	%11 = fadd %Float64 %9, %10
+	%12 = call %Double @sqrt(%Float64 %11)
+	ret %Double %12
 }
 
 define internal %Int32 @sum(%Int32 %n) {
