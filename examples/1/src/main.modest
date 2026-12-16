@@ -17,7 +17,6 @@ func fill () -> Ta {
 
 
 func sum (a: Int32, b: Int32) -> Int32 {
-	var a: Ta
 	return a + b
 }
 
