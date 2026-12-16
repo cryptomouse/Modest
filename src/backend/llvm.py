@@ -15,6 +15,7 @@ from utils.unicode import utf32_chars_to_utfx_cc
 from pprint import pprint
 from utils.real import str_fractional, pack_float, float_special
 from backend.llshape import *
+from backend import lldebug
 
 
 VOID = LTypeVoid()
@@ -130,6 +131,7 @@ LLVM_TARGET_TRIPLE = ""
 LLVM_TARGET_DATALAYOUT = ""
 SIZE_WIDTH = 0
 INTEGER_WIDTH = 32  # ширина C-шного int цели (integer_width из cfg)
+debug = False
 
 
 # LLVM не умеет нативно возвращать большие значения
@@ -261,6 +263,8 @@ def init(settings):
 	global LLVM_TARGET_TRIPLE, LLVM_TARGET_DATALAYOUT, llvm_value_num_zero, SIZE_WIDTH
 	global typeSize
 	global INTEGER_WIDTH
+	global debug
+	debug = bool(settings.get('debug', False))  # -g, see lldebug
 	LLVM_TARGET_TRIPLE = settings['target_triple']
 	LLVM_TARGET_DATALAYOUT = settings['target_datalayout']
 	SIZE_WIDTH = settings['size_width']
@@ -1051,6 +1055,7 @@ def print_function():
 	ir = fctx['ir']
 	fctx_pop()
 	module_add(ir)
+
 
 
 def llvm_alloca(typ: Type, id_str=None, size: LLValue | None = None, alignment=0) -> LLValue:
@@ -3458,6 +3463,14 @@ def print_stmt_asm(x):
 
 def print_stmt(x):
 	assert(isinstance(x, Stmt))
+	if x.is_stmt_block() or x.is_stmt_comment():
+		return print_stmt_(x)
+	loc = lldebug.set_loc(fctx['ir'], x.ti)
+	print_stmt_(x)
+	lldebug.restore_loc(fctx['ir'], loc)
+
+
+def print_stmt_(x):
 	if x.is_stmt_block(): print_stmt_block(x)
 	elif x.is_stmt_value_expr(): do_eval(x.value)
 	elif x.is_stmt_assign(): print_stmt_assign(x)
@@ -3673,6 +3686,7 @@ def print_def_func(x):
 	# адрес результата у функции с sret - ее первый параметр (see func_params)
 	fctx['sret'] = LValueReg() if need_sret(ftype) else None
 	ir.signature = func_signature(ftype, get_id_str(fn), fctx['sret'])
+	lldebug.subprogram(ir, fn.id.str, x.ti)
 
 
 	if x.hasAttribute('inlinehint'):
@@ -4322,6 +4336,7 @@ def run(module, outname):
 
 	impls_at = len(ir_module.items)
 
+	lldebug.init(ir_module, module.sourcename, debug)
 	print_module(module)
 	print_eq_helpers()
 	print_memfill_helper()

@@ -185,6 +185,15 @@ def typed_list(ops):
 	return ', '.join(x.typed() for x in ops)
 
 
+# хвост-ссылка на отладочную информацию; пусто без -g
+#   render_dbg(15, ', ')  ->  ', !dbg !15'     (инструкция)
+#   render_dbg(6, ' ')    ->  ' !dbg !6'       (define)
+def render_dbg(n, sep):
+	if n == None:
+		return ''
+	return '%s!dbg !%d' % (sep, n)
+
+
 class LValue:
 	def __str__(self):
 		return self.render()
@@ -313,9 +322,13 @@ class LValueStruct(LValueAggregate):
 # res - LValueReg результата; None - результата нет (br, store, call void)
 # terminator - завершает блок (br, ret)
 # blocks() - блоки, на которые ссылается: цели br и предшественники phi
+# dbg - номер !DILocation строки исходника, из которой инструкция
+# (ставит LFunction.add, только под -g):
+#   %3 = add i32 %1, %2, !dbg !17
 class LInstr:
-	res = None
 	terminator = False
+	res = None
+	dbg = None
 
 	def blocks(self):
 		return []
@@ -324,7 +337,7 @@ class LInstr:
 		s = ''
 		if self.res != None:
 			s = self.res.render() + ' = '
-		return '\n%s%s%s' % (INDENT, s, self.text())
+		return '\n%s%s%s%s' % (INDENT, s, self.text(), render_dbg(self.dbg, ', '))
 
 
 class LInstrBr(LInstr):
@@ -564,12 +577,20 @@ class LFunction:
 		self.signature = None  # LSignature
 		self.attrs = []
 		self.blocks = []
+		# под -g: dbg - номер !DISubprogram функции, loc - !DILocation
+		# оператора, который сейчас печатается (его получит каждая
+		# добавленная инструкция)
+		self.dbg = None
+		self.loc = None
 
 	# в текущий (последний) блок; инструкция после терминатора открывает
 	# новый безымянный блок
 	def add(self, item):
-		if isinstance(item, LInstr) and self.blocks[-1].is_terminated():
-			self.add_block()
+		if isinstance(item, LInstr):
+			if self.blocks[-1].is_terminated():
+				self.add_block()
+			if item.dbg == None:
+				item.dbg = self.loc
 		self.blocks[-1].add(item)
 
 	# Блок, на который переходят раньше, чем он начинается, создается
@@ -594,7 +615,8 @@ class LFunction:
 			s = s + self.linkage + ' '
 		self.number()
 		self.check_blocks()
-		s = s + self.signature.render() + ''.join(' ' + a for a in self.attrs) + ' {'
+		s = s + self.signature.render() + ''.join(' ' + a for a in self.attrs)
+		s = s + render_dbg(self.dbg, ' ') + ' {'
 		s = s + ''.join(b.render(entry=(i == 0)) for i, b in enumerate(self.blocks))
 		return s + '\n}\n'
 
@@ -684,21 +706,55 @@ class LGlobal:
 		return s
 
 
+# metadata - узлы !N в конце модуля (отладочная информация), named -
+# именованные (!llvm.dbg.cu = !{!0}). Одинаковый текст - один узел,
+# кроме distinct:
+#   md('!DIFile(...)') -> 1  ...  !1 = !DIFile(...)
 class LModule:
 	def __init__(self, datalayout, triple):
 		self.datalayout = datalayout
 		self.triple = triple
 		self.items = []
+		self.metadata = []        # ["xxx", "yyy", "zzz"] -> !0 = xxx; !1 = yyy; !2 = zzz
+		self.metadata_ids = {}    # текст узла -> номер, чтобы md() не создал дубль
+		self.named_metadata = []  # [(имя, [номера])]: !llvm.dbg.cu = !{!1}
 
 	def add(self, item):
 		self.items.append(item)
+
+	def md(self, text, distinct=False):
+		if distinct:
+			self.metadata.append('distinct ' + text)
+			return len(self.metadata) - 1
+		n = self.metadata_ids.get(text)
+		if n == None:
+			n = len(self.metadata)
+			self.metadata.append(text)
+			self.metadata_ids[text] = n
+		return n
+
+	def md_named(self, name, nums):
+		self.named_metadata.append((name, nums))
 
 	# файл кончается одним переводом строки
 	def render(self):
 		s = 'target datalayout = "%s"' % self.datalayout
 		s = s + '\ntarget triple = "%s"\n' % self.triple
 		s = s + ''.join(x.render() for x in self.items)
-		return s.rstrip('\n') + '\n'
+		return s.rstrip('\n') + '\n' + self.render_metadata()
+
+	# после кода, отделены пустой строкой:
+	#   !llvm.dbg.cu = !{!1}
+	#   !0 = !DIFile(...)
+	def render_metadata(self):
+		if self.metadata == [] and self.named_metadata == []:
+			return ''
+		s = '\n'
+		for name, nums in self.named_metadata:
+			s = s + '!%s = !{%s}\n' % (name, ', '.join('!%d' % n for n in nums))
+		for i, text in enumerate(self.metadata):
+			s = s + '!%d = %s\n' % (i, text)
+		return s
 
 
 # <ret> @name(<params>); params: [(LType, имя без '%', LValueReg или None)]

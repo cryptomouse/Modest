@@ -38,6 +38,7 @@ def main():
 	parser.add_argument('-m', action='append', help='-m<var>=<value>')
 	parser.add_argument('-d', action='append', help='-d<constant_name>="<value_expression>"')
 	parser.add_argument('--config', help='--config=<./main.cfg>')
+	parser.add_argument('-g', action='store_true', help='debug info (llvm backend)')
 	parser.add_argument('--metrics', action='store_true', help='print a report about each source')
 	parser.add_argument('--metrics-format', choices=['yaml', 'json'], help='--metrics-format=<yaml|json> (default: yaml)')
 	#parser.add_argument('-s', '--setup', help='-setup=<value>')
@@ -75,6 +76,9 @@ def main():
 			if k == 'backend':
 				k = 'backend.default'
 			set_setting(k, v)
+
+	if args.g:
+		set_setting('debug', True)
 
 	outname = args.output
 	if outname == None:

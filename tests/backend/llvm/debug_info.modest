@@ -1,0 +1,49 @@
+// TEST: run
+// BACKENDS: llvm
+// FLAGS: -g
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: debug info
+// EXPECT-CODE(llvm): define internal %Int32 @add(%Int32 %a, %Int32 %b) !dbg !
+// EXPECT-CODE(llvm): call %Int32 @add(
+// EXPECT-CODE(llvm): !llvm.dbg.cu = !{!
+// EXPECT-CODE(llvm): !DIFile(filename: "debug_info.modest"
+// EXPECT-CODE(llvm): distinct !DISubprogram(name: "add", linkageName: "add",
+// EXPECT-CODE(llvm): line: 29,
+// EXPECT-CODE(llvm): !DILocation(line: 30, column: 2,
+// EXPECT-CODE(llvm): !DILocation(line: 38, column: 2,
+//
+// Under -g every function gets a !DISubprogram and every instruction the
+// !DILocation of the statement it came from, so a debugger steps through
+// the .modest lines:
+//
+//   %7 = call %Int32 @add(%Int32 %5, %Int32 %6), !dbg !15
+//
+// clang's verifier rejects a call without !dbg inside such a function, so
+// building the program is the check that none is left without one.
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+func add (a: Int32, b: Int32) -> Int32 {
+	var s = a + b
+	return s
+}
+
+
+func main () -> Int {
+	var i: Int32 = 0
+	var acc: Int32 = 0
+	while i < 4 {
+		acc = add(acc, i)
+		i = i + 1
+	}
+	if acc != 6 {
+		printf("acc = %d, expected 6\n", acc)
+		return exitFailure
+	}
+	printf("passed: debug info\n")
+	return exitSuccess
+}
+
