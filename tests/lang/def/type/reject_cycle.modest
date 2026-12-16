@@ -1,0 +1,33 @@
+// TEST: reject
+// EXPECT-ERROR: 'A' depends on itself: A -> B -> A
+// EXPECT-ERROR: 'C' depends on itself: C -> C
+// EXPECT-ERROR: 'D' depends on itself: D -> E -> D
+// EXPECT-ERROR: 'F' depends on itself: F -> G -> F
+// EXPECT-ERROR: 'H' depends on itself: H -> H
+// EXPECT-ERROR-COUNT: 5
+//
+// Types are resolved on demand, so a type that holds itself is met as
+// a lookup of a type still being resolved; the error names the chain
+// once.  Before, a record gave two errors of no help:
+//   type C = {c: C}   ->   error: using of an incompleted type
+//                     ->   error: rec dep!
+// and an alias cycle went through with no error at all.
+
+type A = {b: B}
+type B = {a: A}
+
+type C = {c: C}
+
+type D = [2]E
+type E = {d: D}
+
+type F = G
+type G = F
+
+type H = H
+
+
+func main () -> Int32 {
+	return 0
+}
+

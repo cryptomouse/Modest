@@ -34,65 +34,6 @@ return 0            // error: undefined value 'return'
   line". For a trailing operator with nothing to continue into — point at the
   operator, not at the innocent token on the next line that got swallowed.
 
-## BUG#25: `FixedX` — the gaps left around a working type
-
-The scale itself is right everywhere now: constant folding, run-time
-construction and run-time `*` and `/` all apply it, in both backends.  What
-is listed here is what still surrounds that.
-
-Constant folding of `FixedX` is implemented: literals, `const`s, arithmetic
-between them, array elements, `@fraction(N)` and every construction into and
-out of `FixedX` apply the scale. A `FixedX` value stores the number multiplied
-by `2^fraction`; the `asset` of an HLIR value with a `FixedX` type is that raw
-storage, and `src/value/fixed.py` is the only place the scale is applied or
-removed. Rounding is to the nearest representable step, a half step going away
-from zero. Covered by `tests/lang/type/fixed/comptime.modest`.
-
-Run-time arithmetic and construction apply and remove the scale too, in both
-backends: `*` and `/` correct it through the `__fixedX_mul` / `__fixedX_div`
-helpers (`do_cvalue_fixed_bin` in `src/backend/c11.py`, `llvm_eval_fixed_bin`
-against the `fixed_helpers_impl` blob in `src/backend/llvm.py`), while `+`,
-`-` and the comparisons need no correction — the scale cancels itself there.
-Construction works in every direction the construction table allows — `IntX`,
-`FloatX` and a `FixedY` with a different `@fraction`, with `WordX` staying the
-raw storage on purpose. C11 goes through the `__fixedX_*` helpers, LLVM prints
-the equivalent instructions; both round like the fold.
-
-One deliberate exception, taken for the sake of readable C: where the operand
-is a plain literal or a `const`, the C backend emits `FIXED32(1.5, 16)` rather
-than the folded number (`fixed_cons_via_macro`, `src/backend/c11.py`). The
-macro scales in `double` while the fold is exact, so the two disagree by one
-LSB whenever the value needs more than 53 significant bits — reachable only
-on `Fixed64`, where the fraction is 32 by default:
-
-```c
-FIXED64(1312230.071214217469, 32)   // C:    0x001405e6123b1850
-                                    // fold: 0x001405e6123b184f  (LLVM emits this)
-```
-
-`Fixed32` can never hit it (32-bit storage against a 53-bit mantissa). Roughly
-1 in 50000 random 12-decimal `Fixed64` literals diverges. Emitting the folded
-number everywhere removes it — that was the behaviour until 2026-08-23, traded
-away for output that reads like the source.
-
-Two constraints on that macro, both load-bearing: it must stay a *constant
-expression* (it lands in static initializers, so no function call inside), and
-because that forces it to evaluate `(x)` twice, codegen must never hand it an
-expression with side effects — run-time values go through
-`__fixedX_from_float64` instead.
-
-What is left: `Fixed64` multiplication and division need a `__int128`
-intermediate, which exists only on 64-bit targets. Those C helpers sit under
-`#ifdef __SIZEOF_INT128__` (`rt/c/fixed.h`), so a module that uses
-`Fixed64 *` or `/` on a 32-bit target fails to compile under C11. The LLVM
-backend does not share the problem: `i128` is a native IR type there.
-
-Coverage: `tests/lang/type/fixed/runtime.modest` (run-time) and
-`tests/lang/type/fixed/comptime.modest` (compile-time); both pass under c11,
-llvm and modest. `runtime.modest` also checks that the `modest` backend keeps
-the annotation's argument (`@fraction(12) Fixed32`, which once came back out
-as `@fraction Fixed32`).
-
 ## BUG#50: C backend emits an identifier that is a C keyword as it stands
 
 ```modest
@@ -193,7 +134,7 @@ struct aligned {
 };
 ```
 
-- The argument is dropped in `anno_to_attribute` (`src/semantic.py:771`),
+- The argument is dropped in `anno_to_attribute` (`src/semantic/`),
   which stores every type annotation as `x.addAttribute(anno, {})` — the
   fact of the attribute and nothing else. `alignment` is the one type
   attribute that carries a number, and `str_gcc_attributes` (in the
@@ -208,14 +149,14 @@ struct aligned {
   nothing. The position is not the problem: a record's attributes are
   printed after the closing brace, where a compiler reads them for a
   struct type.
-- The frontend does not read the attribute either: `calc_record_size_align`
-  takes the record's alignment to be the largest of its fields', so
+- The frontend does not read the attribute either: `layout.record_layout`
+  (`src/layout.py`) takes the record's alignment to be the largest of its fields', so
   `alignof` and `sizeof` answer as if the attribute were not written. It
   now knows about `@layout`, and `@alignment` is the same kind of thing
   said about the same record — the layout it computes has to answer for
   both.
 - `@alignment` on a global `var` is unaffected — it goes through a
-  different path (`def_set_placement`, `src/semantic.py`) that keeps the
+  different path (`def_set_placement`, `src/semantic/attributes.py`) that keeps the
   argument, and both backends read it back.
 - No reproducer in the suite. What is pinned there is the blast radius:
   `tests/lang/type/record/layout.modest` checks that a record asking for 2
@@ -259,8 +200,9 @@ void f(struct padded v) { ... }   /* the padded one, unpacked */
   `ast_annotations` (`@layout`, `@alignment`, ...), it prints a full struct
   literal tagged with the alias's own name instead of a `typedef` to the
   original tag — `do_def_type_record` emits both the forward `typedef` and
-  the tagged definition, gated on `is_open_access` (not `is_open_record`:
-  an alias needs the C name even when every field stays private).
+  the tagged definition, gated on `has_typedef` in `c11.py` (not
+  `has_public_fields`: an alias needs the C name even when every field
+  stays private).
 - What is still lost is any *other* position that carries such an
   annotation directly on a named type reference — a `var` type, a function
   parameter or return type, a field type — since those go straight through
@@ -316,9 +258,9 @@ func main () -> Int {
   still read correctly off its own (correct) evaluation, so nothing here
   corrupts a result the way BUG#73 did. Also unaffected: record *literals*
   (`{tag = .., len = ..}`) go through `value_record_cons`
-  (`src/value/record.py:107`) instead, which resolves each field's value
+  (`src/semantic/cons/record.py`) instead, which resolves each field's value
   once at HLIR level and only ever emits it once.
-- Fix belongs above the backend split, in `value/record.py` or wherever the
+- Fix belongs above the backend split, in `semantic/cons/record.py` or wherever the
   `ValueCons` for a layout-mismatched record is built: bind the source to a
   temporary once (a `let`-like synthetic local, or a compiler-internal
   `ValueVar`) and have every field's `ValueAccessRecord` read off that
@@ -365,9 +307,9 @@ let r: Triple = {c = tick(), b = tick(), a = tick()}   // same
   `c = 0, b = 1, a = 2`. Both backends give the opposite.
 - The frontend sorts the parts into declaration order before anything is
   evaluated, and every backend then evaluates the sorted list: named
-  arguments in the call lowering (`src/semantic.py`, the `process named
+  arguments in the call lowering (`src/semantic/call.py`, the `process named
   args` loop walks the parameters and picks the matching argument for
-  each), record fields in `value_record_cons` (`src/value/record.py`,
+  each), record fields in `value_record_cons` (`src/semantic/cons/record.py`,
   walks `t.fields` and looks up the initializer by name).
 - The C backend prints the record literal in the written order
   (`{.c = tick(), .b = tick(), .a = tick()}`), but C leaves the order of
@@ -449,8 +391,8 @@ func take (u: Unit) -> Unit {}    // accepted
 - `Unit` has no storage, so a field, parameter, variable, constant or
   array element of it must be rejected with `unsuitable type`; it is
   fine only as a result type and behind a pointer (`*Unit`).
-- The `is_unit()` checks in `Type.is_forbidden_any` /
-  `Type.is_forbidden_field` (`src/hlir/types.py`) are commented out
+- The `is_unit()` checks in `is_forbidden_any` /
+  `is_forbidden_field` (`src/semantic/typeexpr.py`) are commented out
   (fcec4bb9, 2026-10-12), so every such definition compiles silently.
   They were disabled on purpose; what they broke still has to be sorted
   out before they come back.
@@ -499,7 +441,7 @@ var a: [2][n]Int32 = [r, r]
 - LLVM compiles it and the program prints garbage.
 - A literal whose rows are literals works (BUG#112, BUG#115): the backend
   builds it at its own length and copies it row by row (`vla_literal_type`
-  in `src/hlir/types.py`).  A row that is a VLA value is not a literal, so
+  in `src/backend/common.py`).  A row that is a VLA value is not a literal, so
   it falls back to the old path; it needs a VLA copy of its own, by the
   rules of QUESTION#7.
 
@@ -603,27 +545,6 @@ ZeroDivisionError: division by zero
 - Coverage: none yet; `tests/lang/type/variant/named.modest` initializes
   every variable to stay clear of it.
 
-## BUG#150: C backend indexes a constant record's array field as a bare initializer
-
-```modest
-type Box = @public {a: [3]Int32}
-const box: Box = {a = [7, 8, 9]}
-
-printf("%d\n", box.a[i])    // C: {7, 8, 9}[i] - error: expected expression
-```
-
-- A global constant is a macro, `#define BOX ((Box){.a = {7, 8, 9}})`, but
-  the access does not go through it: the field is folded to its value and
-  printed as an initializer list, which is not an expression in C.  An
-  array constant gets a compound literal for the same access
-  (`((int32_t [4])TBL)[i]`); the array inside a record does not.
-- The same through an import (`lib.box.a[i]`).  A constant index folds
-  to a number and does not hit it.
-- The LLVM backend is fine: it reads the field from the stored record.
-- Coverage: `tests/lang/def/const/record_array_index.modest`
-  (`EXPECTED-FAIL(c11)`).
-
-
 ## BUG#151: LLVM backend passes and returns records by value against the C ABI
 
 ```modest
@@ -672,52 +593,30 @@ func cRetI3 () -> I3        // C returns {1, 2, 3}, Modest reads {1, 3, garbage}
   without a C source of its own.  The runner's `LINK` takes Modest
   sources only, so a parameter and a big result are not covered yet.
 
-
-## BUG#152: A function called before its definition gets its signature built at the call
-
-```modest
-func g () -> Int32 {
-	var a: [4]Int32
-	return f(a)          // error: undefined value 'n'
-}
-
-const n = 4
-
-func f (x: [n]Int32) -> Int32 {
-	return x[0]
-}
-```
-
-- A constant can be used only below its definition, and `n` is above `f`.
-  The signature still fails: `def_phase1` gives `f` an incomplete type,
-  and when `g` reaches `f(a)` first, `do_value_named` asks
-  `value_update_incompleted_type` to finish it — which runs `do_type` on
-  `f`'s parameters there and then, at `g`'s place in the file, where `n` is
-  not defined yet.  The second error, `expected array, pointer to array,
-  or string`, follows from the first.
-- Anything in a signature that names a constant breaks the same way: an
-  array size, and once annotation arguments are evaluated, an annotation
-  argument too (`x: @fraction(n) Fixed32`).
-- Calling `f` below its definition, or `n` from an imported module, works.
-- The fix is to build a signature where it stands, not where it is first
-  needed: the symbol table as of the definition, or signatures completed in
-  source order before any body is looked into.
-- No reproducer in the suite.
-
-
-## BUG#153: An undefined global value is followed by a false `redefinition`
+## BUG#165: Strings in an imported generic string array are the importer's own copies
 
 ```modest
-const b = a          // error: undefined value 'a'
-const a = 8          // error: redefinition of 'a'
+// units.modest
+public const words = ["ab", "abcd", "x"]
 ```
 
-- `do_value_named` reports the undefined name and then adds a `ValueBad`
-  under it to the symbol table, so that later uses of the name stay quiet.
-  At the top level that table is the module's, and when the real
-  definition comes it finds the name taken.  The code says as much: "(wrong!)".
-- Inside a function the placeholder goes to the function's table and
-  nothing follows.
-- The first error is the right one (a constant is used only below its
-  definition); the second sends the reader to a line that is fine.
-- No reproducer in the suite.
+```llvm
+; in the importer
+@units_words = available_externally constant [3 x ptr] [ptr @.str1, ...]
+@.str1 = private constant [3 x i8] c"ab\00"     ; not @units_words.str1
+```
+
+- `docs/lang/def/const.md` ("Storage") promises that a string inside a
+  public aggregate is a symbol of its module (`@m_items.str1`), so the
+  importer and the module see the same pointer whether LLVM folds a read
+  or links it to the definition.  For a concrete `*StrX` that holds
+  (`const_inner_strings`, `src/backend/llvm.py`).
+- A generic string has no `strdata`, so `collect_strings` skips it, and
+  `do_eval_string` gives it an anonymous `@.strN` in every module that
+  prints the constant.  Which pointer a copy of `units.words` ends up
+  holding then depends on whether LLVM used the `available_externally`
+  value or the module's definition.
+- Hard to reach: a generic array cannot be indexed at run time, so only
+  a copy (`var u = units.words`) and a pointer comparison of its items
+  would show it.
+- Coverage: none yet.

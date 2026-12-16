@@ -14,3 +14,10 @@ tests/**/out/**
 
 # MkDocs output
 site/
+
+# example binaries, rebuilt on every make
+examples/10.sockets/client
+examples/10.sockets/server
+examples/dylib/out/*/client
+examples/dylib/out/*/main
+examples/dylib/out/*/*.dylib

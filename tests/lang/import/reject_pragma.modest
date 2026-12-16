@@ -8,9 +8,10 @@
 // silently did nothing.  It is gone now (C attributes and the like have
 // annotations and `pragma c_include`), so it must be refused, not ignored.
 //
-// A pragma is visited three times — `prefix` must hold for the
-// definitions after it — and each visit used to report its error again:
+// A pragma used to be visited three times, once per pass of the
+// semantic, and each visit reported its error again:
 //   pragma prefix 1   ->   error: expected string literal  (x3)
+// Now all directives stand at the head of the file and are done once.
 // Guards BUG#91 (fixed 2026-11-28).
 
 pragma insert "/* HELLO */"

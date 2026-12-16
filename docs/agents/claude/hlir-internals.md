@@ -1,12 +1,12 @@
 # HLIR Internals
 
-All definitions live in `src/hlir/types.py`. Singletons and factory functions in `src/hlir/defs.py`.
+Node classes live in `src/hlir/`: `base.py` (`Entity`, `Module`, `Id`, `Field`, `Initializer`, op/access/layout constants), `stmts.py` (`Stmt*`), `types.py` (`Type*`, `HLIR_TYPE_KIND_*`), `values.py` (`Value*`, storage classes, stages). Singletons and factory functions in `src/hlir/defs.py`. `from hlir import *` gives all of them.
 
 ## Base classes
 
 ```
 Entity          — has .ti (TextInfo), .attributes dict, .parent
-  ├─ Type       — has .kind, .width, .size, .align, .ops, .generic, .brand
+  ├─ Type       — has .kind, .width, .generic, .brand (no byte size: see `src/layout.py`)
   ├─ Value      — has .type, .id, .asset, .stage, .is_lvalue, .is_immutable
   └─ Stmt       — has .ti, .nl (newlines before), .deps
 ```
@@ -22,7 +22,8 @@ Type
   ├─ TypeBad                      # error sentinel — eq to anything
   ├─ TypeUndefined
   ├─ TypeSimple                   # all scalar types
-  │    ├─ TypeInteger             # generic Integer literal type
+  │    ├─ TypeInteger             # generic Integer: decimal literal, width by value
+  │    ├─ TypeGenericWord         # hex literal: kind WORD + generic, width as written
   │    └─ TypeRational            # generic Rational literal type
   ├─ TypeFunc      .params .to .extra_args(bool)
   ├─ TypeArray     .of .volume(Value)
@@ -37,7 +38,7 @@ Type
 |----------|-------|
 | `HLIR_TYPE_KIND_INT` | Int8..Int256 |
 | `HLIR_TYPE_KIND_NAT` | Nat8..Nat256 |
-| `HLIR_TYPE_KIND_WORD` | Word8..Word256 |
+| `HLIR_TYPE_KIND_WORD` | Word8..Word256; generic `TypeGenericWord` (`is_generic_word()`) |
 | `HLIR_TYPE_KIND_FLOAT` | Float16, Float32, Float64 |
 | `HLIR_TYPE_KIND_FIXED` | Fixed32, Fixed64 |
 | `HLIR_TYPE_KIND_CHAR` | Char8, Char16, Char32 |
@@ -53,7 +54,7 @@ typeBool
 typeInteger       # generic
 typeRational      # generic
 typeNil           # generic *Unit (null pointer)
-typeFreePointer   # *Unit
+typeFreePointer   # Ptr: generic *Unit
 typeStr8/16/32    # open []Char* with @zarray attribute
 typeWord8..256
 typeInt8..256
@@ -63,6 +64,20 @@ typeFloat16/32/64
 typeFixed32/64
 typeByte          # alias for typeWord8
 ```
+
+HLIR holds widths in bits only. A pointer's width is the target's: it is
+given once by `hlir_init(pointer_width=...)` at startup, and every
+`TypePointer.width` reads it (a property, not a field). Byte size,
+alignment, padding and field offsets are the target's ABI, in
+`src/layout.py`, computed on demand:
+
+```python
+layout.size_of(t)   layout.align_of(t)   layout.offset_of(record, field)
+```
+
+The types the config picks for `Int`, `Size`, `Str`, … are semantic, not
+HLIR: `systypes.Int` etc. in `semantic/systypes.py`, built by
+`builtin.init()`.
 
 ### Key Type methods
 
@@ -81,8 +96,7 @@ t.is_pointer_to_array()
 t.is_pointer_to_func()
 
 Type.eq(a, b)                      # structural equality, brand-aware
-Type.select_common_type(a, b, ti)  # for binary ops, array literals, etc.
-t.to_str()                         # human-readable name (uses modest backend)
+str_type(t)                        # human-readable name: src/printer.py, not a method
 ```
 
 ### Field (record field)
@@ -90,7 +104,6 @@ t.to_str()                         # human-readable name (uses modest backend)
 ```python
 Field(id: Id, type: Type, init_value: Value, access_level, ti)
   .field_no   # index in record
-  .offset     # byte offset (computed by calc_record_size_align)
   .access_level  # HLIR_ACCESS_LEVEL_{PUBLIC,PRIVATE,LOCAL,UNDEFINED}
 ```
 
@@ -132,7 +145,7 @@ Value
   ├─ ValueAlignofValue  .value
   ├─ ValueLengthofType  .oftype
   ├─ ValueLengthofValue .value
-  ├─ ValueOffsetof      .oftype .field
+  ├─ ValueOffsetof      .oftype .field(Field)
   ├─ ValueVaStart  .va_list .last_param
   ├─ ValueVaArg    .va_list
   ├─ ValueVaEnd    .va_list
@@ -169,8 +182,8 @@ HLIR_VALUE_OP_LOGIC_OR, LOGIC_AND, LOGIC_NOT
 # bitwise
 HLIR_VALUE_OP_BITWISE_AND, BITWISE_OR, BITWISE_XOR, BITWISE_NOT
 HLIR_VALUE_OP_SHL, SHR
-# special
-HLIR_VALUE_OP_CONS, CALL, REF, DEREF, INDEX, SLICE, ACCESS
+# string / array concatenation (`+`), set by semantic/cons
+HLIR_VALUE_OP_STRCAT, ARRCAT
 ```
 
 ---
@@ -221,12 +234,15 @@ stmt.is_stmt_return()
 ```python
 Module
   .id           # module name string
-  .symtab       # public symbol table
   .imports      # dict id_str → StmtImport
   .defs         # list of top-level Stmt
-  .strings      # for LLVM backend
-  .anon_recs    # anonymous records for C backend
+  .anon_types   # anonymous record & variant types of the module, in order
+  .symbol_prefix  # `m_` of the module's symbols
 ```
+
+The symbol table and the resolver's state are not in the IR: they are in
+`SemModule` (`src/semantic/module.py`), reached from a `Module` with
+`sem_of(m)` — `sem_of(imp.module).public_type_get(name)`.
 
 ---
 
@@ -234,14 +250,18 @@ Module
 
 ```python
 Id(str)
-  .str      # source name
-  .c        # C backend output name
-  .llvm     # LLVM backend output name
-  .cm       # Modest backend output name
-  .c_alias  # alternate C name (e.g. for typedefs)
+  .str         # source name
+  .prefix      # module prefix of a global symbol (`m_`)
+  .c_alias     # output name from @alias(..., backend="c11")
+  .llvm_alias  # output name from @alias(..., backend="llvm")
+  .common      # output name from @alias / @extern (all backends)
+  .is_builtin  # the name is the language's (Word32, Bool, Size); builtin_id()
 ```
 
-Always set `.c`, `.llvm`, `.cm` when creating a new `Id` for a named entity.
+Each backend builds its own output name from `str` and `prefix`; a builtin
+type gets its backend name by kind and width (`c_builtin_name` in
+`c11.py`: `Word32` -> `uint32_t`).  Create the Id of a builtin type with
+`builtin_id()`, not `Id()`.
 
 ---
 

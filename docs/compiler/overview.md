@@ -25,7 +25,7 @@ Produces an AST of plain Python dicts: `{'isa': 'ast_value', 'kind':
 type-vs-value ambiguity (`Int32 x` is construction) is resolved by
 lookahead (`is_type_before_value`).
 
-## 3. Translator — `src/semantic.py`
+## 3. Translator — `src/semantic/`
 
 The semantic core: AST → HLIR (typed, classed objects from
 `src/hlir/`). Per module it runs **two passes**:
@@ -37,15 +37,15 @@ The semantic core: AST → HLIR (typed, classed objects from
 
 Key collaborators:
 
-- `src/symtab.py` — scoped symbol tables (types and values);
-- `src/value/*.py` — per-type compile-time operations and the
-  construction rules (`cons.py` dispatches `value_cons_implicit` /
+- `src/semantic/symtab.py` — scoped symbol tables (types and values);
+- `src/semantic/cons/` — the construction rules, one module per kind
+  of type (`cons.py` dispatches `value_cons_implicit` /
   `..._explicit` to the target type's `*_can` / `*_cons` functions —
   **this is where the type-conversion rules live**);
 - `src/error.py` — diagnostics with source highlighting; categories:
   0 system, 1 lexer, 2 parser, 3 translation, 4 backend.
 
-State is module-level globals (`cmodule`, `csymtab`, `cfunc`, ...) —
+State is module-level globals in `semantic/state.py` (`csem`, `csymtab`, `cfunc`, ...) —
 the translator is single-threaded and non-reentrant.
 
 ## 4. Backends — `src/backend/`
@@ -66,12 +66,12 @@ pipeline.
 | Task | Start at |
 | :-- | :-- |
 | new syntax | `parser.py` (+ statement dispatch in `stmt_block`) |
-| new operator semantics | `semantic.py` `do_value_bin_op` + `value/*.py` |
-| conversion rules | `value/cons.py` and the target type's `value/*.py` |
-| new annotation | `semantic.py` `def_add_annotations` + backend handling |
-| new pragma | `semantic.py` `do_directive_pragma` |
+| new operator semantics | `semantic/ops.py` `do_value_bin_op` + `semantic/cons/` |
+| conversion rules | `semantic/cons/cons.py` and the target type's module in `semantic/cons/` |
+| new annotation | `semantic/attributes.py` (definition) or `semantic/typeexpr.py` (type) + backend handling |
+| new pragma | `semantic/toplevel.py` `do_directive_pragma` |
 | C output details | `backend/c11.py` |
-| new builtin type | `hlir/defs.py` + registration in `semantic.py` `init` |
+| new builtin type | `hlir/defs.py` + registration in `semantic/builtin.py` `init` + its rules in `semantic/cons/` |
 
 A task-oriented index lives in
 [../agents/claude/context.md](../agents/claude/context.md).

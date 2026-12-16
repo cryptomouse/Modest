@@ -1,0 +1,52 @@
+// TEST: reject
+// BACKENDS: c11, llvm, modest
+// EXPECT-ERROR: unsuitable type
+// EXPECT-ERROR: unsuitable type
+// EXPECT-ERROR: forbidden param type
+// EXPECT-ERROR: forbidden retval type
+// EXPECT-ERROR: unsuitable type
+// EXPECT-ERROR: unsuitable type
+// EXPECT-ERROR: unsuitable type
+// EXPECT-ERROR: unsuitable type
+// EXPECT-ERROR: unsuitable type
+// EXPECT-ERROR: unsuitable type
+// EXPECT-ERROR-COUNT: 10
+//
+// An array with an empty level below the outer one, `[N][0]T`, holds
+// nothing, and is refused wherever storage is made: a record field, a
+// parameter, a result, a variable or a constant.  `[0]T` alone was
+// refused already; a level further down went through, and the backends
+// had nothing sensible to write:
+//
+//   var a: [2][0]Int32   ->   int32_t a[2][0] = {0};   // clang refuses it
+//                        ->   alloca [2 x [0 x i32]]   // sizeof(a) == 0
+//
+// Behind a pointer nothing is stored, so `*[2][0]T` is fine.  The outer
+// level alone, `[0]T`, is in `reject_empty.modest`.
+//
+// Guards BUG#158 (fixed 2026-12-13).
+
+include "libc/ctypes64"
+
+
+type Rows = {n: Int32, a: [2][0]Int32}
+type Sum = (p: [2][0]Int32) -> Int32
+type Make = () -> [2][0]Int32
+
+type Allowed = {p: *[2][0]Int32}
+
+var table: [2][0]Int32
+var deep: [3][2][0]Int32
+
+const empty = [2][0]Int32 []
+
+@extern
+var borrowed: [][0]Int32
+
+
+func main () -> Int {
+	var local: [2][0]Int32
+	let made = [2][0]Int32 []
+	return 0
+}
+

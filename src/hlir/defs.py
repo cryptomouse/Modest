@@ -1,24 +1,18 @@
 
+from fractions import Fraction
+from .base import *
+from .stmts import *
 from .types import *
-from bits import align_bits_up, nbits_for_num
-
-
-
-
-_xti = TokenInfo(
-	source = '<builtin>',
-	fpos = 0,
-	line = 0,
-	lpos = 0,
-	spaces = 0,
-	tabs = 0,
-	length = 0
-)
-builtin_ti = TextInfo(start=_xti, mid=_xti, end=_xti)
+from .values import *
+from utils.bits import align_bits_up, nbits_for_num
 
 
 def type_integer_create(width=0, unsigned=False, ti=None):
 	return TypeInteger(width, unsigned=unsigned, ti=ti)
+
+
+def type_generic_word_create(width, ti=None):
+	return TypeGenericWord(width, ti=ti)
 
 
 def type_rational_create(ti=None):
@@ -48,13 +42,8 @@ def builtin_type_definition(nt, id=None):
 
 def type_word_create(width, ti=None):
 	width = align_bits_up(width)
-	id = Id('Word%d' % width)
-	if width < 128:
-		id.c = 'uint%d_t' % width
-	else:
-		id.c = 'unsigned __int%d' % width
-	id.llvm = 'Word%d' % width
-	nt = TypeSimple(width, HLIR_TYPE_KIND_WORD, id, WORD_OPS, ti)
+	id = builtin_id('Word%d' % width)
+	nt = TypeSimple(width, HLIR_TYPE_KIND_WORD, id, ti)
 	nt.definition = builtin_type_definition(nt)
 	#nt.access_level = HLIR_ACCESS_LEVEL_PUBLIC
 	return nt
@@ -64,13 +53,8 @@ def type_int_create(width, ti=None):
 	if ti == None:
 		ti = builtin_ti
 	width = align_bits_up(width)
-	id = Id('Int%d' % width)
-	if width < 128:
-		id.c = 'int%d_t' % width
-	else:
-		id.c = '__int%d' % width
-	id.llvm = 'Int%d' % width
-	nt = TypeSimple(width, HLIR_TYPE_KIND_INT, id, INT_OPS, ti)
+	id = builtin_id('Int%d' % width)
+	nt = TypeSimple(width, HLIR_TYPE_KIND_INT, id, ti)
 	nt.definition = builtin_type_definition(nt)
 	#nt.access_level = HLIR_ACCESS_LEVEL_PUBLIC
 	return nt
@@ -80,13 +64,8 @@ def type_nat_create(width, ti=None):
 	if ti == None:
 		ti = builtin_ti
 	width = align_bits_up(width)
-	id = Id('Nat%d' % width)
-	if width < 128:
-		id.c = 'uint%d_t' % width
-	else:
-		id.c = 'unsigned __int%d' % width
-	id.llvm = 'Nat%d' % width
-	nt = TypeSimple(width, HLIR_TYPE_KIND_NAT, id, NAT_OPS, ti)
+	id = builtin_id('Nat%d' % width)
+	nt = TypeSimple(width, HLIR_TYPE_KIND_NAT, id, ti)
 	nt.definition = builtin_type_definition(nt)
 	#nt.access_level = HLIR_ACCESS_LEVEL_PUBLIC
 	return nt
@@ -96,13 +75,8 @@ def type_char_create(width, ti=None):
 	if ti == None:
 		ti = builtin_ti
 	width = align_bits_up(width)
-	id = Id('Char%d' % width)
-	if width == 8:
-		id.c = 'char'
-	else:
-		id.c = 'char%d_t' % width
-	id.llvm = 'Char%d' % width
-	nt = TypeSimple(width, HLIR_TYPE_KIND_CHAR, id, CHAR_OPS, ti)
+	id = builtin_id('Char%d' % width)
+	nt = TypeSimple(width, HLIR_TYPE_KIND_CHAR, id, ti)
 	nt.definition = builtin_type_definition(nt)
 	#nt.access_level = HLIR_ACCESS_LEVEL_PUBLIC
 	return nt
@@ -112,18 +86,8 @@ def type_float_create(width, ti=None):
 	if ti == None:
 		ti = builtin_ti
 	width = align_bits_up(width)
-	id = Id('Float%d' % width)
-	if width == 16:
-		# _Float16 - C23; clang/gcc знают его и до C23, но не на всякой
-		# машине (нет на ppc64le, wasm, msp430). То же допущение, что и
-		# у __int128 в Word128/Int128 выше.
-		id.c = '_Float16'
-	elif width == 32:
-		id.c = 'float'
-	else:
-		id.c = 'double'
-	id.llvm = 'Float%d' % width
-	nt = TypeSimple(width, HLIR_TYPE_KIND_FLOAT, id, FLOAT_OPS, ti)
+	id = builtin_id('Float%d' % width)
+	nt = TypeSimple(width, HLIR_TYPE_KIND_FLOAT, id, ti)
 	nt.definition = builtin_type_definition(nt)
 	#nt.access_level = HLIR_ACCESS_LEVEL_PUBLIC
 	return nt
@@ -133,13 +97,8 @@ def type_fixed_create(width, ti=None):
 	if ti == None:
 		ti = builtin_ti
 	width = align_bits_up(width)
-	id = Id('Fixed%d' % width)
-	# (!) не int32_t/int64_t: FixedX это не целое, и в C оно должно быть
-	# видно как отдельное имя - иначе объявления теряют тип (см. хелпер
-	# use_fixed_point в backend/c11.py). Симметрично %FixedX в LLVM.
-	id.c = '__fixed%d' % width
-	id.llvm = 'Fixed%d' % width
-	nt = TypeSimple(width, HLIR_TYPE_KIND_FIXED, id, FLOAT_OPS, ti)
+	id = builtin_id('Fixed%d' % width)
+	nt = TypeSimple(width, HLIR_TYPE_KIND_FIXED, id, ti)
 	nt.fraction = width // 2
 	nt.definition = builtin_type_definition(nt)
 	#nt.access_level = HLIR_ACCESS_LEVEL_PUBLIC
@@ -148,15 +107,16 @@ def type_fixed_create(width, ti=None):
 
 
 typeUnit = TypeRecord(fields=[])
-typeUnit.id = Id('Unit')
-typeUnit.id.c = 'void'
-typeUnit.id.llvm = 'void'
-typeUnit.id.c_alias = 'void'
+typeUnit.id = builtin_id('Unit')
 
-bool_id = Id('Bool')
-bool_id.c = 'bool'
-bool_id.llvm = 'Bool'
-typeBool = TypeSimple(8, HLIR_TYPE_KIND_BOOL, bool_id, BOOL_OPS)
+# type Nil = Generic(*Unit)
+typeNil = TypePointer(to=typeUnit, generic=True)
+
+# type Ptr = *Unit (generic: неявно приводится к любому указателю)
+typeFreePointer = TypePointer(to=typeUnit, generic=True)
+
+bool_id = builtin_id('Bool')
+typeBool = TypeSimple(8, HLIR_TYPE_KIND_BOOL, bool_id)
 
 # generic built-in types
 typeInteger = type_integer_create()
@@ -194,37 +154,21 @@ typeFloat64 = type_float_create(width=64)
 typeFixed32 = type_fixed_create(width=32)
 typeFixed64 = type_fixed_create(width=64)
 
-
-
-# type Nil = Generic(*Unit)
-typeNil = TypePointer(to=typeUnit)
-typeNil.generic = True
-
-# type FreePointer = *Unit
-typeFreePointer = TypePointer(to=typeUnit)
-typeFreePointer.generic = True
-# не нужно делать decl тк нет собственного имени у этого типа
-
-typeSysNat = typeNat64
-undefinedVolume = ValueUndefined(typeSysNat, ti=None)
+undefinedVolume = ValueUndefined(typeNat64, ti=None)
 typeStr8 = TypeArray(typeChar8, undefinedVolume, ti=None)
-typeStr8.id = Id('Str8')
-typeStr8.id.c = None
+typeStr8.id = builtin_id('Str8')
 typeStr8.addAttribute("zarray")
 
 typeStr16 = TypeArray(typeChar16, undefinedVolume, ti=None)
-typeStr16.id = Id('Str16')
-typeStr16.id.c = None
+typeStr16.id = builtin_id('Str16')
 typeStr16.addAttribute("zarray")
 
 typeStr32 = TypeArray(typeChar32, undefinedVolume, ti=None)
-typeStr32.id = Id('Str32')
-typeStr32.id.c = None
+typeStr32.id = builtin_id('Str32')
 typeStr32.addAttribute("zarray")
 
 typeByte = typeWord8.copy()
-typeByte.id = Id('Byte')
-typeByte.id.c = 'uint8_t'
+typeByte.id = builtin_id('Byte')
 
 
 type__VA_List = TypeVaList()
@@ -265,8 +209,8 @@ def type_select_nat(sz):
 
 
 # Ширина по значению - минимально необходимая (15 - 4 бита, 511 - 9), без
-# округления до 8/16/32: так же ее считает и свертка арифметики. У hex-литерала
-# ширина своя - по записи (hex_literal_width в semantic.py)
+# округления до 8/16/32: так же ее считает и свертка арифметики. Hex-литерал -
+# не Integer, а generic-слово шириной по записи (hex_literal_width в semantic/expr.py)
 def type_integer_for(num, unsigned=False, ti=None):
 	required_width = nbits_for_num(num)
 	return type_integer_create(width=required_width, unsigned=unsigned, ti=ti)
@@ -279,4 +223,37 @@ def type_integer_for(num, unsigned=False, ti=None):
 def type_size_for(num, ti=None):
 	return type_integer_for(num, unsigned=True, ti=ti)
 
+
+def value_bool_create(val, ti=None):
+	return ValueLiteral(typeBool, val, ti)
+
+
+def value_integer_create(num, ti=None):
+	t = type_integer_for(Fraction(num), ti=ti)
+	v = ValueLiteral(t, asset=num, ti=ti)
+	return v
+
+
+def value_generic_word_create(num, width, ti=None):
+	return ValueLiteral(type_generic_word_create(width, ti=ti), asset=num, ti=ti)
+
+
+def value_rational_create(x, ti=None):
+	t = type_rational_create(ti=ti)
+	v = ValueLiteral(t, asset=Fraction(x), ti=ti)
+	return v
+
+
+def value_string_create(string, ti=None):
+	max_char_width = 8
+	for c in string:
+		cc = ord(c)
+		n = nbits_for_num(cc)
+		max_char_width = max(max_char_width, n)
+
+	if ti == None:
+		ti = builtin_ti
+
+	string_type = type_string_create(max_char_width, len(string), ti)
+	return ValueLiteral(string_type, string, ti)
 

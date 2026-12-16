@@ -1,43 +1,43 @@
 <!-- {% raw %} -->
 # Классы ошибок компилятора
 
-Разбор сообщений из [raw_errors.md](raw_errors.md) (233 вызова `error/fatal/warning/note/info`) по смысловым классам. Несколько сообщений попадают в два класса (например, `module '%s' not found` — и «неизвестное имя», и «импорт»), такие продублированы.
+Разбор сообщений из [raw_errors.md](raw_errors.md) (231 вызов `error/fatal/warning/note/info`) по смысловым классам. Несколько сообщений попадают в два класса (например, `module '%s' not found` — и «неизвестное имя», и «импорт»), такие продублированы.
 
 ## Сводка
 
 | # | Класс | Сколько | Основной источник |
 |---|---|---|---|
-| 1 | Драйвер, окружение, конфигурация | 7 | main.py, semantic.py, backend |
+| 1 | Драйвер, окружение, конфигурация | 8 | main.py, backend, semantic/builtin.py |
 | 2 | Лексические ошибки | 10 | lexer.py, parser.py |
 | 3 | Синтаксис: ожидался / неожиданный токен | 23 | parser.py |
 | 4 | Синтаксис: стиль и соглашения | 6 | parser.py |
-| 5 | Неизвестное имя | 16 | semantic.py |
-| 6 | Повторное определение | 9 | semantic.py |
-| 7 | Доступ и видимость | 7 | semantic.py |
-| 8 | Несоответствие типов операндов / присваивания | 6 | semantic.py, cons.py |
-| 9 | Ожидалась другая категория типа | 23 | semantic.py |
-| 10 | Тип запрещён в этой позиции | 17 | semantic.py |
-| 11 | Неполные типы и рекурсивные зависимости | 7 | semantic.py |
-| 12 | Конструирование значения | 13 | value/*.py, backend/c11.py |
-| 13 | Переполнение и арифметика констант | 13 | semantic.py, value/*.py |
-| 14 | Индексы, срезы, границы | 10 | semantic.py |
-| 15 | Требуется значение времени компиляции | 8 | semantic.py |
-| 16 | Изменяемость, lvalue, инициализация | 7 | semantic.py |
-| 17 | Вызов функции: аргументы | 6 | semantic.py |
-| 18 | Управление потоком: return, break, again | 4 | semantic.py |
-| 19 | Импорт и модули | 9 | semantic.py |
-| 20 | Предупреждения о качестве кода | 5 | semantic.py, backend/c11.py |
-| 21 | Аннотации, прагмы и extern-объявления | 20 | semantic.py |
-| 22 | Внутренние ошибки / не реализовано | 13 | backend, semantic.py |
+| 5 | Неизвестное имя | 14 | semantic/expr.py, typeexpr.py |
+| 6 | Повторное определение | 9 | semantic/define.py, statement.py |
+| 7 | Доступ и видимость | 6 | semantic/define.py |
+| 8 | Несоответствие типов операндов / присваивания | 6 | semantic/ops.py, cons/cons.py |
+| 9 | Ожидалась другая категория типа | 24 | semantic/expr.py, ops.py |
+| 10 | Тип запрещён в этой позиции | 18 | semantic/typeexpr.py, expr.py, define.py |
+| 11 | Неполные типы и рекурсивные зависимости | 4 | semantic/resolver.py |
+| 12 | Конструирование значения | 15 | semantic/cons/*.py, backend/c11.py |
+| 13 | Переполнение и арифметика констант | 15 | semantic/ops.py, cons/*.py |
+| 14 | Индексы, срезы, границы | 10 | semantic/expr.py |
+| 15 | Требуется значение времени компиляции | 11 | semantic/expr.py, ops.py, define.py |
+| 16 | Изменяемость, lvalue, инициализация | 7 | semantic/statement.py |
+| 17 | Вызов функции: аргументы | 6 | semantic/call.py |
+| 18 | Управление потоком: return, break, again | 4 | semantic/statement.py |
+| 19 | Импорт и модули | 9 | semantic/toplevel.py |
+| 20 | Предупреждения о качестве кода | 5 | semantic/util.py, toplevel.py |
+| 21 | Аннотации, прагмы и extern-объявления | 18 | semantic/attributes.py, define.py, annotations.py |
+| 22 | Внутренние ошибки / не реализовано | 11 | backend/llvm.py, backend/c11.py |
 
 ## Наблюдения
 
-**Отладочные / временные тексты, видимые пользователю.** `undefined type2`, `expected immediate value2`, `type error2`, `annotation '%s' not defined`, `rec dep!`, `is_incompleted`, `do_eval_string??`. Цифра в конце — явно метка «второй экземпляр», её надо убрать и дать нормальный текст.
+**Отладочные / временные тексты, видимые пользователю.** `undefined type2`, `expected immediate value2`, `type error2`, `annotation '%s' not defined` (`do_eval_string??`, `rec dep!` и `is_incompleted` уже удалены). Цифра в конце — явно метка «второй экземпляр», её надо убрать и дать нормальный текст.
 
 **Нет имени виновника.** `undefined type`, `undefined type2`, `unsuitable type`, `unknown value`, `expected mutable value`, `type redefinition`, `using of an incompleted type` — не говорят, *какой* тип/значение. Рядом `undefined value '%s'` и `undefined field '%s'` имя дают — стоит выровнять.
 
 **Разнобой в формулировках одного и того же:**
-- неполный тип: `incompleted type` (×4), `incomplete value`, `is_incompleted`;
+- неполный тип: `cannot construct value of incompleted type`, `using of an incompleted type`, `use of incomplete value`;
 - переполнение: `integer overflow`, `word overflow`, `float overflow`, `fixed point overflow`, `fixed point (%d.%d) overflow`;
 - конструирование: `cannot implicitly construct`, `cannot construct '%s' from '%s' value`, `cannot implicitly cons to common type`, `attempt to construct`;
 - ожидание категории: `expected value with array type` vs `expected array type`, `expected value with signed type` vs `expected integral value`;
@@ -48,13 +48,13 @@
 - `extra argument with generic type` — `warning`, непонятно, почему не ошибка.
 - Внутренние ошибки (класс 22) оформлены как обычные `error` — пользователь не отличит свою ошибку от бага компилятора. Стоит завести отдельный уровень вроде `internal error:`.
 
-**Хвостовой `\n` в тексте.** `no input files\n`, `annotation '%s' not defined\n` (×3), `cannot implicitly construct ...\n` — `str_common_message` и так добавляет перевод строки, получается пустая строка.
+**Хвостовой `\n` в тексте.** Остался один: `annotation '%s' not defined\n` — `str_common_message` и так добавляет перевод строки, получается пустая строка.
 
-**Опечатки и грамматика.** `unised import`, `has not attribute`, `sizeof(...) are forbidden`, `using of an incompleted type` и `non local VLA are forbidden` (рядом уже правильное `VLA in %s is forbidden`).
+**Опечатки и грамматика.** `sizeof(...) are forbidden`, `using of an incompleted type` и `non local VLA are forbidden` (рядом уже правильное `VLA in %s is forbidden`).
 
-**Дубли одного сообщения в соседних строках** (возможно, одно из мест мёртвое или стоит различить по тексту): `slice index out of bounds` (semantic.py:1953/1956), `word overflow` (word.py:60/63), `unsuitable value type` для левого/правого операнда (semantic.py:1006/1010 — текст не говорит, какой операнд).
+**Дубли одного сообщения в соседних строках** (возможно, одно из мест мёртвое или стоит различить по тексту): `slice index out of bounds` (semantic/expr.py:395/398), `word overflow` (cons/word.py:59/62), `unsuitable value type` для левого/правого операнда (semantic/ops.py:162/166 — текст не говорит, какой операнд).
 
-**Ошибки без позиции (`ti`)** — помимо драйверных, `fatal("Object %s has not attribute %s")` в semantic.py:3944/3954 и проверка `backend.modest` — выдаются без указания места в исходнике.
+**Ошибки без позиции (`ti`)** — помимо драйверных, проверка настроек `backend.modest` (backend/modest.py:68) — выдаётся без указания места в исходнике.
 
 ## Классы подробно
 
@@ -64,13 +64,14 @@
 
 | Где | Ур. | Сообщение |
 |---|---|---|
-| [main.py:51](../src/main.py#L51) | fatal | `"no input files\n"` |
+| [main.py:51](../src/main.py#L51) | fatal | `"no input files"` |
 | [main.py:62](../src/main.py#L62) | fatal | `"required path to library"` |
 | [main.py:104](../src/main.py#L104) | fatal | `"file \"%s\" not found" % src_name` |
 | [main.py:120](../src/main.py#L120) | fatal | `"backend not specified (cfg: backend.default)"` |
-| [backend/c11.py:3338](../src/backend/c11.py#L3338) | fatal | `"runtime header not found: %s" % src` |
-| [backend/modest.py:83](../src/backend/modest.py#L83) | fatal | `"backend.modest.%s: expected 'same-line' or 'next-line', got '%s'" % (name, v)` |
-| [semantic.py:405](../src/semantic.py#L405) | fatal | `"config: unknown %s = \"%s\" (expected one of %s)" % (cfg_key, cfg_value, known)` |
+| [backend/c11.py:3875](../src/backend/c11.py#L3875) | fatal | `"runtime header not found: %s" % src` |
+| [backend/modest.py:68](../src/backend/modest.py#L68) | fatal | `"backend.modest.%s: expected 'same-line' or 'next-line', got '%s'" % (name, v)` |
+| [semantic/builtin.py:183](../src/semantic/builtin.py#L183) | fatal | `"config: unknown %s = \"%s\" (expected one of %s)" % (cfg_key, cfg_value, known)` |
+| [settings.py:69](../src/settings.py#L69) | fatal | `"config: setting \"%s\" is not set" % path` |
 
 ### 2. Лексические ошибки
 
@@ -84,10 +85,10 @@
 | [lexer.py:276](../src/lexer.py#L276) | error | `"expected digit after '.' in number literal"` |
 | [lexer.py:354](../src/lexer.py#L354) | error | `"unexpected EOF in a string literal"` |
 | [lexer.py:440](../src/lexer.py#L440) | error | `"unexpected EOF in a block comment"` |
-| [parser.py:1511](../src/parser.py#L1511) | error | `"expected exactly 2 hex digits after \\x"` |
-| [parser.py:1520](../src/parser.py#L1520) | error | `"expected '{' after \\u"` |
-| [parser.py:1529](../src/parser.py#L1529) | error | `"expected \\u{H...H} with 1-6 hex digits"` |
-| [parser.py:1538](../src/parser.py#L1538) | error | `"\\u{%s} is outside the Unicode range (max 10FFFF)" % cod` |
+| [parser.py:1510](../src/parser.py#L1510) | error | `"expected exactly 2 hex digits after \\x"` |
+| [parser.py:1519](../src/parser.py#L1519) | error | `"expected '{' after \\u"` |
+| [parser.py:1528](../src/parser.py#L1528) | error | `"expected \\u{H...H} with 1-6 hex digits"` |
+| [parser.py:1537](../src/parser.py#L1537) | error | `"\\u{%s} is outside the Unicode range (max 10FFFF)" % cod` |
 
 ### 3. Синтаксис: ожидался токен / неожиданный токен
 
@@ -99,25 +100,25 @@
 | [parser.py:388](../src/parser.py#L388) | error | `"expected separator"` |
 | [parser.py:434](../src/parser.py#L434) | error | `"expected '}' (unexpected end of file)"` |
 | [parser.py:620](../src/parser.py#L620) | error | `"expected ')' (unexpected end of file)"` |
-| [parser.py:1361](../src/parser.py#L1361) | error | `"expected ']' (unexpected end of file)"` |
-| [parser.py:1415](../src/parser.py#L1415) | error | `"expected '}' (unexpected end of file)"` |
-| [parser.py:2079](../src/parser.py#L2079) | error | `"expected '}' (unexpected end of file)"` |
-| [parser.py:2080](../src/parser.py#L2080) | note | `"to match this '{'"` |
-| [parser.py:1215](../src/parser.py#L1215) | error | `"expected ')' token"` |
-| [parser.py:1255](../src/parser.py#L1255) | error | `"expected ')' token"` |
-| [parser.py:2239](../src/parser.py#L2239) | error | `"expected ':' token"` |
+| [parser.py:1360](../src/parser.py#L1360) | error | `"expected ']' (unexpected end of file)"` |
+| [parser.py:1414](../src/parser.py#L1414) | error | `"expected '}' (unexpected end of file)"` |
+| [parser.py:2078](../src/parser.py#L2078) | error | `"expected '}' (unexpected end of file)"` |
+| [parser.py:2079](../src/parser.py#L2079) | note | `"to match this '{'"` |
+| [parser.py:1214](../src/parser.py#L1214) | error | `"expected ')' token"` |
+| [parser.py:1254](../src/parser.py#L1254) | error | `"expected ')' token"` |
+| [parser.py:2238](../src/parser.py#L2238) | error | `"expected ':' token"` |
 | [parser.py:651](../src/parser.py#L651) | error | `"expected -> return type"` |
 | [parser.py:677](../src/parser.py#L677) | error | `"expected type expr"` |
-| [parser.py:1234](../src/parser.py#L1234) | error | `"expected identifier"` |
+| [parser.py:1233](../src/parser.py#L1233) | error | `"expected identifier"` |
 | [parser.py:850](../src/parser.py#L850) | error | `"required parentheses"` |
 | [parser.py:938](../src/parser.py#L938) | error | `"required parentheses"` |
-| [parser.py:1844](../src/parser.py#L1844) | error | `"unexpected token '%s'" % tokstr` |
+| [parser.py:1843](../src/parser.py#L1843) | error | `"unexpected token '%s'" % tokstr` |
 | [parser.py:2592](../src/parser.py#L2592) | error | `"unexpected token '%s'" % self.ctok()` |
 | [parser.py:299](../src/parser.py#L299) | error | `"expected newline or ';'"` |
 | [parser.py:632](../src/parser.py#L632) | error | `` "unexpected annotation in parameter list (an annotation goes before the type: `x: @%s T`)" % x['kind'] `` |
 | [parser.py:634](../src/parser.py#L634) | error | `"unexpected token '%s' in parameter list" % self.ctok()` |
-| [parser.py:2383](../src/parser.py#L2383) | error | `"expected type expr"` |
-| [parser.py:2282](../src/parser.py#L2282) | error | `"invalid field definition: expected 'name: Type', got type '%s'" % self.ctok()` |
+| [parser.py:2382](../src/parser.py#L2382) | error | `"expected type expr"` |
+| [parser.py:2281](../src/parser.py#L2281) | error | `"invalid field definition: expected 'name: Type', got type '%s'" % self.ctok()` |
 
 ### 4. Синтаксис: стиль и соглашения
 
@@ -127,9 +128,9 @@
 |---|---|---|
 | [parser.py:363](../src/parser.py#L363) | error | `"value identifier must start with a small letter; '%s' names a type" % s` |
 | [parser.py:372](../src/parser.py#L372) | error | `"type identifier must start with a capital letter; '%s' names a value" % s` |
-| [parser.py:2241](../src/parser.py#L2241) | warning | `"function signature should be preceded by ':' — write 'func %s: (...) -> ...'" % id['str']` |
-| [parser.py:2301](../src/parser.py#L2301) | warning | `"missing ':' before type"` |
-| [parser.py:2602](../src/parser.py#L2602) | error | `"%s cannot have any access level modifier" % x['kind']` |
+| [parser.py:2240](../src/parser.py#L2240) | warning | `"function signature should be preceded by ':' — write 'func %s: (...) -> ...'" % id['str']` |
+| [parser.py:2300](../src/parser.py#L2300) | warning | `"missing ':' before type"` |
+| [parser.py:2614](../src/parser.py#L2614) | error | `"%s cannot have any access level modifier" % x['kind']` |
 | [parser.py:1101](../src/parser.py#L1101) | error | `"value construction split across lines: the value must start on the line of its type"` |
 
 ### 5. Неизвестное имя (undefined / unknown / not found)
@@ -138,48 +139,45 @@
 
 | Где | Ур. | Сообщение |
 |---|---|---|
-| [semantic.py:588](../src/semantic.py#L588) | error | `"undefined type"` |
-| [semantic.py:567](../src/semantic.py#L567) | error | `"undefined type2"` |
-| [semantic.py:557](../src/semantic.py#L557) | error | `"unknown namespace"` |
-| [semantic.py:551](../src/semantic.py#L551) | error | `"module '%s' not found" % left_id_str` |
-| [semantic.py:3503](../src/semantic.py#L3503) | error | `"module %s not found" % impline` |
-| [semantic.py:2074](../src/semantic.py#L2074) | error | `"undefined value '%s'" % id_str` |
-| [semantic.py:1994](../src/semantic.py#L1994) | error | `"unknown value"` |
-| [semantic.py:2023](../src/semantic.py#L2023) | error | `"undefined field '%s'" % field_id['str']` |
-| [hlir/types.py:2615](../src/hlir/types.py#L2615) | error | `"undefined field '%s'" % field_id.str` |
-| [semantic.py:1549](../src/semantic.py#L1549) | error | `"unknown argument '%s'" % a['key']['str']` |
-| [semantic.py:1584](../src/semantic.py#L1584) | error | `"unspecified parameter '%s'" % p_id_str` |
-| [semantic.py:875](../src/semantic.py#L875) | error | `"annotation '%s' not defined\n" % a['kind']` |
-| [semantic.py:2792](../src/semantic.py#L2792) | error | `"annotation '%s' not defined\n" % a['kind']` |
-| [semantic.py:3889](../src/semantic.py#L3889) | error | `"annotation '%s' not defined\n" % a['kind']` |
-| [semantic.py:3636](../src/semantic.py#L3636) | error | `"unknown pragma '%s'" % id` |
-| [semantic.py:2430](../src/semantic.py#L2430) | error | `"unknown value kind '%s'" % k` |
+| [semantic/typeexpr.py:103](../src/semantic/typeexpr.py#L103) | error | `"undefined type"` |
+| [semantic/typeexpr.py:92](../src/semantic/typeexpr.py#L92) | error | `"undefined type2"` |
+| [semantic/typeexpr.py:82](../src/semantic/typeexpr.py#L82) | error | `"unknown namespace"` |
+| [semantic/typeexpr.py:76](../src/semantic/typeexpr.py#L76) | error | `"module '%s' not found" % left_id_str` |
+| [semantic/toplevel.py:46](../src/semantic/toplevel.py#L46) | error | `"module %s not found" % impline` |
+| [semantic/expr.py:509](../src/semantic/expr.py#L509) | error | `"undefined value '%s'" % id_str` |
+| [semantic/expr.py:431](../src/semantic/expr.py#L431) | error | `"unknown value"` |
+| [semantic/expr.py:460](../src/semantic/expr.py#L460) | error | `"undefined field '%s'" % field_id['str']` |
+| [semantic/expr.py:743](../src/semantic/expr.py#L743) | error | `"undefined field '%s'" % field_id.str` |
+| [semantic/call.py:91](../src/semantic/call.py#L91) | error | `"unknown argument '%s'" % a['key']['str']` |
+| [semantic/call.py:126](../src/semantic/call.py#L126) | error | `"unspecified parameter '%s'" % p_id_str` |
+| [semantic/annotations.py:189](../src/semantic/annotations.py#L189) | error | `"annotation '%s' not defined\n" % a['kind']` |
+| [semantic/toplevel.py:171](../src/semantic/toplevel.py#L171) | error | `"unknown pragma '%s'" % id` |
+| [semantic/expr.py:935](../src/semantic/expr.py#L935) | error | `"unknown value kind '%s'" % k` |
 
 ### 6. Повторное определение
 
 | Где | Ур. | Сообщение |
 |---|---|---|
-| [semantic.py:2446](../src/semantic.py#L2446) | error | `"redefinition of '%s'" % x['id']['str']` |
-| [semantic.py:2472](../src/semantic.py#L2472) | error | `"redefinition of '%s'" % x['id']['str']` |
-| [semantic.py:3231](../src/semantic.py#L3231) | error | `"redefinition of '%s'" % x['id']['str']` |
-| [semantic.py:3255](../src/semantic.py#L3255) | error | `"redefinition of '%s'" % x['id']['str']` |
-| [semantic.py:3294](../src/semantic.py#L3294) | error | `"redefinition of '%s'" % x['id']['str']` |
-| [semantic.py:3295](../src/semantic.py#L3295) | info | `"previous definition was here"` |
-| [semantic.py:2958](../src/semantic.py#L2958) | error | `"type redefinition"` |
-| [semantic.py:699](../src/semantic.py#L699) | error | `"redefinition of '%s' field" % field_id_str` |
-| [semantic.py:2844](../src/semantic.py#L2844) | error | `` "redefinition of builtin type `%s`" % id_str `` |
+| [semantic/define.py:427](../src/semantic/define.py#L427) | error | `"redefinition of '%s'" % x['id']['str']` |
+| [semantic/define.py:459](../src/semantic/define.py#L459) | error | `"redefinition of '%s'" % x['id']['str']` |
+| [semantic/define.py:500](../src/semantic/define.py#L500) | error | `"redefinition of '%s'" % x['id']['str']` |
+| [semantic/statement.py:14](../src/semantic/statement.py#L14) | error | `"redefinition of '%s'" % x['id']['str']` |
+| [semantic/statement.py:39](../src/semantic/statement.py#L39) | error | `"redefinition of '%s'" % x['id']['str']` |
+| [semantic/define.py:501](../src/semantic/define.py#L501) | info | `"previous definition was here"` |
+| [semantic/define.py:123](../src/semantic/define.py#L123) | error | `"type redefinition"` |
+| [semantic/typeexpr.py:228](../src/semantic/typeexpr.py#L228) | error | `"redefinition of '%s' field" % field_id_str` |
+| [semantic/define.py:27](../src/semantic/define.py#L27) | error | `` "redefinition of builtin type `%s`" % id_str `` |
 
 ### 7. Доступ и видимость (private/public)
 
 | Где | Ур. | Сообщение |
 |---|---|---|
-| [semantic.py:2034](../src/semantic.py#L2034) | error | `"access to private field of record"` |
-| [semantic.py:3128](../src/semantic.py#L3128) | error | `"public constant must have a non-generic type"` |
-| [semantic.py:3171](../src/semantic.py#L3171) | error | `"public variables are forbidden"` |
-| [semantic.py:545](../src/semantic.py#L545) | error | `"via import is forbidden"` |
-| [semantic.py:3035](../src/semantic.py#L3035) | error | `` "access to private %s `%s.%s`" % (kind, ns, name) `` |
-| [semantic.py:3037](../src/semantic.py#L3037) | error | `` "%s `%s.%s` is not exported: `%s` includes it without `public`" % (kind, ns, name, ns) `` |
-| [semantic.py:3044](../src/semantic.py#L3044) | error | `` "public %s `%s` exposes private type `%s`" % (kind, name, pt.to_str()) `` |
+| [semantic/expr.py:471](../src/semantic/expr.py#L471) | error | `"access to private field of record"` |
+| [semantic/define.py:347](../src/semantic/define.py#L347) | error | `"public variables are forbidden"` |
+| [semantic/typeexpr.py:70](../src/semantic/typeexpr.py#L70) | error | `"via import is forbidden"` |
+| [semantic/define.py:199](../src/semantic/define.py#L199) | error | `` "access to private %s `%s.%s`" % (kind, ns, name) `` |
+| [semantic/define.py:201](../src/semantic/define.py#L201) | error | `` "%s `%s.%s` is not exported: `%s` includes it without `public`" % (kind, ns, name, ns) `` |
+| [semantic/define.py:208](../src/semantic/define.py#L208) | error | `` "public %s `%s` exposes private type `%s`" % (kind, name, str_type(pt)) `` |
 
 ### 8. Несоответствие типов операндов / присваивания
 
@@ -187,12 +185,12 @@
 
 | Где | Ур. | Сообщение |
 |---|---|---|
-| [semantic.py:991](../src/semantic.py#L991) | error | `"different types '%s' & '%s' in operation" % (l.type.to_str(), r.type.to_str())` |
-| [semantic.py:1014](../src/semantic.py#L1014) | error | `"cannot implicitly cons to common type '%s' & '%s'" % (l.type.to_str(), r.type.to_str())` |
-| [semantic.py:976](../src/semantic.py#L976) | error | `"cannot concat arrays"` |
-| [semantic.py:3025](../src/semantic.py#L3025) | error | `"type mismatch %s & %s" % (var_type.to_str(), init_value.type.to_str())` |
-| [value/cons.py:142](../src/value/cons.py#L142) | error | `"type error2"` |
-| [semantic.py:2676](../src/semantic.py#L2676) | error | `"cannot assign '%s' to '%s'" % (v.type.to_str(), l.type.to_str())` |
+| [semantic/ops.py:146](../src/semantic/ops.py#L146) | error | `"different types '%s' & '%s' in operation" % (str_type(l.type), str_type(r.type))` |
+| [semantic/ops.py:170](../src/semantic/ops.py#L170) | error | `"cannot implicitly cons to common type '%s' & '%s'" % (str_type(l.type), str_type(r.type))` |
+| [semantic/ops.py:131](../src/semantic/ops.py#L131) | error | `"cannot concat arrays"` |
+| [semantic/define.py:188](../src/semantic/define.py#L188) | error | `"type mismatch %s & %s" % (str_type(var_type), str_type(init_value.type))` |
+| [semantic/cons/cons.py:150](../src/semantic/cons/cons.py#L150) | error | `"type error2"` |
+| [semantic/statement.py:218](../src/semantic/statement.py#L218) | error | `"cannot assign '%s' to '%s'" % (str_type(v.type), str_type(l.type))` |
 
 ### 9. Ожидалась другая категория типа
 
@@ -200,29 +198,30 @@
 
 | Где | Ур. | Сообщение |
 |---|---|---|
-| [semantic.py:1006](../src/semantic.py#L1006) | error | `"unsuitable value type '%s' for '%s' operation" % (l.type.to_str(), op)` |
-| [semantic.py:1010](../src/semantic.py#L1010) | error | `"unsuitable value type '%s' for '%s' operation" % (r.type.to_str(), op)` |
-| [semantic.py:1137](../src/semantic.py#L1137) | error | `"unsuitable value type '%s' for '%s' operation" % (v.type.to_str(), op)` |
-| [semantic.py:894](../src/semantic.py#L894) | error | `"expected word value"` |
-| [semantic.py:898](../src/semantic.py#L898) | error | `"expected natural or non-negative integer value"` |
-| [semantic.py:1186](../src/semantic.py#L1186) | error | `"expected non-negative integer value"` |
-| [semantic.py:1236](../src/semantic.py#L1236) | error | `"expected value with signed type"` |
-| [semantic.py:1283](../src/semantic.py#L1283) | error | `"expected value with signed type"` |
-| [semantic.py:1771](../src/semantic.py#L1771) | error | `"expected integral value"` |
-| [semantic.py:1781](../src/semantic.py#L1781) | error | `"expected value with Bool type"` |
-| [semantic.py:1367](../src/semantic.py#L1367) | error | `"expected pointer value"` |
-| [semantic.py:1383](../src/semantic.py#L1383) | error | `"cannot dereference the pointer"` |
-| [semantic.py:1401](../src/semantic.py#L1401) | error | `"expected value with array type"` |
-| [semantic.py:1418](../src/semantic.py#L1418) | error | `"expected array type"` |
-| [semantic.py:1498](../src/semantic.py#L1498) | error | `"expected function or pointer to function"` |
-| [semantic.py:1840](../src/semantic.py#L1840) | error | `"expected array, pointer to array, or string"` |
-| [semantic.py:1917](../src/semantic.py#L1917) | error | `"expected array or pointer to array"` |
-| [semantic.py:2016](../src/semantic.py#L2016) | error | `"expected record or pointer to record"` |
-| [semantic.py:2338](../src/semantic.py#L2338) | error | `"expected string value"` |
-| [semantic.py:3340](../src/semantic.py#L3340) | error | `"expected a function type"` |
-| [semantic.py:1348](../src/semantic.py#L1348) | error | `"operation new requires value with aggregate type"` |
-| [value/array.py:38](../src/value/array.py#L38) | error | `"value with unsuitable type"` |
-| [semantic.py:2662](../src/semantic.py#L2662) | error | `"unsuitable value type '%s' for '%s' operation" % (l.type.to_str(), op)` |
+| [semantic/ops.py:162](../src/semantic/ops.py#L162) | error | `"unsuitable value type '%s' for '%s' operation" % (str_type(l.type), op)` |
+| [semantic/ops.py:166](../src/semantic/ops.py#L166) | error | `"unsuitable value type '%s' for '%s' operation" % (str_type(r.type), op)` |
+| [semantic/ops.py:285](../src/semantic/ops.py#L285) | error | `"unsuitable value type '%s' for '%s' operation" % (str_type(v.type), op)` |
+| [semantic/ops.py:57](../src/semantic/ops.py#L57) | error | `"expected word value"` |
+| [semantic/ops.py:29](../src/semantic/ops.py#L29) | error | `"expected natural or non-negative integer value"` |
+| [semantic/ops.py:342](../src/semantic/ops.py#L342) | error | `"expected value with signed type"` |
+| [semantic/ops.py:386](../src/semantic/ops.py#L386) | error | `"expected value with signed type"` |
+| [semantic/expr.py:215](../src/semantic/expr.py#L215) | error | `"expected integral value"` |
+| [semantic/expr.py:225](../src/semantic/expr.py#L225) | error | `"expected value with Bool type"` |
+| [semantic/expr.py:107](../src/semantic/expr.py#L107) | error | `"expected pointer value"` |
+| [semantic/expr.py:123](../src/semantic/expr.py#L123) | error | `"cannot dereference the pointer"` |
+| [semantic/expr.py:139](../src/semantic/expr.py#L139) | error | `"expected value with array type"` |
+| [semantic/expr.py:156](../src/semantic/expr.py#L156) | error | `"expected array type"` |
+| [semantic/call.py:40](../src/semantic/call.py#L40) | error | `"expected function or pointer to function"` |
+| [semantic/expr.py:283](../src/semantic/expr.py#L283) | error | `"expected array, pointer to array, or string"` |
+| [semantic/expr.py:359](../src/semantic/expr.py#L359) | error | `"expected array or pointer to array"` |
+| [semantic/expr.py:453](../src/semantic/expr.py#L453) | error | `"expected record or pointer to record"` |
+| [semantic/expr.py:817](../src/semantic/expr.py#L817) | error | `"expected string value"` |
+| [semantic/define.py:641](../src/semantic/define.py#L641) | error | `"expected a function type"` |
+| [semantic/expr.py:91](../src/semantic/expr.py#L91) | error | `"operation new requires value with aggregate type"` |
+| [semantic/cons/array.py:27](../src/semantic/cons/array.py#L27) | error | `"value with unsuitable type"` |
+| [semantic/statement.py:204](../src/semantic/statement.py#L204) | error | `"unsuitable value type '%s' for '%s' operation" % (str_type(l.type), op)` |
+| [semantic/expr.py:738](../src/semantic/expr.py#L738) | error | `"expected record type"` |
+| [semantic/ops.py:59](../src/semantic/ops.py#L59) | info | `` "a decimal number is not a bit pattern: write it in hex (`0x1`) or construct a word (`Word32 n`)" `` |
 
 ### 10. Тип запрещён в этой позиции
 
@@ -230,35 +229,33 @@
 
 | Где | Ур. | Сообщение |
 |---|---|---|
-| [semantic.py:493](../src/semantic.py#L493) | error | `"unsuitable type"` |
-| [semantic.py:3124](../src/semantic.py#L3124) | error | `"unsuitable type"` |
-| [semantic.py:3180](../src/semantic.py#L3180) | error | `"unsuitable type"` |
-| [semantic.py:765](../src/semantic.py#L765) | error | `"forbidden param type"` |
-| [semantic.py:779](../src/semantic.py#L779) | error | `"forbidden retval type"` |
-| [semantic.py:658](../src/semantic.py#L658) | error | `"non local VLA are forbidden"` |
-| [semantic.py:2237](../src/semantic.py#L2237) | error | `"sizeof(<#type_function#>) are forbidden"` |
-| [semantic.py:2246](../src/semantic.py#L2246) | error | `"sizeof(<#value_function#>) are forbidden"` |
-| [semantic.py:604](../src/semantic.py#L604) | error | `"unsupported layout"` |
-| [semantic.py:3191](../src/semantic.py#L3191) | error | `"variable of unsized array type requires an initializer"` |
-| [semantic.py:641](../src/semantic.py#L641) | error | `"array of an extern type, use a pointer"` |
-| [semantic.py:744](../src/semantic.py#L744) | error | `"VLA in %s is forbidden" % where` |
-| [semantic.py:1380](../src/semantic.py#L1380) | error | `"cannot dereference a pointer to an extern type"` |
-| [semantic.py:2239](../src/semantic.py#L2239) | error | `"sizeof of an extern type: its size is unknown"` |
-| [semantic.py:2248](../src/semantic.py#L2248) | error | `"sizeof of an extern type: its size is unknown"` |
-| [semantic.py:2256](../src/semantic.py#L2256) | error | `"alignof of an extern type: its alignment is unknown"` |
-| [semantic.py:2968](../src/semantic.py#L2968) | error | `"value of extern type '%s', use a pointer" % t.to_str()` |
+| [semantic/define.py:294](../src/semantic/define.py#L294) | error | `"unsuitable type"` |
+| [semantic/define.py:356](../src/semantic/define.py#L356) | error | `"unsuitable type"` |
+| [semantic/typeexpr.py:21](../src/semantic/typeexpr.py#L21) | error | `"unsuitable type"` |
+| [semantic/typeexpr.py:276](../src/semantic/typeexpr.py#L276) | error | `"forbidden param type"` |
+| [semantic/typeexpr.py:290](../src/semantic/typeexpr.py#L290) | error | `"forbidden retval type"` |
+| [semantic/typeexpr.py:172](../src/semantic/typeexpr.py#L172) | error | `"non local VLA are forbidden"` |
+| [semantic/expr.py:685](../src/semantic/expr.py#L685) | error | `"sizeof(<#type_function#>) are forbidden"` |
+| [semantic/expr.py:699](../src/semantic/expr.py#L699) | error | `"sizeof(<#value_function#>) are forbidden"` |
+| [semantic/typeexpr.py:122](../src/semantic/typeexpr.py#L122) | error | `"unsupported layout"` |
+| [semantic/define.py:373](../src/semantic/define.py#L373) | error | `"variable of unsized array type requires an initializer"` |
+| [semantic/typeexpr.py:156](../src/semantic/typeexpr.py#L156) | error | `"array of an extern type, use a pointer"` |
+| [semantic/typeexpr.py:256](../src/semantic/typeexpr.py#L256) | error | `"VLA in %s is forbidden" % where` |
+| [semantic/expr.py:120](../src/semantic/expr.py#L120) | error | `"cannot dereference a pointer to an extern type"` |
+| [semantic/expr.py:687](../src/semantic/expr.py#L687) | error | `"sizeof of an extern type: its size is unknown"` |
+| [semantic/expr.py:701](../src/semantic/expr.py#L701) | error | `"sizeof of an extern type: its size is unknown"` |
+| [semantic/expr.py:713](../src/semantic/expr.py#L713) | error | `"alignof of an extern type: its alignment is unknown"` |
+| [semantic/define.py:133](../src/semantic/define.py#L133) | error | `"value of extern type '%s', use a pointer" % str_type(t)` |
+| [semantic/define.py:369](../src/semantic/define.py#L369) | error | `"extern variable of array of unsized arrays type"` |
 
 ### 11. Неполные типы и рекурсивные зависимости
 
 | Где | Ур. | Сообщение |
 |---|---|---|
-| [semantic.py:496](../src/semantic.py#L496) | error | `"using of an incompleted type"` |
-| [semantic.py:639](../src/semantic.py#L639) | error | `"using of an incompleted type"` |
-| [semantic.py:774](../src/semantic.py#L774) | error | `"using of an incompleted type"` |
-| [semantic.py:2093](../src/semantic.py#L2093) | error | `"use of incomplete value"` |
-| [semantic.py:2942](../src/semantic.py#L2942) | error | `"is_incompleted"` |
-| [semantic.py:2938](../src/semantic.py#L2938) | error | `"rec dep!"` |
-| [value/cons.py:71](../src/value/cons.py#L71) | error | `"cannot construct value of incompleted type"` |
+| [semantic/resolver.py:223](../src/semantic/resolver.py#L223) | error | `"using of an incompleted type"` |
+| [semantic/expr.py:528](../src/semantic/expr.py#L528) | error | `"use of incomplete value"` |
+| [semantic/cons/cons.py:72](../src/semantic/cons/cons.py#L72) | error | `"cannot construct value of incompleted type"` |
+| [semantic/resolver.py:281](../src/semantic/resolver.py#L281) | error | `"'%s' depends on itself: %s" % (entity.name, " -> ".join(cycle_chain(entity)))` |
 
 ### 12. Конструирование значения (value cons)
 
@@ -266,19 +263,21 @@
 
 | Где | Ур. | Сообщение |
 |---|---|---|
-| [value/cons.py:150](../src/value/cons.py#L150) | error | `` "cannot implicitly construct `%s` from `%s`\n" % (t.to_str(), v.type.to_str()) `` |
-| [value/cons.py:175](../src/value/cons.py#L175) | error | `"cannot construct '%s' from '%s' value" % (t.to_str(), from_type.to_str())` |
-| [value/char.py:52](../src/value/char.py#L52) | error | `"cannot construct %s value from String with length != 1" % t.to_str()` |
-| [value/char.py:59](../src/value/char.py#L59) | error | `"cannot construct %s value from String" % t.to_str()` |
-| [value/cons.py:193](../src/value/cons.py#L193) | error | `"cannot select default type for value with generic type"` |
-| [value/int.py:42](../src/value/int.py#L42) | info | `` "attempt to construct `%s` from `%s`" % (t.to_str(), v.type.to_str()) `` |
-| [value/nat.py:70](../src/value/nat.py#L70) | info | `` "attempt to construct `%s` from `%s`" % (t.to_str(), v.type.to_str()) `` |
-| [value/cons.py:74](../src/value/cons.py#L74) | info | `str(to)` |
-| [value/cons.py:171](../src/value/cons.py#L171) | info | `"explicit cons from the same type"` |
-| [value/int.py:45](../src/value/int.py#L45) | error | `` "cannot construct `%s` from %s" % (t.to_str(), what) `` |
-| [value/int.py:119](../src/value/int.py#L119) | info | `` "attempt to construct `%s` from `%s`" % (t.to_str(), v.type.to_str()) `` |
-| [backend/c11.py:653](../src/backend/c11.py#L653) | error | `"FixedX -> FloatX requires floating point (-fnofp)"` |
-| [backend/c11.py:1289](../src/backend/c11.py#L1289) | error | `"FloatX -> FixedX at runtime requires floating point (-fnofp)"` |
+| [semantic/cons/cons.py:158](../src/semantic/cons/cons.py#L158) | error | `` "cannot implicitly construct `%s` from `%s`" % (str_type(t), str_type(v.type)) `` |
+| [semantic/cons/cons.py:184](../src/semantic/cons/cons.py#L184) | error | `"cannot construct '%s' from '%s' value" % (str_type(t), str_type(from_type))` |
+| [semantic/cons/char.py:42](../src/semantic/cons/char.py#L42) | error | `"cannot construct %s value from String with length != 1" % str_type(t)` |
+| [semantic/cons/char.py:49](../src/semantic/cons/char.py#L49) | error | `"cannot construct %s value from String" % str_type(t)` |
+| [semantic/cons/cons.py:202](../src/semantic/cons/cons.py#L202) | error | `"cannot select default type for value with generic type"` |
+| [semantic/cons/int.py:42](../src/semantic/cons/int.py#L42) | info | `` "attempt to construct `%s` from `%s`" % (str_type(t), str_type(v.type)) `` |
+| [semantic/cons/int.py:125](../src/semantic/cons/int.py#L125) | info | `` "attempt to construct `%s` from `%s`" % (str_type(t), str_type(v.type)) `` |
+| [semantic/cons/cons.py:75](../src/semantic/cons/cons.py#L75) | info | `str(to)` |
+| [semantic/cons/cons.py:180](../src/semantic/cons/cons.py#L180) | info | `"explicit cons from the same type"` |
+| [semantic/cons/int.py:45](../src/semantic/cons/int.py#L45) | error | `` "cannot construct `%s` from %s" % (str_type(t), what) `` |
+| [semantic/cons/nat.py:80](../src/semantic/cons/nat.py#L80) | info | `` "attempt to construct `%s` from `%s`" % (str_type(t), str_type(v.type)) `` |
+| [backend/c11.py:867](../src/backend/c11.py#L867) | error | `"FixedX -> FloatX requires floating point (-fnofp)"` |
+| [backend/c11.py:1582](../src/backend/c11.py#L1582) | error | `"FloatX -> FixedX at runtime requires floating point (-fnofp)"` |
+| [semantic/cons/cons.py:140](../src/semantic/cons/cons.py#L140) | info | `` "a decimal number is not bits: write it in hex (`0x0`) or construct the word (`%s n`)" % str_type(to) `` |
+| [semantic/cons/integer.py:43](../src/semantic/cons/integer.py#L43) | error | `` "cannot construct `%s` from %s" % (name, what) `` |
 
 ### 13. Переполнение и арифметика констант
 
@@ -286,34 +285,36 @@
 
 | Где | Ур. | Сообщение |
 |---|---|---|
-| [semantic.py:1062](../src/semantic.py#L1062) | error | `"fixed point overflow" if t.is_fixed() else "integer overflow"` |
-| [value/int.py:41](../src/value/int.py#L41) | error | `"integer overflow"` |
-| [value/nat.py:69](../src/value/nat.py#L69) | error | `"integer overflow"` |
-| [value/word.py:60](../src/value/word.py#L60) | error | `"word overflow"` |
-| [value/word.py:63](../src/value/word.py#L63) | error | `"word overflow"` |
-| [value/fixed.py:94](../src/value/fixed.py#L94) | error | `"fixed point (%d.%d) overflow" % (t.width - t.fraction, t.fraction)` |
-| [semantic.py:1055](../src/semantic.py#L1055) | error | `"float overflow"` |
-| [value/float.py:56](../src/value/float.py#L56) | error | `"float overflow"` |
-| [semantic.py:1056](../src/semantic.py#L1056) | info | `` "`%s` holds at most %s" % (t.to_str(), str_fractional(float_max(t.width), 64)) `` |
-| [value/float.py:57](../src/value/float.py#L57) | info | `` "`%s` holds at most %s" % (t.to_str(), str_fractional(float_max(t.width), 64)) `` |
-| [semantic.py:1031](../src/semantic.py#L1031) | error | `"division by zero"` |
-| [semantic.py:1103](../src/semantic.py#L1103) | error | `"division by zero"` |
-| [value/int.py:118](../src/value/int.py#L118) | error | `"integer overflow"` |
+| [semantic/ops.py:223](../src/semantic/ops.py#L223) | error | `"fixed point overflow" if t.is_fixed() else "integer overflow"` |
+| [semantic/cons/int.py:41](../src/semantic/cons/int.py#L41) | error | `"integer overflow"` |
+| [semantic/cons/int.py:124](../src/semantic/cons/int.py#L124) | error | `"integer overflow"` |
+| [semantic/cons/word.py:59](../src/semantic/cons/word.py#L59) | error | `"word overflow"` |
+| [semantic/cons/word.py:62](../src/semantic/cons/word.py#L62) | error | `"word overflow"` |
+| [semantic/cons/fixed.py:45](../src/semantic/cons/fixed.py#L45) | error | `"fixed point (%d.%d) overflow" % (t.width - t.fraction, t.fraction)` |
+| [semantic/ops.py:217](../src/semantic/ops.py#L217) | error | `"float overflow"` |
+| [semantic/cons/float.py:57](../src/semantic/cons/float.py#L57) | error | `"float overflow"` |
+| [semantic/ops.py:218](../src/semantic/ops.py#L218) | info | `` "`%s` holds at most %s" % (str_type(t), str_fractional(float_max(t.width), 64)) `` |
+| [semantic/cons/float.py:58](../src/semantic/cons/float.py#L58) | info | `` "`%s` holds at most %s" % (str_type(t), str_fractional(float_max(t.width), 64)) `` |
+| [semantic/ops.py:187](../src/semantic/ops.py#L187) | error | `"division by zero"` |
+| [semantic/cons/nat.py:76](../src/semantic/cons/nat.py#L76) | error | `"integer overflow"` |
+| [semantic/ops.py:279](../src/semantic/ops.py#L279) | error | `str(e)` |
+| [semantic/cons/nat.py:77](../src/semantic/cons/nat.py#L77) | info | `` "attempt to construct `%s` from negative `%s`" % (str_type(t), str_type(v.type)) `` |
+| [semantic/cons/nat.py:79](../src/semantic/cons/nat.py#L79) | error | `"integer overflow"` |
 
 ### 14. Индексы, срезы, границы
 
 | Где | Ур. | Сообщение |
 |---|---|---|
-| [semantic.py:1811](../src/semantic.py#L1811) | error | `"array index must be non-negative"` |
-| [semantic.py:1823](../src/semantic.py#L1823) | error | `"string index out of bounds"` |
-| [semantic.py:1857](../src/semantic.py#L1857) | error | `"array index out of bounds"` |
-| [semantic.py:1937](../src/semantic.py#L1937) | error | `"slice index must be non-negative"` |
-| [semantic.py:1942](../src/semantic.py#L1942) | error | `"empty slice"` |
-| [semantic.py:1945](../src/semantic.py#L1945) | error | `"wrong slice direction"` |
-| [semantic.py:1953](../src/semantic.py#L1953) | error | `"slice index out of bounds"` |
-| [semantic.py:1956](../src/semantic.py#L1956) | error | `"slice index out of bounds"` |
-| [semantic.py:1846](../src/semantic.py#L1846) | error | `"cannot index an array of unsized array"` |
-| [semantic.py:1924](../src/semantic.py#L1924) | error | `"cannot slice array of an unsized array"` |
+| [semantic/expr.py:254](../src/semantic/expr.py#L254) | error | `"array index must be non-negative"` |
+| [semantic/expr.py:266](../src/semantic/expr.py#L266) | error | `"string index out of bounds"` |
+| [semantic/expr.py:300](../src/semantic/expr.py#L300) | error | `"array index out of bounds"` |
+| [semantic/expr.py:379](../src/semantic/expr.py#L379) | error | `"slice index must be non-negative"` |
+| [semantic/expr.py:384](../src/semantic/expr.py#L384) | error | `"empty slice"` |
+| [semantic/expr.py:387](../src/semantic/expr.py#L387) | error | `"wrong slice direction"` |
+| [semantic/expr.py:395](../src/semantic/expr.py#L395) | error | `"slice index out of bounds"` |
+| [semantic/expr.py:398](../src/semantic/expr.py#L398) | error | `"slice index out of bounds"` |
+| [semantic/expr.py:289](../src/semantic/expr.py#L289) | error | `"cannot index an array of unsized array"` |
+| [semantic/expr.py:366](../src/semantic/expr.py#L366) | error | `"cannot slice array of an unsized array"` |
 
 ### 15. Требуется значение времени компиляции
 
@@ -321,60 +322,63 @@
 
 | Где | Ур. | Сообщение |
 |---|---|---|
-| [semantic.py:905](../src/semantic.py#L905) | error | `"a literal can only be shifted by a compile-time count"` |
-| [semantic.py:906](../src/semantic.py#L906) | info | `` "give the literal a type first, e.g. `Word32 0x01 << n`" `` |
-| [semantic.py:1816](../src/semantic.py#L1816) | error | `"cannot index string in runtime"` |
-| [semantic.py:1850](../src/semantic.py#L1850) | error | `"cannot index array with generic type in runtime"` |
-| [semantic.py:2325](../src/semantic.py#L2325) | error | `"expected immediate value2"` |
-| [semantic.py:3242](../src/semantic.py#L3242) | error | `"expected immediate value"` |
-| [semantic.py:3630](../src/semantic.py#L3630) | error | `"expected string literal"` |
-| [semantic.py:1688](../src/semantic.py#L1688) | info | `"in compile-time call of '%s'" % fn.id.str` |
+| [semantic/ops.py:35](../src/semantic/ops.py#L35) | error | `"a literal can only be shifted by a compile-time count"` |
+| [semantic/ops.py:36](../src/semantic/ops.py#L36) | info | `` "give the literal a type first, e.g. `Word32 0x01 << n`" `` |
+| [semantic/expr.py:259](../src/semantic/expr.py#L259) | error | `"cannot index string in runtime"` |
+| [semantic/expr.py:293](../src/semantic/expr.py#L293) | error | `"cannot index array with generic type in runtime"` |
+| [semantic/expr.py:804](../src/semantic/expr.py#L804) | error | `"expected immediate value2"` |
+| [semantic/define.py:438](../src/semantic/define.py#L438) | error | `"expected immediate value"` |
+| [semantic/toplevel.py:165](../src/semantic/toplevel.py#L165) | error | `"expected string literal"` |
+| [semantic/call.py:240](../src/semantic/call.py#L240) | info | `"in compile-time call of '%s'" % fn.id.str` |
+| [semantic/define.py:473](../src/semantic/define.py#L473) | error | `"a global initializer must be a compile-time expression"` |
+| [semantic/cons/integer.py:37](../src/semantic/cons/integer.py#L37) | error | `` "cannot construct `%s` from run-time value" % name `` |
+| [semantic/cons/integer.py:38](../src/semantic/cons/integer.py#L38) | info | `"only a compile-time constant can become generic"` |
 
 ### 16. Изменяемость, lvalue, инициализация
 
 | Где | Ур. | Сообщение |
 |---|---|---|
-| [semantic.py:2601](../src/semantic.py#L2601) | error | `"expected lvalue"` |
-| [semantic.py:2605](../src/semantic.py#L2605) | error | `"expected mutable value"` |
-| [semantic.py:2653](../src/semantic.py#L2653) | error | `"expected mutable value"` |
-| [semantic.py:1329](../src/semantic.py#L1329) | error | `"expected mutable value or function"` |
-| [semantic.py:2369](../src/semantic.py#L2369) | error | `"attempt to use an uninitialized value"` |
-| [semantic.py:2649](../src/semantic.py#L2649) | error | `"expected lvalue"` |
-| [semantic.py:2657](../src/semantic.py#L2657) | error | `"attempt to use an uninitialized value"` |
+| [semantic/statement.py:160](../src/semantic/statement.py#L160) | error | `"expected lvalue"` |
+| [semantic/statement.py:164](../src/semantic/statement.py#L164) | error | `"expected mutable value"` |
+| [semantic/statement.py:195](../src/semantic/statement.py#L195) | error | `"expected mutable value"` |
+| [semantic/expr.py:62](../src/semantic/expr.py#L62) | error | `"expected mutable value or function"` |
+| [semantic/expr.py:876](../src/semantic/expr.py#L876) | error | `"attempt to use an uninitialized value"` |
+| [semantic/statement.py:191](../src/semantic/statement.py#L191) | error | `"expected lvalue"` |
+| [semantic/statement.py:199](../src/semantic/statement.py#L199) | error | `"attempt to use an uninitialized value"` |
 
 ### 17. Вызов функции: аргументы и параметры
 
 | Где | Ур. | Сообщение |
 |---|---|---|
-| [semantic.py:1508](../src/semantic.py#L1508) | error | `"too many arguments"` |
-| [semantic.py:1591](../src/semantic.py#L1591) | error | `"not enough arguments"` |
-| [semantic.py:1569](../src/semantic.py#L1569) | error | `"positional argument follows keyword argument"` |
-| [semantic.py:1549](../src/semantic.py#L1549) | error | `"unknown argument '%s'" % a['key']['str']` |
-| [semantic.py:1584](../src/semantic.py#L1584) | error | `"unspecified parameter '%s'" % p_id_str` |
-| [semantic.py:1613](../src/semantic.py#L1613) | warning | `"extra argument with generic type"` |
+| [semantic/call.py:50](../src/semantic/call.py#L50) | error | `"too many arguments"` |
+| [semantic/call.py:133](../src/semantic/call.py#L133) | error | `"not enough arguments"` |
+| [semantic/call.py:111](../src/semantic/call.py#L111) | error | `"positional argument follows keyword argument"` |
+| [semantic/call.py:91](../src/semantic/call.py#L91) | error | `"unknown argument '%s'" % a['key']['str']` |
+| [semantic/call.py:126](../src/semantic/call.py#L126) | error | `"unspecified parameter '%s'" % p_id_str` |
+| [semantic/call.py:155](../src/semantic/call.py#L155) | warning | `"extra argument with generic type"` |
 
 ### 18. Управление потоком: return, break, again
 
 | Где | Ур. | Сообщение |
 |---|---|---|
-| [semantic.py:2540](../src/semantic.py#L2540) | error | `"expected return value"` |
-| [semantic.py:3414](../src/semantic.py#L3414) | warning | `"expected return operator at end"` |
-| [semantic.py:2581](../src/semantic.py#L2581) | error | `` "`again` outside of a loop" `` |
-| [semantic.py:2588](../src/semantic.py#L2588) | error | `` "`break` outside of a loop" `` |
+| [semantic/statement.py:102](../src/semantic/statement.py#L102) | error | `"expected return value"` |
+| [semantic/define.py:608](../src/semantic/define.py#L608) | warning | `"expected return operator at end"` |
+| [semantic/statement.py:140](../src/semantic/statement.py#L140) | error | `` "`again` outside of a loop" `` |
+| [semantic/statement.py:147](../src/semantic/statement.py#L147) | error | `` "`break` outside of a loop" `` |
 
 ### 19. Импорт и модули
 
 | Где | Ур. | Сообщение |
 |---|---|---|
-| [semantic.py:545](../src/semantic.py#L545) | error | `"via import is forbidden"` |
-| [semantic.py:551](../src/semantic.py#L551) | error | `"module '%s' not found" % left_id_str` |
-| [semantic.py:3503](../src/semantic.py#L3503) | error | `"module %s not found" % impline` |
-| [semantic.py:3518](../src/semantic.py#L3518) | error | `"recursive import detected"` |
-| [semantic.py:3524](../src/semantic.py#L3524) | fatal | `"recursive import detected '%s'" % abspath` |
-| [semantic.py:3541](../src/semantic.py#L3541) | fatal | `"cannot import module"` |
-| [semantic.py:3777](../src/semantic.py#L3777) | warning | `"unised import"` |
-| [semantic.py:3700](../src/semantic.py#L3700) | error | `"bad module name \"%s\": expected identifiers separated by '/'" % name` |
-| [semantic.py:3706](../src/semantic.py#L3706) | error | `"module name \"%s\" does not match the file name: expected it to end in \"%s\"" % (name, cmodule.id)` |
+| [semantic/typeexpr.py:70](../src/semantic/typeexpr.py#L70) | error | `"via import is forbidden"` |
+| [semantic/typeexpr.py:76](../src/semantic/typeexpr.py#L76) | error | `"module '%s' not found" % left_id_str` |
+| [semantic/toplevel.py:46](../src/semantic/toplevel.py#L46) | error | `"module %s not found" % impline` |
+| [semantic/toplevel.py:61](../src/semantic/toplevel.py#L61) | error | `"recursive import detected"` |
+| [semantic/toplevel.py:67](../src/semantic/toplevel.py#L67) | fatal | `"recursive import detected '%s'" % abspath` |
+| [semantic/toplevel.py:84](../src/semantic/toplevel.py#L84) | fatal | `"cannot import module"` |
+| [semantic/toplevel.py:307](../src/semantic/toplevel.py#L307) | warning | `"unused import"` |
+| [semantic/toplevel.py:250](../src/semantic/toplevel.py#L250) | error | `"bad module name \"%s\": expected identifiers separated by '/'" % name` |
+| [semantic/toplevel.py:256](../src/semantic/toplevel.py#L256) | error | `"module name \"%s\" does not match the file name: expected it to end in \"%s\"" % (name, state.csem.hlir.id)` |
 
 ### 20. Предупреждения о качестве кода
 
@@ -382,11 +386,11 @@
 
 | Где | Ур. | Сообщение |
 |---|---|---|
-| [semantic.py:3777](../src/semantic.py#L3777) | warning | `"unised import"` |
-| [semantic.py:3466](../src/semantic.py#L3466) | warning | `"parameter '%s' is not used" % p.id.str` |
-| [semantic.py:4228](../src/semantic.py#L4228) | warning | `"using a deprecated %s: %s" % (what, msg)` |
-| [semantic.py:4230](../src/semantic.py#L4230) | warning | `"using a deprecated %s" % what` |
-| [backend/c11.py:2313](../src/backend/c11.py#L2313) | warning | `"@alignment(%d) is below the natural alignment %d of the type; C ignores it, the variable stays aligned to %d" % (n, natural, natural)` |
+| [semantic/toplevel.py:307](../src/semantic/toplevel.py#L307) | warning | `"unused import"` |
+| [semantic/define.py:657](../src/semantic/define.py#L657) | warning | `"parameter '%s' is not used" % p.id.str` |
+| [semantic/util.py:86](../src/semantic/util.py#L86) | warning | `"using a deprecated %s: %s" % (what, msg)` |
+| [semantic/util.py:88](../src/semantic/util.py#L88) | warning | `"using a deprecated %s" % what` |
+| [backend/c11.py:2696](../src/backend/c11.py#L2696) | warning | `"@alignment(%d) is below the natural alignment %d of the type; C ignores it, the variable stays aligned to %d" % (n, natural, natural)` |
 
 ### 21. Аннотации, прагмы и extern-объявления
 
@@ -394,26 +398,24 @@
 
 | Где | Ур. | Сообщение |
 |---|---|---|
-| [semantic.py:797](../src/semantic.py#L797) | error | `"@%s is not allowed on a %s" % (kind, for_what)` |
-| [semantic.py:3613](../src/semantic.py#L3613) | warning | `"'pragma unsafe' is deprecated: 'unsafe(...)' no longer needs it"` |
-| [semantic.py:2549](../src/semantic.py#L2549) | error | `"type declaration is allowed only at the top level, with @extern"` |
-| [semantic.py:2975](../src/semantic.py#L2975) | error | `"type declaration without @extern, expected '='"` |
-| [semantic.py:2984](../src/semantic.py#L2984) | error | `"@extern on a type takes a typedef name, like \"FILE\""` |
-| [semantic.py:3188](../src/semantic.py#L3188) | error | `"initializer in extern variable definition"` |
-| [semantic.py:3878](../src/semantic.py#L3878) | error | `"@extern and @alias cannot be used together"` |
-| [semantic.py:3996](../src/semantic.py#L3996) | error | `"@section expects the section name as its first argument"` |
-| [semantic.py:4001](../src/semantic.py#L4001) | error | `"@section: arguments after the name must be named, like alignment=16"` |
-| [semantic.py:4005](../src/semantic.py#L4005) | error | `"unknown argument '%s' in @section" % arg['key']['str']` |
-| [semantic.py:4022](../src/semantic.py#L4022) | error | `"@%s expects the symbol name as its first argument" % kind` |
-| [semantic.py:4029](../src/semantic.py#L4029) | error | `"@%s: arguments after the name must be named, like backend=\"llvm\"" % kind` |
-| [semantic.py:4036](../src/semantic.py#L4036) | error | `"unknown backend in @%s, expected \"c11\" or \"llvm\"" % kind` |
-| [semantic.py:4040](../src/semantic.py#L4040) | error | `"unknown argument '%s' in @%s" % (key, kind)` |
-| [semantic.py:4058](../src/semantic.py#L4058) | error | `"duplicate @%s without a backend" % a['kind']` |
-| [semantic.py:4060](../src/semantic.py#L4060) | error | `"duplicate @%s for backend '%s'" % (a['kind'], backend)` |
-| [semantic.py:4077](../src/semantic.py#L4077) | error | `"@alias on a declaration, use @extern for a symbol defined elsewhere"` |
-| [semantic.py:4091](../src/semantic.py#L4091) | error | `"@extern on a definition, use @alias to rename a symbol defined here"` |
-| [semantic.py:4100](../src/semantic.py#L4100) | error | `"bare @extern together with a named one"` |
-| [semantic.py:4219](../src/semantic.py#L4219) | error | `"expected string literal"` |
+| [semantic/annotations.py:183](../src/semantic/annotations.py#L183) | error | `"@%s is not allowed on a %s" % (kind, for_what)` |
+| [semantic/toplevel.py:161](../src/semantic/toplevel.py#L161) | warning | `"'pragma unsafe' is deprecated: 'unsafe(...)' no longer needs it"` |
+| [semantic/statement.py:110](../src/semantic/statement.py#L110) | error | `"type declaration is allowed only at the top level, with @extern"` |
+| [semantic/define.py:140](../src/semantic/define.py#L140) | error | `"type declaration without @extern, expected '='"` |
+| [semantic/define.py:149](../src/semantic/define.py#L149) | error | `"@extern on a type takes a typedef name, like \"FILE\""` |
+| [semantic/define.py:364](../src/semantic/define.py#L364) | error | `"initializer in extern variable definition"` |
+| [semantic/attributes.py:59](../src/semantic/attributes.py#L59) | error | `"@extern and @alias cannot be used together"` |
+| [semantic/annotations.py:37](../src/semantic/annotations.py#L37) | error | `msg` |
+| [semantic/attributes.py:138](../src/semantic/attributes.py#L138) | error | `"unknown backend in @%s, expected \"c11\" or \"llvm\"" % args.kind` |
+| [semantic/attributes.py:115](../src/semantic/attributes.py#L115) | error | `"duplicate @%s without a backend" % a.kind` |
+| [semantic/attributes.py:117](../src/semantic/attributes.py#L117) | error | `"duplicate @%s for backend '%s'" % (a.kind, backend)` |
+| [semantic/attributes.py:71](../src/semantic/attributes.py#L71) | error | `"@alias on a declaration, use @extern for a symbol defined elsewhere"` |
+| [semantic/attributes.py:85](../src/semantic/attributes.py#L85) | error | `"@extern on a definition, use @alias to rename a symbol defined here"` |
+| [semantic/attributes.py:94](../src/semantic/attributes.py#L94) | error | `"bare @extern together with a named one"` |
+| [semantic/toplevel.py:165](../src/semantic/toplevel.py#L165) | error | `"expected string literal"` |
+| [parser.py:2605](../src/parser.py#L2605) | error | `"%s must come before the first definition" % x['kind']` |
+| [semantic/define.py:447](../src/semantic/define.py#L447) | error | `` "@%s needs a constant of a concrete type, like `const k: Int32 = 4`" % a['kind'] `` |
+| [semantic/annotations.py:162](../src/semantic/annotations.py#L162) | error | `"duplicate @%s" % kind` |
 
 ### 22. Внутренние ошибки компилятора / не реализовано
 
@@ -421,19 +423,17 @@
 
 | Где | Ур. | Сообщение |
 |---|---|---|
-| [backend/c11.py:730](../src/backend/c11.py#L730) | error | `"str_value_literal not implemented for %s" % str(t)` |
-| [backend/c11.py:1952](../src/backend/c11.py#L1952) | error | `"value undef in C backend"` |
-| [backend/c11.py:1955](../src/backend/c11.py#L1955) | error | `"value bad in C backend"` |
-| [backend/c11.py:3429](../src/backend/c11.py#L3429) | error | `"attempt to load non aggregate"` |
-| [backend/llvm.py:341](../src/backend/llvm.py#L341) | error | `"undefined value in llvm backend"` |
-| [backend/llvm.py:731](../src/backend/llvm.py#L731) | info | `"<llvm::unknown_value_kind '%s'>" % k` |
-| [backend/llvm.py:2530](../src/backend/llvm.py#L2530) | info | `"do_eval_string??"` |
-| [backend/llvm.py:2716](../src/backend/llvm.py#L2716) | error | `"do_eval_literal: unknown literal"` |
-| [backend/llvm.py:2882](../src/backend/llvm.py#L2882) | error | `"llvm do_eval cannot eval (%s) value" % 'k'` |
-| [hlir/types.py:2124](../src/hlir/types.py#L2124) | info | `msg` |
-| [semantic.py:3944](../src/semantic.py#L3944) | fatal | `"Object %s has not attribute %s" % (str(x), step)` |
-| [semantic.py:3954](../src/semantic.py#L3954) | fatal | `"Object %s has not attribute %s" % (str(x), step)` |
-| [backend/llvm.py:2640](../src/backend/llvm.py#L2640) | error | `"LLVM backend: a global union initialised through a field " "other than its most aligned one is not supported yet"` |
+| [backend/c11.py:950](../src/backend/c11.py#L950) | error | `"str_value_literal not implemented for %s" % str(t)` |
+| [backend/c11.py:2267](../src/backend/c11.py#L2267) | error | `"value undef in C backend"` |
+| [backend/c11.py:2270](../src/backend/c11.py#L2270) | error | `"value bad in C backend"` |
+| [backend/c11.py:3991](../src/backend/c11.py#L3991) | error | `"attempt to load non aggregate"` |
+| [backend/llvm.py:412](../src/backend/llvm.py#L412) | error | `"undefined value in llvm backend"` |
+| [backend/llvm.py:520](../src/backend/llvm.py#L520) | info | `"<llvm::unknown_value_kind '%s'>" % k` |
+| [backend/llvm.py:2557](../src/backend/llvm.py#L2557) | error | `"do_eval_literal: unknown literal"` |
+| [backend/llvm.py:2725](../src/backend/llvm.py#L2725) | error | `"llvm do_eval cannot eval (%s) value" % 'k'` |
+| [semantic/cons/cons.py:75](../src/semantic/cons/cons.py#L75) | info | `str(to)` |
+| [backend/llvm.py:2482](../src/backend/llvm.py#L2482) | error | `"LLVM backend: a global union initialised through a field " "other than its most aligned one is not supported yet"` |
+| [printer.py:734](../src/printer.py#L734) | info | `msg` |
 
 
 <!-- {% endraw %} -->

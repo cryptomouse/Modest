@@ -73,7 +73,7 @@ func testConstArray () -> Bool {
 
 	// the whole array, copied
 	let copy = store.table
-	if copy[3][0] != 7 or lengthof(copy) != 4 {
+	if copy[3][0] != 0x7 or lengthof(copy) != 4 {
 		printf("copy[3][0] = %u, lengthof(copy) = %u, expected 7, 4\n", Nat32 copy[3][0], Nat32 lengthof(copy))
 		return false
 	}

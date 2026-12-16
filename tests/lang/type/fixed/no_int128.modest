@@ -1,0 +1,190 @@
+// TEST: run
+// BACKENDS: c11, llvm
+// CFLAGS: -U__SIZEOF_INT128__
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: Fixed64 mul
+// EXPECT-OUT: passed: Fixed64 div
+// EXPECT-OUT: passed: Fixed64 fraction
+// EXPECT-OUT: passed: Fixed64 static
+// EXPECT-OUT: passed: Fixed64 without int128
+//
+// Fixed64 `*` and `/` without a 128-bit integer in C.
+//
+// The product of two Fixed64 storages is 128 bits wide.  On a 64-bit target
+// the C helpers take it as `__int128`; a 32-bit target has none, and there
+// rt/c/fixed.h falls back to a pair of uint64_t.  Undefining
+// __SIZEOF_INT128__ makes the host look like such a target, which is how
+// the fallback gets run at all.
+//
+// Every run-time result is checked against the compile-time fold of the same
+// expression, to the last bit of the storage: the fold is exact, and the
+// fallback has to round like it — to the nearest step, a half step away from
+// zero.  The operands go through `opaque` so that the backend cannot fold
+// them itself.  LLVM has a native i128 and no fallback; it runs the same
+// checks as a reference.
+//
+// A known-in-advance product in a static initializer is the other half: C
+// cannot call a function there, and the fallback has no constant-expression
+// form, so the backend writes the folded storage instead.
+//
+// Guards BUG#25 (fixed 2026-12-16).
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+const a: Fixed64 = 1.5
+const b: Fixed64 = 2.0
+const c: Fixed64 = -2.5
+const big: Fixed64 = 40000.5
+const huge: Fixed64 = 30000.25
+const third: Fixed64 = 3.0
+const step: Fixed64 = 0.00000000023283064365386962890625  // 2^-32, one storage step
+
+// folded where C needs a constant expression
+var staticProduct: Fixed64 = big * huge
+var staticQuotient: Fixed64 = c / third
+
+
+@runtime
+func opaque (x: Fixed64) -> Fixed64 {
+	return x
+}
+
+
+@runtime
+func opaque0 (x: @fraction(0) Fixed64) -> @fraction(0) Fixed64 {
+	return x
+}
+
+
+@runtime
+func opaque63 (x: @fraction(63) Fixed64) -> @fraction(63) Fixed64 {
+	return x
+}
+
+
+func check (name: *ConstCharStr, got: Word64, expected: Word64) -> Bool {
+	if got == expected {
+		return true
+	}
+	printf("%s = 0x%016llx, expected 0x%016llx\n", name, got, expected)
+	return false
+}
+
+
+func testMul () -> Bool {
+	var ok = true
+
+	ok = check("1.5 * 2.0", Word64 (opaque(a) * opaque(b)), Word64 (a * b)) and ok
+	ok = check("1.5 * 2.0 raw", Word64 (opaque(a) * opaque(b)), 0x0000000300000000) and ok
+	ok = check("1.5 * -2.5", Word64 (opaque(a) * opaque(c)), Word64 (a * c)) and ok
+	ok = check("-2.5 * -2.5", Word64 (opaque(c) * opaque(c)), Word64 (c * c)) and ok
+
+	// both storages over 2^32: the product has a high half
+	ok = check("big * huge", Word64 (opaque(big) * opaque(huge)), Word64 (big * huge)) and ok
+	ok = check("big * -2.5", Word64 (opaque(big) * opaque(c)), Word64 (big * c)) and ok
+
+	// exactly half a step: away from zero, either sign
+	let half: Fixed64 = 0.5
+	ok = check("step * 0.5", Word64 (opaque(step) * opaque(half)), 0x0000000000000001) and ok
+	ok = check("-step * 0.5", Word64 (opaque(-step) * opaque(half)), 0xFFFFFFFFFFFFFFFF) and ok
+
+	// less than half a step: down to zero
+	let quarter: Fixed64 = 0.25
+	ok = check("step * 0.25", Word64 (opaque(step) * opaque(quarter)), 0x0000000000000000) and ok
+
+	var acc = opaque(a)
+	acc *= opaque(c)
+	ok = check("acc *= -2.5", Word64 acc, Word64 (a * c)) and ok
+
+	if not ok {
+		return false
+	}
+
+	printf("passed: Fixed64 mul\n")
+	return true
+}
+
+
+func testDiv () -> Bool {
+	var ok = true
+	let one: Fixed64 = 1.0
+	let two: Fixed64 = 2.0
+
+	// 2^32 / 3 = 1431655765.33 -> down; 2^33 / 3 = 2863311530.67 -> up
+	ok = check("1 / 3", Word64 (opaque(one) / opaque(third)), 0x0000000055555555) and ok
+	ok = check("2 / 3", Word64 (opaque(two) / opaque(third)), 0x00000000AAAAAAAB) and ok
+	ok = check("-1 / 3", Word64 (opaque(-one) / opaque(third)), Word64 (-one / third)) and ok
+	ok = check("1 / -3", Word64 (opaque(one) / opaque(-third)), Word64 (one / -third)) and ok
+	ok = check("-2 / -3", Word64 (opaque(-two) / opaque(-third)), Word64 (-two / -third)) and ok
+
+	// a dividend whose scaled form is wider than 64 bits
+	ok = check("big / huge", Word64 (opaque(big) / opaque(huge)), Word64 (big / huge)) and ok
+	ok = check("-2.5 / 1.5", Word64 (opaque(c) / opaque(a)), Word64 (c / a)) and ok
+
+	var acc = opaque(big)
+	acc /= opaque(c)
+	ok = check("acc /= -2.5", Word64 acc, Word64 (big / c)) and ok
+
+	if not ok {
+		return false
+	}
+
+	printf("passed: Fixed64 div\n")
+	return true
+}
+
+
+// The two ends of @fraction: no shift at all, and the widest one.
+func testFraction () -> Bool {
+	var ok = true
+
+	const seven: @fraction(0) Fixed64 = 7
+	const minusThree: @fraction(0) Fixed64 = -3
+	ok = check("f0 7 * -3", Word64 (opaque0(seven) * opaque0(minusThree)), Word64 (seven * minusThree)) and ok
+	ok = check("f0 7 / -3", Word64 (opaque0(seven) / opaque0(minusThree)), Word64 (seven / minusThree)) and ok
+
+	const x: @fraction(63) Fixed64 = 0.75
+	const y: @fraction(63) Fixed64 = -0.5
+	ok = check("f63 0.75 * -0.5", Word64 (opaque63(x) * opaque63(y)), Word64 (x * y)) and ok
+	ok = check("f63 -0.5 / 0.75", Word64 (opaque63(y) / opaque63(x)), Word64 (y / x)) and ok
+
+	if not ok {
+		return false
+	}
+
+	printf("passed: Fixed64 fraction\n")
+	return true
+}
+
+
+func testStatic () -> Bool {
+	var ok = true
+	ok = check("staticProduct", Word64 staticProduct, Word64 (opaque(big) * opaque(huge))) and ok
+	ok = check("staticQuotient", Word64 staticQuotient, Word64 (opaque(c) / opaque(third))) and ok
+
+	if not ok {
+		return false
+	}
+
+	printf("passed: Fixed64 static\n")
+	return true
+}
+
+
+func main () -> Int {
+	var result = testMul()
+	result = testDiv() and result
+	result = testFraction() and result
+	result = testStatic() and result
+
+	if not result {
+		return exitFailure
+	}
+
+	printf("passed: Fixed64 without int128\n")
+	return exitSuccess
+}
+

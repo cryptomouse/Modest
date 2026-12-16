@@ -1,0 +1,116 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: global rows
+// EXPECT-OUT: passed: local rows
+// EXPECT-OUT: passed: three dimensions
+// EXPECT-OUT: passed: value construction
+// EXPECT-OUT: passed: behind a pointer
+// EXPECT-OUT: passed: array of unsized arrays with a length
+//
+// `[N][]T` is N rows of unknown length, and the places where that is
+// enough.  As storage it is refused unless something gives the rows a
+// length (see `reject_unsized_nested.modest`); an initializer does, just
+// as it does for `[]T`:
+//
+//   var a: [2][]Int32 = [[1, 2], [3, 4]]   ->   a: [2][2]Int32
+//
+// Behind a pointer no length is needed at all.  The refusals were first
+// made by asking only the outer level; asking every level must not take
+// these down with them.
+//
+// Guards BUG#155 (fixed 2026-12-13).
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type Holder = {p: *[2][]Int32}
+
+var table: [2][]Int32 = [[1, 2, 3], [4, 5, 6]]
+
+
+func testGlobal () -> Bool {
+	if lengthof(table) != 2 or lengthof(table[0]) != 3 {
+		printf("lengthof = %d, %d, expected 2, 3\n", Int32 lengthof(table), Int32 lengthof(table[0]))
+		return false
+	}
+	if table[0][0] != 1 or table[1][2] != 6 {
+		printf("table = [[%d ...], [... %d]], expected [[1 ...], [... 6]]\n", table[0][0], table[1][2])
+		return false
+	}
+	return true
+}
+
+
+func testLocal () -> Bool {
+	var rows: [2][]Int32 = [[7, 8], [9, 10]]
+	if lengthof(rows[1]) != 2 {
+		printf("lengthof(rows[1]) = %d, expected 2\n", Int32 lengthof(rows[1]))
+		return false
+	}
+	rows[1][0] = 11
+	if rows[0][1] != 8 or rows[1][0] != 11 {
+		printf("rows = [[_, %d], [%d, _]], expected [[_, 8], [11, _]]\n", rows[0][1], rows[1][0])
+		return false
+	}
+	return true
+}
+
+
+func testThreeDimensions () -> Bool {
+	var cube: [2][2][]Int32 = [[[1], [2]], [[3], [4]]]
+	if lengthof(cube[0][0]) != 1 or cube[1][1][0] != 4 {
+		printf("cube[1][1][0] = %d, expected 4\n", cube[1][1][0])
+		return false
+	}
+	return true
+}
+
+
+func testCons () -> Bool {
+	let rows = [2][]Int32 [[1, 2], [3, 4]]
+	if lengthof(rows[0]) != 2 or rows[1][1] != 4 {
+		printf("rows[1][1] = %d, expected 4\n", rows[1][1])
+		return false
+	}
+	return true
+}
+
+
+func testPointer () -> Bool {
+	let h = Holder {p = nil}
+	if h.p != nil {
+		printf("h.p is not nil\n")
+		return false
+	}
+	return true
+}
+
+
+func check (name: *Str8, ok: Bool) -> Bool {
+	if ok {
+		printf("passed: %s\n", name)
+	} else {
+		printf("failed: %s\n", name)
+	}
+	return ok
+}
+
+
+func main () -> Int {
+	var ok = true
+	ok = check("global rows", testGlobal()) and ok
+	ok = check("local rows", testLocal()) and ok
+	ok = check("three dimensions", testThreeDimensions()) and ok
+	ok = check("value construction", testCons()) and ok
+	ok = check("behind a pointer", testPointer()) and ok
+	if not ok {
+		printf("failed: array of unsized arrays with a length\n")
+		return exitFailure
+	}
+	printf("passed: array of unsized arrays with a length\n")
+	return exitSuccess
+}
+

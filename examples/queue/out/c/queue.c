@@ -49,6 +49,7 @@ uint32_t queue_getPutPosition(struct queue_queue *q) {
 	return pos;
 }
 
+
 uint32_t queue_getGetPosition(struct queue_queue *q) {
 	const uint32_t pos = q->g;
 	q->g = next(q->capacity, q->g);

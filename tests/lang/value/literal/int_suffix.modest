@@ -47,7 +47,7 @@ func main () -> Int {
 		printf("(n + 3000000000) / 2 = %u, expected 852516352\n", r)
 		return exitFailure
 	}
-	if ((w | 0x80000000) << 1) != 0 {
+	if ((w | 0x80000000) << 1) != 0x0 {
 		printf("(w | 0x80000000) << 1 kept the high bit\n")
 		return exitFailure
 	}

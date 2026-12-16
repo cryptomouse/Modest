@@ -40,7 +40,8 @@ replacement instead:
 
 ### Base Types
 ```modest
-Integer                                 // compile-time type for integer literals — implicitly cast to IntX, NatX, WordX, FloatX, FixedX
+Integer                                 // compile-time type for decimal literals — implicitly cast to IntX, NatX, FloatX, FixedX
+GenericWord                             // compile-time type for hex literals — a bit pattern, implicitly cast to WordX only
 Rational                                // compile-time type for rational literals — implicitly cast to FloatX, FixedX
 Unit                                    // void (empty type)
 Bool                                    // true, false
@@ -49,7 +50,7 @@ Nat8, Nat16, Nat32, Nat64, Nat128       // unsigned integers
 Word8, Word16, Word32, Word64, Word128  // bitwise integers
 Char8, Char16, Char32                   // characters
 Float16, Float32, Float64               // floating point (Float16 needs a target that has it)
-Fixed32, Fixed64                        // fixed-point — experimental; remaining limitations in BUG#25
+Fixed32, Fixed64                        // fixed-point; binary point set by @fraction(N)
 Str8, Str16, Str32                      // aliases for: []Char8, []Char16, []Char32 (string values are passed as *Str8)
 Byte                                    // alias for Word8
 Size                                    // target size type (like size_t)
@@ -68,7 +69,8 @@ These are sometimes called **generic** types internally.
 
 | Compile-time type  | Literal form              | Implicitly converts to          |
 |--------------------|---------------------------|---------------------------------|
-| `Integer`          | `0`, `42`, `0xFF`         | IntX, NatX, WordX, FloatX, FixedX |
+| `Integer`          | `0`, `42`                 | IntX, NatX, FloatX, FixedX        |
+| `GenericWord`      | `0xFF`, `0x0F`            | WordX at least as wide as written |
 | `Rational`         | `3.14`, `0.5`             | FloatX, FixedX                  |
 | `String`           | `"hello"`, `'hello'`      | CharX, `*StrX` (= `*[]CharX`)   |
 | `GenericArray`     | `[1, 2, 3]`               | same-size array of matching type|
@@ -121,7 +123,8 @@ type Name = @branded Type       // branded type (newtype pattern)
 
 | Literal | Type | Notes |
 |---------|------|-------|
-| `42`, `0xFF` | `Integer` | compile-time; converts to IntX, NatX, WordX, FloatX, FixedX. *Not* to `CharX` — that needs value construction: `Char8 65` |
+| `42` | `Integer` | compile-time; converts to IntX, NatX, FloatX, FixedX. *Not* to `WordX` or `CharX` — that needs value construction: `Word8 255`, `Char8 65` |
+| `0xFF` | `GenericWord` | compile-time bit pattern as wide as written; converts to WordX only — `Nat32 0xFF` for a number |
 | `3.14`, `0.5` | `Rational` | compile-time; converts to FloatX, FixedX |
 | `true`, `false` | `Bool` | non-generic; just Bool |
 | `"Hello World"` | `String` | compile-time; converts to CharX or `*StrX` (`*[]CharX`) |
@@ -233,14 +236,14 @@ let local = 42               // immutable binding — only inside functions
 
 > `let` is only allowed inside function bodies. For module-level values use `var` or `const`.
 
-> `var` always gets a concrete type: declared explicitly, inferred from the initializer, or — for generic literals (`var i = 0`) — the target default type set by `integer_width` / `float_width` in `cfg/*.toml` (`Int32` and `Float64` in `cfg/default.toml`); the value must fit it: `var x = 3000000000` is an error, write `var x: Int64 = 3000000000`. `const` and `let` retain the compile-time generic type of their initializer.
+> `var` always gets a concrete type: declared explicitly, inferred from the initializer, or — for generic literals (`var i = 0`) — the target default type set by `integer_width` / `float_width` / `word_width` in `cfg/*.toml` (`Int32`, `Float64` and, for a hex literal (`var w = 0xFF`), `Word64` in `cfg/default.toml`); the value must fit it: `var x = 3000000000` is an error, write `var x: Int64 = 3000000000`. `const` and `let` retain the compile-time generic type of their initializer.
 
 > A `public const` may stay generic too (`public const msInSecond = 1000`): importers adapt it at each use site; in the C header it is a macro with the bare value.
 
 > How a `const` is stored is the compiler's choice, unless `@section`,
 > `@alignment` or `@used` asks for a symbol — then it is one in both
 > backends, a scalar too, and needs a concrete type:
-> `@used @alias("fw_version") const version: Nat32 = 0x0102`
+> `@used @alias("fw_version") const version: Nat32 = 258`
 > ([constant symbol](lang/def/const.md#symbol)).
 
 ### Type Definitions
@@ -500,10 +503,12 @@ __asm("add %0, %1, %2", [["=r", sum]], [["r", a], ["r", b]], ["cc"])  // text, o
 >
 > Holds for arithmetic, comparison (`==`, `<`, ...) and bitwise operators alike.
 > A literal is not affected — it has a compile-time type and adopts the type of
-> the other operand (`a + 5`, `w | 0xFF`).
+> the other operand (`a + 5`, `w | 0xFF`).  But only its own kind: a decimal
+> literal is a number and a hex one is bits, so `w | 1`, `w == 0` and `a + 0x1`
+> are errors.
 >
 > **Shifts are the exception**: `w << n` pairs a `WordX` left operand with a
-> `NatX` count of any width, or a non-negative integer literal. A hex literal
+> `NatX` count of any width, or a non-negative decimal literal. A hex literal
 > may be the left operand too, shifted in its written width by a compile-time
 > count: `0x01 << 4` is `0x10`, `0x01 << 8` is `0`.
 
@@ -545,7 +550,7 @@ not a
 ```modest
 w & m, w | m, w ^ m  // and, or, xor — both operands WordX
 ~w                   // bitwise not
-w << n, w >> n       // shifts: left WordX (or a hex literal); right NatX or a non-negative literal
+w << n, w >> n       // shifts: left WordX (or a hex literal); right NatX or a non-negative decimal literal
 ```
 
 > Bit manipulation is only defined for `Word*` types — this is a deliberate split:
@@ -555,15 +560,20 @@ w << n, w >> n       // shifts: left WordX (or a hex literal); right NatX or a n
 > To mix, convert explicitly via value construction: `Word32 i`, `Int32 w`.
 > There is no `xor` keyword — exclusive-or is `^` (`and`/`or` are Bool-only).
 >
-> **A hex literal is as wide as it is written** (`0x0F` is 8 bits, `0x000F`
-> 16), and that width sticks:
+> **A hex literal is a word as wide as it is written** (`0x0F` is 8 bits,
+> `0x000F` 16), and that width sticks:
 > - it goes implicitly only into a `WordX` at least that wide —
->   `var w: Word8 = 0x000F` is an error; in `IntX`/`NatX` a hex literal is
->   a number and only its value has to fit (`var a: Int8 = 0xFF` is an error,
->   `var n: Nat8 = 0x00FF` is fine);
+>   `var w: Word8 = 0x000F` is an error; into `IntX`/`NatX` only explicitly,
+>   and there its value has to fit (`Nat8 0x00FF` is fine, `Int8 0xFF` is not);
 > - `~` inverts it in that width: `~0x0F` is `0xF0` even as a `Word32` —
 >   write `~0x0000000F` or `~Word32 0x0F` for a full-width mask;
-> - a decimal literal cannot be shifted: `Word32 1 << 4` or `0x01 << 4`.
+> - it has no arithmetic and no ordering: `0x0F + 1` is an error.
+>
+> **A decimal literal is a number, not bits**: it does not go into a `WordX`
+> implicitly (`var w: Word8 = 0`, `w == 1` are errors), and it is no operand of
+> `~`, `&`, `|`, `^` nor the left side of a shift — write `0x0`, `w == 0x1`,
+> `w & 0x1`, `~Word32 0`, `Word32 1 << 4` or `0x01 << 4`.  Explicitly it goes
+> in by value: `Word8 255`, `Word32 -1`.
 >
 > Details: [literals](lang/value/literal.md), [unary](lang/value/unary.md),
 > [binary](lang/value/binary.md).
@@ -613,7 +623,7 @@ Every binary level is left-associative: `10 - 3 - 2` is `5`, and a chain of
 
 > **All comparisons share one level, and all the bitwise operators share
 > another.** Bitwise sits below (level 4), comparisons above (level 3), so the
-> classic C parenthesis trap is gone: `crc & 1 != 0` means `(crc & 1) != 0`, as
+> classic C parenthesis trap is gone: `crc & 0x1 != 0x0` means `(crc & 0x1) != 0x0`, as
 > it reads. (Ordering never meets a bitwise expression anyway — there is no
 > `<` on `WordX`.) Chaining two comparisons is rejected — `a == b < c` and
 > `a == b == c` both give `required parentheses`, because the left half of
@@ -787,7 +797,7 @@ Unit value            // discard a value (suppress warnings)
 @alignment(N)                  // set alignment to N bytes (C: __attribute__((aligned(N))), LLVM: align N)
 @section("segment,section")    // place symbol in a specific linker section (not on a local var or const)
 @section("name", alignment=N)  // same + alignment, a shorthand for @section("name") @alignment(N)
-@fraction(N)                   // in a type, before FixedX: N fractional bits — `x: @fraction(16) Fixed32`; limitations in BUG#25
+@fraction(N)                   // in a type, before FixedX: N fractional bits — `x: @fraction(16) Fixed32`
 ```
 
 ### Access control

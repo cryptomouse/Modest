@@ -1,0 +1,41 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: forward_use
+//
+// A global constant may be used above its definition, like a type or a
+// function: the lookup resolves it there and then.  Before, the walk in
+// source order did not know it yet:
+//   const b = a + 1   ->   error: undefined value 'a'
+//   const a = 1       ->   error: redefinition of 'a'
+// Guards BUG#153 (fixed 2026-12-11).
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+const total: Int32 = base + step  // both below
+const base: Int32 = 40
+const step: Int32 = 2
+
+type Buf = [size]Int32  // a type above the constant it needs
+
+const size = 4
+
+
+func answer () -> Int32 {
+	return total + late  // a constant below the function
+}
+
+const late: Int32 = 0
+
+
+func main () -> Int {
+	if answer() != 42 or lengthof(Buf) != 4 {
+		return exitFailure
+	}
+	printf("passed: forward_use\n")
+	return exitSuccess
+}
+

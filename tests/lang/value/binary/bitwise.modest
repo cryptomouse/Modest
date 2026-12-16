@@ -68,7 +68,7 @@ func testIdentities () -> Bool {
 	var w: Word32 = 0x0000A55A
 
 	// The neutral and absorbing elements of each operator.
-	if w & 0xFFFF != w or w & 0x0000 != 0 {
+	if w & 0xFFFF != w or w & 0x0000 != 0x0 {
 		printf("& identities do not hold for 0xA55A\n")
 		return false
 	}
@@ -78,7 +78,7 @@ func testIdentities () -> Bool {
 		return false
 	}
 
-	if w ^ 0x0000 != w or w ^ w != 0 {
+	if w ^ 0x0000 != w or w ^ w != 0x0 {
 		printf("^ identities do not hold for 0xA55A\n")
 		return false
 	}
@@ -175,12 +175,12 @@ func testMasking () -> Bool {
 	// Set a bit, test it, clear it — the three-move sequence every driver
 	// is made of.
 	flags = flags | 0x04
-	if flags & 0x04 == 0 {
+	if flags & 0x04 == 0x0 {
 		printf("the bit that was just set does not read back\n")
 		return false
 	}
 
-	if flags & 0x08 != 0 {
+	if flags & 0x08 != 0x0 {
 		printf("a bit that was never set reads as set\n")
 		return false
 	}

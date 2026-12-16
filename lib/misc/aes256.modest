@@ -43,7 +43,7 @@ public type Context = @public {
 //@pure
 func rj_xtime (x: Word8) -> Word8 {
 	let y = 0xff & (x << 1)
-	if x & 0x80 != 0 {
+	if x & 0x80 != 0x0 {
 		return y ^ 0x1b
 	}
 	return y
@@ -323,8 +323,8 @@ func expandDecKey (k: *Key, rc: *Byte) -> {} {
 		i = i - 4
 	}
 
-	var y: Word8 = 0
-	if *rc & 1 != 0 {
+	var y: Word8 = 0x0
+	if *rc & 0x1 != 0x0 {
 		y = 0x8d
 	}
 
@@ -345,7 +345,7 @@ public func init (ctx: *Context, key: *Key) -> @unused Result {
 	ctx.deckey = *key
 	ctx.enckey = *key
 
-	var rcon: Byte = 1
+	var rcon: Byte = 0x1
 	var i: Nat8 = 0
 	while i < 7 {
 		expandEncKey(&ctx.deckey, &rcon)
@@ -361,7 +361,7 @@ public func encrypt_ecb (ctx: *Context, block: *Block) -> @unused Result {
 		return resultError
 	}
 
-	var rcon: Byte = 1
+	var rcon: Byte = 0x1
 	addRoundKeyCpy(block, &ctx.enckey, &ctx.key)
 
 	var i: Nat8 = 0
@@ -370,7 +370,7 @@ public func encrypt_ecb (ctx: *Context, block: *Block) -> @unused Result {
 		subBytes(block)
 		shiftRows(block)
 		mixColumns(block)
-		if Word8 i & 1 == 1 {
+		if Word8 i & 0x1 == 0x1 {
 			addRoundKey(block, &ctx.key[16:32])
 		} else {
 			expandEncKey(&ctx.key, &rcon)
@@ -399,7 +399,7 @@ public func decrypt_ecb (ctx: *Context, block: *Block) -> @unused Result {
 	var rcon: Byte = 0x80
 	var i: Nat8 = 13
 	while i > 0 {
-		if Word8 i & 1 == 1 {
+		if Word8 i & 0x1 == 0x1 {
 			expandDecKey(&ctx.key, &rcon)
 			addRoundKey(block, &ctx.key[16:32])
 		} else {

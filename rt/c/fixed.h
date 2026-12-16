@@ -125,7 +125,7 @@ static inline double __fixed64_to_float64(__fixed64 a, uint8_t fraction) {
    сторону нуля, а '>>' - в сторону минус бесконечности, и половина
    ушла бы не от нуля, а вниз (плюс сдвиг отрицательного в C11 UB).
    Промежуточное произведение вдвое шире хранилища: int64_t у Fixed32,
-   __int128 у Fixed64
+   128 бит у Fixed64
 
    (!) МАКРОСЫ обязаны оставаться КОНСТАНТНЫМ ВЫРАЖЕНИЕМ - они попадают
    в статические инициализаторы, где вызов функции недопустим. Ценой
@@ -156,21 +156,14 @@ static inline __fixed32 __fixed32_div(__fixed32 a, __fixed32 b, uint8_t fraction
 	return (__fixed32)(((a < 0) == (b < 0) ? n + half : n - half) / (int64_t)b);
 }
 
-/* __int128 есть только у 64-битных целей: под guard, чтобы модуль,
-   который пользуется одним лишь Fixed32, собирался и без него */
+/* У Fixed64 промежуточное произведение - 128 бит. Макросов
+   __FIXED64_MUL/__FIXED64_DIV нет: известное заранее выражение
+   бэкенд печатает свернутым числом (do_cvalue_fixed_bin), потому что
+   без __int128 деление в константное выражение не уложить.
+   __int128 есть только у 64-битных целей; без него - запасной вариант
+   на двух uint64_t. На 64-битной машине его включает
+   -U__SIZEOF_INT128__ (так его и гоняют тесты) */
 #ifdef __SIZEOF_INT128__
-
-#define __FIXED64_MUL(a, b, f) \
-	((__fixed64)(((__int128)(a) * (__int128)(b) < 0 \
-		? (__int128)(a) * (__int128)(b) - (((__int128)1 << (f)) / 2) \
-		: (__int128)(a) * (__int128)(b) + (((__int128)1 << (f)) / 2)) \
-	/ ((__int128)1 << (f))))
-
-#define __FIXED64_DIV(a, b, f) \
-	((__fixed64)((((a) < 0) == ((b) < 0) \
-		? (__int128)(a) * ((__int128)1 << (f)) + (__int128)(b) / 2 \
-		: (__int128)(a) * ((__int128)1 << (f)) - (__int128)(b) / 2) \
-	/ (__int128)(b)))
 
 static inline __fixed64 __fixed64_mul(__fixed64 a, __fixed64 b, uint8_t fraction) {
 	__int128 p = (__int128)a * (__int128)b;
@@ -182,6 +175,73 @@ static inline __fixed64 __fixed64_div(__fixed64 a, __fixed64 b, uint8_t fraction
 	__int128 n = (__int128)a * ((__int128)1 << fraction);
 	__int128 half = (__int128)b / 2;
 	return (__fixed64)(((a < 0) == (b < 0) ? n + half : n - half) / (__int128)b);
+}
+
+#else
+
+/* Считаем модули, знак ставим в конце: округление "половина от нуля"
+   на модуле - это просто +половина и отбрасывание дроби, а
+   (p - half) / scale для p < 0 и есть -((|p| + half) / scale).
+   Знак ставим отрицанием младших 64 бит - результат совпадает с
+   __int128-вариантом до бита, даже при переполнении.
+   (!) модуль берем как `0 - (uint64_t)a`, а не `-a`: у INT64_MIN
+   модуль в int64_t не помещается */
+static inline uint64_t __fixed64_abs(int64_t a) {
+	return a < 0 ? 0 - (uint64_t)a : (uint64_t)a;
+}
+
+static inline __fixed64 __fixed64_sign(uint64_t q, int neg) {
+	return (__fixed64)(neg ? 0 - q : q);
+}
+
+/* 128-битное число - пара (hi, lo) */
+static inline void __fixed64_add_wide(uint64_t *hi, uint64_t *lo, uint64_t x) {
+	*lo += x;
+	*hi += *lo < x;
+}
+
+/* 64 x 64 -> 128 из четырех произведений 32 x 32 */
+static inline void __fixed64_mul_wide(uint64_t a, uint64_t b, uint64_t *hi, uint64_t *lo) {
+	uint64_t a0 = a & 0xFFFFFFFFu, a1 = a >> 32;
+	uint64_t b0 = b & 0xFFFFFFFFu, b1 = b >> 32;
+	uint64_t p00 = a0 * b0, p01 = a0 * b1, p10 = a1 * b0, p11 = a1 * b1;
+	uint64_t mid = (p00 >> 32) + (p01 & 0xFFFFFFFFu) + (p10 & 0xFFFFFFFFu);
+	*lo = (mid << 32) | (p00 & 0xFFFFFFFFu);
+	*hi = p11 + (p01 >> 32) + (p10 >> 32) + (mid >> 32);
+}
+
+static inline __fixed64 __fixed64_mul(__fixed64 a, __fixed64 b, uint8_t fraction) {
+	uint64_t hi, lo;
+	__fixed64_mul_wide(__fixed64_abs(a), __fixed64_abs(b), &hi, &lo);
+	if (fraction == 0) {
+		return __fixed64_sign(lo, (a < 0) != (b < 0));
+	}
+	__fixed64_add_wide(&hi, &lo, (uint64_t)1 << (fraction - 1));
+	/* (!) fraction <= 63, поэтому `hi << (64 - fraction)` - не сдвиг на 64 */
+	return __fixed64_sign((lo >> fraction) | (hi << (64 - fraction)), (a < 0) != (b < 0));
+}
+
+/* Нужны только младшие 64 бита частного - их же оставляет приведение
+   в __int128-варианте. Старшая половина делимого сразу сводится к
+   остатку `hi % d`, дальше - деление столбиком по битам lo.
+   Остаток < d <= 2^63, так что `r << 1` в uint64_t не переполняется */
+static inline __fixed64 __fixed64_div(__fixed64 a, __fixed64 b, uint8_t fraction) {
+	uint64_t d = __fixed64_abs(b);
+	uint64_t ua = __fixed64_abs(a);
+	uint64_t hi = fraction == 0 ? 0 : ua >> (64 - fraction);
+	uint64_t lo = ua << fraction;
+	__fixed64_add_wide(&hi, &lo, d >> 1);
+
+	uint64_t r = hi % d, q = 0;
+	for (int i = 63; i >= 0; i--) {
+		r = (r << 1) | ((lo >> i) & 1);
+		q <<= 1;
+		if (r >= d) {
+			r -= d;
+			q |= 1;
+		}
+	}
+	return __fixed64_sign(q, (a < 0) != (b < 0));
 }
 
 #endif /* __SIZEOF_INT128__ */

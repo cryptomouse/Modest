@@ -53,8 +53,8 @@ func testSourceUntouched () -> Bool {
 
 	// Reading a field of the record the layout was taken from has to reach
 	// the field, not the offset the other layout would put it at.
-	var p: Padded = {tag = 0x7F, len = 0x11223344}
-	if p.tag != 0x7F or p.len != 0x11223344 {
+	var p: Padded = {tag = 0x7F, len = Nat32 0x11223344}
+	if p.tag != 0x7F or p.len != Nat32 0x11223344 {
 		printf("p = {%x, %x}, expected {7F, 11223344}\n", Nat32 p.tag, p.len)
 		return false
 	}
@@ -77,8 +77,8 @@ func testAliasPacked () -> Bool {
 		return false
 	}
 
-	var q: Packed = {tag = 0x7F, len = 0x11223344}
-	if q.tag != 0x7F or q.len != 0x11223344 {
+	var q: Packed = {tag = 0x7F, len = Nat32 0x11223344}
+	if q.tag != 0x7F or q.len != Nat32 0x11223344 {
 		printf("q = {%x, %x}, expected {7F, 11223344}\n", Nat32 q.tag, q.len)
 		return false
 	}

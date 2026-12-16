@@ -3,20 +3,29 @@
 include "libc/ctypes64"
 include "libc/stdio"
 
-type Point = {
-	x: Int32,
-	y: Int32
+
+const c0 = 10
+const c1 = sum(1, c0)
+
+type Ta = [c1]Int32
+
+var a: Ta
+
+
+func fill () -> Ta {
+	return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 }
 
-const p0 = Point { x = 0, y = 0 }
-const points: []Point = [
-	p0, Point { x = 1, y = 2 }, Point { x = 3, y = 4 }
-]
 
-public const k = Int32 5
+func sum (a: Int32, b: Int32) -> Int32 {
+	return a + b
+}
+
 
 func main () -> Int32 {
-	printf("k = %d\n", k)
+	var c = sum(1, 2)
+	var d = sum(c, 3)
+	let e = d
 	return 0
 }
 

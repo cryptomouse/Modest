@@ -135,7 +135,7 @@ there is nothing left for a backend to decide.
 
 - [`stmt/return.md`](./stmt/return.md) — currently documents the warning
   and the default `return` that follows it
-- the end-of-body check in `semantic.py`, under either option: option A
+- the end-of-body check in `semantic/define.py`, under either option: option A
   replaces it with reachability analysis, option B drops the warning
 - `tests/lang/stmt/return/basic.modest` — pins down today's behaviour
 
@@ -348,8 +348,8 @@ of any program that compiles today. It would only turn some of the
 currently rejected lines back into legal ones.
 
 The other half of the C fix is already settled and is not in question:
-the comparisons sit *above* the bitwise operators, so `crc & 1 != 0` means
-`(crc & 1) != 0` and needs no parentheses. Both arrangements keep that.
+the comparisons sit *above* the bitwise operators, so `crc & 0x1 != 0x0` means
+`(crc & 0x1) != 0x0` and needs no parentheses. Both arrangements keep that.
 
 ### The options
 
@@ -600,7 +600,7 @@ bit reinterpretation only under `unsafe`.
 - [`value/cons.md`](./value/cons.md) — the `IntY → NatX` rule
 - [`CHEATSHEET.md`](../CHEATSHEET.md) — the conversion table and the
   notes under it
-- `value_nat_cons` (`src/value/nat.py`) — the generic-only check
+- `value_nat_cons` (`src/semantic/cons/nat.py`) — the generic-only check
 - the `abs()` emitted by both backends for `IntY → NatX` (option C)
 
 ### Related

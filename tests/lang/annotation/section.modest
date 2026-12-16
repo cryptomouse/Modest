@@ -34,7 +34,7 @@ func fast () -> Int32 {
 
 
 func main () -> Int {
-	dmaBuf[0] = 1
+	dmaBuf[0] = 0x1
 	if Int32 dmaBuf[0] + plain + fast() != 43 {
 		printf("dmaBuf + plain + fast() != 43\n")
 		return exitFailure

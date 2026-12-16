@@ -185,6 +185,15 @@ def typed_list(ops):
 	return ', '.join(x.typed() for x in ops)
 
 
+# хвост-ссылка на отладочную информацию; пусто без -g
+#   render_dbg(15, ', ')  ->  ', !dbg !15'     (инструкция)
+#   render_dbg(6, ' ')    ->  ' !dbg !6'       (define)
+def render_dbg(n, sep):
+	if n == None:
+		return ''
+	return '%s!dbg !%d' % (sep, n)
+
+
 class LValue:
 	def __str__(self):
 		return self.render()
@@ -313,9 +322,13 @@ class LValueStruct(LValueAggregate):
 # res - LValueReg результата; None - результата нет (br, store, call void)
 # terminator - завершает блок (br, ret)
 # blocks() - блоки, на которые ссылается: цели br и предшественники phi
+# dbg_loc - номер !DILocation строки исходника, из которой инструкция
+# (ставит LFunction.add, только под -g):
+#   %3 = add i32 %1, %2, !dbg !17
 class LInstr:
-	res = None
 	terminator = False
+	res = None
+	dbg_loc = None
 
 	def blocks(self):
 		return []
@@ -324,7 +337,7 @@ class LInstr:
 		s = ''
 		if self.res != None:
 			s = self.res.render() + ' = '
-		return '\n%s%s%s' % (INDENT, s, self.text())
+		return '\n%s%s%s%s' % (INDENT, s, self.text(), render_dbg(self.dbg_loc, ', '))
 
 
 class LInstrBr(LInstr):
@@ -541,6 +554,32 @@ class LInstrAsm(LInstrCall):
 			self.ret.render(), self.asm_text, ','.join(self.constraints), typed_list(self.args))
 
 
+# переменная var (номер !DILocalVariable) живет по адресу ptr - для
+# отладчика, только под -g:
+#   call void @llvm.dbg.declare(metadata ptr %x, metadata !12, metadata !DIExpression())
+class LInstrDbgDeclare(LInstr):
+	def __init__(self, ptr, var):
+		self.ptr = ptr
+		self.var = var
+
+	def text(self):
+		return 'call void @llvm.dbg.declare(metadata %s, metadata !%d, metadata !DIExpression())' % (
+			self.ptr.typed(), self.var)
+
+
+# переменная var (номер !DILocalVariable) равна значению op - у нее нет
+# слота, только под -g:
+#   call void @llvm.dbg.value(metadata i64 5, metadata !12, metadata !DIExpression())
+class LInstrDbgValue(LInstr):
+	def __init__(self, op, var):
+		self.op = op
+		self.var = var
+
+	def text(self):
+		return 'call void @llvm.dbg.value(metadata %s, metadata !%d, metadata !DIExpression())' % (
+			self.op.typed(), self.var)
+
+
 # комментарий готовым текстом, с переводами строк и ';':
 #   LComment('\n; if_0')
 class LComment:
@@ -564,12 +603,21 @@ class LFunction:
 		self.signature = None  # LSignature
 		self.attrs = []
 		self.blocks = []
+		# под -g, dbg_* - номера узлов метаданных (!N); dbg_loc - строка
+		# оператора, который сейчас печатается: ее получит каждая
+		# добавленная инструкция
+		self.dbg_subprogram = None  # !DISubprogram функции
+		self.dbg_loc = None         # !DILocation
+		self.dbg_scope = None       # !DISubprogram или !DILexicalBlock текущего блока
 
 	# в текущий (последний) блок; инструкция после терминатора открывает
 	# новый безымянный блок
 	def add(self, item):
-		if isinstance(item, LInstr) and self.blocks[-1].is_terminated():
-			self.add_block()
+		if isinstance(item, LInstr):
+			if self.blocks[-1].is_terminated():
+				self.add_block()
+			if item.dbg_loc == None:
+				item.dbg_loc = self.dbg_loc
 		self.blocks[-1].add(item)
 
 	# Блок, на который переходят раньше, чем он начинается, создается
@@ -594,7 +642,8 @@ class LFunction:
 			s = s + self.linkage + ' '
 		self.number()
 		self.check_blocks()
-		s = s + self.signature.render() + ''.join(' ' + a for a in self.attrs) + ' {'
+		s = s + self.signature.render() + ''.join(' ' + a for a in self.attrs)
+		s = s + render_dbg(self.dbg_subprogram, ' ') + ' {'
 		s = s + ''.join(b.render(entry=(i == 0)) for i, b in enumerate(self.blocks))
 		return s + '\n}\n'
 
@@ -658,8 +707,9 @@ class LBlank:
 		return '\n'
 
 
-# @name = [linkage] global|constant <type> [init][, section "s"][, align n]
-# init None - без инициализатора (external)
+# @name = [linkage] global|constant <type> [init][, section "s"][, align n][, !dbg !N]
+# init None - без инициализатора (external); dbg_var - номер
+# !DIGlobalVariableExpression (под -g)
 class LGlobal:
 	def __init__(self, name, linkage, kind, type, init=None, section=None, alignment=0):
 		self.name = name
@@ -669,6 +719,7 @@ class LGlobal:
 		self.init = init
 		self.section = section
 		self.alignment = alignment
+		self.dbg_var = None
 
 	def render(self):
 		s = '\n@%s = ' % self.name
@@ -681,24 +732,70 @@ class LGlobal:
 			s = s + ', section "%s"' % self.section
 		if self.alignment != 0:
 			s = s + ', align %d' % self.alignment
-		return s
+		return s + render_dbg(self.dbg_var, ', ')
 
 
+# metadata - узлы !N в конце модуля (отладочная информация), named -
+# именованные (!llvm.dbg.cu = !{!0}). Одинаковый текст - один узел,
+# кроме distinct:
+#   md('!DIFile(...)') -> 1  ...  !1 = !DIFile(...)
 class LModule:
 	def __init__(self, datalayout, triple):
 		self.datalayout = datalayout
 		self.triple = triple
 		self.items = []
+		self.metadata = []        # ["xxx", "yyy", "zzz"] -> !0 = xxx; !1 = yyy; !2 = zzz
+		self.metadata_ids = {}    # текст узла -> номер, чтобы md() не создал дубль
+		self.named_metadata = []  # [(имя, [номера])]: !llvm.dbg.cu = !{!1}
 
 	def add(self, item):
 		self.items.append(item)
+
+	def md(self, text, distinct=False):
+		if distinct:
+			self.metadata.append('distinct ' + text)
+			return len(self.metadata) - 1
+		n = self.metadata_ids.get(text)
+		if n == None:
+			n = len(self.metadata)
+			self.metadata.append(text)
+			self.metadata_ids[text] = n
+		return n
+
+	# номер под узел, текст которого станет известен позже: запись, что
+	# через указатель ссылается сама на себя
+	#   n = md_reserve() ... md_set(n, '!DICompositeType(... !%d ...)' % n)
+	def md_reserve(self):
+		self.metadata.append(None)
+		return len(self.metadata) - 1
+
+	def md_set(self, n, text, distinct=False):
+		if distinct:
+			text = 'distinct ' + text
+		self.metadata[n] = text
+
+	def md_named(self, name, nums):
+		self.named_metadata.append((name, nums))
 
 	# файл кончается одним переводом строки
 	def render(self):
 		s = 'target datalayout = "%s"' % self.datalayout
 		s = s + '\ntarget triple = "%s"\n' % self.triple
 		s = s + ''.join(x.render() for x in self.items)
-		return s.rstrip('\n') + '\n'
+		return s.rstrip('\n') + '\n' + self.render_metadata()
+
+	# после кода, отделены пустой строкой:
+	#   !llvm.dbg.cu = !{!1}
+	#   !0 = !DIFile(...)
+	def render_metadata(self):
+		if self.metadata == [] and self.named_metadata == []:
+			return ''
+		s = '\n'
+		for name, nums in self.named_metadata:
+			s = s + '!%s = !{%s}\n' % (name, ', '.join('!%d' % n for n in nums))
+		for i, text in enumerate(self.metadata):
+			s = s + '!%d = %s\n' % (i, text)
+		return s
 
 
 # <ret> @name(<params>); params: [(LType, имя без '%', LValueReg или None)]

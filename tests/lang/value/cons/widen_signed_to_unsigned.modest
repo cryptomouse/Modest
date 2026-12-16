@@ -85,7 +85,7 @@ func testUnsignedToUnsigned () -> Bool {
 	}
 
 	let b = Word64 n
-	if b != 200 {
+	if b != 0xC8 {
 		printf("Word64 Nat8 200 = %llu, expected 200\n", b)
 		return false
 	}

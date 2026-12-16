@@ -1,0 +1,42 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: forward_use
+//
+// A type may be used above its definition wherever it is needed whole:
+// the lookup resolves it there and then.  Before, the walk in source
+// order met it still empty:
+//   type Arr = [lengthof(Three)]Int32   ->   error: expected array type
+//   type Three = [3]Int32
+// A pointer needs no more than the name, so the type behind it is not
+// resolved on demand: `*Tail` in `Head` would otherwise resolve `Tail`,
+// which needs `Head` whole, still resolving.
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type Arr = [lengthof(Three)]Int32
+type Three = [3]Int32
+
+type Head = {tail: *Tail, n: Int32}
+type Tail = {head: Head, more: [lengthof(Pair)]Int32}
+type Pair = [2]Head
+
+type Node = {next: *Node, v: Int32}
+
+
+func main () -> Int {
+	var t: Tail
+	t.head.n = 7
+	var more: [2]Int32 = t.more  // Pair is two long
+	var n: Node
+	n.next = &n
+	if lengthof(Arr) != 3 or t.head.n != 7 or more[1] != 0 {
+		return exitFailure
+	}
+	printf("passed: forward_use\n")
+	return exitSuccess
+}
+

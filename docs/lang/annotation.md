@@ -14,6 +14,15 @@ is a property of the entity itself; the annotation is how it is written.
 Annotations are written before a definition, or inside a type expression
 (qualifying the type to the right of them).
 
+An argument is a constant expression: a literal, or a constant of the
+kind the annotation wants (a string, an integer), from anywhere in the
+module:
+
+```modest
+const bits = 12
+type Q = @fraction(bits) Fixed32
+```
+
 ## Reference
 
 ### Inlining
@@ -121,7 +130,7 @@ Annotations are written before a definition, or inside a type expression
 | `@section("name")` | linker section; functions, global variables and global constants (a [symbol](./def/const.md#symbol)) — not a local variable or constant |
 | `@section("name", alignment=N)` | linker section and alignment, a shorthand for `@section("name") @alignment(N)` |
 | `@branded` | nominal type (see [branded](./type/branded.md)) |
-| `@fraction(N)` | in a type, before `FixedX` (`x: @fraction(16) Fixed32`): N fractional bits, the binary point (applied by the fold and at run time alike; remaining limitations in BUG#25) |
+| `@fraction(N)` | in a type, before `FixedX` (`x: @fraction(16) Fixed32`): N fractional bits, the binary point (applied by the fold and at run time alike) |
 
 ### Access
 

@@ -5,12 +5,17 @@ import re
 from dataclasses import dataclass
 
 from hlir import *
-from common import get_setting
+from backend.common import is_zero, is_negated_zero, is_compared_bytewise, is_array_widening, vla_literal_type
+from settings import get_setting
 from error import info, warning, error, fatal
-from bits import align_bits_up
+import printer
+import layout
+from utils.bits import align_bits_up
+from utils.unicode import utf32_chars_to_utfx_cc
 from pprint import pprint
-from real import str_fractional, pack_float, float_special
+from utils.real import str_fractional, pack_float, float_special
 from backend.llshape import *
+from backend import lldebug
 
 
 VOID = LTypeVoid()
@@ -57,6 +62,18 @@ ir_module = None
 
 def module_add(item):
 	ir_module.add(item)
+
+
+# Что модулю понадобилось из пролога (malloc, memeq, __fixedX_*): метку
+# ставит место, что зовет хелпер, а пролог встает на свое место в начале
+# модуля, когда тот уже собран (run)
+#   call ptr @malloc(...)  ->  use('use_malloc')  ->  declare ptr @malloc(i32)
+uses = []
+
+
+def use(x):
+	if not x in uses:
+		uses.append(x)
 
 
 # ll_value -> операнд узла
@@ -114,6 +131,7 @@ LLVM_TARGET_TRIPLE = ""
 LLVM_TARGET_DATALAYOUT = ""
 SIZE_WIDTH = 0
 INTEGER_WIDTH = 32  # ширина C-шного int цели (integer_width из cfg)
+debug = False
 
 
 # LLVM не умеет нативно возвращать большие значения
@@ -131,7 +149,7 @@ RET_SIZE_MAX = 16
 def is_big_aggregate(t):
 	if t.is_sized_array():
 		return not t.contains_vla()
-	return t.is_record() and t.is_concretic() and t.get_size() > RET_SIZE_MAX
+	return t.is_record() and t.is_concretic() and layout.size_of(t) > RET_SIZE_MAX
 
 
 def need_sret(func_type):
@@ -197,6 +215,14 @@ def unique_slot_name(id_str, taken):
 	return name
 
 
+# Регистр `let` называется по переменной, как и слот `var`:
+#   let b = x + a   ->   %b = add i32 %x, 5   (а не %1)
+# Уже именованный не трогаем: `let c = b` - это тот же %b, а не новый регистр
+def name_reg(v: LLValue, id_str):
+	if v.kind == 'reg' and v.reg.name == None:
+		v.reg.name = unique_slot_name(id_str, fctx['slot_names'])
+
+
 # Слоты фиксированного размера - в начало entry-блока: такие alloca
 # статические уже при -O0, а не только после слияния блоков на -O2
 # Комментарий-хвост (без перевода строки) остается на своей строке:
@@ -237,14 +263,23 @@ def is_global_context():
 
 llvm_value_num_zero = None
 
+# Тип, в котором считаются размеры VLA: печатается как %Size, typedef
+# которого бэкенд выводит сам (LTypeDef("Size", ...))
+typeSize = None
+
 def init(settings):
 	global LLVM_TARGET_TRIPLE, LLVM_TARGET_DATALAYOUT, llvm_value_num_zero, SIZE_WIDTH
+	global typeSize
 	global INTEGER_WIDTH
+	global debug
+	debug = bool(settings.get('debug', False))  # -g, see lldebug
 	LLVM_TARGET_TRIPLE = settings['target_triple']
 	LLVM_TARGET_DATALAYOUT = settings['target_datalayout']
 	SIZE_WIDTH = settings['size_width']
 	INTEGER_WIDTH = int(settings['integer_width'])
 	llvm_value_num_zero = LLValue.num(typeInt32, 0)
+	typeSize = type_select_nat(int(SIZE_WIDTH)).copy()
+	typeSize.id = builtin_id('Size')
 
 
 def locals_push():
@@ -297,6 +332,23 @@ def quote_id(s):
 	return '"' + s + '"'
 
 
+# У встроенных типов имя в LLVM - их же имя (%Word32), кроме этих
+LLVM_BUILTIN_NAMES = {'Unit': 'void', 'va_list': '__VA_List'}
+
+# Локальные типы печатаются на уровне модуля как %<func>.<name>, а
+# одноименные из разных блоков различает суффикс (print_def_func):
+# id(Id) -> имя.  Id общий у определения и самого типа (BUG#113)
+local_type_names = {}
+
+
+def llvm_name(x):
+	if id(x.id) in local_type_names:
+		return local_type_names[id(x.id)]
+	if x.id.is_builtin and x.id.str in LLVM_BUILTIN_NAMES:
+		return LLVM_BUILTIN_NAMES[x.id.str]
+	return x.id.str
+
+
 def get_id_str(x):
 	if hasattr(x, 'id') and x.id != None:
 		# @alias / @extern: имя в выводе задано явно (сначала для LLVM, потом общее)
@@ -304,7 +356,7 @@ def get_id_str(x):
 			return quote_id(x.id.llvm_alias)
 		if x.id.common != None:
 			return quote_id(x.id.common)
-		return x.id.prefix + x.id.llvm
+		return x.id.prefix + llvm_name(x)
 	return None
 
 
@@ -626,8 +678,13 @@ def llvm_gep(v: LLValue, object_type: Type, indexes, result_type: Type, et: Type
 			index = docast(index, typeNat32)
 		indexes32.append(index)
 
+	# an address, as the register below is; without the flag the next field
+	# of a global took it for a record by value (BUG#154):
+	#   var p = &recs[1].x   ->   extractvalue outside a function
 	if is_global_context():
-		return LLValue.inline_gep(result_type, v, indexes32, object_type)
+		gep = LLValue.inline_gep(result_type, v, indexes32, object_type)
+		gep.is_adr = True
+		return gep
 
 	rv = reg_new(result_type, is_adr=True)
 	instr_add(LInstrGEP(rv.reg, ltype(et), lop(v), [lop(i) for i in indexes32]))
@@ -727,7 +784,7 @@ def do_assign_arrays(dst: LLValue, src: LLValue):
 			else:
 				# `size = volume * item_size`
 				volume = trim(vla_volume(t), 32)
-				item_size = LLValue.num(typeNat32, t.of.get_size())
+				item_size = LLValue.num(typeNat32, layout.size_of(t.of))
 				size = llvm_eval_binary('mul', volume, item_size)
 
 			llvm_memzero(dst, size, volatile=False)
@@ -801,6 +858,7 @@ def llvm_memcmp(op, p0: LLValue, p1: LLValue, size: LLValue) -> LLValue:
 	_p0 = llvm_cast('bitcast', p0, typeFreePointer)
 	_p1 = llvm_cast('bitcast', p1, typeFreePointer)
 	rv = reg_new(typeBool)
+	use('use_memcmp')
 	memeq_type = LTypeFunc(I1, [PTR8, PTR8, I64])
 	instr_add(LInstrCall(rv.reg, memeq_type, LValueSym('memeq'), [lop(_p0), lop(_p1), lop(size)]))
 
@@ -814,8 +872,9 @@ def llvm_memcmp(op, p0: LLValue, p1: LLValue, size: LLValue) -> LLValue:
 
 
 # Равенство записей и массивов, у которых байты не годятся (BUG#26, см.
-# Type.is_compared_bytewise): запись сравнивается по полям, массив - по
-# элементам, с заходом внутрь вложенных записей и массивов.
+# is_compared_bytewise в backend/common.py): запись сравнивается по
+# полям, массив - по элементам, с заходом внутрь вложенных записей и
+# массивов.
 #
 # На каждый такой тип - своя функция, одна на модуль, и `==` ее вызывает.
 # Функции два вида:
@@ -878,8 +937,8 @@ def llvm_eq_in_place(t: Type, p0: LLValue, p1: LLValue) -> LLValue:
 		v1 = llvm_load(p1)
 		return llvm_eval_binary(get_bin_opcode(HLIR_VALUE_OP_EQ, t), v0, v1, ValueUndefined(typeBool))
 
-	if t.is_compared_bytewise():
-		sz = LLValue.num(typeInt64, t.get_size())
+	if is_compared_bytewise(t):
+		sz = LLValue.num(typeInt64, layout.size_of(t))
 		return llvm_memcmp(HLIR_VALUE_OP_EQ, p0, p1, sz)
 
 	return llvm_eval_aggregate_eq(t, p0, p1)
@@ -1006,6 +1065,7 @@ def print_function():
 	module_add(ir)
 
 
+
 def llvm_alloca(typ: Type, id_str=None, size: LLValue | None = None, alignment=0) -> LLValue:
 	# ;%8 = alloca i32, i64 %6, align 4;
 	assert(isinstance(typ, Type))
@@ -1061,15 +1121,15 @@ def is_union(t):
 def union_rep_field(t):
 	rep = None
 	for field in t.fields:
-		if rep == None or field.type.get_align() > rep.type.get_align() or \
-				(field.type.get_align() == rep.type.get_align() and \
-				field.type.get_size() > rep.type.get_size()):
+		if rep == None or layout.align_of(field.type) > layout.align_of(rep.type) or \
+				(layout.align_of(field.type) == layout.align_of(rep.type) and \
+				layout.size_of(field.type) > layout.size_of(rep.type)):
 			rep = field
 	return rep
 
 
 def union_pad(t):
-	return t.get_size() - union_rep_field(t).type.get_size()
+	return layout.size_of(t) - layout.size_of(union_rep_field(t).type)
 
 
 def ltype_union(t):
@@ -1130,8 +1190,13 @@ def ltype(t):
 
 	# иногда сюда залетают дженерики например в to левое:
 	# let p = 0x12345678 to *Nat32
-	if t.is_integer():
+	if t.is_integer() or t.is_generic_word():
 		return LTypeInt(align_bits_up(t.width))
+
+	# generic-строка в памяти (элемент хранимой константы) - указатель
+	# на ее данные, как строковый литерал в C, см. do_eval_string
+	if t.is_string():
+		return LTypePtr()
 
 	# псевдоним @extern типа - тот же тип: в LLVM разные именованные
 	# opaque типы несовместимы, поэтому везде пишем исходное имя
@@ -1189,11 +1254,12 @@ def do_reval(x: Value) -> LLValue:
 # из типа и уходит аргументом в хелпер (см. fixed_helpers_impl) - то же
 # разделение, что у do_cvalue_fixed_bin в backend/c11.py, только там
 # известное на этапе компиляции выражение уходит в макрос, а здесь такое
-# выражение до бэкенда не доходит: его свернул value/fixed.py
+# выражение до бэкенда не доходит: его свернул semantic/ops.py
 def llvm_eval_fixed_bin(x: Value, l: LLValue, r: LLValue) -> LLValue:
 	type = x.type
 	op = 'mul' if x.op == HLIR_VALUE_OP_MUL else 'div'
 
+	use('use_fixed_point')
 	rv = reg_new(type)
 	t = ltype(type)
 	instr_add(LInstrCall(rv.reg, LTypeFunc(t, [t, t, I8]), LValueSym('__fixed%d_%s' % (type.width, op)),
@@ -1239,7 +1305,7 @@ def do_eval_bin(x: Value) -> LLValue | None:
 				r = llvm_alloca_store(r.type, id_str=None, init_value=r)
 
 			t = x.left.type
-			if not t.is_compared_bytewise():
+			if not is_compared_bytewise(t):
 				# по полям / по элементам (BUG#26), см. eq_helper
 				eq = llvm_eval_aggregate_eq(l.type, l, r)
 				if op == HLIR_VALUE_OP_NE:
@@ -1251,7 +1317,7 @@ def do_eval_bin(x: Value) -> LLValue | None:
 			if l.type.is_runtime_sized():
 				sz = docast(_eval_sizeof_type(l.type), typeInt64)
 			else:
-				sz = LLValue.num(typeInt64, l.type.get_size())
+				sz = LLValue.num(typeInt64, layout.size_of(l.type))
 
 			return llvm_memcmp(op, l, r, sz)
 
@@ -1311,6 +1377,7 @@ def ll_malloc(res_type: Type, obj_type: Type) -> LLValue:
 
 
 def ll_malloc_sz(t: Type, llsz: LLValue) -> LLValue:
+	use('use_malloc')
 	# %1 = call %table_Table* @malloc(%Int32 8)
 	lv = reg_new(t)
 	instr_add(LInstrCall(lv.reg, ltype(t), LValueSym('malloc'), [lop(llsz)]))
@@ -1848,10 +1915,8 @@ def eval_cons_or(x):
 	return 1/0
 
 
-# Тип, в котором считаются размеры VLA
 def vla_size_type():
-	from semantic import typeSysSize
-	return typeSysSize
+	return typeSize
 
 
 def vla_size(v: LLValue) -> LLValue:
@@ -1861,11 +1926,17 @@ def vla_size(v: LLValue) -> LLValue:
 	return docast(v, sizeType)
 
 
+# Границы VLA, снятые на месте объявления (freeze_vla_volumes):
+# id(TypeArray) -> регистр.  По объекту типа: у `type A = [n]Int32`
+# и у `var a: A` уровень один и тот же
+frozen_volumes = {}
+
+
 # Объем массива в Size; у VLA - значение, снятое при объявлении типа,
 # если оно было (см. freeze_vla_volumes)
 def vla_volume(t: Type) -> LLValue:
-	if t.frozen_volume != None:
-		return t.frozen_volume
+	if id(t) in frozen_volumes:
+		return frozen_volumes[id(t)]
 	return vla_size(do_reval(t.volume))
 
 
@@ -1882,8 +1953,8 @@ def freeze_vla_volumes(t):
 		if t.is_pointer():
 			t = t.to
 			continue
-		if t.is_vla() and t.frozen_volume == None:
-			t.frozen_volume = vla_size(do_reval(t.volume))
+		if t.is_vla() and not id(t) in frozen_volumes:
+			frozen_volumes[id(t)] = vla_size(do_reval(t.volume))
 		t = t.of
 
 
@@ -1900,7 +1971,7 @@ def freeze_vla_volumes(t):
 # Размеры пересчитываются при каждом обращении, а не кэшируются в типе:
 # регистр, посчитанный при первом использовании внутри `if`, не
 # доминирует над использованием после него (BUG#110). Границы при этом
-# берутся из frozen_volume, так что пересчет - это только умножения
+# берутся из frozen_volumes, так что пересчет - это только умножения
 def handleVLA(t):
 	#info("calculate VLA step", t.ti)
 	# type size (in VLA chain) in root-items
@@ -1932,7 +2003,7 @@ def handleVLA(t):
 		if t.is_pointer():
 			handleVLA(t.to)
 
-		runtimeSizeBytes = LLValue.num(sizeType, t.get_size())
+		runtimeSizeBytes = LLValue.num(sizeType, layout.size_of(t))
 		runtimeSizeRoots = LLValue.num(sizeType, 1)
 		runtimeVolume = LLValue.num(sizeType, 1)
 
@@ -1957,7 +2028,7 @@ def do_eval_cons_pointer_to_array(x: Value) -> LLValue:
 
 # FixedX хранится как целое, умноженное на 2^fraction, и asset у
 # значения с типом FixedX это уже готовое хранилище: масштаб посчитан
-# на этапе свертки (см. value/fixed.py), здесь только печатаем число
+# на этапе свертки (см. semantic/cons/fixed.py), здесь только печатаем число
 def do_eval_cons_fixed(x: Value) -> LLValue:
 	return LLValue.num(x.type, x.asset)
 
@@ -2126,6 +2197,10 @@ def do_eval_cons(x: Value) -> LLValue:
 	from_type = value.type
 	type = x.type
 
+	# свернутое значение hex-литерала - литералом цели:  Word8 0x000F
+	if from_type.is_generic_word() and x.is_immediate() and x.asset != None:
+		return do_eval_literal(x)
+
 	if (from_type.is_float() and type.is_word()) or (from_type.is_word() and type.is_float()):
 		return do_eval_float_bits(x)
 
@@ -2215,7 +2290,7 @@ def do_eval_cons(x: Value) -> LLValue:
 		elif from_type.is_string():
 			# *Str8 "A"
 			if type.to.is_array_of_char():
-				return LLValue.string(x.strid, x.type)
+				return LLValue.string(string_id(x), x.type)
 
 	elif type.is_array():
 		return eval_cons_array(x)
@@ -2249,7 +2324,7 @@ def do_eval_cons(x: Value) -> LLValue:
 			# В случае Nat32 &x у нас занчение immediate
 			# но нет asset тк это поздний imm
 			if not type.is_pointer():
-				if type.is_float() and x.asset == 0 and value.is_negated_zero():
+				if type.is_float() and x.asset == 0 and is_negated_zero(value):
 					return LLValue.num(type, -0.0)
 				return do_eval_literal(x)
 
@@ -2294,9 +2369,21 @@ bin_ops = [
 ]
 
 
+# Generic-строка доходит до бэкенда только элементом хранимой константы
+# (do_eval_literal для прочих строк не зовется: их конструируют в *StrX).
+# В памяти она - указатель на свои данные, как "ab" в C:
+#   const words = ["ab", "x"]  ->  @words = constant [2 x ptr] [ptr @.str1, ptr @.str2]
 def do_eval_string(x):
-	info("do_eval_string??", x.ti)
-	1/0
+	global string_count
+	key = id(x)
+	if key not in string_ids:
+		string_count += 1
+		strid = '.str%d' % string_count
+		string_ids[key] = strid
+		width = align_bits_up(max(x.type.width, 8))
+		codes = utf32_chars_to_utfx_cc(x.asset, width)
+		string_globals.append(string_global_codes(strid, codes, width))
+	return LLValue.string(string_ids[key], x.type)
 
 
 
@@ -2312,7 +2399,7 @@ def do_eval_array_global(v: Value) -> LLValue:
 	# сперва вычисляем все элементы массива в регистры
 	# (кроме констант, они едут до последнего)
 	items = []
-	if not v.is_zero():
+	if not is_zero(v):
 		for item in v.asset:
 			iv = do_reval(item)
 			items.append(iv)
@@ -2334,7 +2421,7 @@ def do_eval_array_local(v: Value) -> LLValue:
 		item = v.asset[i]
 		# нет смысла засовывать в 'массив по значению' нулевые элементы
 		# тк он порождается из zeroinitializer и zero filled by default
-		if not item.is_zero():
+		if not is_zero(item):
 			lliv = do_reval_as(item, v.type.of)
 			xv = insertvalue(xv, lliv, i)
 		i = i + 1
@@ -2369,7 +2456,7 @@ def do_eval_record(v: Value) -> LLValue:
 	for initializer in v.asset:
 		# нет смысла засовывать в структуру по значению нулевые элементы
 		# тк она порождается из zeroinitializer и по умолчанию заполнена нулями
-		if not (initializer.value.is_zero() or initializer.value.is_undefined()):
+		if not (is_zero(initializer.value) or initializer.value.is_undefined()):
 			field = TypeRecord.record_field_get(rec_type, initializer.id.str)
 			iv = do_reval_as(initializer.value, field.type)
 			xv = insertvalue(xv, iv, field.field_no)
@@ -2481,7 +2568,7 @@ def do_eval_literal(x: Value) -> LLValue:
 	#elif xt.is_enum(): return LLValue.num(xt, x.asset)
 	else:
 		error("do_eval_literal: unknown literal", x.ti)
-		Value.print(x)
+		printer.value_dump(x)
 		exit(1)
 
 
@@ -2551,12 +2638,12 @@ def _eval_sizeof_type(t):
 
 		return t.runtimeSizeBytes
 		# size = VLA_volume * sizeof(VLA_rootType)
-		rs = t.get_array_root().get_size()
+		rs = layout.size_of(t.get_array_root())
 		rootSize = LLValue.num(typeInt32, rs)
 		size = llvm_eval_binary('mul', t.runtimeSizeRoots, rootSize)
 		return size
 
-	return LLValue.num(typeInt32, t.get_size())
+	return LLValue.num(typeInt32, layout.size_of(t))
 
 
 def do_eval_sizeof_value(x: Value) -> LLValue:
@@ -2598,6 +2685,10 @@ def do_eval(x: Value) -> LLValue:
 
 	if id(x) in eval_override:
 		return eval_override[id(x)]
+
+	# у generic-слова нет рантайма: оно всегда свернуто (см. do_value_shift_op)
+	if x.type.is_generic_word() and x.is_immediate() and x.asset != None:
+		return do_eval_literal(x)
 
 	y = None
 	if x.is_undefined(): y = value_undef(x)
@@ -2646,8 +2737,8 @@ def do_eval(x: Value) -> LLValue:
 	if y == None:
 		error("llvm do_eval cannot eval (%s) value" % 'k', x.ti)
 		print(x)
-		Value.print(x)
-		Type.print(x.type)
+		printer.value_dump(x)
+		print(printer.str_type(x.type), end='')
 		1 / 0
 		return LLValue.zero(x.type)
 
@@ -2719,12 +2810,12 @@ def llvm_store_value(dst: LLValue, value: Value, t: Type, may_overlap=False):
 		return
 
 	# без временного слота, сразу в приемник
-	if is_array_widening(value) and not is_volatile(dst) and value.type.get_size() == t.get_size():
+	if is_array_widening(value) and not is_volatile(dst) and layout.size_of(value.type) == layout.size_of(t):
 		llvm_store_widening(dst, value, t, may_overlap)
 		return
 
 	vt = value.type
-	if not (is_memory_copy_type(t) and is_memory_copy_type(vt) and vt.get_size() == t.get_size()):
+	if not (is_memory_copy_type(t) and is_memory_copy_type(vt) and layout.size_of(vt) == layout.size_of(t)):
 		llvm_store(dst, do_reval_as(value, t))
 		return
 
@@ -2734,7 +2825,7 @@ def llvm_store_value(dst: LLValue, value: Value, t: Type, may_overlap=False):
 		return
 
 	volatile = is_volatile(src) or is_volatile(dst)
-	size = LLValue.num(typeNat32, t.get_size())
+	size = LLValue.num(typeNat32, layout.size_of(t))
 	if may_overlap:
 		llvm_memmove(dst, src, size, volatile=volatile)
 	else:
@@ -2751,7 +2842,7 @@ def llvm_store_value(dst: LLValue, value: Value, t: Type, may_overlap=False):
 def is_aggregate_literal_store(dst: LLValue, value: Value, t: Type):
 	if not is_aggregate_literal(value) or is_volatile(dst):
 		return False
-	return value.type.get_size() == t.get_size()
+	return layout.size_of(value.type) == layout.size_of(t)
 
 
 # Литерал массива или записи (сам по себе или приведенный: у cons
@@ -2775,7 +2866,7 @@ def llvm_store_literal(dst: LLValue, x: Value, t: Type, may_overlap):
 	stores = []
 	complete = collect_literal_stores(x, t, [], stores, may_overlap)
 	if not complete:
-		llvm_memzero(dst, LLValue.num(typeNat32, t.get_size()))
+		llvm_memzero(dst, LLValue.num(typeNat32, layout.size_of(t)))
 	for path, item_type, v in stores:
 		p = llvm_literal_item_ptr(dst, t, path)
 		if isinstance(v, tuple):
@@ -2783,7 +2874,7 @@ def llvm_store_literal(dst: LLValue, x: Value, t: Type, may_overlap):
 			count, ti = v
 			llvm_fill_default(p, item_type, count, ti)
 		elif v.is_adr:
-			size = LLValue.num(typeNat32, item_type.get_size())
+			size = LLValue.num(typeNat32, layout.size_of(item_type))
 			llvm_memcpy(p, v, size, volatile=is_volatile(v))
 		else:
 			llvm_store(p, v)
@@ -2800,7 +2891,7 @@ def collect_literal_stores(x, t, path, stores, may_overlap):
 		# (llvm_fill_default); нулевые и так накроет memset
 		tail = default_tail_start(x.asset, t.of)
 		count = len(x.asset) - tail
-		if count < 2 or x.asset[tail].is_zero():
+		if count < 2 or is_zero(x.asset[tail]):
 			tail = len(x.asset)
 		else:
 			stores.append((path + [(tail, t.of)], t.of, (count, x.asset[tail].ti)))
@@ -2819,7 +2910,7 @@ def collect_literal_stores(x, t, path, stores, may_overlap):
 		complete = given == len(t.fields)
 
 	for index, item_type, item in items:
-		if item.is_zero():
+		if is_zero(item):
 			complete = False
 			continue
 		item_path = path + [(index, item_type)]
@@ -2866,9 +2957,9 @@ def default_tail_start(items, et):
 # count элементов типа et с адреса p - значением et по умолчанию.  Ненулевое
 # собираем один раз в p[0] и размножаем его (llvm_memfill)
 def llvm_fill_default(p: LLValue, et: Type, count, ti):
-	es = et.get_size()
+	es = layout.size_of(et)
 	default = create_default_value(et, ti)
-	if default.is_zero():
+	if is_zero(default):
 		llvm_memzero(p, LLValue.num(typeNat32, count * es))
 		return
 	llvm_store_value(p, default, et)
@@ -2925,7 +3016,7 @@ def llvm_store_widening(dst: LLValue, x: Value, t: Type, may_overlap):
 		# значение без адреса (результат вызова и т.п.)
 		src = llvm_alloca_store(from_type, init_value=src)
 
-	size = LLValue.num(typeNat32, from_type.get_size())
+	size = LLValue.num(typeNat32, layout.size_of(from_type))
 	volatile = is_volatile(src)
 	if may_overlap:
 		llvm_memmove(dst, src, size, volatile=volatile)
@@ -3016,7 +3107,7 @@ def llvm_copy_vla_literal_rows(dst: LLValue, src: LLValue, t: Type, lt: Type, gu
 		count = llvm_select(less, n, length, typeNat32)
 		if guard != None:
 			count = llvm_select(guard, count, LLValue.num(typeNat32, 0), typeNat32)
-		size = llvm_eval_binary('mul', count, LLValue.num(typeNat32, t.of.get_size()))
+		size = llvm_eval_binary('mul', count, LLValue.num(typeNat32, layout.size_of(t.of)))
 		llvm_memcpy(dst, src, size)
 		return
 
@@ -3034,7 +3125,7 @@ def llvm_copy_vla_literal_rows(dst: LLValue, src: LLValue, t: Type, lt: Type, gu
 				row_guard = llvm_eval_binary('and', guard, row_guard)
 		handleVLA(t.of)
 		dst_offset = llvm_eval_binary('mul', LLValue.num(size_type, i), t.of.runtimeSizeBytes)
-		src_offset = LLValue.num(size_type, i * lt.of.get_size())
+		src_offset = LLValue.num(size_type, i * layout.size_of(lt.of))
 		row_dst = llvm_ptr_offset(dst, dst_offset)
 		row_src = llvm_ptr_offset(src, src_offset)
 		llvm_copy_vla_literal_rows(row_dst, row_src, t.of, lt.of, row_guard)
@@ -3155,13 +3246,13 @@ def print_stmt_return(x):
 
 # Локальный `type`: печатать нечего, но границы VLA снимаются здесь.
 # x.type - копия original_type, сделанная до freeze (Type.update), и
-# frozen_volume верхнего уровня ей нужно передать самим; уровни глубже
+# снятую границу верхнего уровня ей нужно передать самим; уровни глубже
 # у них общие
 def print_stmt_def_type(x):
 	t = x.original_type
 	freeze_vla_volumes(t)
-	if x.type.is_array() and t.is_array():
-		x.type.frozen_volume = t.frozen_volume
+	if x.type.is_array() and id(t) in frozen_volumes:
+		frozen_volumes[id(x.type)] = frozen_volumes[id(t)]
 
 
 def print_stmt_var(x):
@@ -3172,7 +3263,7 @@ def print_stmt_var(x):
 	freeze_vla_volumes(t)
 
 	if not t.contains_vla():
-		alignment = t.get_align()
+		alignment = layout.align_of(t)
 		# @alignment(N) - как написано, даже меньше естественного
 		if x.hasAttribute('alignment'):
 			alignment = x.getAttribute('alignment').asset
@@ -3184,9 +3275,12 @@ def print_stmt_var(x):
 		if t.is_runtime_sized():
 			t = t.get_array_root()
 		block_stack_mark()
-		left = llvm_alloca(t, size=sz, alignment=t.get_align())
+		name = unique_slot_name(id_str, fctx['slot_names'])
+		left = llvm_alloca(t, id_str=name, size=sz, alignment=layout.align_of(t))
 
 	locals_add(id_str, left)
+	if not t.contains_vla():
+		dbg_declare(var.id.str, t, left, x.ti)
 
 	init_value = x.init_value
 	if is_vla_copy(var.type, init_value):
@@ -3210,7 +3304,12 @@ def print_stmt_const(x):
 	if iv.is_call():
 		if need_sret(iv.func.type):
 			v = do_eval_call(iv)
+			# слот результата - свежий .tmpN этого вызова: называем по переменной
+			#   %.tmp1 = alloca %Point   ->   %p = alloca %Point
+			if v.kind == 'reg' and v.is_adr:
+				v.reg.name = unique_slot_name(id_str, fctx['slot_names'])
 			locals_add(id_str, v)
+			dbg_spill(x.value.id.str, x.value.type, v, x.ti)
 			return None
 
 	freeze_vla_volumes(x.value.type)
@@ -3221,7 +3320,8 @@ def print_stmt_const(x):
 		t = x.value.type
 		handleVLA(t)
 		block_stack_mark()
-		v = llvm_alloca(t.get_array_root(), size=t.runtimeSizeRoots, alignment=t.get_align())
+		name = unique_slot_name(id_str, fctx['slot_names'])
+		v = llvm_alloca(t.get_array_root(), id_str=name, size=t.runtimeSizeRoots, alignment=layout.align_of(t))
 		if is_literal:
 			llvm_copy_vla_literal(v, t, iv)
 		else:
@@ -3236,6 +3336,7 @@ def print_stmt_const(x):
 	#   let f = [1.5, 2]   ->   %f = alloca [2 x ???]
 	t = x.value.type
 	if t.is_generic() and iv.is_immediate():
+		dbg_literal(x.value.id.str, t, iv, x.ti)
 		return None
 
 	# массив или запись без VLA - в именованный слот
@@ -3243,6 +3344,7 @@ def print_stmt_const(x):
 		slot = llvm_alloca(t, id_str=id_str)
 		llvm_store_value(slot, iv, t)
 		locals_add(id_str, slot)
+		dbg_declare(x.value.id.str, t, slot, x.ti)
 		return None
 
 	v = do_reval(iv)
@@ -3261,15 +3363,23 @@ def print_stmt_const(x):
 	# поскольку их могут индексировать переменной
 	# а массив-значение в "регистре" невозможно индексировать переменной
 	if t.is_sized_array() or t.is_record():
-		v = llvm_alloca_store(t, id_str=None, init_value=v)
+		v = llvm_alloca_store(t, id_str=id_str, init_value=v)
+	else:
+		name_reg(v, id_str)
 
 	locals_add(id_str, v)
+	dbg_spill(x.value.id.str, x.value.type, v, x.ti)
 	return None
 
 
 # own_stack=False: the stack of the block's VLAs is given back by its
 # owner - the loop (see print_stmt_while) or `ret` of the function
-def print_stmt_block(s, own_stack=True):
+# own_scope=False: тело функции - область видимости самой функции,
+# а не вложенный в нее блок (see lldebug.push_scope)
+def print_stmt_block(s, own_stack=True, own_scope=True):
+	scope = None
+	if own_scope:
+		scope = lldebug.push_scope(fctx['ir'], s.ti)
 	locals_push()
 	mark = {'own': own_stack, 'sp': None}
 	fctx['block_marks'].append(mark)
@@ -3282,6 +3392,8 @@ def print_stmt_block(s, own_stack=True):
 		stackrestore(mark['sp'])
 
 	locals_pop()
+	if own_scope:
+		lldebug.pop_scope(fctx['ir'], scope)
 
 
 # Called before a VLA's alloca.  A block takes its stack mark on its
@@ -3380,6 +3492,14 @@ def print_stmt_asm(x):
 
 def print_stmt(x):
 	assert(isinstance(x, Stmt))
+	if x.is_stmt_block() or x.is_stmt_comment():
+		return print_stmt_(x)
+	loc = lldebug.set_loc(fctx['ir'], x.ti)
+	print_stmt_(x)
+	lldebug.restore_loc(fctx['ir'], loc)
+
+
+def print_stmt_(x):
 	if x.is_stmt_block(): print_stmt_block(x)
 	elif x.is_stmt_value_expr(): do_eval(x.value)
 	elif x.is_stmt_assign(): print_stmt_assign(x)
@@ -3551,7 +3671,8 @@ def print_def_func(x):
 	# типа, так что его подхватят и все упоминания типа (BUG#113)
 	taken = set()
 	for typedef in fn.typedefs:
-		typedef.id.llvm = unique_slot_name(typedef.id.llvm, taken)
+		name = fn.id.str + '.' + typedef.id.str
+		local_type_names[id(typedef.id)] = unique_slot_name(name, taken)
 		print_def_type(typedef)
 
 	for funcdef in fn.funcs:
@@ -3594,6 +3715,7 @@ def print_def_func(x):
 	# адрес результата у функции с sret - ее первый параметр (see func_params)
 	fctx['sret'] = LValueReg() if need_sret(ftype) else None
 	ir.signature = func_signature(ftype, get_id_str(fn), fctx['sret'])
+	lldebug.subprogram(ir, fn.id.str, x.ti, ftype)
 
 
 	if x.hasAttribute('inlinehint'):
@@ -3656,7 +3778,7 @@ def print_def_func(x):
 			# будем только с ней (у нее, в отличие от параметра, есть адрес)
 			if param_by_pointer(ptype):
 				loadedParam.is_adr = True
-				size = LLValue.num(typeNat32, ptype.get_size())
+				size = LLValue.num(typeNat32, layout.size_of(ptype))
 				llvm_memcpy(pholder, loadedParam, size)
 			else:
 				llvm_store(pholder, loadedParam)
@@ -3685,12 +3807,21 @@ def print_def_func(x):
 			# генерировался %2 = va_arg i8** %1, i32 (обращ. к указ. на лок. перем.)
 			locals_add(va_list_param_id, va_list_srorage)
 
+	# -g: параметры видны отладчику
+	for i, param in enumerate(params):
+		if not param.type.is_va_list():
+			ti = param.ti if param.ti != None else x.ti
+			dbg_spill(param.id.str, param.type, locals_get(get_id_str(param)), ti, arg=i + 1)
+
 	fctx['temps'] = []
 
-	print_stmt_block(x.stmt, own_stack=False)
+	print_stmt_block(x.stmt, own_stack=False, own_scope=False)
 
+	# неявный `ret` - на строке `}` тела, как у clang: иначе отладчик в
+	# конце функции прыгает назад, на строку ее заголовка
 	def return_default_value():
-		from hlir.types import create_default_value
+		from hlir.values import create_default_value
+		lldebug.set_loc(fctx['ir'], x.stmt.end_ti)
 		print_stmt_return(StmtReturn(create_default_value(ftype.to, ti=x.ti), ti=x.ti))
 
 	if len(x.stmt.stmts) > 0:
@@ -3771,7 +3902,10 @@ def print_def_var(x, as_extern=False):
 			init = LValueZero()
 
 	section, alignment = placement(x, as_extern)
-	module_add(LGlobal(get_id_str(var), linkage, mod, ltype(var.type), init, section, alignment))
+	g = LGlobal(get_id_str(var), linkage, mod, ltype(var.type), init, section, alignment)
+	if not is_extern:
+		lldebug.global_var(g, var.id.str, var.type, x.ti)
+	module_add(g)
 
 
 # (section, alignment) глобала (var или const): `, section "..."` и
@@ -3864,19 +3998,22 @@ def print_def_const(x, as_extern=False):
 		else:
 			linkage = get_linkage(x) or None
 		width = string.type.to.of.width
-		string.strid = id_str
+		string_ids[id(string)] = id_str
 		section, alignment = placement(x, as_extern)
-		print_string_as_array(id_str, string, width, linkage, section, alignment)
+		g = string_global(id_str, string, width, linkage, section, alignment)
+		if not as_extern:
+			lldebug.global_string(g, v.id.str, string.type.to.of, len(string.strdata) + 1, x.ti)
+		module_add(g)
 		if not as_extern:
 			note_used(x, id_str)
 		return
 
-	if not (is_stored_const(v) or x.needs_symbol()):
+	if not (is_stored_const(v) or x.required_symbol):
 		return
 
 	if as_extern:
 		for string, name in const_inner_strings(x):
-			string.strid = name
+			string_ids[id(string)] = name
 			print_string_as_array(name, string, string.type.to.of.width, linkage='available_externally')
 
 	if as_extern:
@@ -3891,7 +4028,10 @@ def print_def_const(x, as_extern=False):
 		t = ltype(v.type)
 
 	section, alignment = placement(x, as_extern)
-	module_add(LGlobal(id_str, linkage, "constant", t, lval(init), section, alignment))
+	g = LGlobal(id_str, linkage, "constant", t, lval(init), section, alignment)
+	if not as_extern:
+		lldebug.global_var(g, v.id.str, init.type if x.init_value.type.is_array() else v.type, x.ti)
+	module_add(g)
 	if not as_extern:
 		note_used(x, id_str)
 
@@ -3943,45 +4083,64 @@ def code_to_char(cc):
 # linkage: None - общая строка (`@m_msg = constant`), по умолчанию -
 # анонимная, видная только в своем модуле
 def print_string_as_array(strid, string, char_width, linkage='private', section=None, alignment=0):
+	module_add(string_global(strid, string, char_width, linkage, section, alignment))
+
+
+def string_global(strid, string, char_width, linkage='private', section=None, alignment=0):
+	codes = [char.asset for char in string.strdata]
+	return string_global_codes(strid, codes, char_width, linkage, section, alignment)
+
+
+def string_global_codes(strid, codes, char_width, linkage='private', section=None, alignment=0):
 	# zero-terminated
-	codes = [char.asset for char in string.strdata] + [0]
+	codes = codes + [0]
 	ct = LTypeInt(align_bits_up(char_width))
 	init = LValueArray([LOp(ct, LValueInt(c)) for c in codes])
 	t = LTypeArray(len(codes), LTypeInt(char_width))
-	module_add(LGlobal(strid, linkage or '', "constant", t, init, section, alignment))
+	return LGlobal(strid, linkage or '', "constant", t, init, section, alignment)
 
 
+# Строки модуля бэкенд собирает сам, по мере вывода: имя строке дается
+# при первом обращении, а ее глобал копится в string_globals и встает
+# на место секции строк (print_module).  Строка, до которой вывод не
+# дошел (свернутая, мертвая), в модуль не попадает
+#   *Str8 "hi"  ->  @.str1 = private constant [3 x i8] [...]
+string_ids = {}      # id(строки) -> имя глобала
+string_globals = []  # LGlobal строк в порядке первого обращения
+# id(строки) -> (имя, печатать ли здесь) для строк констант, заполняет
+# print_module.  Строку, которой задана константа `*StrX`, печатает
+# print_def_const; строку внутри публичной константы - string_id, общей
+# (const_inner_strings)
+const_names = {}
+string_count = 0
 
-# const_names: id(строки) -> (имя, печатать ли здесь) для строк констант.
-# Строку, которой задана константа `*StrX`, печатает print_def_const;
-# строку внутри публичной константы - здесь, общей (const_inner_strings)
-def print_strings(strings, const_names={}):
-	comment("\n; -- strings --")
-	strno = 0
-	for string in strings:
-		if id(string) in const_names:
-			name, print_here = const_names[id(string)]
-			string.strid = name
-			if print_here:
-				print_string_as_array(name, string, string.type.to.of.width, linkage=None)
-			continue
 
-		strid = None
-		if string.id:
-			# it is named constant
-			strid = get_id_str(string)
-		else:
-			# it is anonymous string
-			strno = strno + 1
-			strid = '.str%d' % strno
+def string_id(string):
+	global string_count
+	key = id(string)
+	if key in string_ids:
+		return string_ids[key]
 
-		char_width = string.type.to.of.width
+	width = string.type.to.of.width
+	if key in const_names:
+		name, print_here = const_names[key]
+		string_ids[key] = name
+		if print_here:
+			string_globals.append(string_global(name, string, width, linkage=None))
+		return name
 
-		string.strid = strid
+	if string.id:
+		# it is named constant
+		strid = get_id_str(string)
+	else:
+		# it is anonymous string
+		string_count += 1
+		strid = '.str%d' % string_count
 
-		print_string_as_array(strid, string, char_width)
-	comment("\n; -- endstrings --")
-	return
+	string_ids[key] = strid
+	string_globals.append(string_global(strid, string, width))
+	return strid
+
 
 
 printed = []
@@ -4124,7 +4283,7 @@ def print_module(m):
 		een(imp.defs)
 		out("\n\n")"""
 
-	const_names = {}
+	const_names.clear()
 	for d in m.defs:
 		if not d.is_stmt_def_const():
 			continue
@@ -4133,9 +4292,13 @@ def print_module(m):
 		elif is_stored_const(d.value) and not is_private(d):
 			for string, name in const_inner_strings(d):
 				const_names[id(string)] = (name, True)
-	print_strings(m.strings, const_names)
+	comment("\n; -- strings --")
+	strings_at = len(ir_module.items)
+	comment("\n; -- endstrings --")
 
 	een(m.defs)
+
+	ir_module.items[strings_at:strings_at] = string_globals
 
 
 
@@ -4178,8 +4341,14 @@ BUILTIN_STR_TYPES = [
 
 
 def run(module, outname):
-	global cmodule, eq_helpers, used_symbols
+	global cmodule, eq_helpers, used_symbols, string_count
 	cmodule = module
+	string_ids.clear()
+	string_globals.clear()
+	string_count = 0
+	uses.clear()
+	frozen_volumes.clear()
+	local_type_names.clear()
 	eq_helpers = []
 	used_symbols = []
 	collect_defined_funcs(module)
@@ -4203,8 +4372,7 @@ def run(module, outname):
 		declare(VOID, "llvm.va_copy", [PTR8, PTR8])
 		declare(VOID, "llvm.va_end", [PTR8])
 
-	if 'use_malloc' in module.helpers:
-		declare(PTR8, "malloc", [I32])
+	malloc_at = len(ir_module.items)
 
 	declare(VOID, "llvm.memcpy.p0.p0.i32", [PTR8, PTR8, I32, I1])
 	declare(VOID, "llvm.memmove.p0.p0.i32", [PTR8, PTR8, I32, I1])
@@ -4213,16 +4381,23 @@ def run(module, outname):
 	declare(VOID, "llvm.stackrestore", [PTR8])
 	module_add(LBlank())
 
-	#lo("declare i32 @memcmp(ptr %ptr1, ptr %ptr2, i64 %len)\n")
-	if 'use_memcmp' in module.helpers:
-		out(memeq_impl)
+	impls_at = len(ir_module.items)
 
-	if 'use_fixed_point' in module.helpers:
-		out(fixed_helpers_impl)
-
+	lldebug.init(ir_module, module.sourcename, debug)
 	print_module(module)
 	print_eq_helpers()
 	print_memfill_helper()
+
+	# пролог - когда модуль собран: метки (uses) ставит его вывод
+	impls = []
+	if 'use_memcmp' in uses:
+		impls.append(LRaw(memeq_impl))
+	if 'use_fixed_point' in uses:
+		impls.append(LRaw(fixed_helpers_impl))
+	ir_module.items[impls_at:impls_at] = impls
+	if 'use_malloc' in uses:
+		ir_module.items.insert(malloc_at,
+			LDeclare('', LSignature(PTR8, "malloc", [(I32, None)])))
 	print_llvm_used()
 
 	output_open(outname)
@@ -4358,7 +4533,7 @@ ne:
 # Зеркало __fixedX_mul/__fixedX_div из backend/c11.py: те же имена, та же
 # арифметика, только напечатанная инструкциями - рантайм-библиотеки у этого
 # бэкенда нет. Округление к ближайшему, половина - от нуля, чтобы результат
-# совпал со сверткой констант (см. value/fixed.py).
+# совпал со сверткой констант (см. round_half_away в utils/real.py).
 #
 # Делим, а не сдвигаем: sdiv у отрицательных отбрасывает дробь к нулю, а
 # ashr - к минус бесконечности, и половина ушла бы вниз, а не от нуля.
@@ -4513,3 +4688,44 @@ def stacksave(sptr: LLValue) -> LLValue:
 #	#ex: @str_1 = private constant [4 x i8] c"Hi!\00"
 #	lo("@%s = private constant [%d x i8] c\"%s\\00\"" % (strid, slen, ss))
 #
+
+
+
+#
+# Debug info (-g): переменные для отладчика, см. lldebug
+#
+
+# -g: переменная name видна отладчику по адресу slot (регистр-адрес)
+def dbg_declare(name, t: Type, slot: LLValue, ti, arg=0):
+	lldebug.declare(fctx['ir'], name, t, LOp(LTypePtr(), slot.reg), ti, arg)
+
+
+# -g: generic-литералу (`let k = 5`) слот не завести - у него нет
+# LLVM-типа, - и отладчику достается само значение
+#   let k = 5   ->   call void @llvm.dbg.value(metadata i64 5, ...)
+def dbg_literal(name, t: Type, iv: Value, ti):
+	if not lldebug.enabled(fctx['ir']):
+		return
+	bits = lldebug.literal_bits(t, iv.asset)
+	if bits == None:
+		return
+	if bits == 'double':
+		op = LOp(LTypeFloat('double'), LValueFloat(str_rational(LLValue.num(typeRational, iv.asset))))
+	else:
+		op = LOp(LTypeInt(bits), LValueInt(iv.asset))
+	lldebug.value(fctx['ir'], name, t, op, ti)
+
+
+# -g: значению без адреса (параметр, let) - слот, иначе отладчику не на
+# что указать; код при этом читает значение, как и читал
+#   let k = n * 2   ->   %.tmp3 = alloca i32 ; store i32 %5, ptr %.tmp3
+def dbg_spill(name, t: Type, v: LLValue, ti, arg=0):
+	if not lldebug.enabled(fctx['ir']) or t.is_generic() or t.contains_vla():
+		return
+	if v.is_adr:
+		if v.kind != 'reg':
+			return
+		slot = v
+	else:
+		slot = llvm_alloca_store(t, init_value=v)
+	dbg_declare(name, t, slot, ti, arg)

@@ -1,0 +1,35 @@
+// TEST: reject
+// BACKENDS: c11, llvm, modest
+// EXPECT-ERROR: unsuitable type
+// EXPECT-ERROR: unsuitable type
+// EXPECT-ERROR: unsuitable type
+// EXPECT-ERROR: unsuitable type
+// EXPECT-ERROR: unsuitable type
+// EXPECT-ERROR-COUNT: 5
+//
+// An initializer gives the rows of `[N][]T` their length, and an empty
+// literal has no rows, so they are empty — as `[]Int32 []` is `[0]Int32`
+// — and refused like any other empty level:
+//
+//   let x = [2][]Int32 []   ->   [2][0]Int32   // refused, not a crash
+//
+// Covered: `let` and `var`, a written type and a cons, a deeper hole,
+// a global constant and variable.
+//
+// Guards BUG#156 (fixed 2026-12-15).
+
+include "libc/ctypes64"
+
+
+const table = [2][]Int32 []
+
+var rows: [2][]Int32 = []
+
+
+func main () -> Int {
+	let x = [2][]Int32 []
+	var y: [2][]Int32 = []
+	let z = [3][2][]Int32 []
+	return 0
+}
+

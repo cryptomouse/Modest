@@ -111,7 +111,7 @@ func testPlace () -> Bool {
 
 	// Writing one field leaves the others alone — that is what makes them
 	// separate places and not one value read out whole.
-	var c: Color = {rgba = 0, parts = {r = 1, g = 2, b = 3, a = 4}}
+	var c: Color = {rgba = 0x0, parts = {r = 1, g = 2, b = 3, a = 4}}
 	c.parts.g = 20
 	if c.parts.r != 1 or c.parts.b != 3 or c.parts.a != 4 {
 		printf("c.parts = {%d, %d, %d, %d}, expected {1, 20, 3, 4}\n",
@@ -153,7 +153,7 @@ func testNested () -> Bool {
 	}
 
 	// Anonymous record, same chain.
-	var c: Color = {rgba = 0, parts = {r = 1, g = 2, b = 3, a = 4}}
+	var c: Color = {rgba = 0x0, parts = {r = 1, g = 2, b = 3, a = 4}}
 	c.parts.a = 40
 	if c.parts.a != 40 {
 		printf("c.parts.a = %d, expected 40\n", Int32 c.parts.a)

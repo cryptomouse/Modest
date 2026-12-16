@@ -68,7 +68,7 @@ func testGlobal () -> Bool {
 
 func testField () -> Bool {
 	regs.w = 0x80
-	regs.n = 0x8000
+	regs.n = Nat16 0x8000
 
 	let a = Int32 regs.w
 	if a != 128 {

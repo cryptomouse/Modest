@@ -1,7 +1,7 @@
 
 pragma do_not_include
 pragma c_include "pthread.h"
-pragma prefix ""
+pragma prefix "pthread_"  // the types and constants carry @alias
 
 include "libc/ctypes64"
 
@@ -12,10 +12,10 @@ type Nat = Nat64
 type ClockIdT = Int
 
 @alias("struct timespec", backend="c11")
-type StructTimespec = {}
+public type StructTimespec = {}
 
 @alias("struct sched_param", backend="c11")
-type StructSchedParam = {}
+public type StructSchedParam = {}
 
 @alias("struct pthread", backend="c11")
 public type PThread = {}
@@ -65,8 +65,6 @@ public const pthreadPrioInherit: *Unit = nil
 @alias("PTHREAD_PRIO_PROTECT", backend="c11")
 public const pthreadPrioProtect: *Unit = nil
 
-
-pragma prefix "pthread_"
 
 public func atfork (prepare: *() -> Unit, parent: *() -> Unit, child: *() -> Unit) -> Int
 public func attr_destroy (a: *PThreadAttrT) -> Int

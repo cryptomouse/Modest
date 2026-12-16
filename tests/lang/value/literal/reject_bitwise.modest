@@ -1,27 +1,26 @@
 // TEST: reject
-// EXPECT-ERROR: expected non-negative integer value
+// EXPECT-ERROR: expected word value
+// EXPECT-ERROR: a decimal number is not a bit pattern
+// EXPECT-ERROR: expected word value
+// EXPECT-ERROR: expected word value
+// EXPECT-ERROR: expected word value
+// EXPECT-ERROR: expected word value
 // EXPECT-ERROR: expected word value
 // EXPECT-ERROR: expected word value
 // EXPECT-ERROR: a literal can only be shifted by a compile-time count
 // EXPECT-ERROR: give the literal a type first
+// EXPECT-ERROR: expected natural or non-negative integer value
+// EXPECT-ERROR-COUNT: 9
 //
-// Which bitwise operators a bare literal is refused by.
+// Bitwise operators are for words only, and a decimal literal is a number,
+// not a bit pattern: it is refused by `~`, `&`, `|`, `^` and on the left of
+// a shift — next to a WordX too.  The bits are written in hex (`w & 0x1`)
+// or a word is constructed (`Word32 1 << n`).  On the right of a shift a
+// decimal is at home: it is a count, not bits.
 //
-// A decimal literal cannot be shifted: its width is only what its value
-// needs, and a shift moves bits out of it or into bits it does not have.
-// It has to be given a type first — `Word32 1 << n`.  A hex literal can:
-// its width is the one it is written with, and it is shifted there
-// (binary/literal_shift.modest) — but only by a count known now, because a
-// literal has no type to do a run-time shift in.
-//
-// `~` does apply to a bare literal and inverts it at the literal's own width
-// (unary/literal_tilde.modest).  A negative literal has no such width and is
-// refused.  Folding at the literal's width is also how the LLVM backend used
-// to treat the *typed* `~Word32 0x0F` (BUG#63) — that is literal_width.modest.
-//
-// A literal that *meets* a WordX is not affected: `w & 0x0F` takes w's type
-// before the operator sees it, and bitwise.modest is full of that.  Nor is
-// a pair of literals under `&`, `|` or `^` (binary/literal_pair.modest).
+// A hex literal is a word (hex_width.modest) and is shifted at the width it
+// is written with (binary/literal_shift.modest) — but only by a count known
+// now, because a literal has no type to do a run-time shift in.
 //
 // Guards BUG#63 (fixed 2026-09-29).
 
@@ -29,8 +28,15 @@ include "libc/ctypes64"
 
 
 func main () -> Int {
-	// `~` on a negative literal: there is no width to invert it at.
-	var a: Word32 = ~-1
+	// `~` on a decimal literal, negative or not.
+	var a: Word32 = ~0
+	var b: Word32 = ~-1
+
+	// A decimal operand, next to a hex literal or a WordX.
+	var w: Word32 = 0x0F
+	var c = 15 & 0xF
+	var d = w & 1
+	var e = -1 | w
 
 	// A decimal literal has no written width to shift in.
 	var f: Word32 = 1 << 3
@@ -41,6 +47,9 @@ func main () -> Int {
 	// A hex literal shifted by a run-time count.
 	var n: Nat32 = 3
 	var g: Word32 = 0x01 << n
+
+	// A shift count is a number, not bits.
+	var h: Word32 = w << 0x1
 
 	return 0
 }

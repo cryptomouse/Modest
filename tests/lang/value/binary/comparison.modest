@@ -235,8 +235,8 @@ func testRecordFromCall () -> Bool {
 // An array compares element by element — which is what makes `==` the way
 // to check a hash or a key, with no loop and no memcmp.
 func testArrayEquality () -> Bool {
-	var h1: [4]Word8 = [1, 2, 3, 4]
-	var h2: [4]Word8 = [1, 2, 3, 4]
+	var h1: [4]Word8 = [0x1, 0x2, 0x3, 0x4]
+	var h2: [4]Word8 = [0x1, 0x2, 0x3, 0x4]
 
 	if not (h1 == h2) or h1 != h2 {
 		printf("equal arrays do not compare equal\n")
@@ -244,13 +244,13 @@ func testArrayEquality () -> Bool {
 	}
 
 	// Again the last position, for the same reason as above.
-	var lastDiffers: [4]Word8 = [1, 2, 3, 5]
+	var lastDiffers: [4]Word8 = [0x1, 0x2, 0x3, 0x5]
 	if h1 == lastDiffers or not (h1 != lastDiffers) {
 		printf("arrays differing in the last element compare equal\n")
 		return false
 	}
 
-	var firstDiffers: [4]Word8 = [0, 2, 3, 4]
+	var firstDiffers: [4]Word8 = [0x0, 0x2, 0x3, 0x4]
 	if h1 == firstDiffers {
 		printf("arrays differing in the first element compare equal\n")
 		return false
@@ -298,13 +298,13 @@ var hashCalls: Int32 = 0
 
 func makeHash () -> [4]Word8 {
 	hashCalls = hashCalls + 1
-	return [1, 2, 3, 4]
+	return [0x1, 0x2, 0x3, 0x4]
 }
 
 
 // Differs from makeHash() in the last element and nowhere else.
 func makeOtherHash () -> [4]Word8 {
-	return [1, 2, 3, 5]
+	return [0x1, 0x2, 0x3, 0x5]
 }
 
 
@@ -314,7 +314,7 @@ func makeOtherHash () -> [4]Word8 {
 // storage to lend — and, as with the record, the value must be fetched
 // exactly once.
 func testArrayFromCall () -> Bool {
-	var h: [4]Word8 = [1, 2, 3, 4]
+	var h: [4]Word8 = [0x1, 0x2, 0x3, 0x4]
 
 	// On the left.
 	hashCalls = 0
@@ -350,7 +350,7 @@ func testArrayFromCall () -> Bool {
 	}
 
 	// Against a literal, which is the other value with no storage.
-	if not (makeHash() == [1, 2, 3, 4]) {
+	if not (makeHash() == [0x1, 0x2, 0x3, 0x4]) {
 		printf("a returned array does not equal an equal literal\n")
 		return false
 	}

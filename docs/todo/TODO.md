@@ -214,9 +214,9 @@ var buf: [4096]Byte        // zeroed on entry
 @noinit var buf: [4096]Byte    // name not decided
 ```
 
-Status: the default half landed in `def_var_common` (`src/semantic.py`)
-— an undefined initializer becomes `var_type.get_default_value()`, and
-every type answers that through `create_zero_literal`. The annotation
+Status: the default half landed in `def_var_common` (`src/semantic/define.py`)
+— an undefined initializer becomes `zero_default_value(var_type)`, the
+zero of every type built by `zero_literal` (`src/hlir/values.py`). The annotation
 itself is not implemented.
 
 To resolve when implementing:
@@ -279,9 +279,9 @@ as deprecated; every use site gets a warning.
 
 Status: not implemented — the annotation is rejected with
 `annotation 'deprecated' not defined`. The use-site half already exists
-(`semantic.py`: `using a deprecated type` / `using a deprecated value`
+(`semantic/util.py`: `using a deprecated type` / `using a deprecated value`
 fire on `hasAttribute("deprecated")`), but nothing turns the annotation
-into the attribute: the definition loop in `semantic.py` maps only
+into the attribute: the definition loop in `semantic/` maps only
 `extern`, `alias`, `c_no_print`, `used`, `unused` and reports everything else. To do:
 `anno_to_attribute(df, annos, 'deprecated')` there (and for types in
 `def_type_global`), plus a test per definition kind. When done, return
@@ -418,3 +418,24 @@ up.
 Also open: `unnamed_addr` on a stored constant. The language takes no
 address of a constant, so LLVM could merge equal ones, but C code linked
 against a public constant still may compare addresses.
+
+## Debug info (`-g`): what is left
+
+Status (2026-12-16): lines, local and global variables, parameters,
+strings and generic `let` literals are shown
+(`docs/compiler/debugging.md`). Not yet:
+
+- **VLA variables.** Plan: save each frozen dimension
+    (`frozen_volumes`) in a slot, tie an artificial variable to it
+    (`DIFlagArtificial`), and describe the array with
+    `!DISubrange(count: !<that variable>)`, as clang does for `int a[n]`.
+    Each VLA variable gets its own type node, past the type cache. Out of
+    scope: VLA in records, pointers to VLA, VLA parameters.
+- **Variant** — shown as a number; an enumeration type
+    (`DW_TAG_enumeration_type`) would show the names.
+- **`FixedX`** — shown as the raw integer; DWARF has a fixed-point
+    encoding, but lldb hardly supports it.
+- **`let` of a generic string or array** — no slot and no LLVM type;
+    a string could be tied to its `@.strN`, an array would need a slot.
+- Checked with lldb on macOS only; gdb on Linux not tried. The tests
+    check the `.ll` and that clang accepts it, not a debugger session.

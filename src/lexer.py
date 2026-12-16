@@ -1,8 +1,8 @@
 # src/lexer.py
 
 from error import error, info
-from hlir import TokenInfo, TextInfo
-from common import get_setting
+from textinfo import TokenInfo, TextInfo
+from settings import get_setting
 
 
 EOF = ''

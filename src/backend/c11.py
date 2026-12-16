@@ -7,11 +7,13 @@ import re
 import shutil
 
 from hlir import *
+import layout
+from backend.common import is_zero, is_negated_zero, is_compared_bytewise, is_array_widening, vla_literal_type
 from error import info, warning, error, fatal, trace
-from unicode import chars_to_utf32
-from bits import align_bits_up
-from real import str_fractional, float_special, pack_float
-from common import features, get_setting
+from utils.unicode import chars_to_utf32
+from utils.bits import align_bits_up
+from utils.real import str_fractional, float_special, pack_float
+from settings import has_feature, get_setting
 from cshape import *
 
 
@@ -26,7 +28,7 @@ FIXED_HEADER = 'fixed.h'
 # обходится без double: литералы печатаются свернутым хранилищем, а не
 # макросом FIXEDX(), и из rt/c/fixed.h вырезается все, что требует FP
 def nofp():
-	return 'nofp' in features
+	return has_feature('nofp')
 
 
 # какой хелпер какой заголовок притягивает
@@ -55,6 +57,19 @@ defined = []
 
 func_undef_list = []
 module_undef_list = []
+
+
+# Что из пролога (заголовки, макросы, хелперы) понадобилось модулю:
+# метку ставит то место, что печатает имя из пролога, а сам пролог
+# встает на свое место в начале файла, когда файл уже собран
+#   abs(x)  ->  use('use_abs')  ->  #include <stdlib.h>
+# Список, а не множество: пролог выходит в порядке первого обращения
+uses = []
+
+
+def use(x):
+	if not x in uses:
+		uses.append(x)
 
 
 csettings = {}
@@ -155,19 +170,143 @@ def need_ptr_to_item_instead_of_ptr_to_array(t):
 
 
 
+# Имена встроенных типов в C.  Встроенный тип узнается по Id.is_builtin,
+# а не по имени: локальный `type Size` (builtin_name_allowed) - свой тип,
+# а аннотированная копия (`@branded Word32`) делит Id с оригиналом
+C_BUILTIN_NAMES = {
+	'Unit': 'void',
+	'Bool': 'bool',
+	'Byte': 'uint8_t',
+	'Size': 'size_t',
+	'va_list': 'va_list',
+}
+
+BUILTIN_SIZED = re.compile(r'(Word|Int|Nat|Char|Float|Fixed)(\d+)$')
+
+
+#   Word32 -> uint32_t   Int128 -> __int128   Char8 -> char   Float16 -> _Float16
+def c_sized_builtin_name(kind, width):
+	if kind in ('Word', 'Nat'):
+		return 'uint%d_t' % width if width <= 64 else 'unsigned __int%d' % width
+	if kind == 'Int':
+		return 'int%d_t' % width if width <= 64 else '__int%d' % width
+	if kind == 'Char':
+		return 'char' if width == 8 else 'char%d_t' % width
+	if kind == 'Float':
+		# _Float16 - C23; clang/gcc знают его и до C23, но не на всякой
+		# машине (нет на ppc64le, wasm, msp430).  То же допущение, что и
+		# у __int128 в Word128/Int128
+		return {16: '_Float16', 32: 'float', 64: 'double'}[width]
+	# (!) не int32_t/int64_t: FixedX это не целое, и в C оно должно быть
+	# видно как отдельное имя - иначе объявления теряют тип (хелпер
+	# use_fixed_point)
+	return '__fixed%d' % width
+
+
+# Имя встроенного типа в C или None, если t не встроенный.  Обобщенные
+# Integer и String (у литералов) - по ширине:
+#   Integer(8) -> int8_t   Integer(0) -> int   String(16) -> char16_t
+def c_builtin_name(t):
+	if not isinstance(t, Type) or getattr(t, 'id', None) == None or not t.id.is_builtin:
+		return None
+	if isinstance(t, TypeInteger):
+		if t.width > 0:
+			return '%sint%d_t' % ('u' if t.unsigned else '', align_bits_up(t.width))
+		return 'unsigned int' if t.unsigned else 'int'
+	if isinstance(t, TypeString):
+		return 'char%d_t' % align_bits_up(t.width) if t.width > 0 else 'char'
+	s = t.id.str
+	if s in C_BUILTIN_NAMES:
+		return C_BUILTIN_NAMES[s]
+	m = BUILTIN_SIZED.match(s or '')
+	if m:
+		return c_sized_builtin_name(m.group(1), int(m.group(2)))
+	return None
+
+
+# Строки и Rational имени в C не имеют: их печатают по устройству
+NO_C_NAME = ('Str8', 'Str16', 'Str32', 'Rational')
+
+
+# Имя x в C без префикса: у встроенного типа свое, у прочего - имя из
+# исходника.  None - имени нет (обобщенный тип, строка)
+def c_name(x):
+	if isinstance(x, Type) and x.id.is_builtin:
+		if isinstance(x, (TypeInteger, TypeGenericWord, TypeString)) or x.id.str in NO_C_NAME:
+			return None
+		b = c_builtin_name(x)
+		if b != None:
+			return b
+	return x.id.str
+
+
 def get_record_tag(x):
-	if hasattr(x, 'id'):
-		if hasattr(x.id, 'c') and x.id.c != None:
-			id_str = x.id.prefix + x.id.c
+	if getattr(x, 'id', None) != None:
+		c = c_name(x)
+		if c != None:
+			id_str = x.id.prefix + c
 			return camel_to_lower_snake(id_str)
 
-	if hasattr(x, 'c_anon_id'):
-		return x.c_anon_id
+	if (x.is_record() or x.is_variant()) and anon_key(x) in anon_names:
+		return anon_names[anon_key(x)]
 
 	return None
 
 
+# У записи с открытыми полями есть typedef, и в C ее зовут по имени
+# (`m_Point p`), у закрытой - только тег (`struct m_point *p`)
+def has_public_fields(t):
+	return any(f.access_level == HLIR_ACCESS_LEVEL_PUBLIC for f in t.fields)
+
+
+# typedef получает именованная запись с открытыми полями, а также
+# псевдоним другой записи: у `type Packed = @layout("packed") Record`
+# поля закрыты, но имя Packed в C все равно нужно
+def has_typedef(t):
+	d = type_definition(t)
+	if d == None:
+		return False
+	return has_public_fields(t) or hasattr(d.original_type, 'id')
+
+
+# Определение именованного типа - и у его копии.  Аннотированная копия
+# definition теряет, но Id у нее общий с оригиналом (`t.id = definition.id`,
+# копия неглубокая), и по нему определение находится:
+#   type Alias = Rec;  var q: @branded Alias  ->  m_Alias q, а не struct m_alias
+definitions_by_id = {}  # id(Id) -> StmtDefType
+
+
+def type_definition(t):
+	d = getattr(t, 'definition', None)
+	if d != None:
+		definitions_by_id[id(d.id)] = d
+		return d
+	if getattr(t, 'id', None) != None:
+		return definitions_by_id.get(id(t.id))
+	return None
+
+
+def collect_type_definitions(module):
+	seen = []
+
+	def walk(m):
+		if m == None or m in seen:
+			return
+		seen.append(m)
+		for x in m.defs:
+			if x.is_stmt_def_type():
+				definitions_by_id[id(x.id)] = x
+		for imp in m.imports.values():
+			walk(imp.module)
+		for im in m.included_modules:
+			walk(im)
+
+	definitions_by_id.clear()
+	walk(module)
+
+
 def get_type_id_str(t):
+	use_for_type(t)
 	if hasattr(t, 'id') and t.id != None:
 		if t.id.c_alias != None:
 			return t.id.c_alias
@@ -175,10 +314,14 @@ def get_type_id_str(t):
 		if t.id.common != None:
 			return t.id.common
 
+		b = c_builtin_name(t)
+		if b != None:
+			return b
+
 	if isinstance(t, TypeRecord):
-		if t.is_open_access:
+		if has_typedef(t):
 			if hasattr(t, 'id'):
-				return t.id.prefix + t.id.c
+				return t.id.prefix + c_name(t)
 
 		tag = get_record_tag(t)
 		if tag != None:
@@ -187,10 +330,22 @@ def get_type_id_str(t):
 			return kisa
 
 	if hasattr(t, 'id') and t.id != None:
-		if t.id.c != None:
-			return t.id.prefix + t.id.c
+		c = c_name(t)
+		if c != None:
+			return t.id.prefix + c
 
 	return None
+
+
+# Само имя типа тоже из пролога: __fixed32 - typedef из fixed.h,
+# char16_t - из блока __STR_UNICODE__, va_list - из stdarg.h
+def use_for_type(t):
+	if t.is_fixed():
+		use('use_fixed_point')
+	elif t.is_char() and t.width > 8:
+		use('use_unicode')
+	elif t.is_va_list():
+		use('use_va_arg')
 
 
 def get_id_str(x):
@@ -201,8 +356,13 @@ def get_id_str(x):
 		if x.id.common != None:
 			return x.id.common
 
-		if x.id.c != None:
-			return x.id.prefix + x.id.c
+		b = c_builtin_name(x)
+		if b != None:
+			return b
+
+		c = c_name(x)
+		if c != None:
+			return x.id.prefix + c
 
 	return None
 
@@ -283,11 +443,17 @@ def do_ctype_array_volume(t):
 	return cvalue_volume(t)
 
 
+# Границы VLA, снятые на месте объявления (freeze_vla_volumes):
+# id(TypeArray) -> CValueIdentifier константы.  По объекту типа: у
+# `type A = [n]Int32` и у `var a: A` уровень один и тот же
+frozen_volumes = {}
+
+
 # Объем массива; у VLA - значение, снятое при объявлении типа, если оно
 # было (см. freeze_vla_volumes)
 def cvalue_volume(t):
-	if t.frozen_volume != None:
-		return t.frozen_volume
+	if id(t) in frozen_volumes:
+		return frozen_volumes[id(t)]
 	global in_array_size_context
 	in_array_size_context += 1
 	try:
@@ -338,7 +504,7 @@ def do_ctype_named(t, specs):
 
 
 def do_ctype_variant(t, specs):
-	return CTypeIdentifier('struct ' + t.c_anon_id, specifiers=specs)
+	return CTypeIdentifier('struct ' + anon_name(t), specifiers=specs)
 
 
 def do_def_type_variant(t, tag=None):
@@ -355,7 +521,7 @@ def do_def_type_variant(t, tag=None):
 		CField(id='tag', type=CTypeIdentifier('uint8_t'), specifiers=[], nl=1),
 		CField(id='value', type=union_type, specifiers=[], nl=1),
 	]
-	struct_type = CTypeStruct(outer_fields, specifiers=[], tag='struct ' + (tag or t.c_anon_id))
+	struct_type = CTypeStruct(outer_fields, specifiers=[], tag='struct ' + (tag or anon_name(t)))
 	result.append(CStmtDefVar('', struct_type, storage_class='', attributes={}))
 	return result
 
@@ -377,6 +543,12 @@ def do_ctype(t, is_param=False):
 
 	specs = ctype_qualifiers(t)
 
+	# generic-строка в памяти (элемент константы-массива) - указатель на
+	# символы, во что и распадается литерал, которым она напечатана:
+	#   ["ab", "x"][i]  ->  ((char *[2]){"ab", "x"})[i], а не (char8_t [2])
+	if t.is_string():
+		return CTypePointer(to=CTypeIdentifier(c_string_char_name(t)), specifiers=specs)
+
 	if is_named(t): return do_ctype_named(t, specs=specs)
 	if t.is_pointer(): return do_ctype_pointer(t, specs=specs)
 	if t.is_func(): return do_ctype_func(t, specs=specs)
@@ -384,6 +556,27 @@ def do_ctype(t, is_param=False):
 	if t.is_record(): return do_ctype_struct(t, specs=specs)
 	if t.is_variant(): return do_ctype_variant(t, specs=specs)
 	return None
+
+
+# Символ generic-строки - той же ширины, что у ее литерала
+# (string_literal_prefix):  "ab" -> char,  u"я" -> char16_t,  U"😀" -> char32_t
+def c_string_char_name(t):
+	width = c_string_char_width(t)
+	if width > 8:
+		use('use_unicode')
+	return c_sized_builtin_name('Char', width)
+
+
+def c_string_char_width(t):
+	return c_string_char_width_of(t.width)
+
+
+def c_string_char_width_of(width):
+	if width > 16:
+		return 32
+	if width > 8:
+		return 16
+	return 8
 
 
 # Переводим представление о типе в Modest в представление о типе C backend
@@ -430,7 +623,7 @@ def is_zero_tail(values, i, n):
 	# ex: {'a', 'b', '\0', '\0', '\0'} -> {'a', 'b', '\0'}
 	while i < n:
 		v = values[i]
-		if not v.is_zero():
+		if not is_zero(v):
 			return False
 		i = i + 1
 	return True
@@ -627,6 +820,7 @@ def cvalue_literal_int128(asset, is_unsigned, ctx):
 	bits = asset & ((1 << 128) - 1)
 	high = cvalue_literal_integer(bits >> 64, is_unsigned=True, as_hex=True, ctx=ctx)
 	low = cvalue_literal_integer(bits & 0xFFFFFFFFFFFFFFFF, is_unsigned=True, as_hex=True, ctx=ctx)
+	use('use_bigint')
 	cv = CValueCall(CValueIdentifier("BIG_INT128"), [high, low])
 	if is_unsigned:
 		return cv
@@ -660,7 +854,7 @@ def do_cvalue_from_fixed_folded(t, x, ctx):
 # операнд один раз, побочный эффект им не страшен.
 # (!) Считать надо от того, что НАПЕЧАТАНО в C, а не от asset: у const
 # с типом FixedX хранилище задает макрос FIXED64(), считающий в double,
-# и на Fixed64 оно расходится с точной сверткой на 1 LSB (BUG#25).
+# и на Fixed64 оно расходится с точной сверткой на 1 LSB.
 # Свернешь здесь - и `c` с `Float64 c` в одной программе разойдутся.
 # (!) fraction берется у ИСХОДНОГО типа, а не у целевого - зеркально
 # ветке type.is_fixed() в do_cvalue_cons2
@@ -680,6 +874,7 @@ def do_cvalue_from_fixed(t, x, ctx):
 		op = "to_int%d" % from_type.width
 		natural_width = from_type.width
 
+	use('use_fixed_point')
 	if x.is_immediate():
 		fn = "__FIXED%d_%s" % (from_type.width, op.upper())
 	else:
@@ -700,6 +895,8 @@ def do_cvalue_from_fixed(t, x, ctx):
 # abs() не константное выражение, известное заранее сворачивается
 def do_cvalue_from_fixed_nat(t, x, ctx):
 	from_type = x.value.type
+	use('use_fixed_point')
+	use('use_abs')
 	fn = "__fixed%d_to_int%d" % (from_type.width, from_type.width)
 	cv = CValueCall(CValueIdentifier(fn),
 		[do_cvalue(x.value, ctx=ctx), CValueInteger(from_type.fraction)])
@@ -708,15 +905,22 @@ def do_cvalue_from_fixed_nat(t, x, ctx):
 
 
 
+def is_generic_number(t):
+	return t.is_integer() or t.is_generic_word()
+
+
 # сам заботится о том чтобы литерал соответствовал типу (int/longlong)
 def do_cvalue_literal_number(t, v, ctx):
 	#if not (t.is_generic()):
 	#	info("??", v.ti)
 	# Integer - точное значение со знаком, как у литерала без суффикса в C
 	is_unsigned = t.is_nat() or t.is_word()
-	# nsigns есть только у ValueLiteral; свернутый доступ к полю (acc) его не несет
-	as_hex = v.hasAttribute('hexadecimal') or t.is_word()
-	cv = cvalue_literal_integer(int(v.asset), is_unsigned=is_unsigned, as_hex=as_hex, nsigns=getattr(v, 'nsigns', 0), ctx=ctx)
+	# hex-литерал пишем, как он записан:  var w: Word16 = 0x0F  ->  0x0F
+	nsigns = 0
+	if v.type.is_generic_word():
+		nsigns = (v.type.width + 3) // 4
+	as_hex = v.type.is_generic_word() or t.is_word()
+	cv = cvalue_literal_integer(int(v.asset), is_unsigned=is_unsigned, as_hex=as_hex, nsigns=nsigns, ctx=ctx)
 	return cv
 
 
@@ -816,7 +1020,7 @@ def is_c_array_widening(x):
 def do_cvalue_array_widening(x, ctx):
 	default = create_default_value(x.type, x.ti)
 	citems = []
-	if not default.is_zero():
+	if not is_zero(default):
 		citems = do_array_literal_from_citems(default.asset, ctx=ctx).items
 	dst = CValueReference(do_cvalue_literal_array_from_citems(citems, cast_to_ctype=do_ctype(x.type)))
 	cv = cvalue_memcpy(dst, do_cvalue_addr_of(x.value), cvalue_sizeof_type(x.value.type))
@@ -892,7 +1096,7 @@ def do_cvalue_cons_record_literal_from_cons_asset(x, ctx):
 		for cons_ini in x.asset:
 			if get_initializer_by_id_str(asset, cons_ini.id.str) != None:
 				continue
-			if not cons_ini.value.is_zero():
+			if not is_zero(cons_ini.value):
 				asset.append(cons_ini)
 
 	cv = do_cvalue_literal_record_from_asset_list(asset, ctx, ctype=tt)
@@ -953,6 +1157,12 @@ def do_cvalue_cons(x, ctx):
 	if (t.is_integer() or t.is_rational()) and not x.value.type.is_generic():
 		return do_cvalue_literal_with_type(x, t, ctx)
 
+	# hex-литерал без типа цели (extra-аргумент) - системное слово: без
+	# приведения C передал бы int, а LLVM передает i64
+	#   printf("%llx", 0x1)  ->  printf("%llx", (uint64_t)0x1)
+	if x.method == 'default' and x.value.type.is_generic_word():
+		return CValueCast(do_ctype(t), do_cvalue(x.value, ctx))
+
 	if x.value.type.is_fixed() and not t.is_fixed():
 		# (!) WordX сюда не попадает намеренно: он забирает сырое
 		# хранилище как есть, без снятия масштаба (docs/CHEATSHEET.md)
@@ -971,7 +1181,7 @@ def do_cvalue_cons(x, ctx):
 	# целый литерал пишем по типу цели (суффикс - см. cvalue_literal_integer);
 	# явное конструирование оставляет приведение - оно задает тип выражения
 	#   Nat64 4000000000  ->  (uint64_t)4000000000U
-	if x.value.is_literal() and x.value.type.is_integer() and (t.is_int() or t.is_nat() or t.is_word()):
+	if x.value.is_literal() and is_generic_number(x.value.type) and (t.is_int() or t.is_nat() or t.is_word()):
 		cv = do_cvalue_literal_number(t, x.value, ctx)
 		if x.method == 'explicit':
 			cv = CValueCast(do_ctype(t), cv)
@@ -1099,6 +1309,7 @@ def do_cvalue_cons_nat(x, ctx):
 		arg = do_cvalue(value, ctx=ctx)
 
 		acall = None
+		use('use_abs')
 		if value.type.width <= 32:
 			acall = CValueCall(CValueIdentifier("abs"), [arg])
 		elif value.type.width <= 64:
@@ -1203,13 +1414,39 @@ def do_cvalue_cons_char(x, ctx):
 
 
 
+# Generic-строка как указатель на символы ширины char_width: префикс
+# литерала - по цели, а не по самой строке (у нее он - по ее символам):
+#   var s = "яю"          ->  char *s = "яю", а не u"яю"
+#   var w: *Str16 = "ok"  ->  char16_t *w = u"ok"
+# Макрос константы годится как есть, если его префикс тот же; макрос
+# без префикса (ASCII) _STRn делает широким, иначе - литерал заново
+def cvalue_string_as(value, char_width, ctx):
+	if value.is_bin() and value.op == HLIR_VALUE_OP_STRCAT:
+		return do_cvalue(value, ctx=ctx)
+
+	own = c_string_char_width(value.type)
+	target = c_string_char_width_of(char_width)
+	if target > 8:
+		use('use_unicode')
+
+	if value.is_const():
+		if own == target:
+			return do_cvalue(value)
+		if own == 8:
+			return CValueCall(CValueIdentifier("_STR%d" % target), [do_cvalue(value)])
+
+	return do_cvalue_literal_string(value.asset, width=char_width)
+
+
 def do_cvalue_cons_pointer(x, ctx):
 	type = x.type
 	value = x.value
 
 	cv = None
 
-	if x.method == 'default':
+	# строку - ниже: ширину символа задает тип по умолчанию (Str), а не
+	# сам литерал:  var s = "яю"  ->  char *s = "яю", а не u"яю"
+	if x.method == 'default' and not value.type.is_string():
 		cv = do_cvalue(value, ctx=ctx)
 		return cv
 
@@ -1232,18 +1469,7 @@ def do_cvalue_cons_pointer(x, ctx):
 
 	elif type.is_pointer_to_array():
 		if type.is_pointer_to_array_of_char() and value.type.is_string():
-
-			if value.type.is_string():
-				if value.is_bin() and value.op == HLIR_VALUE_OP_STRCAT:
-					return do_cvalue(x.value, ctx=ctx)
-
-			if not value.is_const():
-				cv = do_cvalue_literal_string(value.asset, width=type.to.of.width)
-			elif type.to.of.width > 8:
-				cv = CValueCall(CValueIdentifier("_STR%d" % type.to.of.width), [do_cvalue(value)])
-			else:
-				cv = do_cvalue(value)
-			return cv
+			return cvalue_string_as(value, type.to.of.width, ctx)
 
 		if x.method in ['explicit', 'unsafe']:
 			cv = do_cvalue_cast(type, value, ctx)
@@ -1273,6 +1499,7 @@ def do_cvalue_cast(type, value, ctx):
 
 
 def do_cvalue_cast_raw(type, value, ctx):
+	use('use_raw_cast')
 	return CValueCall(
 		CValueIdentifier("RAWCAST"),
 		[
@@ -1337,10 +1564,11 @@ def do_cvalue_cons_fixed(x, ctx):
 	if fixed_cons_via_macro(value, x):
 		# позиция двоичной точки берется из типа
 		args = [do_cvalue(value), CValueInteger(type.fraction)]
+		use('use_fixed_point')
 		return CValueCall(CValueIdentifier("FIXED%d" % type.width), args)
 
 	if x.is_immediate():
-		# масштаб посчитан на этапе свертки (см. value/fixed.py),
+		# масштаб посчитан на этапе свертки (см. semantic/cons/fixed.py),
 		# здесь печатаем готовое хранилище
 		cv = do_cvalue_fixed(type, x, ctx)
 		# с -fnofp сюда уходит и то, что иначе напечатал бы FIXEDX():
@@ -1355,11 +1583,13 @@ def do_cvalue_cons_fixed(x, ctx):
 		# (!) не макрос: операнд может иметь побочный эффект
 		# (`Fixed32 next()`), а FIXED*() вычисляет его дважды
 		args = [do_cvalue(value), CValueInteger(type.fraction)]
+		use('use_fixed_point')
 		fn = "__fixed%d_from_float64" % type.width
 		return CValueCall(CValueIdentifier(fn), args)
 
 	if from_type.is_int() or from_type.is_nat():
 		args = [do_cvalue(value), CValueInteger(type.fraction)]
+		use('use_fixed_point')
 		fn = "__fixed%d_from_int%d" % (type.width, type.width)
 		return CValueCall(CValueIdentifier(fn), args)
 
@@ -1368,6 +1598,7 @@ def do_cvalue_cons_fixed(x, ctx):
 		args = [do_cvalue(value),
 			CValueInteger(from_type.fraction),
 			CValueInteger(type.fraction)]
+		use('use_fixed_point')
 		cv = CValueCall(CValueIdentifier("__fixed_rescale"), args)
 		if type.width != 64:
 			cv = CValueCast(do_ctype(type), cv)
@@ -1461,6 +1692,13 @@ def do_cvalue_index(x, ctx):
 				ts = do_ctype(left.type)
 				lx = CValueCast(ts, lx)
 
+	# поле-массив константной записи semantic свернул в литерал, и
+	# do_cvalue_access напечатал голый список инициализаторов; приводим
+	# здесь, а не там - `int32_t x[3] = (int32_t [3]){...}` не C
+	#   box.a[i]  ->  {7, 8, 9}[i]  ->  ((int32_t [3]){7, 8, 9})[i]
+	elif isinstance(lx, CValueArray):
+		lx = CValueCast(do_ctype(left.type), lx)
+
 	if left.type.is_pointer_to_array():
 		if POINTER_TO_ARRAY_RELAX:
 			if left.is_param():
@@ -1508,29 +1746,17 @@ def do_cvalue_access(x, ctx):
 
 
 
-# `~` и сдвиг над литералом (тип Integer) semantic уже свернул в asset -
-# печатаем его: у C свои ширина и знак литерала, и его запись дала бы
-# другое значение
+# Значение generic-слова semantic уже свернул в asset - печатаем его: у C
+# свои ширина и знак литерала, и запись выражения дала бы другое значение
 #   ~0x0F      // C: -16, у нас 0xF0
 #   0x01 << 8  // C: 256, у нас 0 (сдвиг в ширине записи, 8 бит)
-# Запись литерала (hex и число цифр) берем из типа: у hex-литерала он
-# `spelled` и хранит ширину записи - 0x0F -> 8 бит -> две цифры
-def cvalue_folded_literal_bits(x, ctx):
-	t = x.type
-	if not (t.is_integer() and x.is_immediate() and x.asset != None):
-		return None
-	num = int(x.asset)
-	if t.spelled:
-		return cvalue_literal_integer(num, is_unsigned=True,
-			as_hex=True, nsigns=(t.width + 3) // 4, ctx=ctx)
-	return cvalue_literal_integer(num, ctx=ctx)
+# Число цифр - из ширины типа: 0x0F -> 8 бит -> две цифры
+def cvalue_generic_word(x, ctx):
+	return cvalue_literal_integer(int(x.asset), is_unsigned=True,
+		as_hex=True, nsigns=(x.type.width + 3) // 4, ctx=ctx)
 
 
 def do_cvalue_shl(x, ctx):
-	folded = cvalue_folded_literal_bits(x, ctx)
-	if folded != None:
-		return folded
-
 	left = do_cvalue(x.left)
 	#left.mark = '~~~' + str(left.__class__)
 
@@ -1556,10 +1782,6 @@ def cvalue_narrow_word(x, cv):
 
 
 def do_cvalue_shr(x, ctx):
-	folded = cvalue_folded_literal_bits(x, ctx)
-	if folded != None:
-		return folded
-
 	left = do_cvalue(x.left)
 
 	if x.type.width > 32 and x.left.type.width < x.type.width:
@@ -1611,10 +1833,6 @@ def do_cvalue_subexpr(x, ctx):
 
 
 def do_cvalue_not(x, ctx):
-	folded = cvalue_folded_literal_bits(x, ctx)
-	if folded != None:
-		return folded
-
 	v = do_cvalue(x.value)
 	if x.value.type.is_bool():
 		return CValueLogicalNot(v)
@@ -1688,6 +1906,7 @@ def do_cvalue_lengthof(array_value):
 		if array_value.is_deref():
 			return cvalue_volume(array_value.type)
 
+	use('use_lengthof')
 	return CValueCall(CValueIdentifier("LENGTHOF"), [lengthof_arg])
 
 
@@ -1735,15 +1954,19 @@ def do_cvalue_alignof_value(x, ctx):
 
 
 def do_cvalue_va_start(x, ctx):
+	use('use_va_arg')
 	return CValueVaStart(do_cvalue(x.va_list), do_cvalue(x.last_param))
 
 def do_cvalue_va_arg(x, ctx):
+	use('use_va_arg')
 	return CValueVaArg(do_cvalue(x.va_list), do_ctype(x.type))
 
 def do_cvalue_va_end(x, ctx):
+	use('use_va_arg')
 	return CValueVaEnd(do_cvalue(x.va_list))
 
 def do_cvalue_va_copy(x, ctx):
+	use('use_va_arg')
 	return CValueVaCopy(do_cvalue(x.dst), do_cvalue(x.src))
 
 
@@ -1760,13 +1983,14 @@ def do_cvalue_eq(x, logic, ctx):
 		a = do_cvalue_addr_of(left)
 		b = do_cvalue_addr_of(right)
 
-		if not left.type.is_compared_bytewise():
+		if not is_compared_bytewise(left.type):
 			# по полям / по элементам, см. cvalue_aggregate_eq
 			eq = cvalue_aggregate_eq(left.type, a, b)
 			return eq if logic else CValueLogicalNot(eq)
 
-		# сравниваем массивы / записи просто побайтово
-		sz = get_cvalue_size_for(left, right, ti=x.ti)
+		# сравниваем массивы / записи просто побайтово; общий тип выбрала
+		# семантика, и оба операнда уже сконструированы в него
+		sz = cvalue_sizeof_type(left.type)
 		lx = cvalue_memcmp(a, b, sz)
 		rx = CValueInteger(0)
 
@@ -1817,9 +2041,9 @@ class CValueStmtExpr(CValue):
 
 
 # Равенство записей и массивов, у которых байты не годятся (BUG#26, см.
-# Type.is_compared_bytewise): запись сравнивается по полям, массив - по
-# элементам, с заходом внутрь вложенных записей и массивов. То, что внутри
-# побайтовое, по-прежнему уходит в memcmp.
+# is_compared_bytewise в backend/common.py): запись сравнивается по
+# полям, массив - по элементам, с заходом внутрь вложенных записей и
+# массивов. То, что внутри побайтовое, по-прежнему уходит в memcmp.
 #
 # Делается на месте, выражением-блоком, а не отдельной функцией на тип: тип
 # может быть локальным (`type L = {...}` в теле функции печатается в C внутри
@@ -1900,7 +2124,7 @@ def cvalue_eq_in_place(t, l, r):
 		# в т.ч. FloatX: здесь `==` по значению, а не по байтам
 		return CValueEq(l, r)
 
-	if t.is_compared_bytewise():
+	if is_compared_bytewise(t):
 		eq = cvalue_memcmp(CValueReference(l), CValueReference(r), cvalue_sizeof_type(t))
 		return CValueEq(eq, CValueInteger(0))
 
@@ -1939,12 +2163,6 @@ def cvalue_sizeof_type(t):
 	return CValueSizeofType(do_ctype(t))
 
 
-def get_cvalue_size_for(a, b, ti):
-	ct = Type.select_common_type(a.type, b.type, ti=ti)
-	return cvalue_sizeof_type(ct)
-
-
-
 
 def cvalue_memcpy(dst, src, size):
 	assert(isinstance(dst, CValue))
@@ -1977,6 +2195,7 @@ def cvalue_memzero(ptr, size):
 
 def cvalue_malloc(size):
 	assert(isinstance(size, CValue))
+	use('use_malloc')
 	return CValueCall(CValueIdentifier("malloc"), [size])
 
 
@@ -1994,7 +2213,7 @@ def do_cvalue_offsetof(x, ctx):
 	return CValueCall(
 		CValueIdentifier("offsetof"), [
 			CValueIdentifier(str_type(x.oftype)),
-			CValueIdentifier(get_id_str(x.field_def))
+			CValueIdentifier(get_id_str(x.field))
 		]
 	)
 
@@ -2008,6 +2227,9 @@ cvalue_override = {}
 
 def do_cvalue(x, ctx=[]):
 	if id(x) in cvalue_override: return cvalue_override[id(x)]
+	# у generic-слова нет рантайма: оно всегда свернуто (см. do_value_shift_op)
+	if x.type.is_generic_word() and x.is_immediate() and x.asset != None:
+		return cvalue_generic_word(x, ctx)
 	if x.is_cons(): return do_cvalue_cons(x, ctx)
 	elif x.is_literal(): return do_cvalue_literal_with_type(x, x.type, ctx)
 	elif x.is_const(): return do_cvalue_const(x, ctx)
@@ -2059,11 +2281,20 @@ def do_cvalue(x, ctx=[]):
 
 # Коррекция масштаба у FixedX '*' и '/' ('+' и '-' в ней не нуждаются -
 # там масштаб сокращается сам). Известное на этапе компиляции выражение
-# печатаем макросом: оно попадает в статические инициализаторы, где вызов
-# функции недопустим. Ценой этого макрос вычисляет операнды дважды,
-# поэтому все остальное идет через inline-функцию
+# у Fixed32 печатаем макросом, у Fixed64 - сверткой: оно попадает в
+# статические инициализаторы, где вызов функции недопустим. Ценой этого
+# макрос вычисляет операнды дважды, поэтому все остальное идет через
+# inline-функцию
 # (то же правило, что и у fixed_cons_via_macro выше)
 def do_cvalue_fixed_bin(x, ctx):
+	use('use_fixed_point')
+
+	# У Fixed64 макроса нет: деление 128 на 64 без __int128 (32-битная
+	# цель) в константное выражение не уложить - печатаем свертку:
+	#   __FIXED64_MUL(FIXED64(1.5, 32), FIXED64(2.0, 32), 32)  ->  12884901888
+	if x.is_immediate() and x.type.width == 64:
+		return do_cvalue_fixed(x.type, x, ctx)
+
 	args = [do_cvalue(x.left, ctx), do_cvalue(x.right, ctx)]
 	# позиция двоичной точки берется из типа
 	args.append(CValueInteger(x.type.fraction))
@@ -2137,6 +2368,9 @@ def do_cvalue_initializer(_type, value, ctx, is_macro=False):
 	v = value.value
 	to = value.type
 
+	if to.is_pointer_to_array_of_char() and v.type.is_string():
+		return cvalue_string_as(v, to.to.of.width, ctx)
+
 	# ⚠️ C не позволяет приводить литерал массива к типу массива в инициализаторах
 	# Вот все можно приводить, все ок, а массив - нет.
 	if to.is_array():
@@ -2147,7 +2381,7 @@ def do_cvalue_initializer(_type, value, ctx, is_macro=False):
 			#   [2]Cell [] -> {{.n = 7}, {.n = 7}}, а не {0}
 			if value.asset != None:
 				n = len(value.asset)
-				while n > 0 and value.asset[n - 1].is_zero():
+				while n > 0 and is_zero(value.asset[n - 1]):
 					n -= 1
 				return do_array_literal_from_citems(value.asset[0:n], ctx=ctx)
 			return do_cvalue_literal_with_type(v, to, ctx=ctx)
@@ -2175,7 +2409,7 @@ def do_cvalue_initializer(_type, value, ctx, is_macro=False):
 					return do_cvalue(v, ctx=ctx)
 				# литерал по типу цели, а не по своему Integer:
 				#   uint32_t n = 3000000000LL;  ->  uint32_t n = 3000000000U;
-				if v.is_literal() and v.type.is_integer() and (to.is_int() or to.is_nat() or to.is_word()):
+				if v.is_literal() and is_generic_number(v.type) and (to.is_int() or to.is_nat() or to.is_word()):
 					return do_cvalue_literal_number(to, v, ctx)
 				if not (to.is_fixed() or to.is_char()):
 					return do_cvalue(v, ctx=ctx)
@@ -2196,7 +2430,7 @@ def do_assign_array(left, right, ti, may_overlap=False):
 		return CStmtExpr(doo_call(right.func, right.args + [rv], ctx=[]))
 
 	rv = get_root_value(right)
-	if rv.is_zero():
+	if is_zero(rv):
 		return do_memzero(left)
 
 	if vla_literal_type(left.type, right) != None:
@@ -2465,7 +2699,7 @@ def warn_alignment_below_natural(x):
 	if not x.hasAttribute('alignment'):
 		return
 	n = x.getAttribute('alignment').asset
-	natural = x.value.type.get_align()
+	natural = layout.align_of(x.value.type)
 	if n < natural:
 		warning("@alignment(%d) is below the natural alignment %d of the type; C ignores it, the variable stays aligned to %d" % (n, natural, natural), x.ti)
 
@@ -2788,10 +3022,10 @@ def do_def_type(x):
 
 	volumes = freeze_vla_volumes(orig_type, id_str)
 	# x.type - копия orig_type, сделанная до freeze (Type.update), и
-	# frozen_volume верхнего уровня ей нужно передать самим; уровни
+	# снятую границу верхнего уровня ей нужно передать самим; уровни
 	# глубже у них общие
-	if x.type.is_array() and orig_type.is_array():
-		x.type.frozen_volume = orig_type.frozen_volume
+	if x.type.is_array() and id(orig_type) in frozen_volumes:
+		frozen_volumes[id(x.type)] = frozen_volumes[id(orig_type)]
 	dt = CStmtDefType(id_str, do_ctype(orig_type))
 	return tuple(volumes) + (dt,)
 
@@ -2813,13 +3047,13 @@ def freeze_vla_volumes(t, id_str):
 		if t.is_pointer():
 			t = t.to
 			continue
-		if t.is_vla() and t.frozen_volume == None:
+		if t.is_vla() and not id(t) in frozen_volumes:
 			name = unique_local_name('%s_%d' % (id_str, dim))
 			ct = do_ctype(t.volume.type)
 			if 'const' not in ct.specifiers:
 				ct.specifiers.append('const')
 			stmts.append(CStmtDefVar(name, ct, initializer=do_cvalue(t.volume), storage_class=None))
-			t.frozen_volume = CValueIdentifier(name)
+			frozen_volumes[id(t)] = CValueIdentifier(name)
 		t = t.of
 		dim = dim + 1
 	return stmts
@@ -2831,10 +3065,8 @@ def do_def_type_record(t):
 	defs = ()
 
 	# Печатаем typedef, если у типа есть собственное имя, которым он может
-	# быть упомянут в C (is_open_record - публичные поля; is_open_access -
-	# ещё и alias'ы вроде `type Packed = @layout("packed") Record`, где
-	# поля остаются закрытыми, но идентификатор "Packed" всё равно нужен)
-	if (not id_str in declared) and t.is_open_access:
+	# быть упомянут в C (см. has_typedef)
+	if (not id_str in declared) and has_typedef(t):
 		tag = get_record_tag(t)
 		isa = 'struct' if not t.layout == TYPE_RECORD_LAYOUT_UNION else 'union'
 		kisa = isa + ' ' + tag
@@ -2845,6 +3077,21 @@ def do_def_type_record(t):
 	dv = CStmtDefVar('', dt, storage_class='')
 	defs = defs + (dv,)
 	return defs
+
+
+# A global variable used above its definition (a function body sees the
+# whole module): declared before the use, defined at its place
+#   static int32_t counter;        // tentative, for the use above
+#   ...
+#   static int32_t counter = 0;
+def do_decl_var(x):
+	if x in declared or x in defined:
+		return []
+	var_value = x.value
+	storage_class = "static" if is_c_static(x) else "extern"
+	dv = CStmtDefVar(get_id_str(var_value), do_ctype(var_value.type), storage_class=storage_class)
+	declared.append(x)
+	return (dv,)
 
 
 def do_def_var(x, isdecl=False):
@@ -2892,7 +3139,7 @@ def do_def_var(x, isdecl=False):
 def do_def_const(x, isdecl=False):
 	global defined
 
-	if x.needs_symbol():
+	if x.required_symbol:
 		return do_def_const_symbol(x, isdecl)
 
 	if x in defined:
@@ -2926,7 +3173,7 @@ def const_macro_value(x):
 	return civ
 
 
-# Константа, которой нужен символ (StmtDefConst.needs_symbol), - объект,
+# Константа, которой нужен символ (StmtDefConst.required_symbol), - объект,
 # а не макрос: секции, выравниванию и `used` нужно определение.  Строка
 # `*StrX` хранится самими данными, как в LLVM:
 #   @used const banner: *Str8 = "hi"
@@ -2965,7 +3212,7 @@ def do_def_const_symbol(x, isdecl):
 # глобальная константа, которую C-бэкенд печатает объектом, а не макросом
 def const_has_symbol(v):
 	d = v.definition
-	return v.is_global() and isinstance(d, StmtDefConst) and d.needs_symbol()
+	return v.is_global() and isinstance(d, StmtDefConst) and d.required_symbol
 
 
 # символ константы, из которого значение надо копировать, как из var:
@@ -3099,6 +3346,9 @@ def do_dep(dep):
 		if isinstance(dep, ValueFunc):
 			return do_decl_func(dep.definition)
 
+		if isinstance(dep, ValueVar):
+			return do_decl_var(dep.definition)
+
 		if isinstance(dep, TypeRecord):
 			return do_decl_type_record(dep.definition)
 
@@ -3116,15 +3366,15 @@ def do_decl_type_record(x):
 	kisa = isa + ' ' + tag
 	dt = CStmtDeclType(CTypeIdentifier(kisa))
 	declared.append(x)
-	if t.is_open_record:
+	if has_public_fields(t):
 		df = CStmtDefType(get_id_str(t), CTypeIdentifier(kisa))
 		return (dt, df)
 	return (dt,)
 
 
-def do_helpers(module):
+def do_helpers():
 
-	if 'use_unicode' in module.helpers:
+	if 'use_unicode' in uses:
 		pairs = [
 			(
 				"!defined(__STR_UNICODE__)",
@@ -3245,12 +3495,7 @@ def do_header(module, hname):
 	xdefs.extend(include("stdint.h", local=False))
 	xdefs.extend(include("stdbool.h", local=False))
 	xdefs.extend(binding_typedefs(module))
-	xdefs.extend(do_helpers(module))
-
-	# TODO: убери это - не место в атрибутах модуля, а то по сути это уже не атрибуты, а зависимости от хелперов
-	for use in module.helpers:
-		if use in h_helpers:
-			xdefs.extend(h_helpers[use]())
+	prelude_at = len(xdefs)
 
 	#xdefs.append(CRawText("\n"))
 
@@ -3291,6 +3536,13 @@ def do_header(module, hname):
 
 	# последнее определение тоже могло кого-то дождаться
 	xdefs.extend(flush_anons(module))
+
+	# пролог - когда файл собран: метки (uses) ставит его печать
+	prelude = do_helpers()
+	for x in uses:
+		if x in h_helpers:
+			prelude.extend(h_helpers[x]())
+	xdefs[prelude_at:prelude_at] = prelude
 
 	dv = CConditionalRegion(pairs=[("!defined(%s)" % guardsymbol, xdefs)])
 	return (dv,)
@@ -3348,6 +3600,52 @@ pending_anons = []
 anons_done = []
 
 
+# C-имена анонимных типов: (вид, uid) -> имя.  Имя должно совпасть в .h
+# модуля и в .c того, кто его импортирует, а uid сквозной на весь процесс
+# и при отдельной сборке модуля другой.  Поэтому номер - место типа в
+# Module.anon_types, а префикс - модуля:
+#   module m:  var p: record {x: Int32}  ->  struct m__anonymous_struct_0
+# По uid, а не по объекту: копии типа (аннотации, приведения) сохраняют uid
+anon_names = {}
+
+
+def anon_key(t):
+	return ('variant' if t.is_variant() else 'struct', t.uid)
+
+
+def anon_name(t):
+	return anon_names[anon_key(t)]
+
+
+def collect_anon_names(module):
+	seen = []
+
+	def walk(m):
+		if m == None or m in seen:
+			return
+		seen.append(m)
+		# a C type name has no linkage, so it follows the module, not its
+		# symbol prefix: under `pragma prefix ""` two modules would both
+		# give `_anonymous_record_0`
+		base = (m.name or m.id).replace('/', '_')
+		for i, t in enumerate(m.anon_types):
+			kind, _ = key = anon_key(t)
+			anon_names[key] = '%s_anonymous_%s_%d' % (base, kind, i)
+		for imp in m.imports.values():
+			walk(imp.module)
+		for im in m.included_modules:
+			walk(im)
+
+	anon_names.clear()
+	walk(module)
+
+
+# записи раньше вариантов - как выходили прежде
+def module_anons(module):
+	recs = [t for t in module.anon_types if t.is_record()]
+	return recs + [t for t in module.anon_types if t.is_variant()]
+
+
 def type_children(t):
 	if t.is_record():
 		return [f.type for f in t.fields]
@@ -3365,7 +3663,7 @@ def type_children(t):
 # Анонимные типы, видимые снаружи модуля: в полях публичных типов, в
 # сигнатурах публичных функций, в типах публичных переменных и констант
 def public_anons(module):
-	anons = module.anon_recs + module.anon_vars
+	anons = module_anons(module)
 	found = []
 
 	def walk(t):
@@ -3496,16 +3794,10 @@ def do_cfile(module, hname):
 		extt(m)
 
 
-	# TODO: убери это - не место в атрибутах модуля, а то по сути это уже не атрибуты, а зависимости от хелперов
-	for use in module.helpers:
-		if use in c_helpers:
-			xdefs.extend(c_helpers[use]())
-
-
-	xdefs.extend(do_helpers(module))
+	prelude_at = len(xdefs)
 
 	global pending_anons
-	pending_anons = [t for t in module.anon_recs + module.anon_vars if not t in anons_done]
+	pending_anons = [t for t in module_anons(module) if not t in anons_done]
 	xdefs.extend(flush_anons(module))
 
 	for x in defs:
@@ -3522,7 +3814,7 @@ def do_cfile(module, hname):
 			#print_comment(x.comment)
 			pass
 
-		if x.is_stmt_def_const() and (is_private(x) or x.needs_symbol()):
+		if x.is_stmt_def_const() and (is_private(x) or x.required_symbol):
 			xdefs.extend(do_deps(x.deps))
 			xdefs.extend(do_def_const(x))
 
@@ -3545,6 +3837,14 @@ def do_cfile(module, hname):
 			xdefs.extend(do_stmt_comment(x))
 			#print_comment(x)
 			pass
+
+	# пролог - когда файл собран (см. do_header)
+	prelude = []
+	for x in uses:
+		if x in c_helpers:
+			prelude.extend(c_helpers[x]())
+	prelude.extend(do_helpers())
+	xdefs[prelude_at:prelude_at] = prelude
 
 	return xdefs
 
@@ -3574,10 +3874,10 @@ def strip_fp_blocks(text):
 
 
 def copy_runtime_headers(module, dirs):
-	for use in module.helpers:
-		if not use in runtime_headers:
+	for x in uses:
+		if not x in runtime_headers:
 			continue
-		name = runtime_headers[use]
+		name = runtime_headers[x]
 		src = os.path.normpath(os.path.join(RUNTIME_DIR, name))
 		if not os.path.isfile(src):
 			fatal("runtime header not found: %s" % src)
@@ -3603,6 +3903,10 @@ def run(module, _outname):
 
 	global anons_done
 	anons_done = []
+	collect_anon_names(module)
+	collect_type_definitions(module)
+	uses.clear()
+	frozen_volumes.clear()
 
 	# the module's own header is named after -o, and so are its guard and
 	# the .c file's self-include (BUG#68)
@@ -3613,19 +3917,19 @@ def run(module, _outname):
 		hpath = os.path.join(inc_dir, hname)
 
 
-	if not 'no-h-file' in features:
+	if not has_feature('no-h-file'):
 		if module.id != 'main':
 			hh = do_header(module, hname)
 			dump(hpath + '.h', hh)
 
-	if not 'no-c-file' in features:
+	if not has_feature('no-c-file'):
 		cc = do_cfile(module, hname)
 		dump(_outname + '.c', cc)
 
 	dirs = set()
-	if not 'no-h-file' in features and module.id != 'main':
+	if not has_feature('no-h-file') and module.id != 'main':
 		dirs.add(os.path.dirname(hpath) or '.')
-	if not 'no-c-file' in features:
+	if not has_feature('no-c-file'):
 		dirs.add(os.path.dirname(_outname) or '.')
 	copy_runtime_headers(module, dirs)
 
@@ -3759,7 +4063,7 @@ def do_memzero(value):
 
 def assign_by_memcopy(left, right, may_overlap):
 	# TODO: improve it
-	if get_root_value(right).is_zero():
+	if is_zero(get_root_value(right)):
 		return do_memzero(left)
 
 	return CStmtExpr(

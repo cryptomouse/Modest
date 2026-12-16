@@ -1,0 +1,31 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: ab abcd x
+// EXPECT-OUT: ab abcd x
+// EXPECT-OUT: equal
+//
+// Items of a string array literal are constructed into the longest string
+// type; each one keeps its own text, not padded or cut to the others:
+//   ["ab", "abcd", "x"]  ->  "ab", "abcd", "x"
+// Guards BUG#162 (fixed 2026-12-15).
+
+include "libc/ctypes64"
+include "libc/stdio"
+
+
+func main () -> Int {
+	var a = ["ab", "abcd", "x"]
+	printf("%s %s %s\n", a[0], a[1], a[2])
+
+	var b: [3][5]Char8 = ["ab", "abcd", "x"]
+	printf("%s %s %s\n", &b[0], &b[1], &b[2])
+
+	// strings of different lengths still compare as strings
+	if "abcd" == "abcd" and "ab" != "abcd" {
+		printf("equal\n")
+	}
+
+	return 0
+}
+

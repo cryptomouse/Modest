@@ -2,9 +2,9 @@
 
 import os
 
-from hlir import *
+from textinfo import TextInfo
 from error import error, warning, info, note, get_errcnt
-from unicode import utf32cc_to_utf8_str
+from utils.unicode import utf32cc_to_utf8_str
 
 
 # `kind` of AST value nodes; semantic maps the operators onto
@@ -1191,10 +1191,9 @@ class Parser:
 
 	def in_list(self, closer, parse, *args):
 		self.closers.append(closer)
-		try:
-			return parse(*args)
-		finally:
-			self.closers.pop()
+		rv = parse(*args)
+		self.closers.pop()
+		return rv
 
 
 	def parse_args(self):
@@ -2052,6 +2051,7 @@ class Parser:
 		#   return x  // done
 		#   }
 		end_comments = []
+		end_ti = None
 		while True:
 			s = None
 
@@ -2059,6 +2059,7 @@ class Parser:
 			comments = ca[0]
 			spaceline_cnt = ca[2]
 
+			end_ti = self.textInfo()
 			if self.match('}'):
 				end_comments = comments
 				break
@@ -2130,7 +2131,8 @@ class Parser:
 			'end_comments': end_comments,
 			'annos': [],
 			'nl': 0,
-			'ti': ti
+			'ti': ti,
+			'end_ti': end_ti
 		}
 
 
@@ -2535,6 +2537,7 @@ class Parser:
 
 
 		annotations = []
+		seen_definition = False
 		#comments = []
 		while not self.is_end():
 			# the blank lines before a definition are the ones above its
@@ -2596,6 +2599,18 @@ class Parser:
 			if x != None:
 				self.need_stmt_end(errcnt)
 
+				# directives act on the whole module, so they stand at its
+				# head; one below a definition would act above itself:
+				#   func f () -> Unit {}
+				#   pragma prefix "q"   ->   error (would rename f)
+				if not isinstance(x, list) and x['isa'] == 'ast_directive':
+					if seen_definition:
+						error("%s must come before the first definition" % x['kind'], x['ti'])
+						x = None
+				else:
+					seen_definition = True
+
+			if x != None:
 				if not isinstance(x, list):
 					if x['isa'] == 'ast_directive' and x['kind'] != 'include':
 						if access_modifier != 'undefined':

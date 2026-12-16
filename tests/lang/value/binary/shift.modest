@@ -25,9 +25,9 @@ include "libc/stdlib"
 
 
 func testLeft () -> Bool {
-	var w: Word32 = 1
+	var w: Word32 = 0x1
 
-	if w << 0 != 1 or w << 1 != 2 or w << 4 != 0x10 or w << 31 != 0x80000000 {
+	if w << 0 != 0x1 or w << 1 != 0x2 or w << 4 != 0x10 or w << 31 != 0x80000000 {
 		printf("1 << 0/1/4/31 = 0x%x/0x%x/0x%x/0x%x\n",
 			w << 0, w << 1, w << 4, w << 31)
 		return false
@@ -43,7 +43,7 @@ func testLeft () -> Bool {
 
 	// Bits that leave the top are dropped, not carried and not rotated.
 	var top: Word32 = 0x80000000
-	if top << 1 != 0 {
+	if top << 1 != 0x0 {
 		printf("0x80000000 << 1 = 0x%x, expected 0\n", top << 1)
 		return false
 	}
@@ -59,7 +59,7 @@ func testLeft () -> Bool {
 func testRight () -> Bool {
 	var w: Word32 = 0xF0
 
-	if w >> 0 != 0xF0 or w >> 4 != 0x0F or w >> 8 != 0 {
+	if w >> 0 != 0xF0 or w >> 4 != 0x0F or w >> 8 != 0x0 {
 		printf("0xF0 >> 0/4/8 = 0x%x/0x%x/0x%x\n", w >> 0, w >> 4, w >> 8)
 		return false
 	}
@@ -67,7 +67,7 @@ func testRight () -> Bool {
 	// Zero-fill: the top bit of a Word is a bit like any other, and a
 	// right shift never sign-extends it.
 	var top: Word32 = 0x80000000
-	if top >> 31 != 1 or top >> 4 != 0x08000000 {
+	if top >> 31 != 0x1 or top >> 4 != 0x08000000 {
 		printf("0x80000000 >> 31/4 = 0x%x/0x%x, expected 0x1/0x08000000\n",
 			top >> 31, top >> 4)
 		return false
@@ -96,7 +96,7 @@ func testRight () -> Bool {
 // The count is a value of its own type, and the result never takes it: a
 // Word8 shifted by a Nat64 is still a Word8.
 func testCountTypes () -> Bool {
-	var w: Word32 = 1
+	var w: Word32 = 0x1
 
 	var n8: Nat8 = 4
 	var n16: Nat16 = 4
@@ -170,7 +170,7 @@ func testWidths () -> Bool {
 		return false
 	}
 
-	if big >> 63 != 1 {
+	if big >> 63 != 0x1 {
 		printf("Word64 0xDEAD... >> 63 = 0x%016llx, expected 1\n", big >> 63)
 		return false
 	}

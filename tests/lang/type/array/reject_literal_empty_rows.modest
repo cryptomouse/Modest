@@ -1,0 +1,24 @@
+// TEST: reject
+// BACKENDS: c11, llvm, modest
+// EXPECT-ERROR: unsuitable type
+// EXPECT-ERROR: unsuitable type
+// EXPECT-ERROR-COUNT: 2
+//
+// Rows that are all empty give the literal no element type, and nothing
+// outside gives it either:
+//
+//   let a = [[], []]   ->   [2][0]Undefined   // refused, not a crash
+//
+// With a target type they are fine, see `literal_empty_row.modest`.
+//
+// Guards BUG#157 (fixed 2026-12-13).
+
+include "libc/ctypes64"
+
+
+func main () -> Int {
+	let a = [[], []]
+	let b = [[[]], [[]]]
+	return 0
+}
+

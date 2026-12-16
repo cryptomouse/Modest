@@ -1,7 +1,5 @@
-
 target datalayout = "e-m:o-i64:64-i128:128-n32:64-S128"
-target triple = "arm64-apple-macosx27.0.0"
-
+target triple = "arm64-apple-macosx27.2.0"
 
 %Unit = type i1
 %Bool = type i1
@@ -33,96 +31,94 @@ target triple = "arm64-apple-macosx27.0.0"
 %Str8 = type [0 x %Char8]
 %Str16 = type [0 x %Char16]
 %Str32 = type [0 x %Char32]
-%__VA_List = type i8*
-declare void @llvm.memcpy.p0.p0.i32(i8*, i8*, i32, i1)
-declare void @llvm.memmove.p0.p0.i32(i8*, i8*, i32, i1)
-declare void @llvm.memset.p0.i32(i8*, i8, i32, i1)
+%__VA_List = type ptr
 
-declare i8* @llvm.stacksave()
-
-declare void @llvm.stackrestore(i8*)
-
+declare void @llvm.memcpy.p0.p0.i32(ptr, ptr, i32, i1)
+declare void @llvm.memmove.p0.p0.i32(ptr, ptr, i32, i1)
+declare void @llvm.memset.p0.i32(ptr, i8, i32, i1)
+declare ptr @llvm.stacksave()
+declare void @llvm.stackrestore(ptr)
 
 ; MODULE: main
 
 ; -- print includes --
 ; from included ctypes64
-%Str = type %Str8;
-%Char = type %Char8;
-%ConstChar = type %Char;
-%SignedChar = type %Int8;
-%UnsignedChar = type %Nat8;
-%Short = type %Int16;
-%UnsignedShort = type %Nat16;
-%Int = type %Int32;
-%UnsignedInt = type %Nat32;
-%LongInt = type %Int64;
-%UnsignedLongInt = type %Nat64;
-%Long = type %Int64;
-%UnsignedLong = type %Nat64;
-%LongLong = type %Int64;
-%UnsignedLongLong = type %Nat64;
-%LongLongInt = type %Int64;
-%UnsignedLongLongInt = type %Nat64;
-%Float = type %Float32;
-%Double = type %Float64;
-%LongDouble = type %Float64;
-%SizeT = type %UnsignedLongInt;
-%SSizeT = type %LongInt;
-%IntPtrT = type %Nat64;
-%PtrDiffT = type %Int64;
-%OffT = type %Int64;
-%USecondsT = type %Nat32;
-%PIDT = type %Int32;
-%UIDT = type %Nat32;
-%GIDT = type %Nat32;
+%Str = type %Str8
+%Char = type %Char8
+%ConstChar = type %Char
+%SignedChar = type %Int8
+%UnsignedChar = type %Nat8
+%Short = type %Int16
+%UnsignedShort = type %Nat16
+%Int = type %Int32
+%UnsignedInt = type %Nat32
+%LongInt = type %Int64
+%UnsignedLongInt = type %Nat64
+%Long = type %Int64
+%UnsignedLong = type %Nat64
+%LongLong = type %Int64
+%UnsignedLongLong = type %Nat64
+%LongLongInt = type %Int64
+%UnsignedLongLongInt = type %Nat64
+%Float = type %Float32
+%Double = type %Float64
+%LongDouble = type %Float64
+%SizeT = type %UnsignedLongInt
+%SSizeT = type %LongInt
+%IntPtrT = type %Nat64
+%PtrDiffT = type %Int64
+%OffT = type %Int64
+%USecondsT = type %Nat32
+%PIDT = type %Int32
+%UIDT = type %Nat32
+%GIDT = type %Nat32
 ; from included stdio
-%FILE = type opaque;
-%FposT = type %Nat8;
-%CharStr = type %Str;
-%ConstCharStr = type %CharStr;
-declare %Int @fclose(%FILE* %f)
-declare %Int @feof(%FILE* %f)
-declare %Int @ferror(%FILE* %f)
-declare %Int @fflush(%FILE* %f)
-declare %Int @fgetpos(%FILE* %f, %FposT* %pos)
-declare %FILE* @fopen(%ConstCharStr* %fname, %ConstCharStr* %mode)
-declare %SizeT @fread(i8* %buf, %SizeT %size, %SizeT %count, %FILE* %f)
-declare %SizeT @fwrite(i8* %buf, %SizeT %size, %SizeT %count, %FILE* %f)
-declare %FILE* @freopen(%ConstCharStr* %fname, %ConstCharStr* %mode, %FILE* %f)
-declare %Int @fseek(%FILE* %f, %LongInt %offset, %Int %whence)
-declare %Int @fsetpos(%FILE* %f, %FposT* %pos)
-declare %LongInt @ftell(%FILE* %f)
-declare %Int @remove(%ConstCharStr* %fname)
-declare %Int @rename(%ConstCharStr* %old_filename, %ConstCharStr* %new_filename)
-declare void @rewind(%FILE* %f)
-declare void @setbuf(%FILE* %f, %CharStr* %buf)
-declare %Int @setvbuf(%FILE* %f, %CharStr* %buf, %Int %mode, %SizeT %size)
-declare %FILE* @tmpfile()
-declare %CharStr* @tmpnam(%CharStr* %str)
-declare %Int @printf(%ConstCharStr* %str, ...)
-declare %Int @scanf(%ConstCharStr* %str, ...)
-declare %Int @fprintf(%FILE* %f, %Str* %format, ...)
-declare %Int @fscanf(%FILE* %f, %ConstCharStr* %format, ...)
-declare %Int @sscanf(%ConstCharStr* %buf, %ConstCharStr* %format, ...)
-declare %Int @sprintf(%CharStr* %buf, %ConstCharStr* %format, ...)
-declare %Int @snprintf(%CharStr* %buf, %SizeT %size, %ConstCharStr* %format, ...)
-declare %Int @vfprintf(%FILE* %f, %ConstCharStr* %format, %__VA_List %args)
-declare %Int @vprintf(%ConstCharStr* %format, %__VA_List %args)
-declare %Int @vsprintf(%CharStr* %str, %ConstCharStr* %format, %__VA_List %args)
-declare %Int @vsnprintf(%CharStr* %str, %SizeT %n, %ConstCharStr* %format, %__VA_List %args)
-declare %Int @__vsnprintf_chk(%CharStr* %dest, %SizeT %len, %Int %flags, %SizeT %dstlen, %ConstCharStr* %format, %__VA_List %arg)
-declare %Int @fgetc(%FILE* %f)
-declare %Int @fputc(%Int %char, %FILE* %f)
-declare %CharStr* @fgets(%CharStr* %str, %Int %n, %FILE* %f)
-declare %Int @fputs(%ConstCharStr* %str, %FILE* %f)
-declare %Int @getc(%FILE* %f)
+%FILE = type opaque
+%FposT = type %Nat8
+%CharStr = type %Str
+%ConstCharStr = type %CharStr
+declare %Int @fclose(ptr %f)
+declare %Int @feof(ptr %f)
+declare %Int @ferror(ptr %f)
+declare %Int @fflush(ptr %f)
+declare %Int @fgetpos(ptr %f, ptr %pos)
+declare ptr @fopen(ptr %fname, ptr %mode)
+declare %SizeT @fread(ptr %buf, %SizeT %size, %SizeT %count, ptr %f)
+declare %SizeT @fwrite(ptr %buf, %SizeT %size, %SizeT %count, ptr %f)
+declare ptr @freopen(ptr %fname, ptr %mode, ptr %f)
+declare %Int @fseek(ptr %f, %LongInt %offset, %Int %whence)
+declare %Int @fsetpos(ptr %f, ptr %pos)
+declare %LongInt @ftell(ptr %f)
+declare %Int @remove(ptr %fname)
+declare %Int @rename(ptr %old_filename, ptr %new_filename)
+declare void @rewind(ptr %f)
+declare void @setbuf(ptr %f, ptr %buf)
+declare %Int @setvbuf(ptr %f, ptr %buf, %Int %mode, %SizeT %size)
+declare ptr @tmpfile()
+declare ptr @tmpnam(ptr %str)
+declare %Int @printf(ptr %str, ...)
+declare %Int @scanf(ptr %str, ...)
+declare %Int @fprintf(ptr %f, ptr %format, ...)
+declare %Int @fscanf(ptr %f, ptr %format, ...)
+declare %Int @sscanf(ptr %buf, ptr %format, ...)
+declare %Int @sprintf(ptr %buf, ptr %format, ...)
+declare %Int @snprintf(ptr %buf, %SizeT %size, ptr %format, ...)
+declare %Int @vfprintf(ptr %f, ptr %format, %__VA_List %args)
+declare %Int @vprintf(ptr %format, %__VA_List %args)
+declare %Int @vsprintf(ptr %str, ptr %format, %__VA_List %args)
+declare %Int @vsnprintf(ptr %str, %SizeT %n, ptr %format, %__VA_List %args)
+declare %Int @__vsnprintf_chk(ptr %dest, %SizeT %len, %Int %flags, %SizeT %dstlen, ptr %format, %__VA_List %arg)
+declare %Int @fgetc(ptr %f)
+declare %Int @fputc(%Int %char, ptr %f)
+declare ptr @fgets(ptr %str, %Int %n, ptr %f)
+declare %Int @fputs(ptr %str, ptr %f)
+declare %Int @getc(ptr %f)
 declare %Int @getchar()
-declare %Int @putc(%Int %char, %FILE* %f)
+declare %Int @putc(%Int %char, ptr %f)
 declare %Int @putchar(%Int %char)
-declare %Int @puts(%ConstCharStr* %str)
-declare %Int @ungetc(%Int %char, %FILE* %f)
-declare void @perror(%ConstCharStr* %str)
+declare %Int @puts(ptr %str)
+declare %Int @ungetc(%Int %char, ptr %f)
+declare void @perror(ptr %str)
 ; -- end print includes --
 ; -- print imports 'main' --
 
@@ -131,38 +127,46 @@ declare void @perror(%ConstCharStr* %str)
 ; end from import "builtin"
 ; -- end print imports 'main' --
 ; -- strings --
-@.str1 = private constant [8 x i8] [i8 107, i8 32, i8 61, i8 32, i8 37, i8 100, i8 10, i8 0]
 ; -- endstrings --
-%main_Point = type {
-	%Int32,
-	%Int32
-};
-
-@p0 = internal constant %main_Point {
-	%Int32 0,
-	%Int32 0
+%main_Ta = type [11 x %Int32]
+@a = internal global %main_Ta zeroinitializer
+define internal void @fill(ptr %0) {
+	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %0, i8 0, %Nat32 44, i1 0)
+	%2 = getelementptr %main_Ta, ptr %0, %Int32 0, %Int32 1
+	store %Int32 1, ptr %2
+	%3 = getelementptr %main_Ta, ptr %0, %Int32 0, %Int32 2
+	store %Int32 2, ptr %3
+	%4 = getelementptr %main_Ta, ptr %0, %Int32 0, %Int32 3
+	store %Int32 3, ptr %4
+	%5 = getelementptr %main_Ta, ptr %0, %Int32 0, %Int32 4
+	store %Int32 4, ptr %5
+	%6 = getelementptr %main_Ta, ptr %0, %Int32 0, %Int32 5
+	store %Int32 5, ptr %6
+	%7 = getelementptr %main_Ta, ptr %0, %Int32 0, %Int32 6
+	store %Int32 6, ptr %7
+	%8 = getelementptr %main_Ta, ptr %0, %Int32 0, %Int32 7
+	store %Int32 7, ptr %8
+	%9 = getelementptr %main_Ta, ptr %0, %Int32 0, %Int32 8
+	store %Int32 8, ptr %9
+	%10 = getelementptr %main_Ta, ptr %0, %Int32 0, %Int32 9
+	store %Int32 9, ptr %10
+	%11 = getelementptr %main_Ta, ptr %0, %Int32 0, %Int32 10
+	store %Int32 10, ptr %11
+	ret void
 }
-@points = internal constant [3 x %main_Point] [
-	%main_Point {
-		%Int32 0,
-		%Int32 0
-	},
-	%main_Point {
-		%Int32 1,
-		%Int32 2
-	},
-	%main_Point {
-		%Int32 3,
-		%Int32 4
-	}
-]
+
+define internal %Int32 @sum(%Int32 %a, %Int32 %b) {
+	%1 = add %Int32 %a, %b
+	ret %Int32 %1
+}
+
 define %Int32 @main() {
-	br label %.temps
-.start:
-	%1 = call %Int (%ConstCharStr*, ...) @printf(%ConstCharStr* bitcast ([8 x i8]* @.str1 to [0 x i8]*), %Int32 5)
+	%c = alloca %Int32, align 4
+	%d = alloca %Int32, align 4
+	store %Int32 3, ptr %c
+	%1 = load %Int32, ptr %c
+	%2 = call %Int32 @sum(%Int32 %1, %Int32 3)
+	store %Int32 %2, ptr %d
+	%e = load %Int32, ptr %d
 	ret %Int32 0
-.temps:
-	br label %.start
 }
-
-

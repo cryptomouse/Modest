@@ -1,0 +1,38 @@
+// TEST: run
+// BACKENDS: llvm
+// FLAGS: -g
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: debug info literals (10, 1.5)
+// EXPECT-CODE(llvm): declare void @llvm.dbg.value(metadata, metadata, metadata)
+// EXPECT-CODE(llvm): call void @llvm.dbg.value(metadata i64 5, metadata !
+// EXPECT-CODE(llvm): call void @llvm.dbg.value(metadata i64 -7, metadata !
+// EXPECT-CODE(llvm): call void @llvm.dbg.value(metadata i64 255, metadata !
+// EXPECT-CODE(llvm): call void @llvm.dbg.value(metadata double 1.5, metadata !
+// EXPECT-CODE(llvm): !DIBasicType(name: "Integer", size: 64, encoding: DW_ATE_signed)
+// EXPECT-CODE(llvm): !DILocalVariable(name: "k", scope: !
+// EXPECT-CODE(llvm): !DIBasicType(name: "GenericWord", size: 64, encoding: DW_ATE_unsigned)
+// EXPECT-CODE(llvm): !DIBasicType(name: "Rational", size: 64, encoding: DW_ATE_float)
+//
+// Under -g a `let` of a generic literal is shown by its value: it has no
+// slot (every use rebuilds the literal) and no LLVM type for one, so the
+// debugger is told the value itself, 64 bits wide:
+//
+//   let k = 5   ->   call void @llvm.dbg.value(metadata i64 5, metadata !13, ...)
+//   (Integer) k = 5
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+func main () -> Int {
+	let k = 5
+	let neg = -7
+	let mask = 0xFF
+	let ratio = 1.5
+	let x: Int32 = k * 2 + neg + 7 + (Int32 mask - 255)
+	let y: Float64 = ratio
+	printf("passed: debug info literals (%d, %.1f)\n", x, y)
+	return exitSuccess
+}
+

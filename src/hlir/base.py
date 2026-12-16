@@ -1,0 +1,160 @@
+# src/hlir/base.py
+#
+# What every HLIR node is made of: the Entity base, Module, Id, Field,
+# Initializer, and the access levels shared by several kinds of node.
+
+from __future__ import annotations
+
+# позиция в исходнике - не IR; реэкспорт, чтобы `from hlir import *` ее давал
+from textinfo import TokenInfo, TextInfo, builtin_ti
+
+
+HLIR_ACCESS_LEVEL_UNDEFINED = 'undefined'
+HLIR_ACCESS_LEVEL_PUBLIC = 'public'
+HLIR_ACCESS_LEVEL_PRIVATE = 'private'
+HLIR_ACCESS_LEVEL_LOCAL = 'local'
+
+
+class Entity():
+	ti: TextInfo | None
+
+	def __init__(self, ti: TextInfo | None):
+		assert((ti == None) or isinstance(ti, TextInfo))
+		self.ti = ti
+		self.attributes = {}
+
+
+	def hasAttribute(self, attribute):
+		return attribute in self.attributes
+
+	def addAttribute(self, attribute, params=None):
+		if not self.hasAttribute(attribute):
+			self.attributes[attribute] = params
+
+	def getAttribute(self, attribute):
+		if self.hasAttribute(attribute):
+			return self.attributes[attribute]
+		return None
+
+	def delAttribute(self, a):
+		if self.hasAttribute(a):
+			self.attributes.pop(a)
+
+
+	# возвращает модуль в котором сущность определена (или None)
+	def getModule(self):
+		if hasattr(self, 'module'):
+			return self.module
+		if hasattr(self, 'definition'):
+			definition = self.definition
+			if hasattr(definition, 'module'):
+				return self.definition.module
+		return None
+
+
+class Module:
+	name: str | None
+	header_comment: StmtComment | None
+
+	def __init__(self, id_str: str, sourcename: str):
+		self.id = id_str
+		self.name = None    # from `module "..."`; None when the source has none
+		
+		self.sourcename = sourcename
+
+		# the comment that opens the source, above `module "..."` if any;
+		# only -mbackend=modest prints it — a test's header would otherwise
+		# land in the C and LLVM output, where its EXPECT-CODE lines would
+		# find themselves
+		self.header_comment = None
+	
+		# anonymous record & variant types written in the module, in order;
+		# a type leaves it once `type T = ...` names it
+		self.anon_types = []
+
+		self.imports = {}   # '<import_id>' => {'isa': 'module'}
+		self.included_modules = []
+		self.defs: list[Stmt] = []
+		self.attributes = {}
+
+
+	def __str__(self):
+		return "`Module(\"%s\")`" % self.id
+
+
+	def hasAttribute(self, a):
+		return a in self.attributes
+
+
+	def addAttribute(self, a, v=None):
+		if not self.hasAttribute(a):
+			self.attributes[a] = v
+
+	def delAttribute(self, a):
+		if self.hasAttribute(a):
+			self.attributes.pop(a)
+
+
+class Id(Entity):
+	def __init__(self, id_str: str | None, ti: TextInfo | None = None):
+		super().__init__(ti)
+		self.prefix = ''
+
+		self.str = id_str
+
+		# имя в выводе, заданное в исходнике: @alias(..., backend="c11"),
+		# @alias(..., backend="llvm") и общее (@alias / @extern); свое имя
+		# каждый бэкенд строит сам, из str и prefix
+		self.c_alias = None
+		self.llvm_alias = None
+		self.common = None
+
+		# имя задано языком, а не исходником (Word32, Bool, Size, ...): по
+		# нему бэкенд выбирает свое имя типа (uint32_t).  Копия типа делит
+		# Id с оригиналом, а локальный `type Size` получает свой Id
+		self.is_builtin = False
+
+
+def builtin_id(id_str: str | None) -> Id:
+	id = Id(id_str)
+	id.is_builtin = True
+	return id
+
+
+class Field(Entity):
+	line_comment: StmtCommentLine | None
+
+	def __init__(self, _id: Id, _type: Type, init_value: Value, access_level: str = HLIR_ACCESS_LEVEL_UNDEFINED, ti: TextInfo | None = None):
+		assert(init_value!=None)
+		super().__init__(ti)
+		self.id = _id
+		self.type = _type
+		self.init_value = init_value
+		self.field_no = 0
+		self.access_level = access_level
+		self.attributes = {}
+		self.nl = 0
+		self.comments = []
+		self.line_comment = None
+
+	def add_atts(self, atts):
+		# @alias разбирает semantic (do_field) до вызова
+		for a in atts:
+			self.addAttribute(a['kind'])
+		return self
+
+
+class Initializer(Entity):
+	def __init__(self, _id: Id | None, value: Value, named: bool = False, ti: TextInfo | None = None, nl: int = 0):
+		super().__init__(ti)
+		self.id = _id
+		self.value = value
+		self.nl = nl
+		self.attributes = {}
+		# этот инициализатор описывает явно именованную сущность? (аргумент)
+		# нужно чтобы принтер знал когда стоит печатать аргумент как "key=value"
+		self.named = named
+		# поле generic-записи, которое литерал не назвал: значение - умолчание
+		# generic-типа, а конкретная запись даст полю свое (value_record_cons)
+		self.implicit = False
+

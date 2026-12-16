@@ -1,0 +1,18 @@
+// TEST: reject
+// EXPECT-ERROR: 'a' depends on itself: a -> b -> a
+// EXPECT-ERROR: 'c' depends on itself: c -> c
+// EXPECT-ERROR-COUNT: 2
+//
+// Constants are resolved on demand, so a cycle is met as a lookup of a
+// constant that is still being resolved; the error names the chain once,
+// and the constants in it stay quiet after.
+
+const a = b
+const b = a
+const c: Int32 = c + 1
+
+
+func main () -> Int32 {
+	return 0
+}
+

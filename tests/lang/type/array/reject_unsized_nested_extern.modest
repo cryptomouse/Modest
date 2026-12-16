@@ -1,0 +1,40 @@
+// TEST: reject
+// BACKENDS: c11, llvm, modest
+// EXPECT-ERROR: extern variable of array of unsized arrays type
+// EXPECT-ERROR: var rows: [2][]Int32
+// EXPECT-ERROR: extern variable of array of unsized arrays type
+// EXPECT-ERROR: var ragged: [][]Int32
+// EXPECT-ERROR: extern variable of array of unsized arrays type
+// EXPECT-ERROR: var deep: [3][2][]Int32
+// EXPECT-ERROR-COUNT: 3
+//
+// `@extern` lets the outer length of an array come from outside, and only
+// that one:
+//
+//   []Int32      ->   extern int32_t a[];      // fine
+//   [2][]Int32   ->   extern int32_t a[2][];   // incomplete element type
+//
+// A declaration still has to know the size of an element to index the
+// array, and a row of unknown length has none, at any depth.  The plain
+// `[]T` case is allowed and lives in `unsized_extern.modest`; the same
+// types without `@extern` are refused in `reject_unsized_nested.modest`.
+//
+// Guards BUG#155 (fixed 2026-12-13).
+
+include "libc/ctypes64"
+
+
+@extern
+var rows: [2][]Int32
+
+@extern
+var ragged: [][]Int32
+
+@extern
+var deep: [3][2][]Int32
+
+
+func main () -> Int {
+	return 0
+}
+

@@ -22,6 +22,11 @@ const <#identifier#>: <#type_expression#> = <#value_expression#>
 - With a type annotation the value is implicitly
   [constructed](../value/cons.md) to that type at the definition.
 - Constants may be defined at module level and inside functions.
+- A module-level constant may be used above its definition, like a type
+  or a function: `const b = a + 1` above `const a = 1` is fine.  A
+  constant that depends on itself is an error, which names the chain:
+  `'a' depends on itself: a -> b -> a`.  Inside a function a constant is
+  visible below its definition only.
 - A `public const` may keep a generic type, like a private one: the
   importer gets the value and adapts it to its own types at each use site.
 - For immutable *runtime* bindings inside functions use
@@ -69,7 +74,7 @@ backends, a scalar too. The constant still has no address in Modest.
 const sinTable: [4]Int16 = [0, 23170, 32767, 23170]
 
 @used @alias("fw_version")
-const version: Nat32 = 0x0102
+const version: Nat32 = Nat32 0x0102
 ```
 
 | | C11 | LLVM |
@@ -93,8 +98,6 @@ const version: Nat32 = 0x0102
 >
 > - Without `@used` a private symbol nobody refers to may still be dropped
 >   by the optimizer, as a private `var` would be.
-> - `box.a[i]` on a record constant still fails in C (BUG#150), with or
->   without a symbol.
 
 ## Examples
 

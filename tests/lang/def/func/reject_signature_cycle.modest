@@ -1,0 +1,22 @@
+// TEST: reject
+// EXPECT-ERROR: 'n' depends on itself: n -> f -> n
+// EXPECT-ERROR-COUNT: 1
+//
+// A signature is built on demand, so a constant that needs the function
+// it sizes is met as a lookup of a constant still being resolved.  A bad
+// parameter makes the whole signature bad, so neither the call nor the
+// body adds an error of its own after the cycle:
+//   f(1)   ->   expected function or pointer to function
+//   x[0]   ->   expected array, pointer to array, or string
+
+const n = f(1)
+
+func f (x: [n]Int32) -> Int32 {
+	return x[0]
+}
+
+
+func main () -> Int32 {
+	return 0
+}
+

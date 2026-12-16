@@ -11,7 +11,8 @@ import os
 import json
 
 from hlir import *
-from common import get_setting
+import layout
+from settings import get_setting
 
 
 # операции, дающие ветвление (для цикломатической сложности)
@@ -125,7 +126,7 @@ def size_of(t):
 	if t == None:
 		return 0
 	try:
-		return int(t.get_size())
+		return int(layout.size_of(t))
 	except (TypeError, ValueError):
 		return 0
 
@@ -251,12 +252,12 @@ class Metrics:
 		if isinstance(x, StmtImport):
 			self.imports['total'] += 1
 			if x.include:
-				# у include usecnt не ведётся: такой StmtImport не попадает
+				# у include is_used не ведётся: такой StmtImport не попадает
 				# в module.imports, считать его неиспользуемым нельзя
 				self.imports['includes'] += 1
 			else:
 				self.imports['modules'] += 1
-				if x.usecnt == 0:
+				if not x.is_used:
 					self.imports['unused'] += 1
 			self.count_stmt(x)
 			return
@@ -434,9 +435,7 @@ class Metrics:
 	# --- сведение результата в структуру для печати ---------------------
 
 	def source_lines(self):
-		path = self.module.source_abspath
-		if path == None:
-			path = self.module.sourcename
+		path = self.module.sourcename
 		if path == None or not os.path.isfile(path):
 			return None
 

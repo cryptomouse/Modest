@@ -1,0 +1,22 @@
+// TEST: reject
+// EXPECT-ERROR: type mismatch Bool & [3]String(length=4)
+// EXPECT-ERROR: type mismatch Bool & [2]String(length=4)
+// EXPECT-ERROR: type mismatch Bool & [2][2]String(length=3)
+// EXPECT-ERROR-COUNT: 3
+//
+// The common type of string items is the longest string, wherever it
+// stands, so every item fits it:
+//   ["ab", "abcd", "x"]  ->  [3]String(length=4), not length=2
+// The rejected `Bool` targets are only there to print the type.
+// Guards BUG#162 (fixed 2026-12-15).
+
+include "libc/ctypes64"
+
+
+func main () -> Int {
+	var a: Bool = ["ab", "abcd", "x"]
+	var b: Bool = ["abcd", "ab"]
+	var c: Bool = [["a"], ["abc", "ab"]]
+	return 0
+}
+

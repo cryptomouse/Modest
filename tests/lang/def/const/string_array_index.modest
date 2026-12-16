@@ -1,0 +1,38 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// LINK: ./_fixture/units.modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: abcd ab x
+// EXPECT-OUT: abcd
+// EXPECT-OUT: 1078
+//
+// An item of a constant array of strings is read by index, the constant
+// itself, its `let` alias or an imported one.  In C the array is a macro
+// indexed through a compound literal, and the item type is a pointer to
+// the characters, as the string literal itself decays to:
+//   words[1]  ->  ((char *[3])WORDS)[1]
+//   wide[1]   ->  ((char16_t *[2])WIDE)[1]
+// Guards BUG#164 (fixed 2026-12-15).
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+import "./_fixture/units"
+
+
+const words = ["ab", "abcd", "x"]
+const wide = ["яю", "ж"]
+
+
+func main () -> Int {
+	let c = words
+	printf("%s %s %s\n", words[1], words[0], c[2])
+
+	printf("%s\n", units.words[1])
+
+	var ch: Char16 = wide[1][0]
+	printf("%d\n", Int32 Word16 ch)
+
+	return exitSuccess
+}
+

@@ -26,12 +26,56 @@ described in [README.md](./README.md).
 | `main.py` | Entry point: CLI argument parsing, config loading, build orchestration |
 | `lexer.py` | Tokenization: source code → tokens with position info |
 | `parser.py` | Syntax analysis: tokens → AST (nested Python dicts) |
-| `semantic.py` | Translation: AST → HLIR (semantic analysis, type-checked IR) |
-| `symtab.py` | Symbol table: tracks types and values in scopes |
-| `common.py` | Global `settings` dict and `features` list (populated from config) |
+| `semantic/` | Translation: AST → HLIR (semantic analysis, type-checked IR); one module per area, map in `semantic/__init__.py` |
+| `settings.py` | Configuration (populated from config): `get_setting` / `set_setting`, `has_feature` / `add_feature` |
 | `error.py` | Error reporting: `error()`, `warning()`, `info()`, `fatal()` with colored output |
+| `printer.py` | HLIR types and values printed as Modest source: type names in diagnostics, expressions for `-mbackend=modest` |
+| `textinfo.py` | Source position: `TokenInfo` (a token), `TextInfo` (a span), `builtin_ti`; carried as `.ti` by AST and HLIR nodes |
+| `layout.py` | Memory layout on the target: `size_of`, `align_of`, `offset_of` in bytes, alignment and padding rules, computed on demand (HLIR nodes hold widths in bits only) |
+| `ct/` | Compile-time evaluation: `arith.py` folds operations over bare assets (see below) |
+| `utils/` | Foundation helpers: number representation on the target, Unicode (see below) |
+
+### `src/semantic/cons/` — Construction Rules
+
+Construction `T v`: may a value of one type become a `T`, and what it
+becomes then. One module per kind of the target type, each with the same
+pair `value_<t>_can` / `value_<t>_cons`:
+
+| File | Type | Purpose |
+|------|------|---------|
+| `__init__.py` | — | What the rest of the compiler imports from the package |
+| `cons.py` | — | The dispatcher: picks the pair by the kind of the target type |
+| `bool.py` | Bool | Only from `Bool` |
+| `integer.py` | Integer | Generic integer: only from a compile-time constant |
+| `rational.py` | Rational | Generic rational: only from a compile-time constant |
+| `int.py` | IntX | Signed integers: range check of constants, fraction dropped toward zero |
+| `nat.py` | NatX | Unsigned integers: range check, `abs()` of a signed source |
+| `word.py` | WordX | Bit patterns: zero-extension, the IEEE 754 bits of a `FloatX` |
+| `float.py` | FloatX | Range check, a `WordX` read as bits; the generic `Float` literal |
+| `fixed.py` | FixedX | Constants scaled on folding (the scale itself is in `utils/real.py`) |
+| `char.py` | CharX | From a one-character string, a `CharX`, an integer or a `WordX`; string → character values (UTF-8/16/32) |
+| `string.py` | String | Concatenation of string literals |
+| `array.py` | Array | Array literals and their generic type, widening, concatenation |
+| `record.py` | Record | Record literals and their generic type, field defaults |
+| `pointer.py` | Pointer | `Nil`, `FreePointer`, `*[n]T` ↔ `*[]T`, string literal → `*[]CharX` |
+| `variant.py` | Variant | From one of the variant's types |
+| `bad.py` | Bad | Error sentinel: constructs from anything, gives `ValueBad` |
+
+### `src/ct/` — Compile-Time Evaluation
+
+| File | Purpose |
+|------|---------|
+| `arith.py` | Operations over bare assets (binary, shift, unary, range check); the type comes in as `Num`, errors as exceptions |
+
+### `src/utils/` — Foundation Helpers
+
+Pure functions over the standard library; nothing here imports another
+compiler module.
+
+| File | Purpose |
+|------|---------|
 | `bits.py` | Integers on the target: alignment, bit widths, zero-extension, packing |
-| `real.py` | Reals on the target: IEEE 754 rounding, range limits, literal printing |
+| `real.py` | Reals on the target: IEEE 754 rounding, range limits, literal printing, the `FixedX` scale |
 | `unicode.py` | Unicode handling: UTF-8/16/32 conversion |
 
 ### `src/hlir/` — High-Level Intermediate Representation
@@ -39,8 +83,11 @@ described in [README.md](./README.md).
 | File | Purpose |
 |------|---------|
 | `__init__.py` | Package exports (re-exports from types + defs) |
-| `types.py` | All HLIR class definitions: `Type*`, `Value*`, `Stmt*`, `Module`, `Id`, `Field`, op constants |
-| `defs.py` | Predefined type singletons (`typeInt8`…`typeFloat64`, `typeBool`, `typeUnit`, etc.) and factory functions |
+| `base.py` | `Entity`, `Module`, `Id`, `Field`, `Initializer`, lookup by id, op/access/layout constants |
+| `stmts.py` | `Stmt*` — statement nodes |
+| `types.py` | `Type*` — type nodes, `HLIR_TYPE_KIND_*` |
+| `values.py` | `Value*` — value nodes, storage classes, stages, the zero of a type (`zero_literal`), `create_default_value` |
+| `defs.py` | Predefined type singletons (`typeInt8`…`typeFloat64`, `typeBool`, `typeUnit`, etc.), factory functions for types and literals (`value_integer_create`, …) |
 
 ### `src/backend/` — Code Generation
 
@@ -48,7 +95,10 @@ described in [README.md](./README.md).
 |------|---------|
 | `c11.py` | C11 backend: HLIR → C11 source (lowering; builds a tree from the external `cshape` package) |
 | `llvm.py` | LLVM IR backend: HLIR → LLVM intermediate representation |
+| `llshape.py` | The LLVM IR tree `llvm.py` builds and prints (`render()`); metadata nodes (`LModule.md()`) |
+| `lldebug.py` | Debug info for `llvm.py` under `-g`: lines, variables, types ([debugging](./debugging.md)) |
 | `modest.py` | Modest backend: HLIR → Modest source code (pretty printer / self-hosted output) |
+| `common.py` | Shared by `c11` and `llvm`: zero literals, memcmp or field by field, array widening and VLA literals |
 
 > `c11_old.py` and `c11_old_backend_test.py` are legacy files, not used in the current pipeline.
 
@@ -57,28 +107,6 @@ a standalone, dependency-free C AST + printer (`CType*`/`CValue*`/`CStmt*`
 → C11 text) split out of this repo so it can be reused outside Modest.
 Installed from PyPI as an ordinary dependency (see `requirements.txt`);
 `bootstrap.sh` / `bootstrap.bat` pull it into the project's venv.
-
-### `src/value/` — Compile-Time Value Operations
-
-Implements compile-time evaluation and type construction per type:
-
-| File | Type | Purpose |
-|------|------|---------|
-| `bool.py` | Bool | Boolean value operations |
-| `integer.py` | Integer | Generic integer literal creation and conversion |
-| `int.py` | Int | Signed integer operations |
-| `nat.py` | Nat | Unsigned integer operations |
-| `word.py` | Word | Bitwise word operations |
-| `float.py` | Float | Floating-point operations |
-| `fixed.py` | Fixed | Fixed-point operations |
-| `rational.py` | Rational | Rational number (float literal) operations |
-| `char.py` | Char | Character handling (UTF-8/16/32) |
-| `string.py` | String | String value operations |
-| `array.py` | Array | Array creation and element access |
-| `record.py` | Record | Record (struct) value creation |
-| `pointer.py` | Pointer | Pointer dereference and conversions |
-| `cons.py` | — | Type construction dispatcher (routes to the right type handler) |
-| `bad.py` | Bad | Error/bad value creation |
 
 
 ## `cfg/` — Configuration

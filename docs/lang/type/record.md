@@ -48,8 +48,9 @@ type Point = {  // newline-separated form
   - `@layout("exact")` — layout exactly as written.
 - A field cannot have a function type; use a pointer to function
   (see [func](./func.md)).
-- The last field may be a zero-length array (flexible array member);
-  requires `-f unsafe`.
+- A field cannot be a zero-length array `[0]T` at any level, the last
+  field included: C's flexible array member has no counterpart for now
+  (see [array](./array.md)).
 
 ## Examples
 

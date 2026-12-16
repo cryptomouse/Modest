@@ -1,0 +1,32 @@
+// TEST: reject
+// EXPECT-ERROR: type mismatch Word8 & Integer(1)
+// EXPECT-ERROR: a decimal number is not bits
+// EXPECT-ERROR: different types 'Word8' & 'Integer(1)' in operation
+// EXPECT-ERROR: a decimal number is not bits
+// EXPECT-ERROR: cannot implicitly construct `Word8` from `Integer(8)`
+// EXPECT-ERROR: a decimal number is not bits
+// EXPECT-ERROR: cannot implicitly construct `Word32` from `Integer(1)`
+// EXPECT-ERROR-COUNT: 4
+//
+// A decimal literal is a number, and a WordX holds bits: the number goes
+// into a word only explicitly, by its value (`Word8 255`, `Word32 -1`).
+// Implicitly — an initializer, a comparison, an assignment, an argument —
+// it is refused, and the bits are written in hex instead:
+//   var w: Word8 = 0    ->  var w: Word8 = 0x0
+//   w == 1              ->  w == 0x1
+
+include "libc/ctypes64"
+
+
+func take (w: Word32) -> Unit {
+}
+
+
+func main () -> Int {
+	var w: Word8 = 0
+	var e = w == 1
+	w = 255
+	take(1)
+	return 0
+}
+

@@ -82,6 +82,7 @@ class Test:
 	expect_code: dict = field(default_factory=dict)  # backend (or '*') -> substrings of the generated source
 	link: list = field(default_factory=list)   # extra sources to link in, resolved
 	flags: list = field(default_factory=list)  # extra modest flags
+	cflags: list = field(default_factory=list)  # extra clang flags, c11 only
 	xfail: dict = field(default_factory=dict)  # backend (or '*') -> reason
 
 	def xfail_reason(self, backend):
@@ -177,6 +178,8 @@ def apply_directive(t, key, scope, value, name):
 		           for s in value.split(',') if s.strip()]
 	elif key == 'FLAGS':
 		t.flags += value.split()
+	elif key == 'CFLAGS':
+		t.cflags += value.split()
 	elif key == 'EXPECTED-FAIL':
 		reason = value or 'no reason given'
 		for b in (scope or ['*']):
@@ -385,7 +388,7 @@ def do_case(t, backend, workdir):
 		return result(SKIP, 'clang not found')
 
 	binary = os.path.join(workdir, 'a.out')
-	flags = CLANG_C_FLAGS if backend == 'c11' else []
+	flags = CLANG_C_FLAGS + t.cflags if backend == 'c11' else []
 	code, out = run(['clang'] + flags + generated + ['-o', binary + '.new'],
 	                workdir, TIMEOUT_LINK)
 	if code != 0:

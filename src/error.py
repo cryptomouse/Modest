@@ -2,8 +2,8 @@
 
 import os
 import sys
-from common import features, get_setting
-from hlir import TokenInfo, TextInfo
+from settings import has_feature, get_setting
+from textinfo import TokenInfo, TextInfo
 
 # error codes:
 # first number:
@@ -88,7 +88,7 @@ def markline(line, begin, end):
 
 def str_common_message(mg, color, s, ti):
 	if ti == None:
-		return colorize(mg, color) + s
+		return colorize(mg, color) + s + '\n'
 
 	assert(isinstance(ti, TextInfo))
 	lti = ti.getLeftTokenInfo()
@@ -158,7 +158,7 @@ def puterr(s):
 
 
 def info(s, ti=None):
-	if 'paranoid' in features:
+	if has_feature('paranoid'):
 		warning(s, ti)
 		return
 	if not show_info:
@@ -168,7 +168,7 @@ def info(s, ti=None):
 
 
 def warning(s, ti=None):
-	if 'paranoid' in features:
+	if has_feature('paranoid'):
 		error(s, ti)
 		return
 	global warncnt

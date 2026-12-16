@@ -1,0 +1,41 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: signature_own_scope
+// EXPECT-CODE(c11): int32_t x[N];
+//
+// A function called above its definition gets its signature built in its
+// own scope, not in the caller's.  Before, it was built at the call, so
+// `n` in the signature of `first` found the local `n` of `g`:
+//   func g () -> Int32 { const n = 8; ... first(a) }
+//   ->   error: cannot implicitly construct `[n]Int32` from `[4]Int32`
+// Guards BUG#152 (fixed 2026-12-11).
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+func g () -> Int32 {
+	const n = 8
+	var a: [4]Int32 = [7, 0, 0, 0]
+	var b: [n]Int32
+	b[7] = 1
+	return first(a) + b[7]
+}
+
+const n = 4
+
+func first (x: [n]Int32) -> Int32 {
+	return x[0]
+}
+
+
+func main () -> Int {
+	if g() != 8 {
+		return exitFailure
+	}
+	printf("passed: signature_own_scope\n")
+	return exitSuccess
+}
+

@@ -109,6 +109,7 @@ nav:
   - Compiler:
     - compiler/README.md
     - compiler/usage.md
+    - compiler/debugging.md
     - compiler/overview.md
     - compiler/STRUCTURE.md
     - compiler/modules.md
@@ -118,6 +119,7 @@ nav:
     - Doubts: DOUBTS.md
     - Design TODO: todo/TODO.md
     - todo/c_output_analyse.md
+    - Resolver plan: todo/resolver.md
   - Install: INSTALL.md
   - Usage: USAGE.md
   - Style guide: STYLE.md

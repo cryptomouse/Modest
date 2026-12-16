@@ -109,7 +109,7 @@ func testAliasing () -> Bool {
 			Nat32 c.bytes[0], Nat32 c.bytes[3])
 		return false
 	}
-	c.n = 0xFFFFFFFF
+	c.n = Nat32 0xFFFFFFFF
 	if c.bytes[0] != 0xFF or c.bytes[3] != 0xFF {
 		printf("c.bytes = [%x ... %x] after c.n = 0xFFFFFFFF\n",
 			Nat32 c.bytes[0], Nat32 c.bytes[3])
@@ -132,7 +132,7 @@ func testInsideRecord () -> Bool {
 	}
 
 	p.at = 7
-	p.color.n = 0xFFFFFFFF
+	p.color.n = Nat32 0xFFFFFFFF
 	if p.at != 7 {
 		printf("p.at = %u after writing p.color, expected 7\n", p.at)
 		return false

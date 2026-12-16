@@ -82,20 +82,20 @@ func main () -> Int {
 	}
 
 	var z: Big = {}
-	if z.h != 0 or z.color.rgba != 0 or z.cells[10].n != 7 or z.cells[10].m != 0 or sum(&z.arr) != 0 {
+	if z.h != 0 or z.color.rgba != 0x0 or z.cells[10].n != 7 or z.cells[10].m != 0 or sum(&z.arr) != 0 {
 		printf("Big {} = {h = %d, rgba = %u, cells[10] = {%d, %d}, sum %d}, expected {0, 0, {7, 0}, 0}\n", z.h, z.color.rgba, z.cells[10].n, z.cells[10].m, sum(&z.arr))
 		return exitFailure
 	}
 
-	var col: Color = {b = [1, 2, 3, 4]}
+	var col: Color = {b = [0x1, 0x2, 0x3, 0x4]}
 	var r: Big = {h = k, color = col, cells = [{m = k}], arr = a}
-	if r.h != 3 or r.color.b[3] != 4 or r.cells[0].n != 7 or r.cells[0].m != 3 or r.cells[63].n != 7 or sum(&r.arr) != 3 {
+	if r.h != 3 or r.color.b[3] != 0x4 or r.cells[0].n != 7 or r.cells[0].m != 3 or r.cells[63].n != 7 or sum(&r.arr) != 3 {
 		printf("r = {h = %d, b[3] = %u, cells[0] = {%d, %d}, cells[63].n = %d, sum %d}, expected {3, 4, {7, 3}, 7, 3}\n", r.h, r.color.b[3], r.cells[0].n, r.cells[0].m, r.cells[63].n, sum(&r.arr))
 		return exitFailure
 	}
 
 	r = {h = r.h + 1, arr = r.arr}
-	if r.h != 4 or r.cells[0].m != 0 or r.color.rgba != 0 or sum(&r.arr) != 3 {
+	if r.h != 4 or r.cells[0].m != 0 or r.color.rgba != 0x0 or sum(&r.arr) != 3 {
 		printf("r = {h = %d, cells[0].m = %d, rgba = %u, sum %d}, expected {4, 0, 0, 3}\n", r.h, r.cells[0].m, r.color.rgba, sum(&r.arr))
 		return exitFailure
 	}

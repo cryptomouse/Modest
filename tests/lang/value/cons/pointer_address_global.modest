@@ -36,7 +36,7 @@ func main () -> Int {
 	}
 
 	let z = unsafe(Word64 gzero)
-	if z != 0 {
+	if z != 0x0 {
 		printf("gzero = 0x%llx, expected 0x0\n", Nat64 z)
 		printf("failed: pointer to a fixed address in a global\n")
 		return exitFailure

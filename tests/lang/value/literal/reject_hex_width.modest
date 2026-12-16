@@ -1,21 +1,22 @@
 // TEST: reject
-// EXPECT-ERROR: type mismatch Word8 & Integer(16)
-// EXPECT-ERROR: type mismatch Word8 & Integer(16)
-// EXPECT-ERROR: type mismatch Word8 & Integer(16)
-// EXPECT-ERROR: type mismatch Word8 & Integer(16)
-// EXPECT-ERROR: cannot implicitly cons to common type 'Word8' & 'Integer(16)'
+// EXPECT-ERROR: type mismatch Word8 & GenericWord(16)
+// EXPECT-ERROR: type mismatch Word8 & GenericWord(16)
+// EXPECT-ERROR: type mismatch Word8 & GenericWord(16)
+// EXPECT-ERROR: type mismatch Word8 & GenericWord(16)
+// EXPECT-ERROR: different types 'Word8' & 'GenericWord(16)' in operation
 // EXPECT-ERROR: word overflow
+// EXPECT-ERROR-COUNT: 6
 //
-// A hex literal is as wide as it is written — `0x000F` is 16 bits, however
-// small its value — and it does not go implicitly into a narrower WordX.
-// In IntX and NatX it is a number, checked by its value like a decimal
-// (hex_width.modest, int_overflow_reject.modest).
-// Either the literal is written to fit (`0x0F`, `0xF`) or the construction
-// is made explicit (`Word8 0x000F`), and then the value is what has to fit.
+// A hex literal is a word as wide as it is written — `0x000F` is 16 bits,
+// however small its value — and it does not go implicitly into a narrower
+// WordX.  Either the literal is written to fit (`0x0F`, `0xF`) or the
+// construction is made explicit (`Word8 0x000F`), and then the value is
+// what has to fit.
 //
 // The width survives `&`, `|`, `^`, `~` and the shifts, so the same holds
 // for what they give; the passing side of every line here is in
-// hex_width.modest.
+// hex_width.modest.  That a hex literal is not a number is
+// reject_hex_number.modest.
 
 include "libc/ctypes64"
 

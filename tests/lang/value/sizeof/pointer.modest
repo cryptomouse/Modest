@@ -1,0 +1,87 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: Ptr
+// EXPECT-OUT: passed: record with Ptr
+// EXPECT-OUT: passed: sizeof of a pointer
+//
+// `Ptr` has the width of any other pointer: the one the config sets in
+// `pointer_width`.  It was made when the compiler started, before the
+// config was read, and kept a width of 32 for good:
+//
+//   sizeof(Ptr) == 4, sizeof(*Int32) == 8   // pointer_width = 64
+//
+// LLVM folds every size itself, so `malloc(sizeof(Node))` got half a
+// record.  C11 leaves a lone `sizeof` to the C compiler, but still folds
+// it inside a compile-time expression:
+//
+//   sizeof(Ptr) * 8 != builtin.target.pointerWidth   // true in C11 too
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type Node = {
+	tag: Int8
+	p: Ptr
+	after: Int8
+}
+
+type IntNode = {
+	tag: Int8
+	p: *Int32
+	after: Int8
+}
+
+
+func testPtr () -> Bool {
+	if sizeof(Ptr) * 8 != builtin.target.pointerWidth {
+		printf("sizeof(Ptr) = %zu, expected %d bits\n", sizeof(Ptr), Int32 builtin.target.pointerWidth)
+		return false
+	}
+
+	if sizeof(Ptr) != sizeof(*Int32) or alignof(Ptr) != alignof(*Int32) {
+		printf("Ptr: sizeof = %zu, alignof = %zu; *Int32: sizeof = %zu, alignof = %zu\n",
+			sizeof(Ptr), alignof(Ptr), sizeof(*Int32), alignof(*Int32))
+		return false
+	}
+
+	printf("passed: Ptr\n")
+	return true
+}
+
+
+// a record lays a `Ptr` field out as any other pointer
+func testRecord () -> Bool {
+	if sizeof(Node) != sizeof(IntNode) or alignof(Node) != alignof(IntNode) {
+		printf("Node: sizeof = %zu, alignof = %zu; IntNode: sizeof = %zu, alignof = %zu\n",
+			sizeof(Node), alignof(Node), sizeof(IntNode), alignof(IntNode))
+		return false
+	}
+
+	if offsetof(Node.p) != offsetof(IntNode.p) or offsetof(Node.after) != offsetof(IntNode.after) {
+		printf("offsetof: Node.p = %zu, Node.after = %zu; IntNode.p = %zu, IntNode.after = %zu\n",
+			offsetof(Node.p), offsetof(Node.after), offsetof(IntNode.p), offsetof(IntNode.after))
+		return false
+	}
+
+	printf("passed: record with Ptr\n")
+	return true
+}
+
+
+func main () -> Int {
+	var result = true
+	result = testPtr() and result
+	result = testRecord() and result
+
+	if not result {
+		printf("failed: sizeof of a pointer\n")
+		return exitFailure
+	}
+
+	printf("passed: sizeof of a pointer\n")
+	return exitSuccess
+}
+

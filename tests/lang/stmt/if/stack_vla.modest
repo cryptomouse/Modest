@@ -38,11 +38,11 @@ func deep (level: Int32, n: Int32) -> Int32 {
 	var got: Int32 = 0
 	if level % 2 == 0 {
 		var buf: [n]Word8
-		buf[n - 1] = 1
+		buf[n - 1] = 0x1
 		got = Int32(buf[n - 1])
 	} else {
 		var src: [n]Word8
-		src[0] = 1
+		src[0] = 0x1
 		if got == 0 {
 			let copy = src
 			got = Int32(copy[0])

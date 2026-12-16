@@ -1,16 +1,23 @@
 // TEST: run
 // BACKENDS: c11, llvm, modest
+// LINK: ./_fixture/tables.modest
 // EXPECT-EXIT: 0
 // EXPECT-OUT: passed: record_array_index
-// EXPECTED-FAIL(c11): BUG#150 the field is printed as a bare initializer, {7, 8, 9}[i]
+// EXPECT-CODE(c11): ((int32_t [3]){7, 8, 9})[i]
 //
 // An array field of a constant record, indexed at run time.  LLVM reads it
-// from the stored record:
-//   box.a[i]  ->  getelementptr %Box, %Box* @box, i32 0, i32 1, i32 %i
+// from the stored record; C gets the field folded to its initializer list,
+// which has to become a compound literal to be indexed:
+//   box.a[i]  ->  LLVM: getelementptr %Box, %Box* @box, i32 0, i32 1, i32 %i
+//             ->  C:    ((int32_t [3]){7, 8, 9})[i]
+// Also through an import, with a symbol, in a nested record, a 2D field,
+// a slice of the field, and the field copied whole into a variable.
+// Guards BUG#150 (fixed 2026-12-12).
 
 include "libc/ctypes64"
 include "libc/stdio"
 include "libc/stdlib"
+import "./_fixture/tables"
 
 
 type Box = @public {
@@ -18,7 +25,23 @@ type Box = @public {
 	a: [3]Int32
 }
 
+type Outer = @public {
+	n: Int32
+	box: Box
+}
+
+type Grid = @public {
+	m: [2][3]Int32
+}
+
 const box: Box = {tag = 5, a = [7, 8, 9]}
+
+@section("__DATA,.box")
+const placedBox: Box = {tag = 6, a = [17, 18, 19]}
+
+const outer: Outer = {n = 1, box = {tag = 2, a = [27, 28, 29]}}
+
+const grid: Grid = {m = [[1, 2, 3], [4, 5, 6]]}
 
 
 @runtime
@@ -29,9 +52,42 @@ func opaque (n: Int32) -> Int32 {
 
 func main () -> Int {
 	let i = opaque(2)
+	let j = opaque(1)
 
 	if box.a[i] != 9 or box.a[0] != 7 {
 		printf("box.a[2] = %d, expected 9\n", box.a[i])
+		return exitFailure
+	}
+
+	if tables.box.a[i] != 9 {
+		printf("tables.box.a[2] = %d, expected 9\n", tables.box.a[i])
+		return exitFailure
+	}
+
+	if placedBox.a[i] != 19 {
+		printf("placedBox.a[2] = %d, expected 19\n", placedBox.a[i])
+		return exitFailure
+	}
+
+	if outer.box.a[i] != 29 {
+		printf("outer.box.a[2] = %d, expected 29\n", outer.box.a[i])
+		return exitFailure
+	}
+
+	if grid.m[j][i] != 6 or grid.m[j][0] != 4 {
+		printf("grid.m[1][2] = %d, expected 6\n", grid.m[j][i])
+		return exitFailure
+	}
+
+	let part = box.a[j:3]
+	if part[0] != 8 or part[1] != 9 {
+		printf("box.a[1:3] = [%d, %d], expected [8, 9]\n", part[0], part[1])
+		return exitFailure
+	}
+
+	var copy: [3]Int32 = box.a
+	if copy[i] != 9 {
+		printf("copy[2] = %d, expected 9\n", copy[i])
 		return exitFailure
 	}
 

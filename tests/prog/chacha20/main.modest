@@ -120,7 +120,7 @@ func main () -> Int {
 
 
 func test0 () -> Bool {
-	var counter: Word32 = 1
+	var counter: Word32 = 0x1
 	var state = cc.makeState(unsafe(*cc.Key &testKey), counter, unsafe(*[3]Word32 &testNonce))
 	var block = cc.chacha20Block(state)
 	let bptr = unsafe(*[sizeof(cc.Block)]Byte &block)

@@ -25,7 +25,7 @@ public func init () -> Unit {
 		var crc = Word32 i
 		var j = Nat32 0
 		while j < 8 {
-			if crc & 1 != 0 {
+			if crc & 0x1 != 0x0 {
 				crc = (crc >> 1) ^ 0xEDB88320
 			} else {
 				crc = crc >> 1

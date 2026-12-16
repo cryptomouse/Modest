@@ -1,12 +1,12 @@
 // TEST: reject
 // BACKENDS: c11
-// EXPECT-ERROR: @extern: arguments after the first must be named
 // EXPECT-ERROR: @alias: arguments after the first must be named
 // EXPECT-ERROR: @alias expects the symbol name as its first argument
 // EXPECT-ERROR: unknown backend in @alias
 // EXPECT-ERROR: unknown argument 'abi' in @alias
 // EXPECT-ERROR: duplicate @alias for backend 'llvm'
 // EXPECT-ERROR: duplicate @alias without a backend
+// EXPECT-ERROR: @extern: arguments after the first must be named
 // EXPECT-ERROR-COUNT: 7
 //
 // The arguments of @extern and @alias: the symbol name first, anything

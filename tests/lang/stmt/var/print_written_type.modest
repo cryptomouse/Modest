@@ -41,7 +41,7 @@ func main () -> Int {
 	var counter = 10
 	let c = colorGreen
 	var f: Word32 = Word32 ~0x0F
-	let w: Word32 = 3
+	let w: Word32 = 0x3
 	var asInt: Int64 = Int64 w
 	let p: Ptr = &gv
 	let q: IntPtr = &gv
