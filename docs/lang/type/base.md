@@ -13,7 +13,7 @@ Primitive built-in types.
 | `Nat8/16/32/64/128` | 1–16 | equ, ord, math, rem | unsigned integers |
 | `Char8/16/32` | 1–4 | equ | characters (UTF-8/16/32 code units) |
 | `Float16/32/64` | 2–8 | equ, ord, math | IEEE 754 |
-| `Fixed32/64` | 4–8 | equ, ord, math | fixed-point (experimental) |
+| `Fixed32/64` | 4–8 | equ, ord, math | fixed-point |
 
 Operation classes:
 
@@ -44,11 +44,10 @@ Target-width aliases (resolved from target config): `Int`, `Nat`, `Word`,
   (default 16 for `Fixed32`, 32 for `Fixed64`). A value is stored as the
   number multiplied by `2^fraction`.
 
-> `FixedX` is experimental. Literals, constants, arithmetic between them,
-> and construction to and from other types — at compile time and at run time
-> alike — all apply the scale, and both backends agree. `Fixed64` `*` and `/`
-> work on 32-bit targets too: without `__int128` the C helpers fall back to
-> 64-bit halves. One deliberate exception: a `Fixed64` literal or `const`
+> Literals, constants, arithmetic between them, and construction to and from
+> other types — at compile time and at run time alike — all apply the scale,
+> and both backends agree. `Fixed64` `*` and `/` work on 32-bit targets too:
+> without `__int128` the C helpers fall back to 64-bit halves. One deliberate exception: a `Fixed64` literal or `const`
 > operand goes into C as `FIXED64(1.5, 32)`, which scales in `double`, so a
 > value with more than 53 significant bits can come out one LSB off the exact
 > fold that LLVM uses. See `tests/lang/type/fixed/runtime.modest` (the type at

@@ -14,7 +14,7 @@
 // number whose binary point sits at bit `@fraction(N)`, default half the
 // width — 16.16 for Fixed32, 32.32 for Fixed64.
 //
-// The type is declared experimental, but complete at run time: literals,
+// The type is complete at run time: literals,
 // constant folding, every conversion into and out of FixedX and the scale
 // correction of `*` and `/` apply in both backends.  C11 goes through the
 // `__fixedX_mul` / `__fixedX_div` helpers, LLVM through the same-named ones
@@ -23,7 +23,7 @@
 // the type is supposed to do.
 //
 // It sits in its own file rather than in a test of all base types, so that
-// one experimental type breaking does not mark the rest of them broken too.
+// one type breaking does not mark the rest of them broken too.
 // Its neighbour, comptime.modest, checks the compile-time fold against the raw
 // storage through `unsafe WordX`: that is the only place the scale is visible
 // to the last bit, and it is where rounding is pinned down.
