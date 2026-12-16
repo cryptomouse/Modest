@@ -2051,6 +2051,7 @@ class Parser:
 		#   return x  // done
 		#   }
 		end_comments = []
+		end_ti = None
 		while True:
 			s = None
 
@@ -2058,6 +2059,7 @@ class Parser:
 			comments = ca[0]
 			spaceline_cnt = ca[2]
 
+			end_ti = self.textInfo()
 			if self.match('}'):
 				end_comments = comments
 				break
@@ -2129,7 +2131,8 @@ class Parser:
 			'end_comments': end_comments,
 			'annos': [],
 			'nl': 0,
-			'ti': ti
+			'ti': ti,
+			'end_ti': end_ti
 		}
 
 

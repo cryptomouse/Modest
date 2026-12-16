@@ -3820,8 +3820,11 @@ def print_def_func(x):
 
 	print_stmt_block(x.stmt, own_stack=False, own_scope=False)
 
+	# неявный `ret` - на строке `}` тела, как у clang: иначе отладчик в
+	# конце функции прыгает назад, на строку ее заголовка
 	def return_default_value():
 		from hlir.values import create_default_value
+		lldebug.set_loc(fctx['ir'], x.stmt.end_ti)
 		print_stmt_return(StmtReturn(create_default_value(ftype.to, ti=x.ti), ti=x.ti))
 
 	if len(x.stmt.stmts) > 0:
@@ -4000,7 +4003,10 @@ def print_def_const(x, as_extern=False):
 		width = string.type.to.of.width
 		string_ids[id(string)] = id_str
 		section, alignment = placement(x, as_extern)
-		print_string_as_array(id_str, string, width, linkage, section, alignment)
+		g = string_global(id_str, string, width, linkage, section, alignment)
+		if not as_extern:
+			lldebug.global_string(g, v.id.str, string.type.to.of, len(string.strdata) + 1, x.ti)
+		module_add(g)
 		if not as_extern:
 			note_used(x, id_str)
 		return

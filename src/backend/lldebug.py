@@ -94,6 +94,10 @@ def subprogram(ir, name, ti, ftype):
 			line, _subroutine_type(ftype), line, sp_flags, _cu),
 		distinct=True)
 	ir.dbg_scope = ir.dbg_subprogram
+	# с указателем кадра, как у clang -g: без него lldb на `ret` не
+	# находит вызывающую функцию и `next` с `}` встает на нее же еще раз.
+	# Атрибуты функции идут до section/align - их llvm.py добавит позже
+	ir.attrs.append('"frame-pointer"="non-leaf"')
 	set_loc(ir, ti)
 
 
@@ -137,26 +141,16 @@ def pop_scope(ir, prev):
 #   @counter = global i32 0, !dbg !7
 #   !7 = !DIGlobalVariableExpression(var: !6, expr: !DIExpression())
 def global_var(g, name, t, ti):
-	p = _pos(ti)
-	if _module == None or p == None:
-		return
-	ty = _type(t)
-	if ty == None:
-		return
-	f = _file(p[0])
-	is_local = 'false'
-	if g.linkage in ('internal', 'private'):
-		is_local = 'true'
-	# без linkageName: с ним lldb показывает имя символа (m_total), а не
-	# переменной (total); адрес он и так берет из DWARF
-	var = _module.md(
-		'!DIGlobalVariable(name: %s, scope: !%d, file: !%d, '
-		'line: %d, type: !%d, isLocal: %s, isDefinition: true)' % (
-			_md_str(name), _cu, f, p[1], ty, is_local),
-		distinct=True)
-	g.dbg_var = _module.md('!DIGlobalVariableExpression(var: !%d, expr: !DIExpression())' % var)
-	_global_vars.append(g.dbg_var)
-	_module.md_set(_globals, '!{%s}' % ', '.join('!%d' % n for n in _global_vars))
+	if _module != None:
+		_global_var(g, name, _type(t), ti)
+
+
+# Строковая константа g - массив из count символов типа char_t (с
+# завершающим нулем): отладчик печатает ее текстом
+#   const greeting = "hi"  ->  (Char8[3]) greeting = "hi"
+def global_string(g, name, char_t, count, ti):
+	if _module != None:
+		_global_var(g, name, _array_node(_type(char_t), count, count * _bits(char_t)), ti)
 
 
 # Переменная name типа t (ti - ее определение) лежит по адресу ptr (LOp);
@@ -181,6 +175,27 @@ def declare(ir, name, t, ptr, ti, arg=0):
 #
 # Helpers
 #
+
+# g - описание типа ty (номер узла) для отладчика; см. global_var
+def _global_var(g, name, ty, ti):
+	p = _pos(ti)
+	if ty == None or p == None:
+		return
+	f = _file(p[0])
+	is_local = 'false'
+	if g.linkage in ('internal', 'private'):
+		is_local = 'true'
+	# без linkageName: с ним lldb показывает имя символа (m_total), а не
+	# переменной (total); адрес он и так берет из DWARF
+	var = _module.md(
+		'!DIGlobalVariable(name: %s, scope: !%d, file: !%d, '
+		'line: %d, type: !%d, isLocal: %s, isDefinition: true)' % (
+			_md_str(name), _cu, f, p[1], ty, is_local),
+		distinct=True)
+	g.dbg_var = _module.md('!DIGlobalVariableExpression(var: !%d, expr: !DIExpression())' % var)
+	_global_vars.append(g.dbg_var)
+	_module.md_set(_globals, '!{%s}' % ', '.join('!%d' % n for n in _global_vars))
+
 
 def _file(path):
 	path = os.path.abspath(path)
@@ -252,6 +267,10 @@ def _type_node(t, depth):
 		to = None
 		if t.to.is_func():
 			to = _subroutine_type(t.to, depth)
+		elif t.to.is_unsized_array():
+			# *[]T - как T* в C: строку (*Str8) lldb печатает текстом, а
+			# по указателю индексирует (p xs[2])
+			to = _type(t.to.of, depth + 1)
 		elif not t.is_free_pointer():
 			to = _type(t.to, depth + 1)
 		return _module.md('!DIDerivedType(tag: DW_TAG_pointer_type, baseType: %s, size: %d)' % (
@@ -288,14 +307,19 @@ def _encoding(t):
 
 # [N]T: count - число элементов, -1 - неизвестно ([]T за указателем, VLA)
 def _array_type(t, depth):
-	of = _type(t.of, depth + 1)
-	if of == None:
-		return None
-	count = -1
-	size = ''
 	if not t.is_vla() and t.volume.is_immediate():
 		count = t.volume.asset
-		size = ', size: %d' % (count * _bits(t.of))
+		return _array_node(_type(t.of, depth + 1), count, count * _bits(t.of))
+	return _array_node(_type(t.of, depth + 1), -1, None)
+
+
+# массив из count элементов типа of (номер узла) размером bits
+def _array_node(of, count, bits):
+	if of == None:
+		return None
+	size = ''
+	if bits != None:
+		size = ', size: %d' % bits
 	subrange = _module.md('!DISubrange(count: %d)' % count)
 	return _module.md('!DICompositeType(tag: DW_TAG_array_type, baseType: !%d%s, elements: !{!%d})' % (
 		of, size, subrange))

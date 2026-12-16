@@ -5,7 +5,7 @@
 // EXPECT-OUT: passed: debug info
 // EXPECT-CODE(llvm): declare void @llvm.dbg.declare(metadata, metadata, metadata)
 // EXPECT-CODE(llvm): @calls = internal global %Int32 0, !dbg !
-// EXPECT-CODE(llvm): define internal %Int32 @add(%Int32 %a, %Int32 %b) !dbg !
+// EXPECT-CODE(llvm): define internal %Int32 @add(%Int32 %a, %Int32 %b) "frame-pointer"="non-leaf" !dbg !
 // EXPECT-CODE(llvm): call void @llvm.dbg.declare(metadata ptr %s, metadata !
 // EXPECT-CODE(llvm): call %Int32 @add(
 // EXPECT-CODE(llvm): !llvm.dbg.cu = !{!

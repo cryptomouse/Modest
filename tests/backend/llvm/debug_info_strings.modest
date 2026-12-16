@@ -1,0 +1,44 @@
+// TEST: run
+// BACKENDS: llvm
+// FLAGS: -g
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: debug info strings (hi)
+// EXPECT-CODE(llvm): @debug_info_strings_greeting = constant [3 x i8] [i8 104, i8 105, i8 0], !dbg !
+// EXPECT-CODE(llvm): define internal void @show(ptr %s) "frame-pointer"="non-leaf" !dbg !
+// EXPECT-CODE(llvm): ret void, !dbg !
+// EXPECT-CODE(llvm): !DIDerivedType(tag: DW_TAG_typedef, name: "Char8", baseType: !
+// EXPECT-CODE(llvm): !DICompositeType(tag: DW_TAG_array_type, baseType: !
+// EXPECT-CODE(llvm): size: 24, elements: !{!
+// EXPECT-CODE(llvm): distinct !DIGlobalVariable(name: "greeting", scope: !
+// EXPECT-CODE(llvm): !DIDerivedType(tag: DW_TAG_pointer_type, baseType: !
+// EXPECT-CODE(llvm): !DILocation(line: 37, column: 1,
+//
+// Under -g a string is shown as text: `*Str8` (any `*[]T`) is described
+// as a pointer to its element, like `char *` in C, and a stored string
+// constant as its array of chars:
+//
+//   (Char8 *) s = 0x0000000100000521 "hi"
+//   (Char8[3]) greeting = "hi"
+//
+// A function without a closing `return` leaves on the line of its `}`,
+// not of its header, and keeps a frame pointer, so `next` from the last
+// line steps out to the caller.
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+public const greeting: *Str8 = "hi"
+
+
+func show (s: *Str8) -> Unit {
+	printf("passed: debug info strings (%s)\n", s)
+}
+
+
+func main () -> Int {
+	show(greeting)
+	return exitSuccess
+}
+
