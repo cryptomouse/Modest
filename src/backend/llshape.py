@@ -694,8 +694,9 @@ class LBlank:
 		return '\n'
 
 
-# @name = [linkage] global|constant <type> [init][, section "s"][, align n]
-# init None - без инициализатора (external)
+# @name = [linkage] global|constant <type> [init][, section "s"][, align n][, !dbg !N]
+# init None - без инициализатора (external); dbg_var - номер
+# !DIGlobalVariableExpression (под -g)
 class LGlobal:
 	def __init__(self, name, linkage, kind, type, init=None, section=None, alignment=0):
 		self.name = name
@@ -705,6 +706,7 @@ class LGlobal:
 		self.init = init
 		self.section = section
 		self.alignment = alignment
+		self.dbg_var = None
 
 	def render(self):
 		s = '\n@%s = ' % self.name
@@ -717,7 +719,7 @@ class LGlobal:
 			s = s + ', section "%s"' % self.section
 		if self.alignment != 0:
 			s = s + ', align %d' % self.alignment
-		return s
+		return s + render_dbg(self.dbg_var, ', ')
 
 
 # metadata - узлы !N в конце модуля (отладочная информация), named -

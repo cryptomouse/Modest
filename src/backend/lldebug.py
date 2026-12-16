@@ -20,10 +20,13 @@ from hlir import TYPE_RECORD_LAYOUT_UNION
 from backend.llshape import LRaw, LInstrDbgDeclare
 import layout
 import printer
+from utils.bits import align_bits_up
 
 
 _module = None  # LModule, в который идут узлы; None - отладка выключена
 _cu = None      # номер !DICompileUnit
+_globals = None # номер списка глобальных переменных единицы компиляции
+_global_vars = []  # его элементы: номера !DIGlobalVariableExpression
 _files = {}     # абсолютный путь исходника -> номер !DIFile
 _types = {}     # ключ типа (_type_key) -> номер узла типа, None - нет описания
 _keep = []      # типы, чьи id() служат ключами: живут, пока жив модуль
@@ -37,20 +40,27 @@ _MAX_TYPE_DEPTH = 16
 #   !llvm.dbg.cu = !{!1}
 #   !1 = distinct !DICompileUnit(file: !0, ...)
 def init(module_ir, source, enabled):
-	global _module, _cu
+	global _module, _cu, _globals
 	_files.clear()
 	_types.clear()
 	_keep.clear()
+	_global_vars.clear()
 	_module = None
 	_cu = None
+	_globals = None
 	if not enabled:
 		return
 	_module = module_ir
 	_module.add(LRaw('\ndeclare void @llvm.dbg.declare(metadata, metadata, metadata)\n'))
 	f = _file(source)
+	# глобальные переменные LLVM находит только по этому списку, а он
+	# известен лишь к концу модуля: номер сейчас, текст - в global_var
+	_globals = _module.md_reserve()
+	_module.md_set(_globals, '!{}')
 	_cu = _module.md(
 		'!DICompileUnit(language: DW_LANG_C11, file: !%d, producer: "modest", '
-		'isOptimized: false, runtimeVersion: 0, emissionKind: FullDebug)' % f,
+		'isOptimized: false, runtimeVersion: 0, emissionKind: FullDebug, '
+		'globals: !%d)' % (f, _globals),
 		distinct=True)
 	_module.md_named('llvm.dbg.cu', [_cu])
 	_module.md_named('llvm.module.flags', [
@@ -120,6 +130,33 @@ def push_scope(ir, ti):
 
 def pop_scope(ir, prev):
 	ir.dbg_scope = prev
+
+
+# Глобальная переменная или хранимая константа g (LGlobal) - name типа t,
+# ti - ее определение:
+#   @counter = global i32 0, !dbg !7
+#   !7 = !DIGlobalVariableExpression(var: !6, expr: !DIExpression())
+def global_var(g, name, t, ti):
+	p = _pos(ti)
+	if _module == None or p == None:
+		return
+	ty = _type(t)
+	if ty == None:
+		return
+	f = _file(p[0])
+	is_local = 'false'
+	if g.linkage in ('internal', 'private'):
+		is_local = 'true'
+	# без linkageName: с ним lldb показывает имя символа (m_total), а не
+	# переменной (total); адрес он и так берет из DWARF
+	var = _module.md(
+		'!DIGlobalVariable(name: %s, scope: !%d, file: !%d, '
+		'line: %d, type: !%d, isLocal: %s, isDefinition: true)' % (
+			_md_str(name), _cu, f, p[1], ty, is_local),
+		distinct=True)
+	g.dbg_var = _module.md('!DIGlobalVariableExpression(var: !%d, expr: !DIExpression())' % var)
+	_global_vars.append(g.dbg_var)
+	_module.md_set(_globals, '!{%s}' % ', '.join('!%d' % n for n in _global_vars))
 
 
 # Переменная name типа t (ti - ее определение) лежит по адресу ptr (LOp);
@@ -228,7 +265,7 @@ def _type_node(t, depth):
 	# написано: (Int32) i = 0, а не (int) i = 0
 	name = _md_str(_type_name(t))
 	base = _module.md('!DIBasicType(name: %s, size: %d, encoding: %s)' % (
-		name, layout.size_of(t) * 8, encoding))
+		name, _bits(t), encoding))
 	return _module.md('!DIDerivedType(tag: DW_TAG_typedef, name: %s, baseType: !%d)' % (
 		name, base))
 
@@ -242,7 +279,7 @@ def _encoding(t):
 		return 'DW_ATE_UTF'
 	if t.is_float():
 		return 'DW_ATE_float'
-	if t.is_int() or t.is_fixed():
+	if t.is_int() or t.is_fixed() or t.is_integer():
 		return 'DW_ATE_signed'
 	if t.is_nat() or t.is_word() or t.is_variant():
 		return 'DW_ATE_unsigned'
@@ -258,7 +295,7 @@ def _array_type(t, depth):
 	size = ''
 	if not t.is_vla() and t.volume.is_immediate():
 		count = t.volume.asset
-		size = ', size: %d' % (layout.size_of(t) * 8)
+		size = ', size: %d' % (count * _bits(t.of))
 	subrange = _module.md('!DISubrange(count: %d)' % count)
 	return _module.md('!DICompositeType(tag: DW_TAG_array_type, baseType: !%d%s, elements: !{!%d})' % (
 		of, size, subrange))
@@ -287,7 +324,18 @@ def _record_type(t, key, depth):
 	return n
 
 
+# размер в битах, как его хранит бэкенд: generic-целое (элемент
+# `const table = [1, 2, 3]`) - по ширине, выровненной до степени двойки
+#   [3]Integer  ->  [3 x i8]
+def _bits(t):
+	if t.is_integer() or t.is_generic_word():
+		return align_bits_up(t.width)
+	return layout.size_of(t) * 8
+
+
 def _type_name(t):
+	if t.is_integer():
+		return 'Integer'
 	if getattr(t, 'id', None) != None and t.id.str != None:
 		return t.id.str
 	return printer.str_type(t)

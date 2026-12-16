@@ -3902,7 +3902,10 @@ def print_def_var(x, as_extern=False):
 			init = LValueZero()
 
 	section, alignment = placement(x, as_extern)
-	module_add(LGlobal(get_id_str(var), linkage, mod, ltype(var.type), init, section, alignment))
+	g = LGlobal(get_id_str(var), linkage, mod, ltype(var.type), init, section, alignment)
+	if not is_extern:
+		lldebug.global_var(g, var.id.str, var.type, x.ti)
+	module_add(g)
 
 
 # (section, alignment) глобала (var или const): `, section "..."` и
@@ -4022,7 +4025,10 @@ def print_def_const(x, as_extern=False):
 		t = ltype(v.type)
 
 	section, alignment = placement(x, as_extern)
-	module_add(LGlobal(id_str, linkage, "constant", t, lval(init), section, alignment))
+	g = LGlobal(id_str, linkage, "constant", t, lval(init), section, alignment)
+	if not as_extern:
+		lldebug.global_var(g, v.id.str, init.type if x.init_value.type.is_array() else v.type, x.ti)
+	module_add(g)
 	if not as_extern:
 		note_used(x, id_str)
 
