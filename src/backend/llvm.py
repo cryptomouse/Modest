@@ -1088,6 +1088,26 @@ def llvm_alloca_store(typ: Type, id_str=None, init_value: LLValue | None = None)
 	return nv
 
 
+# -g: переменная name видна отладчику по адресу slot (регистр-адрес)
+def dbg_declare(name, t: Type, slot: LLValue, ti, arg=0):
+	lldebug.declare(fctx['ir'], name, t, LOp(LTypePtr(), slot.reg), ti, arg)
+
+
+# -g: значению без адреса (параметр, let) - слот, иначе отладчику не на
+# что указать; код при этом читает значение, как и читал
+#   let k = n * 2   ->   %.tmp3 = alloca i32 ; store i32 %5, ptr %.tmp3
+def dbg_spill(name, t: Type, v: LLValue, ti, arg=0):
+	if not lldebug.enabled(fctx['ir']) or t.is_generic() or t.contains_vla():
+		return
+	if v.is_adr:
+		if v.kind != 'reg':
+			return
+		slot = v
+	else:
+		slot = llvm_alloca_store(t, init_value=v)
+	dbg_declare(name, t, slot, ti, arg)
+
+
 # получает на вход llvm_value
 # и если оно adr то загружает его в регистр
 # в любом другом случае просто возвращает исходное значение
@@ -3270,6 +3290,8 @@ def print_stmt_var(x):
 		left = llvm_alloca(t, size=sz, alignment=layout.align_of(t))
 
 	locals_add(id_str, left)
+	if not t.contains_vla():
+		dbg_declare(var.id.str, t, left, x.ti)
 
 	init_value = x.init_value
 	if is_vla_copy(var.type, init_value):
@@ -3294,6 +3316,7 @@ def print_stmt_const(x):
 		if need_sret(iv.func.type):
 			v = do_eval_call(iv)
 			locals_add(id_str, v)
+			dbg_spill(x.value.id.str, x.value.type, v, x.ti)
 			return None
 
 	freeze_vla_volumes(x.value.type)
@@ -3326,6 +3349,7 @@ def print_stmt_const(x):
 		slot = llvm_alloca(t, id_str=id_str)
 		llvm_store_value(slot, iv, t)
 		locals_add(id_str, slot)
+		dbg_declare(x.value.id.str, t, slot, x.ti)
 		return None
 
 	v = do_reval(iv)
@@ -3347,12 +3371,18 @@ def print_stmt_const(x):
 		v = llvm_alloca_store(t, id_str=None, init_value=v)
 
 	locals_add(id_str, v)
+	dbg_spill(x.value.id.str, x.value.type, v, x.ti)
 	return None
 
 
 # own_stack=False: the stack of the block's VLAs is given back by its
 # owner - the loop (see print_stmt_while) or `ret` of the function
-def print_stmt_block(s, own_stack=True):
+# own_scope=False: тело функции - область видимости самой функции,
+# а не вложенный в нее блок (see lldebug.push_scope)
+def print_stmt_block(s, own_stack=True, own_scope=True):
+	scope = None
+	if own_scope:
+		scope = lldebug.push_scope(fctx['ir'], s.ti)
 	locals_push()
 	mark = {'own': own_stack, 'sp': None}
 	fctx['block_marks'].append(mark)
@@ -3365,6 +3395,8 @@ def print_stmt_block(s, own_stack=True):
 		stackrestore(mark['sp'])
 
 	locals_pop()
+	if own_scope:
+		lldebug.pop_scope(fctx['ir'], scope)
 
 
 # Called before a VLA's alloca.  A block takes its stack mark on its
@@ -3686,7 +3718,7 @@ def print_def_func(x):
 	# адрес результата у функции с sret - ее первый параметр (see func_params)
 	fctx['sret'] = LValueReg() if need_sret(ftype) else None
 	ir.signature = func_signature(ftype, get_id_str(fn), fctx['sret'])
-	lldebug.subprogram(ir, fn.id.str, x.ti)
+	lldebug.subprogram(ir, fn.id.str, x.ti, ftype)
 
 
 	if x.hasAttribute('inlinehint'):
@@ -3778,9 +3810,15 @@ def print_def_func(x):
 			# генерировался %2 = va_arg i8** %1, i32 (обращ. к указ. на лок. перем.)
 			locals_add(va_list_param_id, va_list_srorage)
 
+	# -g: параметры видны отладчику
+	for i, param in enumerate(params):
+		if not param.type.is_va_list():
+			ti = param.ti if param.ti != None else x.ti
+			dbg_spill(param.id.str, param.type, locals_get(get_id_str(param)), ti, arg=i + 1)
+
 	fctx['temps'] = []
 
-	print_stmt_block(x.stmt, own_stack=False)
+	print_stmt_block(x.stmt, own_stack=False, own_scope=False)
 
 	def return_default_value():
 		from hlir.values import create_default_value

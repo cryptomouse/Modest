@@ -1,20 +1,36 @@
 # lldebug - отладочная информация (-g) для бэкенда llvm.py: строки
-# исходника Modest, по которым отладчик ставит брейкпоинты и шагает.
+# исходника Modest, по которым отладчик ставит брейкпоинты и шагает, и
+# переменные с их типами, которые он показывает.
 #
 # Узлы метаданных кладет в LModule (md), номера раздает он же. Функции -
-# !DISubprogram (LFunction.dbg), инструкции - !DILocation оператора, из
-# которого вышли (LFunction.loc, его копирует LFunction.add):
+# !DISubprogram (LFunction.dbg_subprogram), инструкции - !DILocation
+# оператора, из которого вышли (LFunction.dbg_loc, его копирует
+# LFunction.add):
 #   define i32 @main() !dbg !5 {
 #   	%1 = call i32 @f(), !dbg !9      ; !9 = !DILocation(line: 7, ...)
 #
-# Ни HLIR, ни состояния llvm.py здесь нет: на входе LFunction и ti.
+# Переменная - !DILocalVariable, привязанный к ее слоту:
+#   call void @llvm.dbg.declare(metadata ptr %x, metadata !12, metadata !DIExpression())
+#
+# Состояния llvm.py здесь нет: на входе LFunction, ti и типы HLIR.
 
 import os
+
+from hlir import TYPE_RECORD_LAYOUT_UNION
+from backend.llshape import LRaw, LInstrDbgDeclare
+import layout
+import printer
 
 
 _module = None  # LModule, в который идут узлы; None - отладка выключена
 _cu = None      # номер !DICompileUnit
 _files = {}     # абсолютный путь исходника -> номер !DIFile
+_types = {}     # ключ типа (_type_key) -> номер узла типа, None - нет описания
+_keep = []      # типы, чьи id() служат ключами: живут, пока жив модуль
+
+# глубже - указатель на `void`: цепочка указателей на записи, которые
+# HLIR повторяет копиями, а не одним объектом, иначе не кончится
+_MAX_TYPE_DEPTH = 16
 
 
 # Узлы на весь модуль: исходник, единица компиляции и вывески на них
@@ -23,11 +39,14 @@ _files = {}     # абсолютный путь исходника -> номер
 def init(module_ir, source, enabled):
 	global _module, _cu
 	_files.clear()
+	_types.clear()
+	_keep.clear()
 	_module = None
 	_cu = None
 	if not enabled:
 		return
 	_module = module_ir
+	_module.add(LRaw('\ndeclare void @llvm.dbg.declare(metadata, metadata, metadata)\n'))
 	f = _file(source)
 	_cu = _module.md(
 		'!DICompileUnit(language: DW_LANG_C11, file: !%d, producer: "modest", '
@@ -40,26 +59,31 @@ def init(module_ir, source, enabled):
 	])
 
 
-# !DISubprogram функции ir (name - имя в исходнике, ti - ее определение);
-# пролог получает строку заголовка
-def subprogram(ir, name, ti):
+# есть ли у функции ir отладочная информация (тогда llvm.py заводит
+# параметрам и let-значениям слоты, к которым ее можно привязать)
+def enabled(ir):
+	return ir.dbg_subprogram != None
+
+
+# !DISubprogram функции ir (name - имя в исходнике, ti - ее определение,
+# ftype - TypeFunc); пролог получает строку заголовка
+def subprogram(ir, name, ti, ftype):
 	p = _pos(ti)
 	if _module == None or p == None:
 		return
 	source, line, col = p
 	f = _file(source)
-	types = _module.md('!{null}')
-	stype = _module.md('!DISubroutineType(types: !%d)' % types)
 	sp_flags = 'DISPFlagDefinition'
 	if ir.linkage in ('internal', 'private'):
 		sp_flags = 'DISPFlagLocalToUnit | ' + sp_flags
-	ir.dbg = _module.md(
+	ir.dbg_subprogram = _module.md(
 		'!DISubprogram(name: %s, linkageName: %s, scope: !%d, file: !%d, '
 		'line: %d, type: !%d, scopeLine: %d, flags: DIFlagPrototyped, '
 		'spFlags: %s, unit: !%d)' % (
 			_md_str(name), _md_str(ir.signature.name), f, f,
-			line, stype, line, sp_flags, _cu),
+			line, _subroutine_type(ftype), line, sp_flags, _cu),
 		distinct=True)
+	ir.dbg_scope = ir.dbg_subprogram
 	set_loc(ir, ti)
 
 
@@ -68,16 +92,52 @@ def subprogram(ir, name, ti):
 # в начало цикла - на строке while, а не его последнего оператора
 #   loc = lldebug.set_loc(ir, x.ti) ... lldebug.restore_loc(ir, loc)
 def set_loc(ir, ti):
-	prev = ir.loc
+	prev = ir.dbg_loc
 	p = _pos(ti)
-	if ir.dbg != None and p != None:
-		ir.loc = _module.md('!DILocation(line: %d, column: %d, scope: !%d)' % (
-			p[1], p[2], ir.dbg))
+	if ir.dbg_subprogram != None and p != None:
+		ir.dbg_loc = _module.md('!DILocation(line: %d, column: %d, scope: !%d)' % (
+			p[1], p[2], ir.dbg_scope))
 	return prev
 
 
 def restore_loc(ir, prev):
-	ir.loc = prev
+	ir.dbg_loc = prev
+
+
+# Блок `{ ... }` - своя область видимости: переменная внутренняя видна
+# отладчику только в нем, и одноименные из соседних блоков не путаются
+#   scope = lldebug.push_scope(ir, s.ti) ... lldebug.pop_scope(ir, scope)
+def push_scope(ir, ti):
+	prev = ir.dbg_scope
+	p = _pos(ti)
+	if ir.dbg_subprogram != None and p != None:
+		ir.dbg_scope = _module.md(
+			'!DILexicalBlock(scope: !%d, file: !%d, line: %d, column: %d)' % (
+				prev, _file(p[0]), p[1], p[2]),
+			distinct=True)
+	return prev
+
+
+def pop_scope(ir, prev):
+	ir.dbg_scope = prev
+
+
+# Переменная name типа t (ti - ее определение) лежит по адресу ptr (LOp);
+# arg - номер параметра с 1, 0 - локальная. Тип без описания - не видна
+def declare(ir, name, t, ptr, ti, arg=0):
+	p = _pos(ti)
+	if ir.dbg_subprogram == None or p == None:
+		return
+	ty = _type(t)
+	if ty == None:
+		return
+	s_arg = ''
+	if arg != 0:
+		s_arg = ', arg: %d' % arg
+	var = _module.md(
+		'!DILocalVariable(name: %s%s, scope: !%d, file: !%d, line: %d, type: !%d)' % (
+			_md_str(name), s_arg, ir.dbg_scope, _file(p[0]), p[1], ty))
+	ir.add(LInstrDbgDeclare(ptr, var))
 
 
 
@@ -109,3 +169,125 @@ def _pos(ti):
 def _md_str(s):
 	return '"%s"' % s.replace('\\', '\\5C').replace('"', '\\22')
 
+
+# ссылка на узел типа; None (Unit, неописуемый тип) - `null`, то есть void
+def _ref(n):
+	if n == None:
+		return 'null'
+	return '!%d' % n
+
+
+# !{результат, параметры...}: `null` на месте результата - Unit
+def _subroutine_type(ftype, depth=0):
+	types = [_type(ftype.to, depth + 1)]
+	for param in ftype.params:
+		if not param.type.is_va_list():
+			types.append(_type(param.type, depth + 1))
+	return _module.md('!DISubroutineType(types: !{%s})' % ', '.join(_ref(n) for n in types))
+
+
+# Именованная запись - по ее Id, общему у определения и всех упоминаний
+# типа; остальное - по объекту. Так `type Node = {next: *Node}` описывается
+# один раз, и указатель внутри ссылается на ту же запись
+def _type_key(t):
+	if t.is_record() and getattr(t, 'id', None) != None:
+		return ('record', id(t.id))
+	_keep.append(t)
+	return id(t)
+
+
+# номер узла типа t; None - описания нет (Unit, VLA, va_list, ...)
+def _type(t, depth=0):
+	if depth > _MAX_TYPE_DEPTH:
+		return None
+	key = _type_key(t)
+	if key in _types:
+		return _types[key]
+	if t.is_record() and not t.is_unit():
+		return _record_type(t, key, depth)
+	n = _type_node(t, depth)
+	_types[key] = n
+	return n
+
+
+def _type_node(t, depth):
+	if t.is_pointer():
+		to = None
+		if t.to.is_func():
+			to = _subroutine_type(t.to, depth)
+		elif not t.is_free_pointer():
+			to = _type(t.to, depth + 1)
+		return _module.md('!DIDerivedType(tag: DW_TAG_pointer_type, baseType: %s, size: %d)' % (
+			_ref(to), t.width))
+	if t.is_array():
+		return _array_type(t, depth)
+	encoding = _encoding(t)
+	if encoding == None:
+		return None
+	# lldb называет базовый тип по-сишному (int, double), а typedef - как
+	# написано: (Int32) i = 0, а не (int) i = 0
+	name = _md_str(_type_name(t))
+	base = _module.md('!DIBasicType(name: %s, size: %d, encoding: %s)' % (
+		name, layout.size_of(t) * 8, encoding))
+	return _module.md('!DIDerivedType(tag: DW_TAG_typedef, name: %s, baseType: !%d)' % (
+		name, base))
+
+
+def _encoding(t):
+	if t.is_bool():
+		return 'DW_ATE_boolean'
+	if t.is_char():
+		if t.width <= 8:
+			return 'DW_ATE_unsigned_char'
+		return 'DW_ATE_UTF'
+	if t.is_float():
+		return 'DW_ATE_float'
+	if t.is_int() or t.is_fixed():
+		return 'DW_ATE_signed'
+	if t.is_nat() or t.is_word() or t.is_variant():
+		return 'DW_ATE_unsigned'
+	return None
+
+
+# [N]T: count - число элементов, -1 - неизвестно ([]T за указателем, VLA)
+def _array_type(t, depth):
+	of = _type(t.of, depth + 1)
+	if of == None:
+		return None
+	count = -1
+	size = ''
+	if not t.is_vla() and t.volume.is_immediate():
+		count = t.volume.asset
+		size = ', size: %d' % (layout.size_of(t) * 8)
+	subrange = _module.md('!DISubrange(count: %d)' % count)
+	return _module.md('!DICompositeType(tag: DW_TAG_array_type, baseType: !%d%s, elements: !{!%d})' % (
+		of, size, subrange))
+
+
+# Номер записи раздается до полей: поле-указатель может вести на нее же
+def _record_type(t, key, depth):
+	n = _module.md_reserve()
+	_types[key] = n
+	tag = 'DW_TAG_structure_type'
+	if t.layout == TYPE_RECORD_LAYOUT_UNION:
+		tag = 'DW_TAG_union_type'
+	members = []
+	for field in t.fields:
+		members.append(_module.md(
+			'!DIDerivedType(tag: DW_TAG_member, name: %s, scope: !%d, baseType: %s, size: %d, offset: %d)' % (
+				_md_str(field.id.str), n, _ref(_type(field.type, depth + 1)),
+				layout.size_of(field.type) * 8, layout.offset_of(t, field) * 8)))
+	name = ''
+	if getattr(t, 'id', None) != None:
+		name = 'name: %s, ' % _md_str(t.id.str)
+	_module.md_set(n,
+		'!DICompositeType(tag: %s, %ssize: %d, elements: !{%s})' % (
+			tag, name, layout.size_of(t) * 8, ', '.join('!%d' % m for m in members)),
+		distinct=True)
+	return n
+
+
+def _type_name(t):
+	if getattr(t, 'id', None) != None and t.id.str != None:
+		return t.id.str
+	return printer.str_type(t)

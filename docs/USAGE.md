@@ -15,7 +15,7 @@ modest -o main -mbackend=modest main.modest    # → main.modest (pretty-printed
 | :-- | :-- |
 | `-o <path>` | output base name (extension is added by the backend) |
 | `-mbackend=c11\|llvm\|modest` | backend selection (any `-m<key>=<value>` overrides a config key) |
-| `-g` | llvm: debug info — a debugger steps through the `.modest` lines (`clang -g -c main.ll`, then `lldb`/`gdb`); line table only, no variables yet |
+| `-g` | llvm: debug info — a debugger steps through the `.modest` lines and shows variables with their Modest types (`clang -g -c main.ll`, then `lldb`/`gdb`) |
 | `--metrics` | print a report about each source to stdout ([details](./compiler/usage.md#metrics)) |
 | `--metrics-format=yaml\|json` | format of that report (default `yaml`; implies `--metrics`) |
 | `-fparanoid` | warnings become errors |

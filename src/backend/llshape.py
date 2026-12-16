@@ -322,13 +322,13 @@ class LValueStruct(LValueAggregate):
 # res - LValueReg результата; None - результата нет (br, store, call void)
 # terminator - завершает блок (br, ret)
 # blocks() - блоки, на которые ссылается: цели br и предшественники phi
-# dbg - номер !DILocation строки исходника, из которой инструкция
+# dbg_loc - номер !DILocation строки исходника, из которой инструкция
 # (ставит LFunction.add, только под -g):
 #   %3 = add i32 %1, %2, !dbg !17
 class LInstr:
 	terminator = False
 	res = None
-	dbg = None
+	dbg_loc = None
 
 	def blocks(self):
 		return []
@@ -337,7 +337,7 @@ class LInstr:
 		s = ''
 		if self.res != None:
 			s = self.res.render() + ' = '
-		return '\n%s%s%s%s' % (INDENT, s, self.text(), render_dbg(self.dbg, ', '))
+		return '\n%s%s%s%s' % (INDENT, s, self.text(), render_dbg(self.dbg_loc, ', '))
 
 
 class LInstrBr(LInstr):
@@ -554,6 +554,19 @@ class LInstrAsm(LInstrCall):
 			self.ret.render(), self.asm_text, ','.join(self.constraints), typed_list(self.args))
 
 
+# переменная var (номер !DILocalVariable) живет по адресу ptr - для
+# отладчика, только под -g:
+#   call void @llvm.dbg.declare(metadata ptr %x, metadata !12, metadata !DIExpression())
+class LInstrDbgDeclare(LInstr):
+	def __init__(self, ptr, var):
+		self.ptr = ptr
+		self.var = var
+
+	def text(self):
+		return 'call void @llvm.dbg.declare(metadata %s, metadata !%d, metadata !DIExpression())' % (
+			self.ptr.typed(), self.var)
+
+
 # комментарий готовым текстом, с переводами строк и ';':
 #   LComment('\n; if_0')
 class LComment:
@@ -577,11 +590,12 @@ class LFunction:
 		self.signature = None  # LSignature
 		self.attrs = []
 		self.blocks = []
-		# под -g: dbg - номер !DISubprogram функции, loc - !DILocation
-		# оператора, который сейчас печатается (его получит каждая
-		# добавленная инструкция)
-		self.dbg = None
-		self.loc = None
+		# под -g, dbg_* - номера узлов метаданных (!N); dbg_loc - строка
+		# оператора, который сейчас печатается: ее получит каждая
+		# добавленная инструкция
+		self.dbg_subprogram = None  # !DISubprogram функции
+		self.dbg_loc = None         # !DILocation
+		self.dbg_scope = None       # !DISubprogram или !DILexicalBlock текущего блока
 
 	# в текущий (последний) блок; инструкция после терминатора открывает
 	# новый безымянный блок
@@ -589,8 +603,8 @@ class LFunction:
 		if isinstance(item, LInstr):
 			if self.blocks[-1].is_terminated():
 				self.add_block()
-			if item.dbg == None:
-				item.dbg = self.loc
+			if item.dbg_loc == None:
+				item.dbg_loc = self.dbg_loc
 		self.blocks[-1].add(item)
 
 	# Блок, на который переходят раньше, чем он начинается, создается
@@ -616,7 +630,7 @@ class LFunction:
 		self.number()
 		self.check_blocks()
 		s = s + self.signature.render() + ''.join(' ' + a for a in self.attrs)
-		s = s + render_dbg(self.dbg, ' ') + ' {'
+		s = s + render_dbg(self.dbg_subprogram, ' ') + ' {'
 		s = s + ''.join(b.render(entry=(i == 0)) for i, b in enumerate(self.blocks))
 		return s + '\n}\n'
 
@@ -732,6 +746,18 @@ class LModule:
 			self.metadata.append(text)
 			self.metadata_ids[text] = n
 		return n
+
+	# номер под узел, текст которого станет известен позже: запись, что
+	# через указатель ссылается сама на себя
+	#   n = md_reserve() ... md_set(n, '!DICompositeType(... !%d ...)' % n)
+	def md_reserve(self):
+		self.metadata.append(None)
+		return len(self.metadata) - 1
+
+	def md_set(self, n, text, distinct=False):
+		if distinct:
+			text = 'distinct ' + text
+		self.metadata[n] = text
 
 	def md_named(self, name, nums):
 		self.named_metadata.append((name, nums))

@@ -39,6 +39,8 @@ declare void @llvm.memset.p0.i32(ptr, i8, i32, i1)
 declare ptr @llvm.stacksave()
 declare void @llvm.stackrestore(ptr)
 
+declare void @llvm.dbg.declare(metadata, metadata, metadata)
+
 ; MODULE: main
 
 ; -- print includes --
@@ -130,38 +132,44 @@ declare void @perror(ptr %str)
 ; -- endstrings --
 %main_Ta = type [11 x %Int32]
 @a = internal global %main_Ta zeroinitializer
-define internal void @fill(ptr %0) !dbg !6 {
-	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %0, i8 0, %Nat32 44, i1 0), !dbg !8
-	%2 = getelementptr %main_Ta, ptr %0, %Int32 0, %Int32 1, !dbg !8
-	store %Int32 1, ptr %2, !dbg !8
-	%3 = getelementptr %main_Ta, ptr %0, %Int32 0, %Int32 2, !dbg !8
-	store %Int32 2, ptr %3, !dbg !8
-	%4 = getelementptr %main_Ta, ptr %0, %Int32 0, %Int32 3, !dbg !8
-	store %Int32 3, ptr %4, !dbg !8
-	%5 = getelementptr %main_Ta, ptr %0, %Int32 0, %Int32 4, !dbg !8
-	store %Int32 4, ptr %5, !dbg !8
-	%6 = getelementptr %main_Ta, ptr %0, %Int32 0, %Int32 5, !dbg !8
-	store %Int32 5, ptr %6, !dbg !8
-	%7 = getelementptr %main_Ta, ptr %0, %Int32 0, %Int32 6, !dbg !8
-	store %Int32 6, ptr %7, !dbg !8
-	%8 = getelementptr %main_Ta, ptr %0, %Int32 0, %Int32 7, !dbg !8
-	store %Int32 7, ptr %8, !dbg !8
-	%9 = getelementptr %main_Ta, ptr %0, %Int32 0, %Int32 8, !dbg !8
-	store %Int32 8, ptr %9, !dbg !8
-	%10 = getelementptr %main_Ta, ptr %0, %Int32 0, %Int32 9, !dbg !8
-	store %Int32 9, ptr %10, !dbg !8
-	%11 = getelementptr %main_Ta, ptr %0, %Int32 0, %Int32 10, !dbg !8
-	store %Int32 10, ptr %11, !dbg !8
-	ret void, !dbg !8
+define internal void @fill(ptr %0) !dbg !9 {
+	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %0, i8 0, %Nat32 44, i1 0), !dbg !11
+	%2 = getelementptr %main_Ta, ptr %0, %Int32 0, %Int32 1, !dbg !11
+	store %Int32 1, ptr %2, !dbg !11
+	%3 = getelementptr %main_Ta, ptr %0, %Int32 0, %Int32 2, !dbg !11
+	store %Int32 2, ptr %3, !dbg !11
+	%4 = getelementptr %main_Ta, ptr %0, %Int32 0, %Int32 3, !dbg !11
+	store %Int32 3, ptr %4, !dbg !11
+	%5 = getelementptr %main_Ta, ptr %0, %Int32 0, %Int32 4, !dbg !11
+	store %Int32 4, ptr %5, !dbg !11
+	%6 = getelementptr %main_Ta, ptr %0, %Int32 0, %Int32 5, !dbg !11
+	store %Int32 5, ptr %6, !dbg !11
+	%7 = getelementptr %main_Ta, ptr %0, %Int32 0, %Int32 6, !dbg !11
+	store %Int32 6, ptr %7, !dbg !11
+	%8 = getelementptr %main_Ta, ptr %0, %Int32 0, %Int32 7, !dbg !11
+	store %Int32 7, ptr %8, !dbg !11
+	%9 = getelementptr %main_Ta, ptr %0, %Int32 0, %Int32 8, !dbg !11
+	store %Int32 8, ptr %9, !dbg !11
+	%10 = getelementptr %main_Ta, ptr %0, %Int32 0, %Int32 9, !dbg !11
+	store %Int32 9, ptr %10, !dbg !11
+	%11 = getelementptr %main_Ta, ptr %0, %Int32 0, %Int32 10, !dbg !11
+	store %Int32 10, ptr %11, !dbg !11
+	ret void, !dbg !11
 }
 
-define internal %Int32 @sum(%Int32 %a, %Int32 %b) !dbg !9 {
-	%1 = add %Int32 %a, %b, !dbg !11
-	ret %Int32 %1, !dbg !11
+define internal %Int32 @sum(%Int32 %a, %Int32 %b) !dbg !13 {
+	%1 = alloca %Int32, !dbg !14
+	store %Int32 %a, ptr %1, !dbg !14
+	call void @llvm.dbg.declare(metadata ptr %1, metadata !15, metadata !DIExpression()), !dbg !14
+	%2 = alloca %Int32, !dbg !14
+	store %Int32 %b, ptr %2, !dbg !14
+	call void @llvm.dbg.declare(metadata ptr %2, metadata !16, metadata !DIExpression()), !dbg !14
+	%3 = add %Int32 %a, %b, !dbg !17
+	ret %Int32 %3, !dbg !17
 }
 
-define %Int32 @main() !dbg !12 {
-	ret %Int32 0, !dbg !14
+define %Int32 @main() !dbg !19 {
+	ret %Int32 0, !dbg !21
 }
 
 !llvm.dbg.cu = !{!1}
@@ -170,14 +178,21 @@ define %Int32 @main() !dbg !12 {
 !1 = distinct !DICompileUnit(language: DW_LANG_C11, file: !0, producer: "modest", isOptimized: false, runtimeVersion: 0, emissionKind: FullDebug)
 !2 = !{i32 7, !"Dwarf Version", i32 4}
 !3 = !{i32 2, !"Debug Info Version", i32 3}
-!4 = !{null}
-!5 = !DISubroutineType(types: !4)
-!6 = distinct !DISubprogram(name: "fill", linkageName: "fill", scope: !0, file: !0, line: 14, type: !5, scopeLine: 14, flags: DIFlagPrototyped, spFlags: DISPFlagLocalToUnit | DISPFlagDefinition, unit: !1)
-!7 = !DILocation(line: 14, column: 1, scope: !6)
-!8 = !DILocation(line: 15, column: 2, scope: !6)
-!9 = distinct !DISubprogram(name: "sum", linkageName: "sum", scope: !0, file: !0, line: 19, type: !5, scopeLine: 19, flags: DIFlagPrototyped, spFlags: DISPFlagLocalToUnit | DISPFlagDefinition, unit: !1)
-!10 = !DILocation(line: 19, column: 1, scope: !9)
-!11 = !DILocation(line: 20, column: 2, scope: !9)
-!12 = distinct !DISubprogram(name: "main", linkageName: "main", scope: !0, file: !0, line: 24, type: !5, scopeLine: 24, flags: DIFlagPrototyped, spFlags: DISPFlagDefinition, unit: !1)
-!13 = !DILocation(line: 24, column: 1, scope: !12)
-!14 = !DILocation(line: 25, column: 2, scope: !12)
+!4 = !DIBasicType(name: "Int32", size: 32, encoding: DW_ATE_signed)
+!5 = !DIDerivedType(tag: DW_TAG_typedef, name: "Int32", baseType: !4)
+!6 = !DISubrange(count: 11)
+!7 = !DICompositeType(tag: DW_TAG_array_type, baseType: !5, size: 352, elements: !{!6})
+!8 = !DISubroutineType(types: !{!7})
+!9 = distinct !DISubprogram(name: "fill", linkageName: "fill", scope: !0, file: !0, line: 14, type: !8, scopeLine: 14, flags: DIFlagPrototyped, spFlags: DISPFlagLocalToUnit | DISPFlagDefinition, unit: !1)
+!10 = !DILocation(line: 14, column: 1, scope: !9)
+!11 = !DILocation(line: 15, column: 2, scope: !9)
+!12 = !DISubroutineType(types: !{!5, !5, !5})
+!13 = distinct !DISubprogram(name: "sum", linkageName: "sum", scope: !0, file: !0, line: 19, type: !12, scopeLine: 19, flags: DIFlagPrototyped, spFlags: DISPFlagLocalToUnit | DISPFlagDefinition, unit: !1)
+!14 = !DILocation(line: 19, column: 1, scope: !13)
+!15 = !DILocalVariable(name: "a", arg: 1, scope: !13, file: !0, line: 19, type: !5)
+!16 = !DILocalVariable(name: "b", arg: 2, scope: !13, file: !0, line: 19, type: !5)
+!17 = !DILocation(line: 20, column: 2, scope: !13)
+!18 = !DISubroutineType(types: !{!5})
+!19 = distinct !DISubprogram(name: "main", linkageName: "main", scope: !0, file: !0, line: 24, type: !18, scopeLine: 24, flags: DIFlagPrototyped, spFlags: DISPFlagDefinition, unit: !1)
+!20 = !DILocation(line: 24, column: 1, scope: !19)
+!21 = !DILocation(line: 25, column: 2, scope: !19)
