@@ -257,4 +257,3 @@ def value_string_create(string, ti=None):
 	string_type = type_string_create(max_char_width, len(string), ti)
 	return ValueLiteral(string_type, string, ti)
 
-

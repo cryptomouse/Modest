@@ -150,3 +150,4 @@ def div_trunc(a, b):
 
 def rem_trunc(a, b):
 	return a - div_trunc(a, b) * b
+

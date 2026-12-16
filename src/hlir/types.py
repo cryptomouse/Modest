@@ -732,3 +732,4 @@ class TypeVariant(Type):
 				return i
 			i += 1
 		return None
+
