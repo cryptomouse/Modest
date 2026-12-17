@@ -78,10 +78,11 @@ def value_lvalue_root(v):
 	return v
 
 
-def check_deprecated(entity, what, ti):
-	if not entity.hasAttribute('deprecated'):
+# definition - определение того, что используется (None у встроенного)
+def check_deprecated(definition, what, ti):
+	if definition == None or not definition.hasAttribute('deprecated'):
 		return
-	msg = entity.getAttribute('deprecated')
+	msg = definition.getAttribute('deprecated')
 	if msg != None:
 		warning("using a deprecated %s: %s" % (what, msg), ti)
 	else:

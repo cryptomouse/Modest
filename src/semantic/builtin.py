@@ -116,10 +116,10 @@ def create_const(symtab, id_str, value, type=None, ti=None):
 	const_value.stage = value.stage
 	if value.is_immediate():
 		Value.cp_immediate(const_value, value)
-	const_value.addAttribute('cbyvalue')
 	# builtin-константы видны из любого модуля как builtin.<id>
 	const_value.definition = StmtDefConst(Id(id_str), const_value, init_value=value, ti=ti)
 	const_value.definition.access_level = HLIR_ACCESS_LEVEL_PUBLIC
+	const_value.definition.addAttribute('cbyvalue')
 	symtab.value_add(id_str, const_value, is_public=True)
 	return const_value
 

@@ -1857,7 +1857,7 @@ def do_cvalue_pos(x, ctx):
 
 
 def do_cvalue_const(x, ctx):
-	if x.hasAttribute('cbyvalue'):
+	if x.definition != None and x.definition.hasAttribute('cbyvalue'):
 		# cbyvalue говорит о том что следует печатать значение константы (а не ее id)
 		return do_cvalue(x.init_value, ctx=ctx)
 

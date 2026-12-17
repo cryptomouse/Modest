@@ -10,7 +10,7 @@ from error import *
 from parser import AST_VALUE_STRING, AST_VALUE_UNDEFINED
 from settings import get_setting
 from . import (
-	annotations, expr, purity, resolver, state, statement,
+	annotations, attributes, expr, purity, resolver, state, statement,
 	typeexpr, util,
 )
 from .cons import value_cons_implicit, value_cons_default, info_number_into_word
@@ -110,7 +110,9 @@ def def_type_common(x, nt):
 	return definition
 
 
-# Аннотации, общие для всех глобальных определений
+# Аннотации, общие для всех глобальных определений (attributes.def_set_common).
+# Аннотации глобальных определений разбираются и ставятся на определение
+# в фазе C, на прототипах (toplevel.annotate)
 COMMON_ANNOS = ('alias', 'extern', 'used', 'unused', 'c_no_print', 'deprecated')
 
 TYPE_ANNOS = COMMON_ANNOS
@@ -138,19 +140,9 @@ def def_type_global(x):
 		error("type redefinition", x['ti'])
 		return StmtBad(x['ti'])
 
-	# аргументы считаются, пока cdef - сам тип: ссылка на константу
-	# становится его зависимостью
-	prev_cdef = state.cdef
-	state.cdef = nt.definition
-	annos = annotations.do_annotations(x['annos'], TYPE_ANNOS, 'type')
-	state.cdef = prev_cdef
-
 	if x['is_decl']:
-		df = def_type_extern(x, nt)
-	else:
-		df = def_type_common(x, nt)
-	annotations.apply_annotations(df, annos)
-	return df
+		return def_type_extern(x, nt)
+	return def_type_common(x, nt)
 
 
 # Значение @extern типа завести нельзя: размер его неизвестен
@@ -159,7 +151,7 @@ def error_extern_type_value(t, ti):
 
 
 # `@extern type T` - тип определен снаружи: известно только имя.
-# Сам @extern (выходное имя) разбирает apply_annotations
+# Сам @extern (выходное имя) разбирает attributes.def_set_extern
 def def_type_extern(x, nt):
 	ast_annos = x['annos']
 	if not any(a['kind'] == 'extern' for a in ast_annos):
@@ -284,25 +276,23 @@ def check_public_interface(t, ti):
 
 
 # common method for global & local consts
-def def_const_common(x, is_global=False):
+# Глобальной константе definition приходит готовым (прототип фазы C), и
+# аннотации на нем уже стоят (toplevel.annotate); локальная заводит все здесь
+def def_const_common(x, is_global=False, definition=None):
 
 	ctx = None
 
-	id = util.do_id(x['id'])
-	definition = StmtDefConst(id, const_value=None, init_value=None, ti=x['ti'])
-	definition.module = state.csem.hlir
-	definition.access_level = get_access_level(x)
-	definition.nl = x['nl']
+	if definition == None:
+		definition = new_def_const(x)
+	id = definition.id
 
 	prev_cdef = state.cdef
 	state.cdef = definition
 
-	# пока cdef - сама константа: N из @alignment(N) может быть
-	# другой константой, и она становится зависимостью
-	if is_global:
-		annos = annotations.do_annotations(x['annos'], CONST_ANNOS, 'constant')
-	else:
+	# пока cdef - сама константа: ссылка из аргумента становится зависимостью
+	if not is_global:
 		annos = annotations.do_annotations(x['annos'], LOCAL_CONST_ANNOS, 'local constant')
+		attributes.set_flags(definition, annos, ('cbyvalue',))
 
 	const_type, init_value, definition.written_type = process_field_common(x, ctx=ctx)
 	if init_value.is_bad():
@@ -336,32 +326,25 @@ def def_const_common(x, is_global=False):
 	definition.init_value = init_value
 	const_value.definition = definition
 
-	annotations.apply_annotations(definition, annos)
-
 	state.cdef = prev_cdef
 	return definition
 
 
-def def_var_common(x):
+# Как def_const_common: глобальной definition приходит готовым, с аннотациями
+def def_var_common(x, definition=None):
 
-	id = util.do_id(x['id'])
-
-	definition = StmtDefVar(id, var_value=None, init_value=None, ti=x['ti'])
-	definition.module = state.csem.hlir
-	definition.access_level = get_access_level(x)
-	definition.nl = x['nl']
+	if definition == None:
+		definition = new_def_var(x)
+	id = definition.id
 
 	prev_cdef = state.cdef
 	state.cdef = definition
 
-	# пока cdef - сама переменная: ссылка на глобальную константу
-	# становится ее зависимостью
-	#   const align = 16
-	#   @alignment(align) var buf: [64]Word8
+	# пока cdef - сама переменная: ссылка из аргумента становится зависимостью
 	if util.is_local_context():
 		annos = annotations.do_annotations(x['annos'], LOCAL_VAR_ANNOS, 'local variable')
-	else:
-		annos = annotations.do_annotations(x['annos'], VAR_ANNOS, 'variable')
+		attributes.def_set_placement(definition, annos)
+		attributes.set_flags(definition, annos, ('nonstatic', 'static'))
 
 	var_type, init_value, definition.written_type = process_field_common(x, allow_cons_default=True, ctx=None)
 
@@ -411,8 +394,6 @@ def def_var_common(x):
 	definition.init_value = init_value
 	var_value.definition = definition
 
-	annotations.apply_annotations(definition, annos)
-
 	state.cdef = prev_cdef
 
 	return definition
@@ -437,12 +418,16 @@ def const_requires_symbol(df):
 	return any(df.hasAttribute(a) for a in CONST_SYMBOL_ANNOTATIONS)
 
 
-def def_const_global(x):
+# proto - прототип фазы C, с аннотациями. Его нет, если имя уже было
+# занято: тогда это ошибка, а аннотации ставятся здесь (annos)
+def def_const_global(x, annos, proto):
 
-	if util.id_already_used(x['id']['str']):
+	if proto == None and util.id_already_used(x['id']['str']):
 		error("redefinition of '%s'" % x['id']['str'], x['id']['ti'])
 
-	df = def_const_common(x, is_global=True)
+	df = def_const_common(x, is_global=True, definition=proto)
+	if proto == None:
+		attributes.def_set_global(df, annos, x)
 	if df.is_stmt_bad():
 		return df
 
@@ -466,12 +451,14 @@ def def_const_global(x):
 	return df
 
 
-def def_var_global(x):
+def def_var_global(x, annos, proto):
 
-	if util.id_already_used(x['id']['str']):
+	if proto == None and util.id_already_used(x['id']['str']):
 		error("redefinition of '%s'" % x['id']['str'], x['id']['ti'])
 
-	df = def_var_common(x)
+	df = def_var_common(x, definition=proto)
+	if proto == None:
+		attributes.def_set_global(df, annos, x)
 	if df.is_stmt_bad():
 		return df
 
@@ -516,12 +503,7 @@ def def_func1(x):
 	t = Type(x['ti'])  # Incomplete type (!)
 	v = ValueFunc(t, util.do_id(x['id']), x['ti'])
 
-	definition = StmtDefFunc(v.id, v, None, x['ti'])
-	definition.id = v.id
-	definition.module = state.csem.hlir
-	definition.access_level = get_access_level(x)
-	definition.nl = x['nl']
-	v.definition = definition
+	definition = new_def_func(x, v)
 
 	state.csymtab.value_add(x['id']['str'], v, is_public=is_public)
 	v.storage_class = HLIR_VALUE_STORAGE_CLASS_GLOBAL
@@ -529,6 +511,8 @@ def def_func1(x):
 	return definition
 
 
+# Аннотации глобальной функции уже стоят на ее прототипе (toplevel.annotate);
+# вложенной они не положены
 def def_func2(x):
 
 	if util.is_local_context():
@@ -544,10 +528,7 @@ def def_func2(x):
 	state.cdef = df
 
 	if util.is_local_context():
-		annos = annotations.do_annotations(x['annos'], LOCAL_FUNC_ANNOS, 'local function')
-	else:
-		annos = annotations.do_annotations(x['annos'], FUNC_ANNOS, 'function')
-	annotations.apply_annotations(df, annos)
+		annotations.do_annotations(x['annos'], LOCAL_FUNC_ANNOS, 'local function')
 
 	# a global function has its signature built already (define_entity);
 	# a nested one is built here
@@ -676,7 +657,7 @@ def check_block(block):
 # значение по умолчанию
 def def_has_body(df, x):
 	if df.is_stmt_def_func():
-		return df.stmt != None
+		return x['stmt'] != None
 	if df.is_stmt_def_var() or df.is_stmt_def_const():
 		return x['init_value']['kind'] != AST_VALUE_UNDEFINED
 	if df.is_stmt_def_type():
@@ -699,5 +680,52 @@ def new_def_type(x, nt):
 	definition.access_level = get_access_level(x)
 	definition.nl = x['nl']
 	nt.definition = definition
+	return definition
+
+
+def new_def_const(x):
+	definition = StmtDefConst(util.do_id(x['id']), const_value=None, init_value=None, ti=x['ti'])
+	definition.module = state.csem.hlir
+	definition.access_level = get_access_level(x)
+	definition.nl = x['nl']
+	return definition
+
+
+def new_def_var(x):
+	definition = StmtDefVar(util.do_id(x['id']), var_value=None, init_value=None, ti=x['ti'])
+	definition.module = state.csem.hlir
+	definition.access_level = get_access_level(x)
+	definition.nl = x['nl']
+	return definition
+
+
+def new_def_func(x, v):
+	definition = StmtDefFunc(v.id, v, None, x['ti'])
+	definition.module = state.csem.hlir
+	definition.access_level = get_access_level(x)
+	definition.nl = x['nl']
+	v.definition = definition
+	return definition
+
+
+# Прототип глобальной const/var (фаза C): определение и значение с
+# неполным типом под ее именем. Найдя его, поиск разбирает определение
+# по требованию, а def_const_global/def_var_global заменяют его
+# настоящим значением:
+#   const b = a + 1   // a - прототип: разбирается здесь
+#   const a = 1
+def def_value_proto(x):
+	if x['kind'] == 'const':
+		definition = new_def_const(x)
+		cls = ValueConst
+	else:
+		definition = new_def_var(x)
+		cls = ValueVar
+	t = Type(x['ti'])  # Incomplete type (!)
+	v = cls(t, definition.id, init_value=ValueUndefined(t, x['ti']), ti=x['ti'])
+	v.definition = definition
+	definition.value = v
+	is_public = get_access_level(x) == HLIR_ACCESS_LEVEL_PUBLIC
+	state.csymtab.value_add(x['id']['str'], v, is_public=is_public)
 	return definition
 

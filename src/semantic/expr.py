@@ -502,7 +502,7 @@ def do_value_named(x, ctx):
 	id_str = x['str']
 	v = state.csymtab.value_get(id_str)
 
-	if v == None:
+	if v == None or resolver.is_unresolved_value(state.csem, v):
 		v = resolver.value_on_demand(state.csem, id_str, x['ti'])
 
 	if v == None:
@@ -518,7 +518,7 @@ def do_value_named(x, ctx):
 	if v.is_bad():
 		return v
 
-	util.check_deprecated(v, "value", x['ti'])
+	util.check_deprecated(v.definition, "value", x['ti'])
 
 	# a function whose signature is not built yet: build it in its own
 	# context, not in the caller's (BUG#152)
@@ -937,8 +937,7 @@ def do_value(x, ctx):
 
 	assert(v != None)
 	v.ti = x['ti']
-	if x['annos'] != []:
-		v = Value.copy(v)
-		annotations.apply_annotations(v, annotations.do_annotations(x['annos'], (), 'value'))
+	# у значения аннотаций нет, но парсер их держит в каждом узле
+	annotations.do_annotations(x['annos'], (), 'value')
 	return v
 

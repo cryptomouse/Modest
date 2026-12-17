@@ -37,6 +37,8 @@ class Entity:
 		self.index = len(module.entities)  # its place in the file
 		self.state = ENTITY_UNRESOLVED
 		self.hlir = None          # what goes into defs; None if nothing
+		self.proto = None         # the StmtDef made in phase C, if any
+		self.annos = None         # its annotations, parsed (toplevel.annotate)
 		# a function's signature is resolved apart from its body: a
 		# caller needs the one, nobody asks for the other
 		self.signature_state = ENTITY_UNRESOLVED
@@ -147,8 +149,9 @@ def current_entity(module):
 # Hooks
 #
 
-# A miss in the symbol table that names a global definition not resolved
-# yet.  A constant or a variable is resolved there and then, wherever it
+# A miss in the symbol table, or a prototype of a constant or a variable
+# (is_unresolved_value), that names a global definition not resolved yet.
+# A constant or a variable is resolved there and then, wherever it
 # stands:
 #   const b = a + 1   // resolves a
 #   const a = 1
@@ -172,6 +175,13 @@ def value_on_demand(module, name, ti):
 
 	resolve_entity(entity)
 	return module.symtab.value_get(name)
+
+
+# `v` is the prototype of a constant or a variable of this module (phase
+# C): its entity is not resolved yet.  An imported one has no entity here
+def is_unresolved_value(module, v):
+	entity = value_entity(module, v, ('const', 'var'))
+	return entity != None and entity.state != ENTITY_RESOLVED
 
 
 # The prototype of a module's type not resolved yet is filled there and

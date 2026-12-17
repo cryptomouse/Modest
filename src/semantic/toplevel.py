@@ -11,7 +11,7 @@ from error import *
 from lexer import CmLexer
 from parser import Parser, AST_VALUE_STRING
 from settings import get_setting
-from . import annotations, define, expr, resolver, state, statement
+from . import annotations, attributes, define, expr, resolver, state, statement
 from .module import SemModule, sem_of
 from .symtab import Symtab
 
@@ -112,7 +112,10 @@ def do_import(x):
 
 	state.csem.hlir.imports[_as] = y
 
-	annotations.apply_annotations(y, annotations.do_annotations(x['annos'], ('cinclude',), 'import'))
+	annos = annotations.do_annotations(x['annos'], ('cinclude',), 'import')
+	cinclude = attributes.find(annos, 'cinclude')
+	if cinclude != None and attributes.str_of(cinclude['arg']) != None:
+		y.cinclude = attributes.str_of(cinclude['arg'])
 
 	return y
 
@@ -282,8 +285,8 @@ def process_module(idStr, sourcename, ast):
 	# phase B: the imports & directives
 	resolver.resolve_directives(state.csem)
 
-	# phase C: the prototypes
-	create_type_and_func_prototypes()
+	# phase C: the prototypes and the annotations
+	create_prototypes()
 
 	# phase D: the outlines
 	resolver.resolve_outlines(state.csem)
@@ -309,26 +312,86 @@ def process_module(idStr, sourcename, ast):
 	return m
 
 
-# Every global type gets its prototype, every function its value with an
-# incomplete type: a pointer needs no more than that, and the lookups
-# fill them on demand.
-def create_type_and_func_prototypes():
-	protos = []
+# Every global definition gets its prototype: a type - an incomplete
+# type, a function - its value with an incomplete type, a constant or a
+# variable - its value with an incomplete type.  A pointer needs no more than
+# that, and the lookups fill them on demand.
+#
+# A name taken already (by an include, a builtin, a function) gives a
+# constant or a variable no prototype: its definition reports the
+# redefinition
+def create_prototypes():
 	for entity in state.csem.entities:
 		if entity.kind == 'type':
-			definition = define.def_type1(entity.ast)
-			protos.append((entity, definition))
+			entity.proto = define.def_type1(entity.ast)
 		elif entity.kind == 'func':
-			definition = define.def_func1(entity.ast)
-			protos.append((entity, definition.value))
+			entity.proto = define.def_func1(entity.ast)
 		else:
 			continue
-		state.csem.entity_by_def[id(definition)] = entity
+		state.csem.entity_by_def[id(entity.proto)] = entity
 
-	# TODO: @deprecated действует на каждое использование, и на те, что выше
-	# определения, - раньше он читался здесь, до разрешения чего-либо, но
-	# после всех прототипов: сообщение может назвать константу
+	for entity in state.csem.entities:
+		if not entity.kind in ('const', 'var'):
+			continue
+		if state.csem.entity_table.get(entity.name) is not entity:
+			continue
+		if state.csymtab.value_get(entity.name) != None:
+			continue
+		entity.proto = define.def_value_proto(entity.ast)
+		state.csem.entity_by_def[id(entity.proto)] = entity
+
+	# The annotations go onto the prototypes once every prototype is in
+	# place: an argument may name a constant, resolved on demand.  They are
+	# there before any use is resolved - @deprecated applies to every use,
+	# the ones above the definition too:
 	#   @deprecated(why) type Old = Int32   // why: const why = "use New"
+	for entity in state.csem.entities:
+		if entity.proto != None:
+			annotate(entity)
+
+
+# what annotations a global definition may have, and its name in errors
+ENTITY_ANNOS = {
+	'type': (define.TYPE_ANNOS, 'type'),
+	'const': (define.CONST_ANNOS, 'constant'),
+	'var': (define.VAR_ANNOS, 'variable'),
+	'func': (define.FUNC_ANNOS, 'function'),
+}
+
+
+# The annotations of a global definition: parsed and set on its prototype
+# (attributes.def_set_global) once - in phase C, or earlier if the
+# definition is resolved on demand before its turn.  The arguments are
+# read with cdef = the prototype: a constant named there becomes its
+# dependency.  While they are read the entity counts as resolving, so an
+# argument that needs the definition itself is a cycle:
+#   @alignment(sizeof(buf)) var buf: [8]Word8   ->   'buf' depends on itself
+# Returns them parsed: a definition without a prototype (its name was
+# taken) sets them itself
+def annotate(entity):
+	if entity.annos != None:
+		return entity.annos
+
+	allowed, for_what = ENTITY_ANNOS[entity.kind]
+	ctx = save_context()
+	enter_entity(entity)
+	state.cdef = entity.proto
+
+	mark = entity.state == resolver.ENTITY_UNRESOLVED
+	if mark:
+		entity.state = resolver.ENTITY_RESOLVING
+		entity.module.resolving.append(entity)
+
+	entity.annos = annotations.do_annotations(entity.ast['annos'], allowed, for_what)
+	if entity.proto != None:
+		attributes.def_set_global(entity.proto, entity.annos, entity.ast)
+
+	if mark:
+		entity.module.resolving.pop()
+		entity.state = resolver.ENTITY_UNRESOLVED
+
+	restore_context(ctx)
+	return entity.annos
 
 
 # A definition may be resolved from the middle of another one; it must not
@@ -360,9 +423,10 @@ def define_entity(entity):
 		return define_comment(entity.ast)
 	if entity.kind == 'func':
 		resolver.resolve_signature(entity)
+	annos = annotate(entity)
 	ctx = save_context()
 	enter_entity(entity)
-	df = def_global(entity.ast)
+	df = def_global(entity.ast, annos, entity.proto)
 	restore_context(ctx)
 	return df
 
@@ -378,17 +442,19 @@ def define_func_signature(entity):
 	restore_context(ctx)
 
 
-# Returns the definition, or None if it went bad
-def def_global(x):
+# Returns the definition, or None if it went bad.  proto - its prototype
+# with the annotations set (annotate); annos - them parsed, for a
+# constant or a variable without one
+def def_global(x, annos, proto):
 	kind = x['kind']
 
 	log("define %s %s" % (kind, x['id']['str']))  # for verbose mode
 
 	df = None
 	if kind == 'type': df = define.def_type_global(x)
-	elif kind == 'const': df = define.def_const_global(x)
+	elif kind == 'const': df = define.def_const_global(x, annos, proto)
 	elif kind == 'func': df = define.def_func2(x)
-	elif kind == 'var': df = define.def_var_global(x)
+	elif kind == 'var': df = define.def_var_global(x, annos, proto)
 
 	assert(df != None)
 	if df.is_stmt_bad():

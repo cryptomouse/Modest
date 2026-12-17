@@ -4,7 +4,7 @@
 
 from hlir import *
 from error import *
-from . import annotations, define, expr, resolver, state, statement, util
+from . import annotations, attributes, define, expr, resolver, state, statement, util
 from .module import sem_of
 
 
@@ -37,7 +37,7 @@ def do_field(x, ctx, default_access_level=HLIR_ACCESS_LEVEL_PRIVATE):
 	if access_level == HLIR_ACCESS_LEVEL_UNDEFINED:
 		access_level = default_access_level
 	f = Field(id, field_type, init_value=init_value, access_level = access_level, ti=x['ti'])
-	annotations.apply_annotations(f, annotations.do_annotations(x['annos'], FIELD_ANNOS, 'field'))
+	attributes.field_set_alias(f, annotations.do_annotations(x['annos'], FIELD_ANNOS, 'field'))
 	f.nl = x['nl']
 	return f
 
@@ -316,7 +316,7 @@ def do_type(x, ctx, on_demand=True):
 		# должна отвечать за чужое определение (is_local_entity, getModule)
 		t = t.copy()
 		t.definition = None
-		annotations.apply_annotations(t, annotations.do_annotations(x['annos'], TYPE_EXPR_ANNOS, 'type'))
+		t = set_type_annos(t, annotations.do_annotations(x['annos'], TYPE_EXPR_ANNOS, 'type'))
 
 	t.ast_annotations = x['annos']  # FIXME: портим глобальный обьект типа локальными аннотациями
 
@@ -325,6 +325,27 @@ def do_type(x, ctx, on_demand=True):
 	if (k == 'record' and not t.is_unit()) or k == 'variant':
 		state.csem.hlir.anon_types.append(t)
 
+	return t
+
+
+def set_type_annos(t, annos):
+	layout = attributes.find(annos, 'layout')
+	if layout != None and attributes.str_of(layout['arg']) != None:
+		t = change_type_layout(t, attributes.str_of(layout['arg']), ti=layout['ti'])
+
+	if attributes.find(annos, 'branded') != None:
+		t.brand = get_brand()
+
+	fraction = attributes.find(annos, 'fraction')
+	if fraction != None and attributes.int_of(fraction['arg']) != None:
+		t.fraction = int(fraction['arg'].asset)
+
+	# N пока теряется (BUG#71), но без него @alignment не пишут
+	alignment = attributes.find(annos, 'alignment')
+	if alignment != None and attributes.int_of(alignment['arg']) != None:
+		t.addAttribute('alignment', {})
+
+	attributes.set_flags(t, annos, ('unused', 'public', 'register', 'restrict', 'volatile'))
 	return t
 
 
