@@ -17,7 +17,7 @@ from .cons import value_cons_implicit, value_cons_default, info_number_into_word
 from .symtab import Symtab
 
 
-def def_type1(x):
+def def_type_proto(x):
 	# Имя встроенного типа (Bool, Size, Int32, ...) занято: LLVM-бэкенд
 	# выдает глобальные типы под их собственным именем, и `%Size` столкнулся
 	# бы с прелюдией. Word/Int/Nat (модуль builtin) переопределять можно:
@@ -41,7 +41,7 @@ def def_type_common(x, nt):
 	if x['type'] == None:
 		return StmtBad(x['ti'])  # the parser has already reported it
 
-	# StmtDefType уже создан при декларации типа (def_type1)
+	# StmtDefType уже создан при декларации типа (def_type_proto)
 	definition = nt.definition
 	id = definition.id
 
@@ -501,7 +501,7 @@ def create_params(fn):
 		i += 1
 
 
-def def_func1(x):
+def def_func_proto(x):
 	is_public = get_access_level(x) == HLIR_ACCESS_LEVEL_PUBLIC
 
 	if util.id_already_used(x['id']['str'], shallow=True):
@@ -525,7 +525,7 @@ def def_func2(x):
 
 	if util.is_local_context():
 		# this is a nested function
-		def_func1(x)
+		def_func_proto(x)
 
 	# значение функции уже существует, (возможно - undefined)
 	# тк мы ранее сделали проход

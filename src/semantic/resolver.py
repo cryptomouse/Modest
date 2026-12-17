@@ -95,12 +95,17 @@ def resolve_outlines(module):
 	module.outlines_done = True
 
 
-# phase E: разрешаем тела функций
-def resolve_bodies(module):
-	assert module.outlines_done, "phase E before phase D"
-	for entity in module.entities:
-		if entity.kind == 'func':
-			resolve_entity(entity)
+def resolve_signature(entity):
+	if entity.signature_state == ENTITY_RESOLVED:
+		return
+	assert entity.signature_state == ENTITY_UNRESOLVED, "cycle through the signature of %s" % entity
+	assert not entity.module.outlines_done, "%s: signature unresolved in phase E" % entity
+
+	entity.signature_state = ENTITY_RESOLVING
+	entity.module.resolving.append(entity)
+	toplevel.define_func_signature(entity)
+	entity.module.resolving.pop()
+	entity.signature_state = ENTITY_RESOLVED
 
 
 def resolve_entity(entity):
@@ -123,17 +128,12 @@ def resolve_entity(entity):
 	return entity.hlir
 
 
-def resolve_signature(entity):
-	if entity.signature_state == ENTITY_RESOLVED:
-		return
-	assert entity.signature_state == ENTITY_UNRESOLVED, "cycle through the signature of %s" % entity
-	assert not entity.module.outlines_done, "%s: signature unresolved in phase E" % entity
-
-	entity.signature_state = ENTITY_RESOLVING
-	entity.module.resolving.append(entity)
-	toplevel.define_func_signature(entity)
-	entity.module.resolving.pop()
-	entity.signature_state = ENTITY_RESOLVED
+# phase E: разрешаем тела функций
+def resolve_bodies(module):
+	assert module.outlines_done, "phase E before phase D"
+	for entity in module.entities:
+		if entity.kind == 'func':
+			resolve_entity(entity)
 
 
 # The entity of `module` being resolved now, the innermost; None outside

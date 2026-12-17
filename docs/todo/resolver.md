@@ -30,7 +30,7 @@ met had its own patch:
 |---|---|
 | a function called above its definition gets its signature built at the call site, where constants above `f` may still be missing (BUG#152) | `value_update_incompleted_type` re-runs `do_type` on the signature from the caller |
 | an undefined global name is followed by a false `redefinition` (BUG#153) | `do_value_named` registers a `ValueBad` placeholder in the module's table |
-| `@deprecated` must apply to uses above the definition, so it is read in `def_phase1` — where no constant exists, and its message can only be a literal | read in `def_type1` / `def_func1` |
+| `@deprecated` must apply to uses above the definition, so it is read in `def_phase1` — where no constant exists, and its message can only be a literal | read in `def_type_proto` / `def_func_proto` |
 | `@alignment(N)` on a global may name a constant, which must become its dependency | `def_set_placement` is called before `cdef` is restored, by hand, in `def_const_common` and `def_var_common` |
 | a global constant cannot be used above its definition | not a rule of the language, a consequence of the walk |
 | `pragma prefix` holds from its place to the end of the file, so a pragma is visited in step 0, `def_phase1` and `def_phase2` | `pragma_seen`: only the first visit reports (BUG#91) |

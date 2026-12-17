@@ -240,15 +240,25 @@ def process_module(idStr, sourcename, ast):
 	state.csem.hlir.imports["builtin"] = import_builtin
 
 	# phase A: the entities
+	# Фаза A не создаёт HLIR.
+	# Она создаёт Entity: служебный объект resolver'а, по одному на каждый элемент файла (определение, директиву, комментарий)
 	resolver.collect_entities(ast, state.csem)
 
 	# phase B: the imports & directives
 	resolver.resolve_directives(state.csem)
 
 	# phase C: the prototypes and the annotations
+	# 1. Если имя уже занято, выдаётся ошибка переопределения, и прототип не создаётся.
+	# 2. define.def_func_proto создаёт ValueFunc с неполным типом Type(ti) и StmtDefFunc (через new_def_func) 
+	# и кладёт значение в symtab
+	# 3. Когда прототипы готовы у всех определений, annotate разбирает аннотации
 	create_prototypes()
 
 	# phase D: the outlines
+	# Здесь уже резолвятся все определения, кроме тел функций.
+	# Они могут ссылаться друг на друга, но не на тела.
+	# Если же нам потребовался вызов функции в compile time (например для константы),
+	# то ее тело по требованию резолвится тоже здесь (в phase D)
 	resolver.resolve_outlines(state.csem)
 
 	# phase E: the bodies
@@ -286,12 +296,12 @@ def process_module(idStr, sourcename, ast):
 def create_prototypes():
 	for entity in state.csem.entities:
 		if entity.kind == 'type':
-			entity.proto = define.def_type1(entity.ast)
+			entity.proto = define.def_type_proto(entity.ast)
 		elif entity.kind == 'func':
 			if state.csymtab.value_get(entity.name, shallow=True) != None:
 				define.error_redefinition(entity.ast)
 				continue
-			entity.proto = define.def_func1(entity.ast)
+			entity.proto = define.def_func_proto(entity.ast)
 		elif entity.kind in ('const', 'var'):
 			if state.csem.entity_table.get(entity.name) is not entity:
 				continue
