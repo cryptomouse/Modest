@@ -2,11 +2,10 @@
 #
 # Type expressions: AST type -> HLIR Type.
 
-import copy
 
 from hlir import *
 from error import *
-from . import annotations, attributes, define, expr, resolver, state, statement, util
+from . import annotations, define, expr, resolver, state, statement, util
 from .module import sem_of
 
 
@@ -30,9 +29,7 @@ def do_field(x, ctx, default_access_level=HLIR_ACCESS_LEVEL_PRIVATE):
 	if access_level == HLIR_ACCESS_LEVEL_UNDEFINED:
 		access_level = default_access_level
 	f = Field(id, field_type, init_value=init_value, access_level = access_level, ti=x['ti'])
-	ast_annos = x['annos'].copy()
-	attributes.field_set_alias(f, ast_annos)
-	f.add_atts(ast_annos)
+	annotations.apply_annotations(f, annotations.do_annotations(x['annos']))
 	f.nl = x['nl']
 	return f
 
@@ -60,7 +57,7 @@ def do_field(x, ctx, default_access_level=HLIR_ACCESS_LEVEL_PRIVATE):
 #	return mod
 
 
-def do_type_named(x, anno, ctx, on_demand=True):
+def do_type_named(x, ctx, on_demand=True):
 	id = x['id']
 	id_str = id['str']
 
@@ -137,7 +134,7 @@ def change_type_layout(t, layout, ti):
 	return t
 
 
-def do_type_pointer(x, anno, ctx):
+def do_type_pointer(x, ctx):
 	# a pointer needs no more than the prototype, and resolving the type
 	# behind it would make a cycle out of nothing:
 	#   type L = {head: *M}   // M -> L, while L is resolving
@@ -146,7 +143,7 @@ def do_type_pointer(x, anno, ctx):
 	return TypePointer(to, ti=x['ti'])
 
 
-def do_type_array(x, anno, ctx):
+def do_type_array(x, ctx):
 	of = do_type(x['of'], ctx=ctx)
 
 	if of.is_incompleted():
@@ -214,7 +211,7 @@ def get_var_uid():
 	return x
 
 
-def do_type_record(x, anno, ctx):
+def do_type_record(x, ctx):
 	fields = []
 
 	uid = get_record_uid()
@@ -256,7 +253,7 @@ def check_no_vla(t, where, ti):
 		error("VLA in %s is forbidden" % where, ti)
 
 
-def do_type_variant(x, anno, ctx):
+def do_type_variant(x, ctx):
 	#info("variant type", x['ti'])
 	uid = get_var_uid()
 	variants = [do_type(v, ctx=ctx) for v in x['variants']]
@@ -267,7 +264,7 @@ def do_type_variant(x, anno, ctx):
 	return t
 
 
-def do_type_func(x, anno, func_id="_", *, ctx):
+def do_type_func(x, func_id="_", *, ctx):
 	params = []
 	for _param in x['params']:
 		param = do_field(_param, ctx=ctx)
@@ -297,18 +294,21 @@ def do_type_func(x, anno, func_id="_", *, ctx):
 def do_type(x, ctx, on_demand=True):
 	t = None
 
-	ast_annos = copy.copy(x['annos'])
-
 	k = x['kind']
-	if k == 'named': t = do_type_named(x, ast_annos, ctx=ctx, on_demand=on_demand)
-	elif k == 'func': t = do_type_func(x, ast_annos, ctx=ctx)
-	elif k == 'pointer': t = do_type_pointer(x, ast_annos, ctx=ctx)
-	elif k == 'array': t = do_type_array(x, ast_annos, ctx=ctx)
-	elif k == 'record': t = do_type_record(x, ast_annos, ctx=ctx)
-	elif k == 'variant': t = do_type_variant(x, ast_annos, ctx=ctx)
+	if k == 'named': t = do_type_named(x, ctx=ctx, on_demand=on_demand)
+	elif k == 'func': t = do_type_func(x, ctx=ctx)
+	elif k == 'pointer': t = do_type_pointer(x, ctx=ctx)
+	elif k == 'array': t = do_type_array(x, ctx=ctx)
+	elif k == 'record': t = do_type_record(x, ctx=ctx)
+	elif k == 'variant': t = do_type_variant(x, ctx=ctx)
 	else: t = TypeBad(x['ti'])
 
-	t = append_common_type_annos(t, ast_annos)
+	if x['annos'] != []:
+		# аннотированный тип - новый тип, а не имя исходного: копия не
+		# должна отвечать за чужое определение (is_local_entity, getModule)
+		t = t.copy()
+		t.definition = None
+		annotations.apply_annotations(t, annotations.do_annotations(x['annos']))
 
 	t.ast_annotations = x['annos']  # FIXME: портим глобальный обьект типа локальными аннотациями
 
@@ -318,50 +318,6 @@ def do_type(x, ctx, on_demand=True):
 		state.csem.hlir.anon_types.append(t)
 
 	return t
-
-
-def append_common_type_annos(t, ast_annos):
-	if ast_annos != []:
-		# аннотированный тип - новый тип, а не имя исходного: копия не
-		# должна отвечать за чужое определение (is_local_entity, getModule)
-		t = t.copy()
-		t.definition = None
-
-		layout_anno = annotations.pop_anno(ast_annos, 'layout', keys=(None,))
-		if layout_anno != None:
-			layout = layout_anno.str()
-			if layout != None:
-				t = change_type_layout(t, layout, ti=layout_anno.ti)
-
-		branded_anno = annotations.pop_anno(ast_annos, 'branded')
-		if branded_anno:
-			t.brand = get_brand()
-
-		fraction_anno = annotations.pop_anno(ast_annos, 'fraction', keys=(None,))
-		if fraction_anno:
-			fraction = fraction_anno.int()
-			if fraction != None:
-				t.fraction = fraction
-
-		# N пока теряется (BUG#71), но без него @alignment не пишут
-		alignment_anno = annotations.pop_anno(ast_annos, 'alignment', keys=(None,))
-		if alignment_anno and alignment_anno.int_value() != None:
-			t.addAttribute('alignment', {})
-
-		allowed_annotations = (
-			'unused',
-			'public',
-			'register',
-			'restrict',
-			'volatile'
-		)
-		annotations.ast_annos_to_attributes(t, ast_annos, allowed_annotations)
-
-	annotations.reject_unknown_annos(ast_annos)
-
-	return t
-
-
 
 
 # Где тип может стоять: поле, параметр, результат, переменная, константа.

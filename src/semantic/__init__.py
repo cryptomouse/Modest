@@ -19,8 +19,8 @@
 #   define       type, const, var and func definitions
 #   toplevel     translate, modules, import, directives, entities
 #   resolver     when and in what order global definitions are resolved
-#   annotations  the mechanism: pop an annotation, parse its arguments, reject the rest
-#   attributes   what the annotations of definitions mean: placement, alias/extern, deprecated
+#   annotations  annotations: parse them (do_annotations), apply to HLIR (apply_annotations)
+#   attributes   old meaning of annotations, unused for now (see apply_annotations)
 #
 # The modules call each other in cycles (a type holds a value: array
 # length; a value holds a type: sizeof), so a sibling is imported as a

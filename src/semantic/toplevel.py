@@ -11,7 +11,7 @@ from error import *
 from lexer import CmLexer
 from parser import Parser, AST_VALUE_STRING
 from settings import get_setting
-from . import annotations, attributes, define, expr, resolver, state, statement
+from . import annotations, define, expr, resolver, state, statement
 from .module import SemModule, sem_of
 from .symtab import Symtab
 
@@ -112,11 +112,7 @@ def do_import(x):
 
 	state.csem.hlir.imports[_as] = y
 
-	cinclude_anno = annotations.pop_anno(x['annos'].copy(), 'cinclude', keys=(None,))
-	if cinclude_anno != None:
-		cinclude = cinclude_anno.str()
-		if cinclude != None:
-			y.cinclude = cinclude
+	annotations.apply_annotations(y, annotations.do_annotations(x['annos']))
 
 	return y
 
@@ -320,24 +316,19 @@ def create_type_and_func_prototypes():
 	protos = []
 	for entity in state.csem.entities:
 		if entity.kind == 'type':
-			definition = define.def_type1(entity.ast, read_deprecated=False)
+			definition = define.def_type1(entity.ast)
 			protos.append((entity, definition))
 		elif entity.kind == 'func':
-			definition = define.def_func1(entity.ast, read_deprecated=False)
+			definition = define.def_func1(entity.ast)
 			protos.append((entity, definition.value))
 		else:
 			continue
 		state.csem.entity_by_def[id(definition)] = entity
 
-	# @deprecated applies to every use, the ones above the definition too,
-	# so it is read before any is resolved - but after every prototype is
-	# in place: its message may name a constant, resolved on demand
+	# TODO: @deprecated действует на каждое использование, и на те, что выше
+	# определения, - раньше он читался здесь, до разрешения чего-либо, но
+	# после всех прототипов: сообщение может назвать константу
 	#   @deprecated(why) type Old = Int32   // why: const why = "use New"
-	for entity, target in protos:
-		ctx = save_context()
-		enter_entity(entity)
-		attributes.def_set_deprecated(target, entity.ast['annos'])
-		restore_context(ctx)
 
 
 # A definition may be resolved from the middle of another one; it must not
@@ -393,15 +384,11 @@ def def_global(x):
 
 	log("define %s %s" % (kind, x['id']['str']))  # for verbose mode
 
-	ast_annos = []
-	if 'annos' in x and x['annos'] != None:
-		ast_annos = x['annos'].copy()
-
 	df = None
-	if kind == 'type': df = define.def_type_global(x, ast_annos)
-	elif kind == 'const': df = define.def_const_global(x, ast_annos)
-	elif kind == 'func': df = define.def_func2(x, ast_annos)
-	elif kind == 'var': df = define.def_var_global(x, ast_annos)
+	if kind == 'type': df = define.def_type_global(x)
+	elif kind == 'const': df = define.def_const_global(x)
+	elif kind == 'func': df = define.def_func2(x)
+	elif kind == 'var': df = define.def_var_global(x)
 
 	assert(df != None)
 	if df.is_stmt_bad():
@@ -409,14 +396,15 @@ def def_global(x):
 
 	df.annotations = x.get('annos') or []
 
-	# handle common annotations for all definitions
-
-	attributes.def_set_linkage(df, ast_annos, x)
-
-	allowed_annos = ('c_no_print', 'used', 'unused')
-	annotations.ast_annos_to_attributes(df, ast_annos, allowed_annos)
-
-	annotations.reject_unknown_annos(ast_annos)
+	# Аргументы аннотаций считаются, пока cdef - само определение: ссылка
+	# на глобальную константу становится его зависимостью
+	#   const align = 16
+	#   @alignment(align) var buf: [64]Word8
+	prev_cdef = state.cdef
+	state.cdef = df
+	annos = annotations.do_annotations(x.get('annos') or [])
+	state.cdef = prev_cdef
+	annotations.apply_annotations(df, annos)
 
 	# атрибуты определения уже все на месте (@extern, @used - выше)
 	if df.is_stmt_def_const():

@@ -9,11 +9,11 @@ from . import annotations, call, define, expr, ops, state, util
 from .symtab import Symtab
 
 
-def do_stmt_let(x, ast_annos):
+def do_stmt_let(x):
 	if util.id_already_used(x['id']['str'], shallow=True):
 		error("redefinition of '%s'" % x['id']['str'], x['id']['ti'])
 
-	df = define.def_const_common(x, ast_annos)
+	df = define.def_const_common(x)
 
 	if df.is_stmt_bad():
 		return df
@@ -23,34 +23,25 @@ def do_stmt_let(x, ast_annos):
 
 	df.value.storage_class = HLIR_VALUE_STORAGE_CLASS_LOCAL
 
-	annotations.ast_annos_to_attributes(df.value, ast_annos, ('cbyvalue',))
-
 	return df
 
 
-def do_stmt_const(x, ast_annos):
-	return do_stmt_let(x, ast_annos=ast_annos)
+def do_stmt_const(x):
+	return do_stmt_let(x)
 
 
-def do_stmt_var(x, ast_annos):
+def do_stmt_var(x):
 	#info("do_stmt_var", x['ti'])
 
 	if util.id_already_used(x['id']['str'], shallow=True):
 		error("redefinition of '%s'" % x['id']['str'], x['id']['ti'])
 
-	# Секция - свойство символа в объектном файле, у локальной переменной
-	# его нет (clang: "'section' attribute only applies to functions,
-	# global variables...")
-	annotations.ast_annos_not_allowed(ast_annos, ('section', 'weak'), 'local variable')
-
-	df = define.def_var_common(x, ast_annos=ast_annos)
+	df = define.def_var_common(x)
 
 	if df.is_stmt_bad():
 		return df
 
 	df.value.storage_class = HLIR_VALUE_STORAGE_CLASS_LOCAL
-
-	annotations.ast_annos_to_attributes(df, ast_annos, ('static',))
 
 	return df
 
@@ -129,7 +120,7 @@ def do_stmt_type(x):
 def do_stmt_func(x):
 	symtab_before = state.csymtab
 	state.csymtab = state.csem.symtab
-	df = define.def_func2(x, ast_annos=[])
+	df = define.def_func2(x)
 	state.csymtab = symtab_before
 	state.cfunc.funcs.append(df)
 	return df
@@ -300,14 +291,12 @@ def do_stmt_asm(x):
 def do_stmt(x):
 	s = None
 
-	ast_annos = x['annos'].copy()
-
 	k = x['kind']
 	if k == 'value': s = do_stmt_value(x)
 	elif k == 'assign': s = do_stmt_assign(x)
 	elif k == 'assign_op': s = do_stmt_assign_op(x)
-	elif k == 'let': s = do_stmt_let(x, ast_annos=ast_annos)
-	elif k == 'var': s = do_stmt_var(x, ast_annos=ast_annos)
+	elif k == 'let': s = do_stmt_let(x)
+	elif k == 'var': s = do_stmt_var(x)
 	elif k == 'block': s = do_stmt_block(x)
 	elif k == 'if': s = do_stmt_if(x)
 	elif k == 'while': s = do_stmt_while(x)
@@ -318,15 +307,15 @@ def do_stmt(x):
 	elif k == 'break': s = do_stmt_break(x)
 	elif k == 'type': s = do_stmt_type(x)
 	elif k == 'func': s = do_stmt_func(x)
-	elif k == 'const': s = do_stmt_const(x, ast_annos=ast_annos)
+	elif k == 'const': s = do_stmt_const(x)
 	elif k == 'asm': s = do_stmt_asm(x)
 	# a kind the parser makes and nobody handles here would otherwise
 	# vanish from the program without a word
 	else: assert False, "unhandled statement kind '%s'" % k
 
-	annotations.reject_unknown_annos(ast_annos)
-
 	assert(s != None)
+	annotations.apply_annotations(s, annotations.do_annotations(x['annos']))
+
 	s.nl = x['nl']
 	if isinstance(s, StmtDef):
 		s.annotations = x['annos']

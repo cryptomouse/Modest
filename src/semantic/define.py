@@ -10,14 +10,14 @@ from error import *
 from parser import AST_VALUE_STRING, AST_VALUE_UNDEFINED
 from settings import get_setting
 from . import (
-	annotations, attributes, expr, purity, resolver, state, statement,
+	expr, purity, resolver, state, statement,
 	typeexpr, util,
 )
 from .cons import value_cons_implicit, value_cons_default, info_number_into_word
 from .symtab import Symtab
 
 
-def def_type1(x, read_deprecated=True):
+def def_type1(x):
 	# Имя встроенного типа (Bool, Size, Int32, ...) занято: LLVM-бэкенд
 	# выдает глобальные типы под их собственным именем, и `%Size` столкнулся
 	# бы с прелюдией. Word/Int/Nat (модуль builtin) переопределять можно:
@@ -30,11 +30,6 @@ def def_type1(x, read_deprecated=True):
 	t = Type(x['ti'])  # Incomplete type (!)
 	definition = new_def_type(x, t)
 	state.csymtab.type_add(x['id']['str'], t, is_public=is_public)
-
-	# deprecated - свойство имени, а не типа: держим его на определении,
-	# чтобы алиасы (type New = Old) его не наследовали
-	if read_deprecated:
-		attributes.def_set_deprecated(definition, x['annos'])
 	t.id = definition.id
 	return definition
 
@@ -115,7 +110,7 @@ def def_type_common(x, nt):
 	return definition
 
 
-def def_type_global(x, ast_annos):
+def def_type_global(x):
 	# глобальный тип уже был задекларирован при первом проходе,
 	# теперь доопределяем его
 	nt = state.csymtab.type_get(x['id']['str'])
@@ -123,7 +118,7 @@ def def_type_global(x, ast_annos):
 		error("type redefinition", x['ti'])
 		return StmtBad(x['ti'])
 	if x['is_decl']:
-		return def_type_extern(x, nt, ast_annos)
+		return def_type_extern(x, nt)
 	df = def_type_common(x, nt)
 	return df
 
@@ -134,8 +129,9 @@ def error_extern_type_value(t, ti):
 
 
 # `@extern type T` - тип определен снаружи: известно только имя.
-# Сам @extern (выходное имя) разбирает attributes.def_set_extern
-def def_type_extern(x, nt, ast_annos):
+# Сам @extern (выходное имя) разбирает apply_annotations
+def def_type_extern(x, nt):
+	ast_annos = x['annos']
 	if not any(a['kind'] == 'extern' for a in ast_annos):
 		error("type declaration without @extern, expected '='", x['ti'])
 		return StmtBad(x['ti'])
@@ -258,21 +254,9 @@ def check_public_interface(t, ti):
 
 
 # common method for global & local consts
-def def_const_common(x, ast_annos, is_global=False):
+def def_const_common(x, is_global=False):
 
 	ctx = None
-
-	# Размещение делает глобальную константу символом модуля (см.
-	# const_requires_symbol); у локальной символа нет, как и у
-	# локальной var с @section
-	if not is_global:
-		annotations.ast_annos_not_allowed(ast_annos, ('alignment', 'section'), 'local constant')
-
-	# Значение константы известно на месте использования и подставляется
-	# там, так что определение из другого модуля до этих мест не дойдет:
-	#   @weak const level: Int32 = 1   // level - всегда 1
-	# Переопределяемое значение - это `@weak var`
-	annotations.ast_annos_not_allowed(ast_annos, ('weak',), 'constant, its value is known at the use site; use a var')
 
 	id = util.do_id(x['id'])
 	definition = StmtDefConst(id, const_value=None, init_value=None, ti=x['ti'])
@@ -315,16 +299,11 @@ def def_const_common(x, ast_annos, is_global=False):
 	definition.init_value = init_value
 	const_value.definition = definition
 
-	if is_global:
-		# пока cdef - сама константа: N из @alignment(N) может быть
-		# другой константой, и она становится зависимостью (как у var)
-		attributes.def_set_placement(definition, ast_annos)
-
 	state.cdef = prev_cdef
 	return definition
 
 
-def def_var_common(x, ast_annos):
+def def_var_common(x):
 
 	id = util.do_id(x['id'])
 
@@ -384,20 +363,7 @@ def def_var_common(x, ast_annos):
 	definition.init_value = init_value
 	var_value.definition = definition
 
-	# Аргументы аннотаций разбираются, пока cdef - сама переменная: ссылка
-	# на глобальную константу становится ее зависимостью (а у глобальной
-	# var prev_cdef == None):
-	#   const align = 16
-	#   @alignment(align) var buf: [64]Word8
-	attributes.def_set_placement(definition, ast_annos)
-
 	state.cdef = prev_cdef
-
-	annotations.ast_annos_to_attributes(definition, ast_annos, ('nonstatic', 'weak'))
-
-	#nonstatic_anno = pop_anno(ast_annos, 'nonstatic')
-	#if nonstatic_anno != None:
-	#	definition.addAttribute('nonstatic')
 
 	return definition
 
@@ -421,12 +387,12 @@ def const_requires_symbol(df):
 	return any(df.hasAttribute(a) for a in CONST_SYMBOL_ANNOTATIONS)
 
 
-def def_const_global(x, ast_annos):
+def def_const_global(x):
 
 	if util.id_already_used(x['id']['str']):
 		error("redefinition of '%s'" % x['id']['str'], x['id']['ti'])
 
-	df = def_const_common(x, ast_annos, is_global=True)
+	df = def_const_common(x, is_global=True)
 	if df.is_stmt_bad():
 		return df
 
@@ -447,18 +413,15 @@ def def_const_global(x, ast_annos):
 				error("@%s needs a constant of a concrete type, like `const k: Int32 = 4`" % a['kind'], a['ti'])
 				break
 
-	annotations.ast_annos_to_attributes(df.value, ast_annos, ('cbyvalue',))
-	attributes.def_set_deprecated(df.value, ast_annos)
-
 	return df
 
 
-def def_var_global(x, ast_annos):
+def def_var_global(x):
 
 	if util.id_already_used(x['id']['str']):
 		error("redefinition of '%s'" % x['id']['str'], x['id']['ti'])
 
-	df = def_var_common(x, ast_annos)
+	df = def_var_common(x)
 	if df.is_stmt_bad():
 		return df
 
@@ -472,7 +435,6 @@ def def_var_global(x, ast_annos):
 	if not iv.is_undefined() and not iv.is_bad() and iv.is_runtime():
 		error("a global initializer must be a compile-time expression", iv.ti)
 
-	attributes.def_set_deprecated(df.value, ast_annos)
 	return df
 
 
@@ -492,7 +454,7 @@ def create_params(fn):
 		i += 1
 
 
-def def_func1(x, read_deprecated=True):
+def def_func1(x):
 	is_public = get_access_level(x) == HLIR_ACCESS_LEVEL_PUBLIC
 
 	if util.id_already_used(x['id']['str'], shallow=True):
@@ -514,13 +476,10 @@ def def_func1(x, read_deprecated=True):
 	state.csymtab.value_add(x['id']['str'], v, is_public=is_public)
 	v.storage_class = HLIR_VALUE_STORAGE_CLASS_GLOBAL
 
-	if read_deprecated:
-		attributes.def_set_deprecated(v, x['annos'])
-
 	return definition
 
 
-def def_func2(x, ast_annos):
+def def_func2(x):
 
 	if util.is_local_context():
 		# this is a nested function
@@ -548,15 +507,6 @@ def def_func2(x, ast_annos):
 		pi = check_public_interface(fn.type, xt['to']['ti'] if xt['kind'] == 'func' else xt['ti'])
 		if pi != None:
 			error_private_in_public("func", df.id.str, pi)
-
-	allowed_annos = (
-		# @runtime: функция не считается чистой, и ее вызов никогда не
-		# сворачивается на этапе компиляции (см. func_is_pure, ct_call)
-		'noinline', 'inlinehint', 'inline', 'nonstatic', 'runtime', 'weak'
-	)
-	annotations.ast_annos_to_attributes(df, ast_annos, allowed_annos)	
-
-	attributes.def_set_placement(df, ast_annos)
 
 
 	if fn.type.is_bad():
@@ -632,7 +582,7 @@ def def_func2(x, ast_annos):
 def build_func_type(x, fn):
 	xt = x['type']
 	if xt['kind'] == 'func':
-		ft = typeexpr.do_type_func(xt, anno=[], ctx=None)
+		ft = typeexpr.do_type_func(xt, ctx=None)
 	else:
 		# experimental: `func name: FuncType { ... }` — signature borrowed
 		# from a named function type instead of spelled out inline

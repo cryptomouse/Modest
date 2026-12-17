@@ -137,12 +137,6 @@ class Field(Entity):
 		self.comments = []
 		self.line_comment = None
 
-	def add_atts(self, atts):
-		# @alias разбирает semantic (do_field) до вызова
-		for a in atts:
-			self.addAttribute(a['kind'])
-		return self
-
 
 class Initializer(Entity):
 	def __init__(self, _id: Id | None, value: Value, named: bool = False, ti: TextInfo | None = None, nl: int = 0):

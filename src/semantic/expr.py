@@ -25,7 +25,7 @@ from parser import (
 	AST_VALUE_OP_VA_COPY, AST_VALUE_OP_VA_END,
 )
 from utils.bits import nbits_for_num
-from . import call, define, ops, resolver, state, systypes, typeexpr, util
+from . import annotations, call, define, ops, resolver, state, systypes, typeexpr, util
 from .module import sem_of
 from .cons import (
 	value_cons_implicit_check, value_cons_explicit, value_array_create,
@@ -937,5 +937,8 @@ def do_value(x, ctx):
 
 	assert(v != None)
 	v.ti = x['ti']
-	return v.add_atts(x['annos'])
+	if x['annos'] != []:
+		v = Value.copy(v)
+		annotations.apply_annotations(v, annotations.do_annotations(x['annos']))
+	return v
 

@@ -88,15 +88,6 @@ class Value(Entity):
 		self.nl = 0
 
 
-	def add_atts(self, atts):
-		if atts == []:
-			return self
-		nv = Value.copy(self)
-		for a in atts:
-			nv.addAttribute(a['kind'])
-		return nv
-
-
 	# Нормализует и присваивает asset (согласно типу значения)
 	def set_asset(self, a):
 		t = self.type
