@@ -28,10 +28,18 @@ ENTITY_RESOLVING = 'resolving'
 ENTITY_RESOLVED = 'resolved'
 
 
+ENTITY_KIND_COMMENT = 'comment'
+ENTITY_KIND_DIRECTIVE = 'directive'
+ENTITY_KIND_TYPE = 'type'
+ENTITY_KIND_CONST = 'const'
+ENTITY_KIND_VAR = 'var'
+ENTITY_KIND_FUNC = 'func'
+
+
 class Entity:
 	def __init__(self, x, module):
 		self.ast = x              # ast_definition, ast_comment, ast_directive
-		self.kind = entity_kind(x)  # type, const, func, var, comment, directive
+		self.kind = entity_kind(x)  # ENTITY_KIND_*
 		self.name = x['id']['str'] if x['isa'] == 'ast_definition' else None
 		self.module = module      # the module it is resolved in
 		self.index = len(module.entities)  # its place in the file
@@ -50,10 +58,11 @@ class Entity:
 
 def entity_kind(x):
 	if x['isa'] == 'ast_comment':
-		return 'comment'
+		return ENTITY_KIND_COMMENT
 	if x['isa'] == 'ast_directive':
-		return 'directive'
+		return ENTITY_KIND_DIRECTIVE
 	assert x['isa'] == 'ast_definition', x['isa']
+	# the definition's kind in the AST is already one of ENTITY_KIND_*
 	return x['kind']
 
 
@@ -71,7 +80,7 @@ def collect_entities(ast, module):
 # imports, the pragmas.  Every definition needs them, so they go first
 def resolve_directives(module):
 	for entity in module.entities:
-		if entity.kind == 'directive':
+		if entity.kind == ENTITY_KIND_DIRECTIVE:
 			resolve_entity(entity)
 
 
@@ -88,7 +97,7 @@ def resolve_directives(module):
 # phase D: разрешаем константы, типы, переменные и сигнатуры функций
 def resolve_outlines(module):
 	for entity in module.entities:
-		if entity.kind == 'func':
+		if entity.kind == ENTITY_KIND_FUNC:
 			resolve_signature(entity)
 		else:
 			resolve_entity(entity)
@@ -114,7 +123,7 @@ def resolve_entity(entity):
 	assert entity.state == ENTITY_UNRESOLVED, "cycle through %s" % entity
 	# phase E resolves the bodies only: whatever else a body needs is
 	# resolved already
-	assert entity.kind == 'func' or not entity.module.outlines_done, \
+	assert entity.kind == ENTITY_KIND_FUNC or not entity.module.outlines_done, \
 		"%s unresolved in phase E" % entity
 
 	entity.state = ENTITY_RESOLVING
@@ -132,7 +141,7 @@ def resolve_entity(entity):
 def resolve_bodies(module):
 	assert module.outlines_done, "phase E before phase D"
 	for entity in module.entities:
-		if entity.kind == 'func':
+		if entity.kind == ENTITY_KIND_FUNC:
 			resolve_entity(entity)
 
 
@@ -170,7 +179,7 @@ def value_on_demand(module, name, ti):
 		error_cycle(entity, ti)
 		return ValueBad(ti=ti)
 
-	if entity.state != ENTITY_UNRESOLVED or not entity.kind in ('const', 'var'):
+	if entity.state != ENTITY_UNRESOLVED or not entity.kind in (ENTITY_KIND_CONST, ENTITY_KIND_VAR):
 		return None
 
 	resolve_entity(entity)
@@ -180,7 +189,7 @@ def value_on_demand(module, name, ti):
 # `v` is the prototype of a constant or a variable of this module (phase
 # C): its entity is not resolved yet.  An imported one has no entity here
 def is_unresolved_value(module, v):
-	entity = value_entity(module, v, ('const', 'var'))
+	entity = value_entity(module, v, (ENTITY_KIND_CONST, ENTITY_KIND_VAR))
 	return entity != None and entity.state != ENTITY_RESOLVED
 
 
@@ -239,7 +248,7 @@ def error_incompleted_type(module, t, ti):
 # Сущность определена ниже текущей сущности, которая разрешается:
 # (C-бэкенду нужно объявление перед использованием)
 def defined_below(module, v):
-	entity = value_entity(module, v, ('func', 'var'))
+	entity = value_entity(module, v, (ENTITY_KIND_FUNC, ENTITY_KIND_VAR))
 	cur = current_entity(module)
 	return entity != None and cur != None and entity.index > cur.index
 
@@ -257,13 +266,13 @@ def value_entity(module, v, kinds):
 
 
 def func_entity(module, v):
-	return value_entity(module, v, ('func',))
+	return value_entity(module, v, (ENTITY_KIND_FUNC,))
 
 
 # the entity whose prototype `t` is, if it is a type of `module`
 def type_entity(module, t):
 	entity = entity_of(getattr(t, 'definition', None), module)
-	if entity == None or entity.kind != 'type':
+	if entity == None or entity.kind != ENTITY_KIND_TYPE:
 		return None
 	return entity
 

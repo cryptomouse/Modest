@@ -295,14 +295,14 @@ def process_module(idStr, sourcename, ast):
 # A function reports it here, a constant or a variable - its definition
 def create_prototypes():
 	for entity in state.csem.entities:
-		if entity.kind == 'type':
+		if entity.kind == resolver.ENTITY_KIND_TYPE:
 			entity.proto = define.def_type_proto(entity.ast)
-		elif entity.kind == 'func':
+		elif entity.kind == resolver.ENTITY_KIND_FUNC:
 			if state.csymtab.value_get(entity.name, shallow=True) != None:
 				define.error_redefinition(entity.ast)
 				continue
 			entity.proto = define.def_func_proto(entity.ast)
-		elif entity.kind in ('const', 'var'):
+		elif entity.kind in (resolver.ENTITY_KIND_CONST, resolver.ENTITY_KIND_VAR):
 			if state.csem.entity_table.get(entity.name) is not entity:
 				continue
 			if state.csymtab.value_get(entity.name) != None:
@@ -322,15 +322,6 @@ def create_prototypes():
 			annotate(entity)
 
 
-# what annotations a global definition may have, and its name in errors
-ENTITY_ANNOS = {
-	'type': (define.TYPE_ANNOS, 'type'),
-	'const': (define.CONST_ANNOS, 'constant'),
-	'var': (define.VAR_ANNOS, 'variable'),
-	'func': (define.FUNC_ANNOS, 'function'),
-}
-
-
 # The annotations of a global definition: parsed and set on its prototype
 # (attributes.def_set_global) once - in phase C, or earlier if the
 # definition is resolved on demand before its turn.  The arguments are
@@ -344,7 +335,7 @@ def annotate(entity):
 	if entity.annos != None:
 		return entity.annos
 
-	allowed, for_what = ENTITY_ANNOS[entity.kind]
+	allowed, for_what = _entity_annos(entity.kind)
 	ctx = _save_context()
 	_enter_entity(entity)
 	state.cdef = entity.proto
@@ -371,11 +362,11 @@ def annotate(entity):
 # defs: it went bad, or it is `module` or the header comment, or a
 # function redefined (create_prototypes has reported it)
 def define_entity(entity):
-	if entity.kind == 'directive':
+	if entity.kind == resolver.ENTITY_KIND_DIRECTIVE:
 		return do_directive(entity.ast)
-	if entity.kind == 'comment':
+	if entity.kind == resolver.ENTITY_KIND_COMMENT:
 		return do_comment(entity.ast)
-	if entity.kind == 'func':
+	if entity.kind == resolver.ENTITY_KIND_FUNC:
 		if entity.proto == None:
 			return None
 		resolver.resolve_signature(entity)
@@ -499,3 +490,17 @@ def _enter_entity(entity):
 	state.cdef = None
 	state.cfunc = None
 	state.loop_depth = 0
+
+
+# what annotations a global definition may have, and its name in errors.
+# A function, not a dict: resolver imports this module, so its constants
+# are not there yet while this one loads
+def _entity_annos(kind):
+	if kind == resolver.ENTITY_KIND_TYPE:
+		return define.TYPE_ANNOS, 'type'
+	if kind == resolver.ENTITY_KIND_CONST:
+		return define.CONST_ANNOS, 'constant'
+	if kind == resolver.ENTITY_KIND_VAR:
+		return define.VAR_ANNOS, 'variable'
+	assert kind == resolver.ENTITY_KIND_FUNC, kind
+	return define.FUNC_ANNOS, 'function'
