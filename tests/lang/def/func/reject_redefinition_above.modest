@@ -1,0 +1,18 @@
+// TEST: reject
+// EXPECT-ERROR: redefinition of 'f'
+// EXPECT-ERROR: const f = 2
+// EXPECT-ERROR: previous definition was here
+// EXPECT-ERROR: func f () -> Int32 {
+// EXPECT-ERROR-COUNT: 1
+//
+// A constant below a function of the same name is the redefinition and
+// stays out of the symbol table: it used to take the name, and the
+// function's body was then resolved as the constant's (a crash).
+
+
+func f () -> Int32 {
+	return 1
+}
+
+const f = 2
+

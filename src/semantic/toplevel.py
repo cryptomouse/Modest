@@ -121,7 +121,6 @@ def do_import(x):
 
 
 def do_directive_pragma(x) -> StmtDirective | None:
-
 	id = x['id']['str']
 	args = x['args']
 
@@ -223,7 +222,6 @@ def translate(abspath):
 
 
 def process_module(idStr, sourcename, ast):
-
 	prev_symtab = state.csymtab
 	prev_sem = state.csem
 	prev_global_prefix = state.global_prefix
@@ -279,27 +277,29 @@ def process_module(idStr, sourcename, ast):
 # variable - its value with an incomplete type.  A pointer needs no more than
 # that, and the lookups fill them on demand.
 #
-# A name taken already (by an include, a builtin, a function) gives a
-# constant or a variable no prototype: its definition reports the
-# redefinition
+# A name taken already (by an include, a builtin, a definition above)
+# gives no prototype: the one below is the redefinition, whatever kind
+# either of them is:
+#   const f = 1
+#   func f() -> Int32 {...}   // error: redefinition of 'f'
+# A function reports it here, a constant or a variable - its definition
 def create_prototypes():
 	for entity in state.csem.entities:
 		if entity.kind == 'type':
 			entity.proto = define.def_type1(entity.ast)
 		elif entity.kind == 'func':
+			if state.csymtab.value_get(entity.name, shallow=True) != None:
+				define.error_redefinition(entity.ast)
+				continue
 			entity.proto = define.def_func1(entity.ast)
+		elif entity.kind in ('const', 'var'):
+			if state.csem.entity_table.get(entity.name) is not entity:
+				continue
+			if state.csymtab.value_get(entity.name) != None:
+				continue
+			entity.proto = define.def_value_proto(entity.ast)
 		else:
 			continue
-		state.csem.entity_by_def[id(entity.proto)] = entity
-
-	for entity in state.csem.entities:
-		if not entity.kind in ('const', 'var'):
-			continue
-		if state.csem.entity_table.get(entity.name) is not entity:
-			continue
-		if state.csymtab.value_get(entity.name) != None:
-			continue
-		entity.proto = define.def_value_proto(entity.ast)
 		state.csem.entity_by_def[id(entity.proto)] = entity
 
 	# The annotations go onto the prototypes once every prototype is in
@@ -358,13 +358,16 @@ def annotate(entity):
 
 # what resolving an entity means, for resolver.resolve_entity: its HLIR
 # (StmtDef*, StmtComment, StmtImport, ...), or None if it gives nothing to
-# defs: it went bad, or it is `module` or the header comment
+# defs: it went bad, or it is `module` or the header comment, or a
+# function redefined (create_prototypes has reported it)
 def define_entity(entity):
 	if entity.kind == 'directive':
 		return do_directive(entity.ast)
 	if entity.kind == 'comment':
 		return do_comment(entity.ast)
 	if entity.kind == 'func':
+		if entity.proto == None:
+			return None
 		resolver.resolve_signature(entity)
 	annos = annotate(entity)
 	ctx = _save_context()
@@ -376,6 +379,8 @@ def define_entity(entity):
 
 # the signature of a function, for resolver.resolve_signature
 def define_func_signature(entity):
+	if entity.proto == None:
+		return
 	ctx = _save_context()
 	_enter_entity(entity)
 	fn = state.csymtab.value_get(entity.name)

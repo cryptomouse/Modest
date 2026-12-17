@@ -226,6 +226,14 @@ def error_private_in_public(kind, name, pi):
 	error("public %s `%s` exposes private type `%s`" % (kind, name, str_type(pt)), ti)
 
 
+# x - a global definition whose name a value above it has taken (or an
+# include, a builtin): only the first one gets defined
+def error_redefinition(x):
+	name = x['id']['str']
+	error("redefinition of '%s'" % name, x['id']['ti'])
+	info("previous definition was here", state.csymtab.value_get(name).ti)
+
+
 # Ищет private тип в интерфейсе типа t (тип public сущности).
 # Возвращает (первый найденный private тип, позиция его упоминания)
 # или None.
@@ -423,7 +431,8 @@ def const_requires_symbol(df):
 def def_const_global(x, annos, proto):
 
 	if proto == None and util.id_already_used(x['id']['str']):
-		error("redefinition of '%s'" % x['id']['str'], x['id']['ti'])
+		error_redefinition(x)
+		return StmtBad(x['ti'])
 
 	df = def_const_common(x, is_global=True, definition=proto)
 	if proto == None:
@@ -454,7 +463,8 @@ def def_const_global(x, annos, proto):
 def def_var_global(x, annos, proto):
 
 	if proto == None and util.id_already_used(x['id']['str']):
-		error("redefinition of '%s'" % x['id']['str'], x['id']['ti'])
+		error_redefinition(x)
+		return StmtBad(x['ti'])
 
 	df = def_var_common(x, definition=proto)
 	if proto == None:
@@ -495,9 +505,7 @@ def def_func1(x):
 	is_public = get_access_level(x) == HLIR_ACCESS_LEVEL_PUBLIC
 
 	if util.id_already_used(x['id']['str'], shallow=True):
-		exist = state.csymtab.value_get(x['id']['str'])
-		error("redefinition of '%s'" % x['id']['str'], x['id']['ti'])
-		info("previous definition was here", exist.ti)
+		error_redefinition(x)
 
 	# Create function value with incomplete type
 	t = Type(x['ti'])  # Incomplete type (!)

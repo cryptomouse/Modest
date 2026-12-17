@@ -1,0 +1,18 @@
+// TEST: reject
+// EXPECT-ERROR: redefinition of 'f'
+// EXPECT-ERROR: func f () -> Int32 {
+// EXPECT-ERROR: previous definition was here
+// EXPECT-ERROR: const f = 1
+// EXPECT-ERROR-COUNT: 1
+//
+// A function whose name a constant above it has taken is the
+// redefinition, not the constant: the error goes on the one below.
+
+
+const f = 1
+
+
+func f () -> Int32 {
+	return 2
+}
+
