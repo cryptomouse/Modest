@@ -38,9 +38,9 @@ def do_import(x):
 		_as = os.path.basename(impline)
 
 
-	abspath = get_import_abspath(impline, ext='.modest')
+	abspath = _get_import_abspath(impline, ext='.modest')
 	if abspath == None:
-		abspath = get_import_abspath(impline, ext='.m')
+		abspath = _get_import_abspath(impline, ext='.m')
 
 	if abspath == None:
 		error("module %s not found" % impline, import_expr.ti)
@@ -184,7 +184,7 @@ def do_directive_pragma(x) -> StmtDirective | None:
 def define_directive(x):
 	y = None
 	if x['kind'] == 'module':
-		do_directive_module(x)
+		_do_directive_module(x)
 	elif x['kind'] in ('import', 'include'):
 		y = do_import(x)
 	elif x['kind'] == 'pragma':
@@ -216,7 +216,7 @@ def translate(abspath):
 	if not os.path.exists(abspath):
 		return None
 
-	prev_builtin_current_file_dir = state.env_current_file_dir
+	prev_file_dir = state.env_current_file_dir
 	state.env_current_file_dir = os.path.dirname(abspath)
 
 	tokens = lexer.run(abspath)
@@ -228,36 +228,12 @@ def translate(abspath):
 		m = process_module(idStr, abspath, ast)
 		#m.prefix = m.id
 
-	state.env_current_file_dir = prev_builtin_current_file_dir
+	state.env_current_file_dir = prev_file_dir
 
 	log_pop()
 	log("")
 	return m
 
-
-# `module "misc/crc32"`: the module's own name, written in its source so
-# that every compilation that meets the module - its own and each of its
-# importers' - names its symbols the same way.  It replaces the source
-# basename as the prefix of public C/LLVM names (`misc_crc32_run`); file
-# names (header, guard, -o) stay with the file (BUG#121).
-MODULE_NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_]*(/[A-Za-z_][A-Za-z0-9_]*)*')
-
-
-def do_directive_module(x):
-	name = x['line']['str']
-	if not MODULE_NAME.fullmatch(name):
-		error("bad module name \"%s\": expected identifiers separated by '/'" % name, x['line']['ti'])
-		return
-	# the name ends with the file's own: `module "geo/point"` lives in
-	# `point.modest`, so the file can be found by the name and vice versa
-	last = name.rsplit('/', 1)[-1]
-	if last != state.csem.hlir.id:
-		error("module name \"%s\" does not match the file name: expected it to end in \"%s\"" % (name, state.csem.hlir.id), x['line']['ti'])
-		return
-	state.csem.hlir.name = name
-	if x.get('comment') != None:
-		state.csem.hlir.header_comment = statement.do_stmt_comment(x['comment'])
-	state.global_prefix = name.replace('/', '_') + '_'
 
 
 def process_module(idStr, sourcename, ast):
@@ -373,8 +349,8 @@ def annotate(entity):
 		return entity.annos
 
 	allowed, for_what = ENTITY_ANNOS[entity.kind]
-	ctx = save_context()
-	enter_entity(entity)
+	ctx = _save_context()
+	_enter_entity(entity)
 	state.cdef = entity.proto
 
 	mark = entity.state == resolver.ENTITY_UNRESOLVED
@@ -390,27 +366,8 @@ def annotate(entity):
 		entity.module.resolving.pop()
 		entity.state = resolver.ENTITY_UNRESOLVED
 
-	restore_context(ctx)
+	_restore_context(ctx)
 	return entity.annos
-
-
-# A definition may be resolved from the middle of another one; it must not
-# see that one's state, nor leave its own behind:
-#   const c1 = sum(1, c0)   // sum's signature is built with cdef = sum, not c1
-def save_context():
-	return (state.csem, state.csymtab, state.cdef, state.cfunc, state.loop_depth)
-
-
-def restore_context(ctx):
-	state.csem, state.csymtab, state.cdef, state.cfunc, state.loop_depth = ctx
-
-
-def enter_entity(entity):
-	state.csem = entity.module
-	state.csymtab = entity.module.symtab
-	state.cdef = None
-	state.cfunc = None
-	state.loop_depth = 0
 
 
 # what resolving an entity means, for resolver.resolve_entity: its HLIR
@@ -424,22 +381,22 @@ def define_entity(entity):
 	if entity.kind == 'func':
 		resolver.resolve_signature(entity)
 	annos = annotate(entity)
-	ctx = save_context()
-	enter_entity(entity)
+	ctx = _save_context()
+	_enter_entity(entity)
 	df = def_global(entity.ast, annos, entity.proto)
-	restore_context(ctx)
+	_restore_context(ctx)
 	return df
 
 
 # the signature of a function, for resolver.resolve_signature
 def define_func_signature(entity):
-	ctx = save_context()
-	enter_entity(entity)
+	ctx = _save_context()
+	_enter_entity(entity)
 	fn = state.csymtab.value_get(entity.name)
 	if fn.type.is_incompleted():
 		state.cdef = fn.definition
 		define.build_func_type(entity.ast, fn)
-	restore_context(ctx)
+	_restore_context(ctx)
 
 
 # Returns the definition, or None if it went bad.  proto - its prototype
@@ -475,9 +432,33 @@ def def_global(x, annos, proto):
 	return df
 
 
+def _do_directive_module(x):
+	# `module "misc/crc32"`: the module's own name, written in its source so
+	# that every compilation that meets the module - its own and each of its
+	# importers' - names its symbols the same way.  It replaces the source
+	# basename as the prefix of public C/LLVM names (`misc_crc32_run`); file
+	# names (header, guard, -o) stay with the file (BUG#121).
+	MODULE_NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_]*(/[A-Za-z_][A-Za-z0-9_]*)*')
+
+	name = x['line']['str']
+	if not MODULE_NAME.fullmatch(name):
+		error("bad module name \"%s\": expected identifiers separated by '/'" % name, x['line']['ti'])
+		return
+	# the name ends with the file's own: `module "geo/point"` lives in
+	# `point.modest`, so the file can be found by the name and vice versa
+	last = name.rsplit('/', 1)[-1]
+	if last != state.csem.hlir.id:
+		error("module name \"%s\" does not match the file name: expected it to end in \"%s\"" % (name, state.csem.hlir.id), x['line']['ti'])
+		return
+	state.csem.hlir.name = name
+	if x.get('comment') != None:
+		state.csem.hlir.header_comment = statement.do_stmt_comment(x['comment'])
+	state.global_prefix = name.replace('/', '_') + '_'
+
+
 # получает строку импорта (и неявно глобальный контекст)
 # и возвращает полный путь к модулю
-def get_import_abspath(s, ext='.modest'):
+def _get_import_abspath(s, ext='.modest'):
 	fname = s + ext
 
 	local_name = fname
@@ -499,3 +480,21 @@ def get_import_abspath(s, ext='.modest'):
 
 	return os.path.abspath(full_name)
 
+
+# A definition may be resolved from the middle of another one; it must not
+# see that one's state, nor leave its own behind:
+#   const c1 = sum(1, c0)   // sum's signature is built with cdef = sum, not c1
+def _save_context():
+	return (state.csem, state.csymtab, state.cdef, state.cfunc, state.loop_depth)
+
+
+def _restore_context(ctx):
+	state.csem, state.csymtab, state.cdef, state.cfunc, state.loop_depth = ctx
+
+
+def _enter_entity(entity):
+	state.csem = entity.module
+	state.csymtab = entity.module.symtab
+	state.cdef = None
+	state.cfunc = None
+	state.loop_depth = 0
