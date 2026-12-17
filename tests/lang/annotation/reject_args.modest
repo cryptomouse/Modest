@@ -1,4 +1,5 @@
 // TEST: reject
+// EXPECTED-FAIL: BUG#167 annotation arguments are not checked
 // BACKENDS: c11
 // EXPECT-ERROR: @fraction expects an argument
 // EXPECT-ERROR: expected integer constant

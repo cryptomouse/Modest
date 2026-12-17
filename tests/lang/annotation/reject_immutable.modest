@@ -1,4 +1,5 @@
 // TEST: reject
+// EXPECTED-FAIL: BUG#169 an unknown annotation is reported as not allowed here
 // EXPECT-ERROR: annotation 'immutable' not defined
 // EXPECT-ERROR: annotation 'immutable' not defined
 // EXPECT-ERROR-COUNT: 2

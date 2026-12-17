@@ -37,3 +37,4 @@ def do_annotations(ast_annotations, allowed, for_what):
 			continue
 		res.append(do_annotation(a))
 	return res
+

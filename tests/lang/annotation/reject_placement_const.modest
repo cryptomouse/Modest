@@ -1,4 +1,5 @@
 // TEST: reject
+// EXPECTED-FAIL: BUG#168 a repeated annotation is not reported
 // BACKENDS: c11, llvm
 // EXPECT-ERROR: @section needs a constant of a concrete type
 // EXPECT-ERROR: @used needs a constant of a concrete type

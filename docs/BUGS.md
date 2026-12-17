@@ -620,3 +620,54 @@ public const words = ["ab", "abcd", "x"]
   a copy (`var u = units.words`) and a pointer comparison of its items
   would show it.
 - Coverage: none yet.
+
+## BUG#167: Annotation arguments are not checked
+
+```modest
+@section(42) var a: Int32          // no error: @section is silently dropped
+@used(1) func f () -> Int32 {...}  // no error: the argument is ignored
+type Q = @fraction(bits=16) Fixed32
+```
+
+- Lost in the annotations rework (2026-12-17): `annotations.do_annotation`
+  takes the arguments as written, and `attributes` reads them with
+  `str_of`/`int_of`, which give `None` for anything that does not fit, so
+  the annotation is quietly not applied.
+- Wanted back, next to their meaning in `attributes` rather than as a
+  generic layer: a missing argument (`@fraction`), arguments on a flag
+  (`@used(1)`), an unknown named argument (`unknown argument 'bits'`), an
+  unnamed one after the first, a duplicate one, an argument of the wrong
+  kind (`expected string constant`, `expected integer constant`,
+  `expected constant`).
+- Coverage: `lang/annotation/reject_args`, `reject_flag_args`,
+  `reject_section_args`, `reject_extern_alias_args`, `reject_const_args`,
+  `reject_deprecated_message` (`EXPECTED-FAIL`).
+
+## BUG#168: A repeated annotation is not reported
+
+```modest
+@used @used func f () -> Int32 {...}   // no error
+@section(".a") @section(".b") var v: Int32
+```
+
+- Lost in the annotations rework (2026-12-17); a TODO stands in
+  `annotations.do_annotations`.  The first one wins, the rest are
+  ignored.
+- Wanted: `duplicate @used`, except for the annotations that may repeat
+  (`@alias`, `@extern` - one per backend, checked by
+  `attributes.def_set_output_names`).
+- Coverage: `lang/annotation/reject_duplicate`, `reject_placement_const`
+  (`EXPECTED-FAIL`).
+
+## BUG#169: An unknown annotation is reported as "not allowed here"
+
+```modest
+@immutable var x: Int32   // error: @immutable is not allowed on a variable
+```
+
+- Since the annotations rework (2026-12-17) there is no list of all
+  annotations, only the ones allowed in each place (`*_ANNOS` in
+  `define`, `typeexpr`), so a misspelled or nonexistent one cannot be
+  told from one in the wrong place.
+- Wanted: `annotation 'immutable' not defined` for a name no place allows.
+- Coverage: `lang/annotation/reject_immutable` (`EXPECTED-FAIL`).

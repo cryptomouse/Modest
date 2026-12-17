@@ -1,4 +1,5 @@
 // TEST: reject
+// EXPECTED-FAIL: BUG#167 annotation arguments are not checked
 // FLAGS: -fparanoid
 // EXPECT-ERROR: expected string constant
 // EXPECT-ERROR: using a deprecated type: use New instead

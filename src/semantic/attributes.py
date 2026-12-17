@@ -203,3 +203,4 @@ def int_of(v):
 	if v == None or v.is_bad() or not v.is_immediate() or not v.type.is_integral():
 		return None
 	return v
+

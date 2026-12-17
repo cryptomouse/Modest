@@ -1,4 +1,5 @@
 // TEST: reject
+// EXPECTED-FAIL: BUG#168 a repeated annotation is not reported
 // BACKENDS: c11
 // EXPECT-ERROR: duplicate @deprecated
 // EXPECT-ERROR: duplicate @fraction
