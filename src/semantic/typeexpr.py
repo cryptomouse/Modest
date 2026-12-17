@@ -2,11 +2,19 @@
 #
 # Type expressions: AST type -> HLIR Type.
 
-
 from hlir import *
 from error import *
 from . import annotations, define, expr, resolver, state, statement, util
 from .module import sem_of
+
+
+FIELD_ANNOS = ('alias',)
+
+# у типа в выражении: type Q = @fraction(16) Fixed32
+TYPE_EXPR_ANNOS = (
+	'layout', 'branded', 'fraction', 'alignment',
+	'unused', 'public', 'register', 'restrict', 'volatile',
+)
 
 
 # pos - position no
@@ -29,7 +37,7 @@ def do_field(x, ctx, default_access_level=HLIR_ACCESS_LEVEL_PRIVATE):
 	if access_level == HLIR_ACCESS_LEVEL_UNDEFINED:
 		access_level = default_access_level
 	f = Field(id, field_type, init_value=init_value, access_level = access_level, ti=x['ti'])
-	annotations.apply_annotations(f, annotations.do_annotations(x['annos']))
+	annotations.apply_annotations(f, annotations.do_annotations(x['annos'], FIELD_ANNOS, 'field'))
 	f.nl = x['nl']
 	return f
 
@@ -308,7 +316,7 @@ def do_type(x, ctx, on_demand=True):
 		# должна отвечать за чужое определение (is_local_entity, getModule)
 		t = t.copy()
 		t.definition = None
-		annotations.apply_annotations(t, annotations.do_annotations(x['annos']))
+		annotations.apply_annotations(t, annotations.do_annotations(x['annos'], TYPE_EXPR_ANNOS, 'type'))
 
 	t.ast_annotations = x['annos']  # FIXME: портим глобальный обьект типа локальными аннотациями
 

@@ -112,7 +112,7 @@ def do_import(x):
 
 	state.csem.hlir.imports[_as] = y
 
-	annotations.apply_annotations(y, annotations.do_annotations(x['annos']))
+	annotations.apply_annotations(y, annotations.do_annotations(x['annos'], ('cinclude',), 'import'))
 
 	return y
 
@@ -395,16 +395,6 @@ def def_global(x):
 		return None
 
 	df.annotations = x.get('annos') or []
-
-	# Аргументы аннотаций считаются, пока cdef - само определение: ссылка
-	# на глобальную константу становится его зависимостью
-	#   const align = 16
-	#   @alignment(align) var buf: [64]Word8
-	prev_cdef = state.cdef
-	state.cdef = df
-	annos = annotations.do_annotations(x.get('annos') or [])
-	state.cdef = prev_cdef
-	annotations.apply_annotations(df, annos)
 
 	# атрибуты определения уже все на месте (@extern, @used - выше)
 	if df.is_stmt_def_const():

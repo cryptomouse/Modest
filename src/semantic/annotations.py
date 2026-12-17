@@ -33,9 +33,19 @@ def do_annotation(ast_annotation):
 	}
 
 
+# allowed - какие аннотации допустимы здесь, for_what - как назвать это
+# место в ошибке. Недопустимая отбрасывается до того, как считаются ее
+# аргументы, иначе одна ошибка становится двумя:
+#   @foo(bar) var x: Int32   ->  только "@foo is not allowed on a local variable"
 # TODO: повтор аннотации не проверяется - @used @used дает две записи
-def do_annotations(ast_annotations):
-	return [do_annotation(a) for a in ast_annotations]
+def do_annotations(ast_annotations, allowed, for_what):
+	res = []
+	for a in ast_annotations:
+		if a['kind'] not in allowed:
+			error("@%s is not allowed on a %s" % (a['kind'], for_what), a['ti'])
+			continue
+		res.append(do_annotation(a))
+	return res
 
 
 # Применяет разобранные аннотации (do_annotations) к объекту HLIR

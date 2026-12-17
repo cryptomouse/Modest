@@ -939,6 +939,6 @@ def do_value(x, ctx):
 	v.ti = x['ti']
 	if x['annos'] != []:
 		v = Value.copy(v)
-		annotations.apply_annotations(v, annotations.do_annotations(x['annos']))
+		annotations.apply_annotations(v, annotations.do_annotations(x['annos'], (), 'value'))
 	return v
 

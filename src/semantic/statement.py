@@ -314,7 +314,9 @@ def do_stmt(x):
 	else: assert False, "unhandled statement kind '%s'" % k
 
 	assert(s != None)
-	annotations.apply_annotations(s, annotations.do_annotations(x['annos']))
+	# аннотации определений разбирает define (def_const_common, ...)
+	if k not in ('let', 'var', 'const', 'func'):
+		annotations.do_annotations(x['annos'], (), 'local type' if k == 'type' else 'statement')
 
 	s.nl = x['nl']
 	if isinstance(s, StmtDef):

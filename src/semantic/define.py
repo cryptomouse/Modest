@@ -10,7 +10,7 @@ from error import *
 from parser import AST_VALUE_STRING, AST_VALUE_UNDEFINED
 from settings import get_setting
 from . import (
-	expr, purity, resolver, state, statement,
+	annotations, expr, purity, resolver, state, statement,
 	typeexpr, util,
 )
 from .cons import value_cons_implicit, value_cons_default, info_number_into_word
@@ -110,6 +110,26 @@ def def_type_common(x, nt):
 	return definition
 
 
+# Аннотации, общие для всех глобальных определений
+COMMON_ANNOS = ('alias', 'extern', 'used', 'unused', 'c_no_print', 'deprecated')
+
+TYPE_ANNOS = COMMON_ANNOS
+CONST_ANNOS = COMMON_ANNOS + ('section', 'alignment', 'cbyvalue')
+VAR_ANNOS = COMMON_ANNOS + ('section', 'alignment', 'nonstatic', 'weak')
+# @runtime: функция не считается чистой, и ее вызов никогда не
+# сворачивается на этапе компиляции (см. func_is_pure, ct_call)
+FUNC_ANNOS = COMMON_ANNOS + (
+	'section', 'alignment',
+	'noinline', 'inlinehint', 'inline', 'nonstatic', 'runtime', 'weak',
+)
+
+# У локальных символа нет: ни секции, ни @weak, ни имени в выводе
+#   clang: 'section' attribute only applies to functions, global variables...
+LOCAL_CONST_ANNOS = ('cbyvalue',)
+LOCAL_VAR_ANNOS = ('alignment', 'nonstatic', 'static')
+LOCAL_FUNC_ANNOS = ()
+
+
 def def_type_global(x):
 	# глобальный тип уже был задекларирован при первом проходе,
 	# теперь доопределяем его
@@ -117,9 +137,19 @@ def def_type_global(x):
 	if not nt.is_incompleted():
 		error("type redefinition", x['ti'])
 		return StmtBad(x['ti'])
+
+	# аргументы считаются, пока cdef - сам тип: ссылка на константу
+	# становится его зависимостью
+	prev_cdef = state.cdef
+	state.cdef = nt.definition
+	annos = annotations.do_annotations(x['annos'], TYPE_ANNOS, 'type')
+	state.cdef = prev_cdef
+
 	if x['is_decl']:
-		return def_type_extern(x, nt)
-	df = def_type_common(x, nt)
+		df = def_type_extern(x, nt)
+	else:
+		df = def_type_common(x, nt)
+	annotations.apply_annotations(df, annos)
 	return df
 
 
@@ -267,6 +297,13 @@ def def_const_common(x, is_global=False):
 	prev_cdef = state.cdef
 	state.cdef = definition
 
+	# пока cdef - сама константа: N из @alignment(N) может быть
+	# другой константой, и она становится зависимостью
+	if is_global:
+		annos = annotations.do_annotations(x['annos'], CONST_ANNOS, 'constant')
+	else:
+		annos = annotations.do_annotations(x['annos'], LOCAL_CONST_ANNOS, 'local constant')
+
 	const_type, init_value, definition.written_type = process_field_common(x, ctx=ctx)
 	if init_value.is_bad():
 		# осознанно пропускаем ошибку, чтобы не плодить кучу ошибок дальше; это ок
@@ -299,6 +336,8 @@ def def_const_common(x, is_global=False):
 	definition.init_value = init_value
 	const_value.definition = definition
 
+	annotations.apply_annotations(definition, annos)
+
 	state.cdef = prev_cdef
 	return definition
 
@@ -314,6 +353,15 @@ def def_var_common(x):
 
 	prev_cdef = state.cdef
 	state.cdef = definition
+
+	# пока cdef - сама переменная: ссылка на глобальную константу
+	# становится ее зависимостью
+	#   const align = 16
+	#   @alignment(align) var buf: [64]Word8
+	if util.is_local_context():
+		annos = annotations.do_annotations(x['annos'], LOCAL_VAR_ANNOS, 'local variable')
+	else:
+		annos = annotations.do_annotations(x['annos'], VAR_ANNOS, 'variable')
 
 	var_type, init_value, definition.written_type = process_field_common(x, allow_cons_default=True, ctx=None)
 
@@ -362,6 +410,8 @@ def def_var_common(x):
 	definition.value = var_value
 	definition.init_value = init_value
 	var_value.definition = definition
+
+	annotations.apply_annotations(definition, annos)
 
 	state.cdef = prev_cdef
 
@@ -492,6 +542,12 @@ def def_func2(x):
 	prev_cdef = state.cdef
 	df = fn.definition
 	state.cdef = df
+
+	if util.is_local_context():
+		annos = annotations.do_annotations(x['annos'], LOCAL_FUNC_ANNOS, 'local function')
+	else:
+		annos = annotations.do_annotations(x['annos'], FUNC_ANNOS, 'function')
+	annotations.apply_annotations(df, annos)
 
 	# a global function has its signature built already (define_entity);
 	# a nested one is built here
