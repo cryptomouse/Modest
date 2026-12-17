@@ -120,20 +120,6 @@ def do_import(x):
 	return y
 
 
-def do_directive(x) -> StmtDirective | None:
-	if x['kind'] == 'pragma':
-		return do_directive_pragma(x)
-
-#	elif x['kind'] == 'module':
-#		print("MODULE('%s')" % x['line']['str'])
-#	elif x['kind'] == 'import':
-#		y = do_import(x)
-#	elif x['kind'] == 'include':
-#		y = do_import(x)
-
-	return None
-
-
 def do_directive_pragma(x) -> StmtDirective | None:
 
 	id = x['id']['str']
@@ -181,14 +167,14 @@ def do_directive_pragma(x) -> StmtDirective | None:
 # a directive below a definition, so the head of the file is all there is.
 # Returns its StmtImport / StmtDirective*, or None if there is nothing to
 # print (`module`, `pragma feature`) or it went bad.
-def define_directive(x):
+def do_directive(x):
 	y = None
 	if x['kind'] == 'module':
 		_do_directive_module(x)
 	elif x['kind'] in ('import', 'include'):
 		y = do_import(x)
 	elif x['kind'] == 'pragma':
-		y = do_directive(x)
+		y = do_directive_pragma(x)
 
 	if y != None:
 		y.nl = x['nl']
@@ -199,7 +185,7 @@ def define_directive(x):
 
 # The comment at the head of the file, above everything, is the module's
 # own: -mbackend=modest prints it first, apart from the defs
-def define_comment(x):
+def do_comment(x):
 	y = statement.do_stmt_comment(x)
 	if x.get('header'):
 		state.csem.hlir.header_comment = y
@@ -375,9 +361,9 @@ def annotate(entity):
 # defs: it went bad, or it is `module` or the header comment
 def define_entity(entity):
 	if entity.kind == 'directive':
-		return define_directive(entity.ast)
+		return do_directive(entity.ast)
 	if entity.kind == 'comment':
-		return define_comment(entity.ast)
+		return do_comment(entity.ast)
 	if entity.kind == 'func':
 		resolver.resolve_signature(entity)
 	annos = annotate(entity)
