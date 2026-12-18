@@ -17,7 +17,7 @@
 #   purity       which functions are pure, so their calls fold
 #   statement    statements
 #   define       type, const, var and func definitions
-#   toplevel     translate, modules, import, directives, entities
+#   toplevel     translate, modules, import, directives, items
 #   resolver     when and in what order global definitions are resolved
 #   annotations  the mechanism: parse annotations allowed in a place, read their arguments
 #   attributes   what the annotations of definitions mean: placement, alias/extern, deprecated

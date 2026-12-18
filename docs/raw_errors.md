@@ -368,7 +368,7 @@
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
 | [semantic/resolver.py:233](../src/semantic/resolver.py#L233) | error | `error_incompleted_type` | `"using of an incompleted type"` |
-| [semantic/resolver.py:291](../src/semantic/resolver.py#L291) | error | `error_cycle` | `"'%s' depends on itself: %s" % (entity.name, " -> ".join(cycle_chain(entity)))` |
+| [semantic/resolver.py:291](../src/semantic/resolver.py#L291) | error | `error_cycle` | `"'%s' depends on itself: %s" % (item.name, " -> ".join(cycle_chain(item)))` |
 
 ### src/semantic/util.py
 

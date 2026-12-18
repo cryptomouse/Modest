@@ -538,7 +538,7 @@ def def_func2(x):
 	if util.is_local_context():
 		annotations.do_annotations(x['annos'], LOCAL_FUNC_ANNOS, 'local function')
 
-	# a global function has its signature built already (define_entity);
+	# a global function has its signature built already (define_item);
 	# a nested one is built here
 	if fn.type.is_incompleted():
 		build_func_type(x, fn)

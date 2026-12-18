@@ -5,17 +5,17 @@
 # docs/todo/resolver.md).
 #
 # This module knows when and in what order a definition is resolved;
-# what resolving it means is toplevel.py's: define_entity and
+# what resolving it means is toplevel.py's: define_item and
 # define_func_signature.  The hooks (*_on_demand) are called where a
 # lookup meets a definition of the current module that is not resolved
 # yet.
 #
-# An Entity is one item of the module, in source order: a directive, a
+# An Item is one element of the module, in source order: a directive, a
 # global definition or a comment.  It holds its AST, the HLIR made of it
-# and its state of resolution.  The entities are collected in phase A and
+# and its state of resolution.  The items are collected in phase A and
 # the directives resolved in phase B, before any definition; a comment has
 # nothing to look up, it is resolved in its turn in phase D.  Not a "declaration" in the sense of the language (`type T`
-# with @extern, defined elsewhere): every global definition is an entity,
+# with @extern, defined elsewhere): every global definition is an item,
 # with a body or without.
 
 from error import error
@@ -23,65 +23,65 @@ from hlir import ValueBad
 from . import toplevel
 
 
-ENTITY_UNRESOLVED = 'unresolved'
-ENTITY_RESOLVING = 'resolving'
-ENTITY_RESOLVED = 'resolved'
+ITEM_UNRESOLVED = 'unresolved'
+ITEM_RESOLVING = 'resolving'
+ITEM_RESOLVED = 'resolved'
 
 
-ENTITY_KIND_COMMENT = 'comment'
-ENTITY_KIND_DIRECTIVE = 'directive'
-ENTITY_KIND_TYPE = 'type'
-ENTITY_KIND_CONST = 'const'
-ENTITY_KIND_VAR = 'var'
-ENTITY_KIND_FUNC = 'func'
+ITEM_KIND_COMMENT = 'comment'
+ITEM_KIND_DIRECTIVE = 'directive'
+ITEM_KIND_TYPE = 'type'
+ITEM_KIND_CONST = 'const'
+ITEM_KIND_VAR = 'var'
+ITEM_KIND_FUNC = 'func'
 
 
-class Entity:
+class Item:
 	def __init__(self, x, module):
 		self.ast = x              # ast_definition, ast_comment, ast_directive
-		self.kind = entity_kind(x)  # ENTITY_KIND_*
+		self.kind = item_kind(x)  # ITEM_KIND_*
 		self.name = x['id']['str'] if x['isa'] == 'ast_definition' else None
 		self.module = module      # the module it is resolved in
-		self.index = len(module.entities)  # its place in the file
-		self.state = ENTITY_UNRESOLVED
+		self.index = len(module.items)  # its place in the file
+		self.state = ITEM_UNRESOLVED
 		self.hlir = None          # what goes into defs; None if nothing
 		self.proto = None         # the StmtDef made in phase C, if any
 		self.annos = None         # its annotations, parsed (toplevel.annotate)
 		# a function's signature is resolved apart from its body: a
 		# caller needs the one, nobody asks for the other
-		self.signature_state = ENTITY_UNRESOLVED
+		self.signature_state = ITEM_UNRESOLVED
 
 
 	def __str__(self):
-		return "Entity(%s %s, %s)" % (self.kind, self.name, self.state)
+		return "Item(%s %s, %s)" % (self.kind, self.name, self.state)
 
 
-def entity_kind(x):
+def item_kind(x):
 	if x['isa'] == 'ast_comment':
-		return ENTITY_KIND_COMMENT
+		return ITEM_KIND_COMMENT
 	if x['isa'] == 'ast_directive':
-		return ENTITY_KIND_DIRECTIVE
+		return ITEM_KIND_DIRECTIVE
 	assert x['isa'] == 'ast_definition', x['isa']
-	# the definition's kind in the AST is already one of ENTITY_KIND_*
+	# the definition's kind in the AST is already one of ITEM_KIND_*
 	return x['kind']
 
 
-def collect_entities(ast, module):
+def collect_items(ast, module):
 	for x in ast:
-		entity = Entity(x, module)
-		module.entities.append(entity)
+		item = Item(x, module)
+		module.items.append(item)
 		# a comment or a directive has no name; a second definition of the
 		# name stays out of the table: resolving it reports the redefinition
-		if entity.name != None and not entity.name in module.entity_table:
-			module.entity_table[entity.name] = entity
+		if item.name != None and not item.name in module.item_table:
+			module.item_table[item.name] = item
 
 
 # Phase B of process_module (semantic/toplevel.py) resolves the directives: the
 # imports, the pragmas.  Every definition needs them, so they go first
 def resolve_directives(module):
-	for entity in module.entities:
-		if entity.kind == ENTITY_KIND_DIRECTIVE:
-			resolve_entity(entity)
+	for item in module.items:
+		if item.kind == ITEM_KIND_DIRECTIVE:
+			resolve_item(item)
 
 
 # Phases D and E (phase C, the prototypes, is before).  Phase D resolves
@@ -96,61 +96,61 @@ def resolve_directives(module):
 
 # phase D: разрешаем константы, типы, переменные и сигнатуры функций
 def resolve_outlines(module):
-	for entity in module.entities:
-		if entity.kind == ENTITY_KIND_FUNC:
-			resolve_signature(entity)
+	for item in module.items:
+		if item.kind == ITEM_KIND_FUNC:
+			resolve_signature(item)
 		else:
-			resolve_entity(entity)
+			resolve_item(item)
 	module.outlines_done = True
 
 
-def resolve_signature(entity):
-	if entity.signature_state == ENTITY_RESOLVED:
+def resolve_signature(item):
+	if item.signature_state == ITEM_RESOLVED:
 		return
-	assert entity.signature_state == ENTITY_UNRESOLVED, "cycle through the signature of %s" % entity
-	assert not entity.module.outlines_done, "%s: signature unresolved in phase E" % entity
+	assert item.signature_state == ITEM_UNRESOLVED, "cycle through the signature of %s" % item
+	assert not item.module.outlines_done, "%s: signature unresolved in phase E" % item
 
-	entity.signature_state = ENTITY_RESOLVING
-	entity.module.resolving.append(entity)
-	toplevel.define_func_signature(entity)
-	entity.module.resolving.pop()
-	entity.signature_state = ENTITY_RESOLVED
+	item.signature_state = ITEM_RESOLVING
+	item.module.resolving.append(item)
+	toplevel.define_func_signature(item)
+	item.module.resolving.pop()
+	item.signature_state = ITEM_RESOLVED
 
 
-def resolve_entity(entity):
-	if entity.state == ENTITY_RESOLVED:
-		return entity.hlir
-	assert entity.state == ENTITY_UNRESOLVED, "cycle through %s" % entity
+def resolve_item(item):
+	if item.state == ITEM_RESOLVED:
+		return item.hlir
+	assert item.state == ITEM_UNRESOLVED, "cycle through %s" % item
 	# phase E resolves the bodies only: whatever else a body needs is
 	# resolved already
-	assert entity.kind == ENTITY_KIND_FUNC or not entity.module.outlines_done, \
-		"%s unresolved in phase E" % entity
+	assert item.kind == ITEM_KIND_FUNC or not item.module.outlines_done, \
+		"%s unresolved in phase E" % item
 
-	entity.state = ENTITY_RESOLVING
-	entity.module.resolving.append(entity)
-	entity.hlir = toplevel.define_entity(entity)
-	if entity.hlir != None and entity.name != None:
+	item.state = ITEM_RESOLVING
+	item.module.resolving.append(item)
+	item.hlir = toplevel.define_item(item)
+	if item.hlir != None and item.name != None:
 		# a type and a function have it since their prototype
-		entity.module.entity_by_def[id(entity.hlir)] = entity
-	entity.module.resolving.pop()
-	entity.state = ENTITY_RESOLVED
-	return entity.hlir
+		item.module.item_by_def[id(item.hlir)] = item
+	item.module.resolving.pop()
+	item.state = ITEM_RESOLVED
+	return item.hlir
 
 
 # phase E: разрешаем тела функций
 def resolve_bodies(module):
 	assert module.outlines_done, "phase E before phase D"
-	for entity in module.entities:
-		if entity.kind == ENTITY_KIND_FUNC:
-			resolve_entity(entity)
+	for item in module.items:
+		if item.kind == ITEM_KIND_FUNC:
+			resolve_item(item)
 
 
-# The entity of `module` being resolved now, the innermost; None outside
+# The item of `module` being resolved now, the innermost; None outside
 # of any.  Each module has its own stack: an import in phase B stays
 # resolving while the module it brings goes through all its phases, and
-# that module's entities must not be compared with the importer's
+# that module's items must not be compared with the importer's
 #   a.modest: import "b"   // index 0 in a, under b's whole resolution
-def current_entity(module):
+def current_item(module):
 	return module.resolving[-1] if module.resolving else None
 
 
@@ -169,28 +169,28 @@ def current_entity(module):
 # Returns the value, a ValueBad once the error is reported, or None if no
 # definition has the name.
 def value_on_demand(module, name, ti):
-	entity = module.entity_table.get(name)
-	if entity == None:
+	item = module.item_table.get(name)
+	if item == None:
 		return None
 
 	# no ValueBad goes into the table for it: the definition would then
 	# find its name taken (BUG#153)
-	if entity.state == ENTITY_RESOLVING:
-		error_cycle(entity, ti)
+	if item.state == ITEM_RESOLVING:
+		error_cycle(item, ti)
 		return ValueBad(ti=ti)
 
-	if entity.state != ENTITY_UNRESOLVED or not entity.kind in (ENTITY_KIND_CONST, ENTITY_KIND_VAR):
+	if item.state != ITEM_UNRESOLVED or not item.kind in (ITEM_KIND_CONST, ITEM_KIND_VAR):
 		return None
 
-	resolve_entity(entity)
+	resolve_item(item)
 	return module.symtab.value_get(name)
 
 
 # `v` is the prototype of a constant or a variable of this module (phase
-# C): its entity is not resolved yet.  An imported one has no entity here
+# C): its item is not resolved yet.  An imported one has no item here
 def is_unresolved_value(module, v):
-	entity = value_entity(module, v, (ENTITY_KIND_CONST, ENTITY_KIND_VAR))
-	return entity != None and entity.state != ENTITY_RESOLVED
+	item = value_item(module, v, (ITEM_KIND_CONST, ITEM_KIND_VAR))
+	return item != None and item.state != ITEM_RESOLVED
 
 
 # The prototype of a module's type not resolved yet is filled there and
@@ -200,9 +200,9 @@ def is_unresolved_value(module, v):
 # One still resolving stays a prototype: a pointer to it needs no more
 #   type N = {next: *N}
 def type_on_demand(module, t):
-	entity = type_entity(module, t)
-	if entity != None and entity.state == ENTITY_UNRESOLVED:
-		resolve_entity(entity)
+	item = type_item(module, t)
+	if item != None and item.state == ITEM_UNRESOLVED:
+		resolve_item(item)
 
 
 # The signature of a module's function not built yet is built
@@ -211,13 +211,13 @@ def type_on_demand(module, t):
 #   const n = f()
 #   func f (x: [n]Int32) -> Int32   ->   'f' depends on itself: f -> n -> f
 def func_signature_on_demand(module, v, ti):
-	entity = func_entity(module, v)
-	if entity == None:
+	item = func_item(module, v)
+	if item == None:
 		return True
-	if entity.signature_state == ENTITY_RESOLVING:
-		error_cycle(entity, ti)
+	if item.signature_state == ITEM_RESOLVING:
+		error_cycle(item, ti)
 		return False
-	resolve_signature(entity)
+	resolve_signature(item)
 	return True
 
 
@@ -225,9 +225,9 @@ def func_signature_on_demand(module, v, ti):
 # all.  One still resolving stays as it is: a call from its own body is a
 # call at run time
 def func_body_on_demand(module, fn):
-	entity = func_entity(module, fn)
-	if entity != None and entity.state == ENTITY_UNRESOLVED:
-		resolve_entity(entity)
+	item = func_item(module, fn)
+	if item != None and item.state == ITEM_UNRESOLVED:
+		resolve_item(item)
 
 
 # Where a type is needed whole (a field, an array element, a result),
@@ -235,9 +235,9 @@ def func_body_on_demand(module, fn):
 #   type A = {b: B}
 #   type B = {a: A}   ->   'A' depends on itself: A -> B -> A
 def error_incompleted_type(module, t, ti):
-	entity = type_entity(module, t)
-	if entity != None and entity.state == ENTITY_RESOLVING:
-		error_cycle(entity, ti)
+	item = type_item(module, t)
+	if item != None and item.state == ITEM_RESOLVING:
+		error_cycle(item, ti)
 	else:
 		error("using of an incompleted type", ti)
 
@@ -248,54 +248,54 @@ def error_incompleted_type(module, t, ti):
 # Сущность определена ниже текущей сущности, которая разрешается:
 # (C-бэкенду нужно объявление перед использованием)
 def defined_below(module, v):
-	entity = value_entity(module, v, (ENTITY_KIND_FUNC, ENTITY_KIND_VAR))
-	cur = current_entity(module)
-	return entity != None and cur != None and entity.index > cur.index
+	item = value_item(module, v, (ITEM_KIND_FUNC, ITEM_KIND_VAR))
+	cur = current_item(module)
+	return item != None and cur != None and item.index > cur.index
 
 
 #
-# The entity of a value or a type
+# The item of a value or a type
 #
 
-# the entity whose value `v` is, if it is one of `kinds` of `module`
-def value_entity(module, v, kinds):
-	entity = entity_of(getattr(v, 'definition', None), module)
-	if entity == None or not entity.kind in kinds:
+# the item whose value `v` is, if it is one of `kinds` of `module`
+def value_item(module, v, kinds):
+	item = item_of(getattr(v, 'definition', None), module)
+	if item == None or not item.kind in kinds:
 		return None
-	return entity
+	return item
 
 
-def func_entity(module, v):
-	return value_entity(module, v, (ENTITY_KIND_FUNC,))
+def func_item(module, v):
+	return value_item(module, v, (ITEM_KIND_FUNC,))
 
 
-# the entity whose prototype `t` is, if it is a type of `module`
-def type_entity(module, t):
-	entity = entity_of(getattr(t, 'definition', None), module)
-	if entity == None or entity.kind != ENTITY_KIND_TYPE:
+# the item whose prototype `t` is, if it is a type of `module`
+def type_item(module, t):
+	item = item_of(getattr(t, 'definition', None), module)
+	if item == None or item.kind != ITEM_KIND_TYPE:
 		return None
-	return entity
+	return item
 
 
-# A global definition of `module` knows its Entity (set by its prototype
-# or by resolve_entity); a local one, a builtin or an imported one has none
-def entity_of(definition, module):
-	return module.entity_by_def.get(id(definition))
+# A global definition of `module` knows its Item (set by its prototype
+# or by resolve_item); a local one, a builtin or an imported one has none
+def item_of(definition, module):
+	return module.item_by_def.get(id(definition))
 
 
-# For a lookup that met `entity` still resolving, the names from it to the
+# For a lookup that met `item` still resolving, the names from it to the
 # lookup and back:
 #   const a = b
 #   const b = a   ->   a -> b -> a
 # A function is on the stack twice while its signature is built from its
 # own resolution; the chain starts at the inner one.  A cycle never leaves
 # a module: an import is complete before its importer uses it.
-def cycle_chain(entity):
-	resolving = entity.module.resolving
-	i = len(resolving) - 1 - resolving[::-1].index(entity)
-	return [d.name for d in resolving[i:]] + [entity.name]
+def cycle_chain(item):
+	resolving = item.module.resolving
+	i = len(resolving) - 1 - resolving[::-1].index(item)
+	return [d.name for d in resolving[i:]] + [item.name]
 
 
-def error_cycle(entity, ti):
-	error("'%s' depends on itself: %s" % (entity.name, " -> ".join(cycle_chain(entity))), ti)
+def error_cycle(item, ti):
+	error("'%s' depends on itself: %s" % (item.name, " -> ".join(cycle_chain(item))), ti)
 

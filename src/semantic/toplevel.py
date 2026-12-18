@@ -1,6 +1,6 @@
 # src/semantic/toplevel.py
 #
-# Modules: translate, process_module, import, directives, resolution of entities.
+# Modules: translate, process_module, import, directives, resolution of items.
 
 import os
 import re
@@ -67,10 +67,10 @@ def process_module(idStr, sourcename, ast):
 	import_builtin.addAttribute('no_print')
 	state.csem.hlir.imports["builtin"] = import_builtin
 
-	# phase A: the entities
+	# phase A: the items
 	# Фаза A не создаёт HLIR.
-	# Она создаёт Entity: служебный объект resolver'а, по одному на каждый элемент файла (определение, директиву, комментарий)
-	resolver.collect_entities(ast, state.csem)
+	# Она создаёт Item: служебный объект resolver'а, по одному на каждый элемент файла (определение, директиву, комментарий)
+	resolver.collect_items(ast, state.csem)
 
 	# phase B: the imports & directives
 	resolver.resolve_directives(state.csem)
@@ -92,11 +92,11 @@ def process_module(idStr, sourcename, ast):
 	# phase E: the bodies
 	resolver.resolve_bodies(state.csem)
 
-	# defs in source order, whatever order the entities were resolved in:
+	# defs in source order, whatever order the items were resolved in:
 	# -mbackend=modest prints the module back from them
-	for entity in state.csem.entities:
-		if entity.hlir != None:
-			state.csem.hlir.defs.append(entity.hlir)
+	for item in state.csem.items:
+		if item.hlir != None:
+			state.csem.hlir.defs.append(item.hlir)
 
 	for imp in m.imports.values():
 		imp.is_used = id(imp) in state.csem.used_imports
@@ -122,100 +122,100 @@ def process_module(idStr, sourcename, ast):
 #   func f() -> Int32 {...}   // error: redefinition of 'f'
 # A function reports it here, a constant or a variable - its definition
 def create_prototypes():
-	for entity in state.csem.entities:
-		if entity.kind == resolver.ENTITY_KIND_TYPE:
-			entity.proto = define.def_type_proto(entity.ast)
-		elif entity.kind == resolver.ENTITY_KIND_FUNC:
-			if state.csymtab.value_get(entity.name, shallow=True) != None:
-				define.error_redefinition(entity.ast)
+	for item in state.csem.items:
+		if item.kind == resolver.ITEM_KIND_TYPE:
+			item.proto = define.def_type_proto(item.ast)
+		elif item.kind == resolver.ITEM_KIND_FUNC:
+			if state.csymtab.value_get(item.name, shallow=True) != None:
+				define.error_redefinition(item.ast)
 				continue
-			entity.proto = define.def_func_proto(entity.ast)
-		elif entity.kind in (resolver.ENTITY_KIND_CONST, resolver.ENTITY_KIND_VAR):
-			if state.csem.entity_table.get(entity.name) is not entity:
+			item.proto = define.def_func_proto(item.ast)
+		elif item.kind in (resolver.ITEM_KIND_CONST, resolver.ITEM_KIND_VAR):
+			if state.csem.item_table.get(item.name) is not item:
 				continue
-			if state.csymtab.value_get(entity.name) != None:
+			if state.csymtab.value_get(item.name) != None:
 				continue
-			entity.proto = define.def_value_proto(entity.ast)
+			item.proto = define.def_value_proto(item.ast)
 		else:
 			continue
-		state.csem.entity_by_def[id(entity.proto)] = entity
+		state.csem.item_by_def[id(item.proto)] = item
 
 	# The annotations go onto the prototypes once every prototype is in
 	# place: an argument may name a constant, resolved on demand.  They are
 	# there before any use is resolved - @deprecated applies to every use,
 	# the ones above the definition too:
 	#   @deprecated(why) type Old = Int32   // why: const why = "use New"
-	for entity in state.csem.entities:
-		if entity.proto != None:
-			annotate(entity)
+	for item in state.csem.items:
+		if item.proto != None:
+			annotate(item)
 
 
 # The annotations of a global definition: parsed and set on its prototype
 # (attributes.def_set_global) once - in phase C, or earlier if the
 # definition is resolved on demand before its turn.  The arguments are
 # read with cdef = the prototype: a constant named there becomes its
-# dependency.  While they are read the entity counts as resolving, so an
+# dependency.  While they are read the item counts as resolving, so an
 # argument that needs the definition itself is a cycle:
 #   @alignment(sizeof(buf)) var buf: [8]Word8   ->   'buf' depends on itself
 # Returns them parsed: a definition without a prototype (its name was
 # taken) sets them itself
-def annotate(entity):
-	if entity.annos != None:
-		return entity.annos
+def annotate(item):
+	if item.annos != None:
+		return item.annos
 
-	allowed, for_what = _entity_annos(entity.kind)
+	allowed, for_what = _item_annos(item.kind)
 	ctx = _save_context()
-	_enter_entity(entity)
-	state.cdef = entity.proto
+	_enter_item(item)
+	state.cdef = item.proto
 
-	mark = entity.state == resolver.ENTITY_UNRESOLVED
+	mark = item.state == resolver.ITEM_UNRESOLVED
 	if mark:
-		entity.state = resolver.ENTITY_RESOLVING
-		entity.module.resolving.append(entity)
+		item.state = resolver.ITEM_RESOLVING
+		item.module.resolving.append(item)
 
-	entity.annos = annotations.do_annotations(entity.ast['annos'], allowed, for_what)
-	if entity.proto != None:
-		attributes.def_set_global(entity.proto, entity.annos, entity.ast)
+	item.annos = annotations.do_annotations(item.ast['annos'], allowed, for_what)
+	if item.proto != None:
+		attributes.def_set_global(item.proto, item.annos, item.ast)
 
 	if mark:
-		entity.module.resolving.pop()
-		entity.state = resolver.ENTITY_UNRESOLVED
+		item.module.resolving.pop()
+		item.state = resolver.ITEM_UNRESOLVED
 
 	_restore_context(ctx)
-	return entity.annos
+	return item.annos
 
 
-# what resolving an entity means, for resolver.resolve_entity: its HLIR
+# what resolving an item means, for resolver.resolve_item: its HLIR
 # (StmtDef*, StmtComment, StmtImport, ...), or None if it gives nothing to
 # defs: it went bad, or it is `module` or the header comment, or a
 # function redefined (create_prototypes has reported it)
-def define_entity(entity):
-	if entity.kind == resolver.ENTITY_KIND_DIRECTIVE:
-		return do_directive(entity.ast)
-	if entity.kind == resolver.ENTITY_KIND_COMMENT:
-		return do_comment(entity.ast)
-	if entity.kind == resolver.ENTITY_KIND_FUNC:
-		if entity.proto == None:
+def define_item(item):
+	if item.kind == resolver.ITEM_KIND_DIRECTIVE:
+		return do_directive(item.ast)
+	if item.kind == resolver.ITEM_KIND_COMMENT:
+		return do_comment(item.ast)
+	if item.kind == resolver.ITEM_KIND_FUNC:
+		if item.proto == None:
 			return None
-		resolver.resolve_signature(entity)
-	annos = annotate(entity)
+		resolver.resolve_signature(item)
+	annos = annotate(item)
 	ctx = _save_context()
-	_enter_entity(entity)
-	df = def_global(entity.ast, annos, entity.proto)
+	_enter_item(item)
+	df = def_global(item.ast, annos, item.proto)
 	_restore_context(ctx)
 	return df
 
 
 # the signature of a function, for resolver.resolve_signature
-def define_func_signature(entity):
-	if entity.proto == None:
+def define_func_signature(item):
+	if item.proto == None:
 		return
 	ctx = _save_context()
-	_enter_entity(entity)
-	fn = state.csymtab.value_get(entity.name)
+	_enter_item(item)
+	fn = state.csymtab.value_get(item.name)
 	if fn.type.is_incompleted():
 		state.cdef = fn.definition
-		define.build_func_type(entity.ast, fn)
+		define.build_func_type(item.ast, fn)
 	_restore_context(ctx)
 
 
@@ -488,9 +488,9 @@ def _restore_context(ctx):
 	state.csem, state.csymtab, state.cdef, state.cfunc, state.loop_depth = ctx
 
 
-def _enter_entity(entity):
-	state.csem = entity.module
-	state.csymtab = entity.module.symtab
+def _enter_item(item):
+	state.csem = item.module
+	state.csymtab = item.module.symtab
 	state.cdef = None
 	state.cfunc = None
 	state.loop_depth = 0
@@ -499,12 +499,12 @@ def _enter_entity(entity):
 # what annotations a global definition may have, and its name in errors.
 # A function, not a dict: resolver imports this module, so its constants
 # are not there yet while this one loads
-def _entity_annos(kind):
-	if kind == resolver.ENTITY_KIND_TYPE:
+def _item_annos(kind):
+	if kind == resolver.ITEM_KIND_TYPE:
 		return define.TYPE_ANNOS, 'type'
-	if kind == resolver.ENTITY_KIND_CONST:
+	if kind == resolver.ITEM_KIND_CONST:
 		return define.CONST_ANNOS, 'constant'
-	if kind == resolver.ENTITY_KIND_VAR:
+	if kind == resolver.ITEM_KIND_VAR:
 		return define.VAR_ANNOS, 'variable'
-	assert kind == resolver.ENTITY_KIND_FUNC, kind
+	assert kind == resolver.ITEM_KIND_FUNC, kind
 	return define.FUNC_ANNOS, 'function'

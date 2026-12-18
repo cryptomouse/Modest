@@ -255,7 +255,7 @@
 | [semantic/resolver.py:223](../src/semantic/resolver.py#L223) | error | `"using of an incompleted type"` |
 | [semantic/expr.py:528](../src/semantic/expr.py#L528) | error | `"use of incomplete value"` |
 | [semantic/cons/cons.py:72](../src/semantic/cons/cons.py#L72) | error | `"cannot construct value of incompleted type"` |
-| [semantic/resolver.py:281](../src/semantic/resolver.py#L281) | error | `"'%s' depends on itself: %s" % (entity.name, " -> ".join(cycle_chain(entity)))` |
+| [semantic/resolver.py:281](../src/semantic/resolver.py#L281) | error | `"'%s' depends on itself: %s" % (item.name, " -> ".join(cycle_chain(item)))` |
 
 ### 12. Конструирование значения (value cons)
 

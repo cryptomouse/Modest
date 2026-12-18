@@ -17,14 +17,14 @@ class SemModule:
 		self.ast = ast
 		self.symtab = symtab  # the module's own scope; its parent is builtin
 
-		self.entities = []      # Entity (semantic/resolver.py), in source order
-		self.entity_table = {}  # name -> its first Entity
-		self.resolving = []     # the entities being resolved, the outermost first
+		self.items = []         # Item (semantic/resolver.py), in source order
+		self.item_table = {}    # name -> its first Item
+		self.resolving = []     # the items being resolved, the outermost first
 		self.outlines_done = False  # phase E: only function bodies are left
 
-		# id(StmtDef) -> its Entity: a global definition knows it since its
-		# prototype (types, functions) or since resolve_entity
-		self.entity_by_def = {}
+		# id(StmtDef) -> its Item: a global definition knows it since its
+		# prototype (types, functions) or since resolve_item
+		self.item_by_def = {}
 
 		# id(StmtImport) of the imports used; toplevel.process_module turns
 		# it into StmtImport.is_used
