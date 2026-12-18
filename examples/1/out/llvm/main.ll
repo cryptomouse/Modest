@@ -160,12 +160,17 @@ define internal %Int32 @sum(%Int32 %a, %Int32 %b) {
 	ret %Int32 %1
 }
 
+define %Int32 @inc(%Int32 %x) {
+	%1 = add %Int32 %x, 1
+	ret %Int32 %1
+}
+
 define %Int32 @main() {
 	%c = alloca %Int32, align 4
 	%d = alloca %Int32, align 4
-	store %Int32 3, ptr %c
+	store %Int32 2, ptr %c
 	%1 = load %Int32, ptr %c
-	%2 = call %Int32 @sum(%Int32 %1, %Int32 3)
+	%2 = call %Int32 @inc(%Int32 %1)
 	store %Int32 %2, ptr %d
 	%e = load %Int32, ptr %d
 	ret %Int32 0

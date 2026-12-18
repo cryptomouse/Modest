@@ -17,7 +17,14 @@ static int32_t sum(int32_t a, int32_t b) {
 	return a + b;
 }
 
+int32_t inc(int32_t x) {
+	return x + 1;
+}
+
 int32_t main(void) {
+	int32_t c = inc(1);
+	int32_t d = inc(c);
+	const int32_t e = d;
 	return 0;
 }
 
