@@ -28,7 +28,11 @@ def def_func_proto(x):
 	t = Type(x['ti'])  # Incomplete type (!)
 	v = ValueFunc(t, util.do_id(x['id']), x['ti'])
 
-	definition = new_def_func(x, v)
+	definition = StmtDefFunc(v.id, v, None, x['ti'])
+	definition.module = state.csem.hlir
+	definition.access_level = define.get_access_level(x)
+	definition.nl = x['nl']
+	v.definition = definition
 
 	state.csymtab.value_add(x['id']['str'], v, is_public=is_public)
 	v.storage_class = HLIR_VALUE_STORAGE_CLASS_GLOBAL
@@ -159,15 +163,6 @@ def build_func_type(x, fn):
 		if ft.to.is_bad() or any(p.type.is_bad() for p in ft.params):
 			ft = TypeBad(xt['ti'])
 	fn.change_type(ft)
-
-
-def new_def_func(x, v):
-	definition = StmtDefFunc(v.id, v, None, x['ti'])
-	definition.module = state.csem.hlir
-	definition.access_level = define.get_access_level(x)
-	definition.nl = x['nl']
-	v.definition = definition
-	return definition
 
 
 def create_params(fn):

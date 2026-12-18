@@ -79,7 +79,7 @@ def process_module(idStr, sourcename, ast):
 
 	# phase C: the prototypes and the annotations
 	# 1. Если имя уже занято, выдаётся ошибка переопределения, и прототип не создаётся.
-	# 2. def_func.def_func_proto создаёт ValueFunc с неполным типом Type(ti) и StmtDefFunc (через new_def_func) 
+	# 2. def_func.def_func_proto создаёт ValueFunc с неполным типом Type(ti) и StmtDefFunc
 	# и кладёт значение в symtab
 	# 3. Когда прототипы готовы у всех определений, annotate разбирает аннотации
 	create_prototypes()
