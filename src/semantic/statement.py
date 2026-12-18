@@ -120,7 +120,7 @@ def do_stmt_type(x):
 def do_stmt_func(x):
 	symtab_before = state.csymtab
 	state.csymtab = state.csem.symtab
-	df = define.def_func2(x)
+	df = define.def_func_full(x)
 	state.csymtab = symtab_before
 	state.cfunc.funcs.append(df)
 	return df

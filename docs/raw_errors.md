@@ -156,7 +156,7 @@
 | [semantic/define.py:448](../src/semantic/define.py#L448) | error | `def_const_global` | `"expected immediate value"` |
 | [semantic/define.py:457](../src/semantic/define.py#L457) | error | `def_const_global` | `` "@%s needs a constant of a concrete type, like `const k: Int32 = 4`" % a['kind'] `` |
 | [semantic/define.py:483](../src/semantic/define.py#L483) | error | `def_var_global` | `"a global initializer must be a compile-time expression"` |
-| [semantic/define.py:603](../src/semantic/define.py#L603) | warning | `def_func2` | `"expected return operator at end"` |
+| [semantic/define.py:603](../src/semantic/define.py#L603) | warning | `def_func_full` | `"expected return operator at end"` |
 | [semantic/define.py:636](../src/semantic/define.py#L636) | error | `build_func_type` | `"expected a function type"` |
 | [semantic/define.py:652](../src/semantic/define.py#L652) | warning | `check_unused_params` | `"parameter '%s' is not used" % p.id.str` |
 

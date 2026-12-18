@@ -521,7 +521,7 @@ def def_func_proto(x):
 
 # Аннотации глобальной функции уже стоят на ее прототипе (toplevel.annotate);
 # вложенной они не положены
-def def_func2(x):
+def def_func_full(x):
 
 	if util.is_local_context():
 		# this is a nested function
