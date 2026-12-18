@@ -519,32 +519,35 @@ def def_func_proto(x):
 	return definition
 
 
-# Аннотации глобальной функции уже стоят на ее прототипе (toplevel.annotate);
-# вложенной они не положены
-def def_func_full(x):
-
-	if util.is_local_context():
-		# this is a nested function
-		def_func_proto(x)
-
-	# значение функции уже существует, (возможно - undefined)
-	# тк мы ранее сделали проход
+# Прототип, аннотации (toplevel.annotate) и сигнатура (define_item)
+# у глобальной функции уже есть
+def def_func_global(x):
 	fn = state.csymtab.value_get(x['id']['str'])
+	return def_func_common(x, fn)
+
+
+# Вложенная функция: прототип, аннотации и сигнатура - здесь же
+def def_func_local(x):
+	def_func_proto(x)
+	fn = state.csymtab.value_get(x['id']['str'])
+
+	annotations.do_annotations(x['annos'], LOCAL_FUNC_ANNOS, 'local function')
+
+	prev_cdef = state.cdef
+	state.cdef = fn.definition
+	build_func_type(x, fn)
+	state.cdef = prev_cdef
+	if fn.type.is_incompleted():
+		return StmtBad(x['ti'])
+
+	return def_func_common(x, fn)
+
+
+def def_func_common(x, fn):
 
 	prev_cdef = state.cdef
 	df = fn.definition
 	state.cdef = df
-
-	if util.is_local_context():
-		annotations.do_annotations(x['annos'], LOCAL_FUNC_ANNOS, 'local function')
-
-	# a global function has its signature built already (define_item);
-	# a nested one is built here
-	if fn.type.is_incompleted():
-		build_func_type(x, fn)
-		if fn.type.is_incompleted():
-			state.cdef = prev_cdef
-			return StmtBad(x['ti'])
 
 	if state.cdef.access_level == HLIR_ACCESS_LEVEL_PUBLIC:
 		# позиция для возвращаемого типа (параметры несут свою)

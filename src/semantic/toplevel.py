@@ -238,7 +238,7 @@ def def_global(x, annos, proto):
 	df = None
 	if kind == 'type': df = define.def_type_global(x)
 	elif kind == 'const': df = define.def_const_global(x, annos, proto)
-	elif kind == 'func': df = define.def_func_full(x)
+	elif kind == 'func': df = define.def_func_global(x)
 	elif kind == 'var': df = define.def_var_global(x, annos, proto)
 
 	assert(df != None)
