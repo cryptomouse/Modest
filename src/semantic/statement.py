@@ -96,23 +96,9 @@ def do_stmt_return(x):
 
 
 def do_stmt_type(x):
-
-	if x['is_decl']:
-		error("type declaration is allowed only at the top level, with @extern", x['ti'])
-		return StmtBad(x['ti'])
-
-	nt = Type(x['ti'])
-	definition = def_type.new_def_type(x, nt)
-	nt.id = definition.id
-	df = def_type.def_type_common(x, nt)
-	if df == None or df.is_stmt_bad():
-		# плохой тип тоже регистрируем, иначе `var a: L` ниже - еще
-		# одна ошибка "undefined type"
-		if nt.is_bad():
-			state.csymtab.type_add(x['id']['str'], nt, is_public=False)
-		return StmtBad(x['ti'])
-	state.csymtab.type_add(df.id.str, nt, is_public=False)
-
+	df = def_type.def_type_local(x)
+	if df.is_stmt_bad():
+		return df
 	state.cfunc.typedefs.append(df)
 	return df
 
@@ -314,9 +300,9 @@ def do_stmt(x):
 	else: assert False, "unhandled statement kind '%s'" % k
 
 	assert(s != None)
-	# аннотации определений разбирает define (def_const_common, ...)
-	if k not in ('let', 'var', 'const', 'func'):
-		annotations.do_annotations(x['annos'], (), 'local type' if k == 'type' else 'statement')
+	# аннотации определений разбирают def_* (def_const_common, ...)
+	if k not in ('let', 'var', 'const', 'func', 'type'):
+		annotations.do_annotations(x['annos'], (), 'statement')
 
 	s.nl = x['nl']
 	if isinstance(s, StmtDef):

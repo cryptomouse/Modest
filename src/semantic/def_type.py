@@ -7,11 +7,13 @@ import re
 from hlir import *
 from error import *
 from parser import AST_VALUE_STRING
-from . import attributes, define, resolver, state, typeexpr, util
+from . import annotations, attributes, define, resolver, state, typeexpr, util
 
 
 TYPE_FLAGS = ()
 TYPE_ANNOS = attributes.COMMON_ANNOS + TYPE_FLAGS
+
+LOCAL_TYPE_ANNOS = ()
 
 
 def def_type_proto(x):
@@ -42,6 +44,29 @@ def def_type_global(x):
 	if x['is_decl']:
 		return def_type_extern(x, nt)
 	return def_type_common(x, nt)
+
+
+# Тип в теле функции: прототипа нет, тип заводится и определяется здесь же
+def def_type_local(x):
+	if x['is_decl']:
+		error("type declaration is allowed only at the top level, with @extern", x['ti'])
+		return StmtBad(x['ti'])
+
+	annotations.do_annotations(x['annos'], LOCAL_TYPE_ANNOS, 'local type')
+
+	nt = Type(x['ti'])  # Incomplete type (!)
+	definition = new_def_type(x, nt)
+	nt.id = definition.id
+	df = def_type_common(x, nt)
+	if df.is_stmt_bad():
+		# плохой тип тоже регистрируем, иначе `var a: L` ниже - еще
+		# одна ошибка "undefined type"
+		if nt.is_bad():
+			state.csymtab.type_add(x['id']['str'], nt, is_public=False)
+		return df
+
+	state.csymtab.type_add(df.id.str, nt, is_public=False)
+	return df
 
 
 def def_type_common(x, nt):
@@ -152,3 +177,4 @@ def new_def_type(x, nt):
 	definition.nl = x['nl']
 	nt.definition = definition
 	return definition
+
