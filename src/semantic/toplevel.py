@@ -20,7 +20,6 @@ lexer = CmLexer()
 parser = Parser()
 
 
-
 def translate(abspath):
 	log("\"%s\":" % abspath)
 	log_push()
@@ -46,7 +45,6 @@ def translate(abspath):
 	log_pop()
 	log("")
 	return m
-
 
 
 def process_module(idStr, sourcename, ast):
@@ -128,21 +126,26 @@ def process_module(idStr, sourcename, ast):
 def create_prototypes():
 	r = state.csem.resolver
 	for item in r.items:
-		if item.kind == resolver.ITEM_KIND_TYPE:
+		k = item.kind
+		if k == resolver.ITEM_KIND_TYPE:
 			item.proto = define.def_type_proto(item.ast)
-		elif item.kind == resolver.ITEM_KIND_FUNC:
+
+		elif k == resolver.ITEM_KIND_FUNC:
 			if state.csymtab.value_get(item.name, shallow=True) != None:
 				define.error_redefinition(item.ast)
 				continue
 			item.proto = define.def_func_proto(item.ast)
-		elif item.kind in (resolver.ITEM_KIND_CONST, resolver.ITEM_KIND_VAR):
+
+		elif k in (resolver.ITEM_KIND_CONST, resolver.ITEM_KIND_VAR):
 			if r.item_table.get(item.name) is not item:
 				continue
 			if state.csymtab.value_get(item.name) != None:
 				continue
 			item.proto = define.def_value_proto(item.ast)
+
 		else:
 			continue
+
 		r.item_by_def[id(item.proto)] = item
 
 	# The annotations go onto the prototypes once every prototype is in
@@ -513,3 +516,4 @@ def _item_annos(kind):
 		return define.VAR_ANNOS, 'variable'
 	assert kind == resolver.ITEM_KIND_FUNC, kind
 	return define.FUNC_ANNOS, 'function'
+
