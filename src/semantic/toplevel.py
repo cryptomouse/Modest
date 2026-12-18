@@ -20,177 +20,6 @@ lexer = CmLexer()
 parser = Parser()
 
 
-def do_import(x):
-
-	import_expr = expr.do_value_immediate_string(x['expr'], ctx=None)
-
-	if import_expr.is_bad():
-		return None
-
-	# Literal string to python string
-	impline = import_expr.asset
-	#log('do_import("%s")' % impline)
-
-	_as = None
-	if x['as'] != None:
-		_as = x['as']['str']
-	else:
-		_as = os.path.basename(impline)
-
-
-	abspath = _get_import_abspath(impline, ext='.modest')
-	if abspath == None:
-		abspath = _get_import_abspath(impline, ext='.m')
-
-	if abspath == None:
-		error("module %s not found" % impline, import_expr.ti)
-		return None
-
-	# recursive import protection
-	err = False
-	pos = 0
-	kk = [abspath, state.csem.hlir.sourcename, _as]
-	ii = len(state.import_stack) - 1
-	while ii >= 0:
-		im = state.import_stack[ii]
-		if im[0] == abspath:
-			err = True
-			pos = ii
-		ii -= 1
-	if err:
-		error("recursive import detected", x['ti'])
-		print(colorize(state.csem.hlir.id, BOLD))
-		j = pos
-		while j < len(state.import_stack):
-			print("    " * (j-pos) + "`-> %s (from '%s')" % (colorize(state.import_stack[j][2], BOLD), state.import_stack[j][1]))
-			j += 1
-		fatal("recursive import detected '%s'" % abspath)
-	state.import_stack.append(kk)
-
-
-	m = None
-
-	# Seek in global modules pool
-	if abspath in state.modules:
-		m = state.modules[abspath]
-
-	is_include_form = x['is_include']
-
-	if m == None:
-		m = translate(abspath)
-		state.modules[abspath] = m
-
-		if m == None:
-			fatal("cannot import module")
-
-		if m.hasAttribute('c_no_print'):
-			for xx in m.defs:
-				xx['annos'].append('c_no_print')
-
-	# recursive import protection
-	state.import_stack.remove(kk)
-
-	if is_include_form:
-		# INCLUDE: m's exports enter our namespace; only `public include`
-		# passes them on to whoever includes or imports us
-		#   b: public func f    a: include "./b"    c: include "./a"
-		#   c sees f only if a says `public include "./b"`
-		is_public = x['access_modifier'] == HLIR_ACCESS_LEVEL_PUBLIC
-
-		for id_str, t in sem_of(m).symtab.public_types.items():
-			state.csymtab.type_add(id_str, t, is_public=is_public)
-
-		for id_str, v in sem_of(m).symtab.public_values.items():
-			state.csymtab.value_add(id_str, v, is_public=is_public)
-
-		state.csem.hlir.included_modules.append(m)
-		y = StmtImport(impline, name=None, module=None, ti=x['ti'], include=True)
-		y.is_public = is_public
-		return y
-
-	y = StmtImport(impline, _as, module=m, ti=x['ti'], include=False)
-
-	state.csem.hlir.imports[_as] = y
-
-	annos = annotations.do_annotations(x['annos'], ('cinclude',), 'import')
-	cinclude = attributes.find(annos, 'cinclude')
-	if cinclude != None and attributes.str_of(cinclude['arg']) != None:
-		y.cinclude = attributes.str_of(cinclude['arg'])
-
-	return y
-
-
-def do_directive_pragma(x) -> StmtDirective | None:
-	id = x['id']['str']
-	args = x['args']
-
-	# a pragma that only switches a setting still gets a node:
-	# -mbackend=modest prints it back from there
-	y = None
-	if id == 'do_not_include':
-		state.csem.hlir.addAttribute('do_not_include')
-		y = StmtDirectivePragma(id, [], x['ti'])
-	elif id == 'c_include':
-		y = StmtDirectiveCInclude(args[0]['str'], x['ti'])
-	elif id == 'c_no_print':
-		state.csem.hlir.addAttribute('c_no_print')
-		y = StmtDirectivePragma(id, [], x['ti'])
-	elif id == 'feature':
-		state.csem.hlir.addAttribute(args[0])
-	elif id == 'unsafe':
-		# Deprecated for now: `unsafe(...)` at the use site is marker
-		# enough, and a module-wide permission written into nearly every
-		# file was noise.  Kept as a directive so that it still parses and
-		# round-trips, and may come back once the language settles.
-		warning("'pragma unsafe' is deprecated: 'unsafe(...)' no longer needs it", x['ti'])
-		y = StmtDirectivePragma(id, [], x['ti'])
-	elif id == 'prefix':
-		if args[0]['kind'] != AST_VALUE_STRING:
-			error("expected string literal", args[0]['ti'])
-			return None
-		prefix = args[0]['str']
-		state.global_prefix = prefix
-		y = StmtDirectivePragma(id, [prefix], x['ti'])
-	else:
-		error("unknown pragma '%s'" % id, x['ti'])
-
-	return y
-
-
-# A directive (import, include, pragma) goes into the module's defs with
-# the blank lines and the comment above it, and keeps its place there, so
-# that -mbackend=modest prints the head of a file back as it was written:
-#   pragma do_not_include  // why
-#   include "libc/stdio"
-# All of them are resolved in phase B of process_module: the parser refuses
-# a directive below a definition, so the head of the file is all there is.
-# Returns its StmtImport / StmtDirective*, or None if there is nothing to
-# print (`module`, `pragma feature`) or it went bad.
-def do_directive(x):
-	y = None
-	if x['kind'] == 'module':
-		_do_directive_module(x)
-	elif x['kind'] in ('import', 'include'):
-		y = do_import(x)
-	elif x['kind'] == 'pragma':
-		y = do_directive_pragma(x)
-
-	if y != None:
-		y.nl = x['nl']
-		if x.get('comment') != None:
-			y.comment = statement.do_stmt_comment(x['comment'])
-	return y
-
-
-# The comment at the head of the file, above everything, is the module's
-# own: -mbackend=modest prints it first, apart from the defs
-def do_comment(x):
-	y = statement.do_stmt_comment(x)
-	if x.get('header'):
-		state.csem.hlir.header_comment = y
-		return None
-	return y
-
 
 def translate(abspath):
 	log("\"%s\":" % abspath)
@@ -211,7 +40,6 @@ def translate(abspath):
 	if ast != None:
 		idStr = pathlib.Path(abspath).stem
 		m = process_module(idStr, abspath, ast)
-		#m.prefix = m.id
 
 	state.env_current_file_dir = prev_file_dir
 
@@ -422,6 +250,182 @@ def def_global(x, annos, proto):
 		df.comment = statement.do_stmt_comment(x['comment'])
 
 	return df
+
+
+
+
+def do_import(x):
+
+	import_expr = expr.do_value_immediate_string(x['expr'], ctx=None)
+
+	if import_expr.is_bad():
+		return None
+
+	# Literal string to python string
+	impline = import_expr.asset
+	#log('do_import("%s")' % impline)
+
+	_as = None
+	if x['as'] != None:
+		_as = x['as']['str']
+	else:
+		_as = os.path.basename(impline)
+
+
+	abspath = _get_import_abspath(impline, ext='.modest')
+	if abspath == None:
+		abspath = _get_import_abspath(impline, ext='.m')
+
+	if abspath == None:
+		error("module %s not found" % impline, import_expr.ti)
+		return None
+
+	# recursive import protection
+	err = False
+	pos = 0
+	kk = [abspath, state.csem.hlir.sourcename, _as]
+	ii = len(state.import_stack) - 1
+	while ii >= 0:
+		im = state.import_stack[ii]
+		if im[0] == abspath:
+			err = True
+			pos = ii
+		ii -= 1
+	if err:
+		error("recursive import detected", x['ti'])
+		print(colorize(state.csem.hlir.id, BOLD))
+		j = pos
+		while j < len(state.import_stack):
+			print("    " * (j-pos) + "`-> %s (from '%s')" % (colorize(state.import_stack[j][2], BOLD), state.import_stack[j][1]))
+			j += 1
+		fatal("recursive import detected '%s'" % abspath)
+	state.import_stack.append(kk)
+
+
+	m = None
+
+	# Seek in global modules pool
+	if abspath in state.modules:
+		m = state.modules[abspath]
+
+	is_include_form = x['is_include']
+
+	if m == None:
+		m = translate(abspath)
+		state.modules[abspath] = m
+
+		if m == None:
+			fatal("cannot import module")
+
+		if m.hasAttribute('c_no_print'):
+			for xx in m.defs:
+				xx['annos'].append('c_no_print')
+
+	# recursive import protection
+	state.import_stack.remove(kk)
+
+	if is_include_form:
+		# INCLUDE: m's exports enter our namespace; only `public include`
+		# passes them on to whoever includes or imports us
+		#   b: public func f    a: include "./b"    c: include "./a"
+		#   c sees f only if a says `public include "./b"`
+		is_public = x['access_modifier'] == HLIR_ACCESS_LEVEL_PUBLIC
+
+		for id_str, t in sem_of(m).symtab.public_types.items():
+			state.csymtab.type_add(id_str, t, is_public=is_public)
+
+		for id_str, v in sem_of(m).symtab.public_values.items():
+			state.csymtab.value_add(id_str, v, is_public=is_public)
+
+		state.csem.hlir.included_modules.append(m)
+		y = StmtImport(impline, name=None, module=None, ti=x['ti'], include=True)
+		y.is_public = is_public
+		return y
+
+	y = StmtImport(impline, _as, module=m, ti=x['ti'], include=False)
+
+	state.csem.hlir.imports[_as] = y
+
+	annos = annotations.do_annotations(x['annos'], ('cinclude',), 'import')
+	cinclude = attributes.find(annos, 'cinclude')
+	if cinclude != None and attributes.str_of(cinclude['arg']) != None:
+		y.cinclude = attributes.str_of(cinclude['arg'])
+
+	return y
+
+
+def do_directive_pragma(x) -> StmtDirective | None:
+	id = x['id']['str']
+	args = x['args']
+
+	# a pragma that only switches a setting still gets a node:
+	# -mbackend=modest prints it back from there
+	y = None
+	if id == 'do_not_include':
+		state.csem.hlir.addAttribute('do_not_include')
+		y = StmtDirectivePragma(id, [], x['ti'])
+	elif id == 'c_include':
+		y = StmtDirectiveCInclude(args[0]['str'], x['ti'])
+	elif id == 'c_no_print':
+		state.csem.hlir.addAttribute('c_no_print')
+		y = StmtDirectivePragma(id, [], x['ti'])
+	elif id == 'feature':
+		state.csem.hlir.addAttribute(args[0])
+	elif id == 'unsafe':
+		# Deprecated for now: `unsafe(...)` at the use site is marker
+		# enough, and a module-wide permission written into nearly every
+		# file was noise.  Kept as a directive so that it still parses and
+		# round-trips, and may come back once the language settles.
+		warning("'pragma unsafe' is deprecated: 'unsafe(...)' no longer needs it", x['ti'])
+		y = StmtDirectivePragma(id, [], x['ti'])
+	elif id == 'prefix':
+		if args[0]['kind'] != AST_VALUE_STRING:
+			error("expected string literal", args[0]['ti'])
+			return None
+		prefix = args[0]['str']
+		state.global_prefix = prefix
+		y = StmtDirectivePragma(id, [prefix], x['ti'])
+	else:
+		error("unknown pragma '%s'" % id, x['ti'])
+
+	return y
+
+
+# A directive (import, include, pragma) goes into the module's defs with
+# the blank lines and the comment above it, and keeps its place there, so
+# that -mbackend=modest prints the head of a file back as it was written:
+#   pragma do_not_include  // why
+#   include "libc/stdio"
+# All of them are resolved in phase B of process_module: the parser refuses
+# a directive below a definition, so the head of the file is all there is.
+# Returns its StmtImport / StmtDirective*, or None if there is nothing to
+# print (`module`, `pragma feature`) or it went bad.
+def do_directive(x):
+	y = None
+	if x['kind'] == 'module':
+		_do_directive_module(x)
+	elif x['kind'] in ('import', 'include'):
+		y = do_import(x)
+	elif x['kind'] == 'pragma':
+		y = do_directive_pragma(x)
+
+	if y != None:
+		y.nl = x['nl']
+		if x.get('comment') != None:
+			y.comment = statement.do_stmt_comment(x['comment'])
+	return y
+
+
+# The comment at the head of the file, above everything, is the module's
+# own: -mbackend=modest prints it first, apart from the defs
+def do_comment(x):
+	y = statement.do_stmt_comment(x)
+	if x.get('header'):
+		state.csem.hlir.header_comment = y
+		return None
+	return y
+
+
 
 
 def _do_directive_module(x):
