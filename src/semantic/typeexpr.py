@@ -43,28 +43,6 @@ def do_field(x, ctx, default_access_level=HLIR_ACCESS_LEVEL_PRIVATE):
 
 
 
-
-# Использовался для сквозного доступа по вложенным импортам
-# но я принял решения запретить сквозной импорт тк это создает много проблем
-# Если что то нужно - импортируй явно
-#def get_module_by_path(path):
-#	global cmodule
-#	mod = cmodule
-#	with_private=True
-#	for id in path:
-#		if isinstance(id, Id):
-#			id_str = id.str
-#		else:
-#			id_str = id['str']
-#		imp = mod.get_import(id_str, with_private=True)
-#		with_private=False
-#		if imp == None:
-#			#error("module '%s' not found" % id_str, id.ti)
-#			return None  # not found
-#		mod = imp.module
-#	return mod
-
-
 def do_type_named(x, ctx, on_demand=True):
 	id = x['id']
 	id_str = id['str']
