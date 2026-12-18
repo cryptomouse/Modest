@@ -240,8 +240,9 @@ Module
   .symbol_prefix  # `m_` of the module's symbols
 ```
 
-The symbol table and the resolver's state are not in the IR: they are in
-`SemModule` (`src/semantic/module.py`), reached from a `Module` with
+The symbol table is not in the IR: it is in `SemModule`
+(`src/semantic/module.py`), with the module's `Resolver` while
+`process_module` runs, reached from a `Module` with
 `sem_of(m)` — `sem_of(imp.module).public_type_get(name)`.
 
 ---

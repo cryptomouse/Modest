@@ -57,7 +57,7 @@ def process_module(idStr, sourcename, ast):
 	state.global_prefix = idStr + '_'
 	state.csymtab = Symtab(parent=state.builtinSymtab)
 	m = Module(id_str=idStr, sourcename=sourcename)
-	state.csem = SemModule(m, ast, state.csymtab)
+	state.csem = SemModule(m, state.csymtab)
 	state.sem_modules[m] = state.csem
 
 	import_builtin = StmtImport(impline="builtin", name="builtin", module=state.builtin_module, ti=builtin_ti, include=False)
@@ -70,10 +70,11 @@ def process_module(idStr, sourcename, ast):
 	# phase A: the items
 	# Фаза A не создаёт HLIR.
 	# Она создаёт Item: служебный объект resolver'а, по одному на каждый элемент файла (определение, директиву, комментарий)
-	resolver.collect_items(ast, state.csem)
+	state.csem.resolver = resolver.Resolver(state.csem)
+	resolver.collect_items(state.csem.resolver, ast)
 
 	# phase B: the imports & directives
-	resolver.resolve_directives(state.csem)
+	resolver.resolve_directives(state.csem.resolver)
 
 	# phase C: the prototypes and the annotations
 	# 1. Если имя уже занято, выдаётся ошибка переопределения, и прототип не создаётся.
@@ -87,16 +88,19 @@ def process_module(idStr, sourcename, ast):
 	# Они могут ссылаться друг на друга, но не на тела.
 	# Если же нам потребовался вызов функции в compile time (например для константы),
 	# то ее тело по требованию резолвится тоже здесь (в phase D)
-	resolver.resolve_outlines(state.csem)
+	resolver.resolve_outlines(state.csem.resolver)
 
 	# phase E: the bodies
-	resolver.resolve_bodies(state.csem)
+	resolver.resolve_bodies(state.csem.resolver)
 
 	# defs in source order, whatever order the items were resolved in:
 	# -mbackend=modest prints the module back from them
-	for item in state.csem.items:
+	for item in state.csem.resolver.items:
 		if item.hlir != None:
 			state.csem.hlir.defs.append(item.hlir)
+
+	# the items hold the AST; nothing resolves in this module any more
+	state.csem.resolver = None
 
 	for imp in m.imports.values():
 		imp.is_used = id(imp) in state.csem.used_imports
@@ -122,7 +126,8 @@ def process_module(idStr, sourcename, ast):
 #   func f() -> Int32 {...}   // error: redefinition of 'f'
 # A function reports it here, a constant or a variable - its definition
 def create_prototypes():
-	for item in state.csem.items:
+	r = state.csem.resolver
+	for item in r.items:
 		if item.kind == resolver.ITEM_KIND_TYPE:
 			item.proto = define.def_type_proto(item.ast)
 		elif item.kind == resolver.ITEM_KIND_FUNC:
@@ -131,21 +136,21 @@ def create_prototypes():
 				continue
 			item.proto = define.def_func_proto(item.ast)
 		elif item.kind in (resolver.ITEM_KIND_CONST, resolver.ITEM_KIND_VAR):
-			if state.csem.item_table.get(item.name) is not item:
+			if r.item_table.get(item.name) is not item:
 				continue
 			if state.csymtab.value_get(item.name) != None:
 				continue
 			item.proto = define.def_value_proto(item.ast)
 		else:
 			continue
-		state.csem.item_by_def[id(item.proto)] = item
+		r.item_by_def[id(item.proto)] = item
 
 	# The annotations go onto the prototypes once every prototype is in
 	# place: an argument may name a constant, resolved on demand.  They are
 	# there before any use is resolved - @deprecated applies to every use,
 	# the ones above the definition too:
 	#   @deprecated(why) type Old = Int32   // why: const why = "use New"
-	for item in state.csem.items:
+	for item in r.items:
 		if item.proto != None:
 			annotate(item)
 
@@ -171,14 +176,14 @@ def annotate(item):
 	mark = item.state == resolver.ITEM_UNRESOLVED
 	if mark:
 		item.state = resolver.ITEM_RESOLVING
-		item.module.resolving.append(item)
+		item.module.resolver.resolving_stack.append(item)
 
 	item.annos = annotations.do_annotations(item.ast['annos'], allowed, for_what)
 	if item.proto != None:
 		attributes.def_set_global(item.proto, item.annos, item.ast)
 
 	if mark:
-		item.module.resolving.pop()
+		item.module.resolver.resolving_stack.pop()
 		item.state = resolver.ITEM_UNRESOLVED
 
 	_restore_context(ctx)

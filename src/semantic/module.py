@@ -1,8 +1,9 @@
 # src/semantic/module.py
 #
 # What the semantic pass keeps about a module while it builds it: its
-# symbol table and the resolver's state.  It holds the module itself, the
-# IR the backends get (`hlir`); none of the rest reaches them.
+# symbol table and, while process_module runs, its Resolver.  It holds the
+# module itself, the IR the backends get (`hlir`); none of the rest
+# reaches them.
 #
 #   state.csem        # SemModule of the module being built
 #   state.csem.hlir   # its hlir.Module
@@ -12,19 +13,12 @@ from . import state
 
 
 class SemModule:
-	def __init__(self, hlir, ast, symtab):
+	def __init__(self, hlir, symtab):
 		self.hlir = hlir
-		self.ast = ast
 		self.symtab = symtab  # the module's own scope; its parent is builtin
 
-		self.items = []         # Item (semantic/resolver.py), in source order
-		self.item_table = {}    # name -> its first Item
-		self.resolving = []     # the items being resolved, the outermost first
-		self.outlines_done = False  # phase E: only function bodies are left
-
-		# id(StmtDef) -> its Item: a global definition knows it since its
-		# prototype (types, functions) or since resolve_item
-		self.item_by_def = {}
+		# semantic/resolver.py: made by process_module, dropped after phase E
+		self.resolver = None
 
 		# id(StmtImport) of the imports used; toplevel.process_module turns
 		# it into StmtImport.is_used

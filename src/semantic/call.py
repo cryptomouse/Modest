@@ -209,7 +209,7 @@ def ct_call(fn, args, ti):
 	# an error there (a cycle back to the caller) is reported already, and
 	# the call is bad, not a run-time call that the caller rejects again
 	errcnt0 = get_errcnt()
-	resolver.func_body_on_demand(state.csem, fn)
+	resolver.func_body_on_demand(state.csem.resolver, fn)
 	if not fn.is_pure:
 		if get_errcnt() != errcnt0:
 			return ValueBad(ti=ti)

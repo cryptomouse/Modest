@@ -10,6 +10,11 @@
 # lookup meets a definition of the current module that is not resolved
 # yet.
 #
+# A Resolver is the resolution state of one module: its items, the stack
+# of the ones being resolved.  process_module makes it and drops it after
+# phase E; meanwhile the module holds it (SemModule.resolver), so a hook
+# reaches it as `state.csem.resolver`, and an item as `item.module.resolver`.
+#
 # An Item is one element of the module, in source order: a directive, a
 # global definition or a comment.  It holds its AST, the HLIR made of it
 # and its state of resolution.  The items are collected in phase A and
@@ -36,13 +41,26 @@ ITEM_KIND_VAR = 'var'
 ITEM_KIND_FUNC = 'func'
 
 
+class Resolver:
+	def __init__(self, module):
+		self.module = module        # the SemModule it resolves
+		self.items = []             # Item, in source order
+		self.item_table = {}        # name -> its first Item
+		self.resolving_stack = []   # the items being resolved: [0] the outermost, [-1] the current one
+		self.outlines_done = False  # phase E: only function bodies are left
+
+		# id(StmtDef) -> its Item: a global definition knows it since its
+		# prototype (types, functions) or since resolve_item
+		self.item_by_def = {}
+
+
 class Item:
 	def __init__(self, x, module):
 		self.ast = x              # ast_definition, ast_comment, ast_directive
 		self.kind = item_kind(x)  # ITEM_KIND_*
 		self.name = x['id']['str'] if x['isa'] == 'ast_definition' else None
-		self.module = module      # the module it is resolved in
-		self.index = len(module.items)  # its place in the file
+		self.module = module      # the SemModule it is resolved in
+		self.index = len(module.resolver.items)  # its place in the file
 		self.state = ITEM_UNRESOLVED
 		self.hlir = None          # what goes into defs; None if nothing
 		self.proto = None         # the StmtDef made in phase C, if any
@@ -66,20 +84,20 @@ def item_kind(x):
 	return x['kind']
 
 
-def collect_items(ast, module):
+def collect_items(resolver, ast):
 	for x in ast:
-		item = Item(x, module)
-		module.items.append(item)
+		item = Item(x, resolver.module)
+		resolver.items.append(item)
 		# a comment or a directive has no name; a second definition of the
 		# name stays out of the table: resolving it reports the redefinition
-		if item.name != None and not item.name in module.item_table:
-			module.item_table[item.name] = item
+		if item.name != None and not item.name in resolver.item_table:
+			resolver.item_table[item.name] = item
 
 
 # Phase B of process_module (semantic/toplevel.py) resolves the directives: the
 # imports, the pragmas.  Every definition needs them, so they go first
-def resolve_directives(module):
-	for item in module.items:
+def resolve_directives(resolver):
+	for item in resolver.items:
 		if item.kind == ITEM_KIND_DIRECTIVE:
 			resolve_item(item)
 
@@ -95,25 +113,25 @@ def resolve_directives(module):
 # needs it (func_body_on_demand).
 
 # phase D: разрешаем константы, типы, переменные и сигнатуры функций
-def resolve_outlines(module):
-	for item in module.items:
+def resolve_outlines(resolver):
+	for item in resolver.items:
 		if item.kind == ITEM_KIND_FUNC:
 			resolve_signature(item)
 		else:
 			resolve_item(item)
-	module.outlines_done = True
+	resolver.outlines_done = True
 
 
 def resolve_signature(item):
 	if item.signature_state == ITEM_RESOLVED:
 		return
 	assert item.signature_state == ITEM_UNRESOLVED, "cycle through the signature of %s" % item
-	assert not item.module.outlines_done, "%s: signature unresolved in phase E" % item
+	assert not item.module.resolver.outlines_done, "%s: signature unresolved in phase E" % item
 
 	item.signature_state = ITEM_RESOLVING
-	item.module.resolving.append(item)
+	item.module.resolver.resolving_stack.append(item)
 	toplevel.define_func_signature(item)
-	item.module.resolving.pop()
+	item.module.resolver.resolving_stack.pop()
 	item.signature_state = ITEM_RESOLVED
 
 
@@ -123,35 +141,35 @@ def resolve_item(item):
 	assert item.state == ITEM_UNRESOLVED, "cycle through %s" % item
 	# phase E resolves the bodies only: whatever else a body needs is
 	# resolved already
-	assert item.kind == ITEM_KIND_FUNC or not item.module.outlines_done, \
+	assert item.kind == ITEM_KIND_FUNC or not item.module.resolver.outlines_done, \
 		"%s unresolved in phase E" % item
 
 	item.state = ITEM_RESOLVING
-	item.module.resolving.append(item)
+	item.module.resolver.resolving_stack.append(item)
 	item.hlir = toplevel.define_item(item)
 	if item.hlir != None and item.name != None:
 		# a type and a function have it since their prototype
-		item.module.item_by_def[id(item.hlir)] = item
-	item.module.resolving.pop()
+		item.module.resolver.item_by_def[id(item.hlir)] = item
+	item.module.resolver.resolving_stack.pop()
 	item.state = ITEM_RESOLVED
 	return item.hlir
 
 
 # phase E: разрешаем тела функций
-def resolve_bodies(module):
-	assert module.outlines_done, "phase E before phase D"
-	for item in module.items:
+def resolve_bodies(resolver):
+	assert resolver.outlines_done, "phase E before phase D"
+	for item in resolver.items:
 		if item.kind == ITEM_KIND_FUNC:
 			resolve_item(item)
 
 
-# The item of `module` being resolved now, the innermost; None outside
+# The item of the module being resolved now, the innermost; None outside
 # of any.  Each module has its own stack: an import in phase B stays
 # resolving while the module it brings goes through all its phases, and
 # that module's items must not be compared with the importer's
 #   a.modest: import "b"   // index 0 in a, under b's whole resolution
-def current_item(module):
-	return module.resolving[-1] if module.resolving else None
+def current_item(resolver):
+	return resolver.resolving_stack[-1] if resolver.resolving_stack else None
 
 
 #
@@ -168,8 +186,8 @@ def current_item(module):
 #   var w: Int32 = 7
 # Returns the value, a ValueBad once the error is reported, or None if no
 # definition has the name.
-def value_on_demand(module, name, ti):
-	item = module.item_table.get(name)
+def value_on_demand(resolver, name, ti):
+	item = resolver.item_table.get(name)
 	if item == None:
 		return None
 
@@ -183,13 +201,13 @@ def value_on_demand(module, name, ti):
 		return None
 
 	resolve_item(item)
-	return module.symtab.value_get(name)
+	return resolver.module.symtab.value_get(name)
 
 
 # `v` is the prototype of a constant or a variable of this module (phase
 # C): its item is not resolved yet.  An imported one has no item here
-def is_unresolved_value(module, v):
-	item = value_item(module, v, (ITEM_KIND_CONST, ITEM_KIND_VAR))
+def is_unresolved_value(resolver, v):
+	item = value_item(resolver, v, (ITEM_KIND_CONST, ITEM_KIND_VAR))
 	return item != None and item.state != ITEM_RESOLVED
 
 
@@ -199,8 +217,8 @@ def is_unresolved_value(module, v):
 #   type Q = [3]Int32
 # One still resolving stays a prototype: a pointer to it needs no more
 #   type N = {next: *N}
-def type_on_demand(module, t):
-	item = type_item(module, t)
+def type_on_demand(resolver, t):
+	item = type_item(resolver, t)
 	if item != None and item.state == ITEM_UNRESOLVED:
 		resolve_item(item)
 
@@ -210,8 +228,8 @@ def type_on_demand(module, t):
 # cycle is reported:
 #   const n = f()
 #   func f (x: [n]Int32) -> Int32   ->   'f' depends on itself: f -> n -> f
-def func_signature_on_demand(module, v, ti):
-	item = func_item(module, v)
+def func_signature_on_demand(resolver, v, ti):
+	item = func_item(resolver, v)
 	if item == None:
 		return True
 	if item.signature_state == ITEM_RESOLVING:
@@ -224,8 +242,8 @@ def func_signature_on_demand(module, v, ti):
 # A function of this module not resolved yet is resolved whole, body and
 # all.  One still resolving stays as it is: a call from its own body is a
 # call at run time
-def func_body_on_demand(module, fn):
-	item = func_item(module, fn)
+def func_body_on_demand(resolver, fn):
+	item = func_item(resolver, fn)
 	if item != None and item.state == ITEM_UNRESOLVED:
 		resolve_item(item)
 
@@ -234,8 +252,8 @@ def func_body_on_demand(module, fn):
 # a prototype left incomplete is one still resolving: a cycle
 #   type A = {b: B}
 #   type B = {a: A}   ->   'A' depends on itself: A -> B -> A
-def error_incompleted_type(module, t, ti):
-	item = type_item(module, t)
+def error_incompleted_type(resolver, t, ti):
+	item = type_item(resolver, t)
 	if item != None and item.state == ITEM_RESOLVING:
 		error_cycle(item, ti)
 	else:
@@ -247,9 +265,9 @@ def error_incompleted_type(module, t, ti):
 # so it needs a declaration before the use
 # Сущность определена ниже текущей сущности, которая разрешается:
 # (C-бэкенду нужно объявление перед использованием)
-def defined_below(module, v):
-	item = value_item(module, v, (ITEM_KIND_FUNC, ITEM_KIND_VAR))
-	cur = current_item(module)
+def defined_below(resolver, v):
+	item = value_item(resolver, v, (ITEM_KIND_FUNC, ITEM_KIND_VAR))
+	cur = current_item(resolver)
 	return item != None and cur != None and item.index > cur.index
 
 
@@ -257,30 +275,30 @@ def defined_below(module, v):
 # The item of a value or a type
 #
 
-# the item whose value `v` is, if it is one of `kinds` of `module`
-def value_item(module, v, kinds):
-	item = item_of(getattr(v, 'definition', None), module)
+# the item whose value `v` is, if it is one of `kinds` of the module
+def value_item(resolver, v, kinds):
+	item = item_of(getattr(v, 'definition', None), resolver)
 	if item == None or not item.kind in kinds:
 		return None
 	return item
 
 
-def func_item(module, v):
-	return value_item(module, v, (ITEM_KIND_FUNC,))
+def func_item(resolver, v):
+	return value_item(resolver, v, (ITEM_KIND_FUNC,))
 
 
-# the item whose prototype `t` is, if it is a type of `module`
-def type_item(module, t):
-	item = item_of(getattr(t, 'definition', None), module)
+# the item whose prototype `t` is, if it is a type of the module
+def type_item(resolver, t):
+	item = item_of(getattr(t, 'definition', None), resolver)
 	if item == None or item.kind != ITEM_KIND_TYPE:
 		return None
 	return item
 
 
-# A global definition of `module` knows its Item (set by its prototype
+# A global definition of the module knows its Item (set by its prototype
 # or by resolve_item); a local one, a builtin or an imported one has none
-def item_of(definition, module):
-	return module.item_by_def.get(id(definition))
+def item_of(definition, resolver):
+	return resolver.item_by_def.get(id(definition))
 
 
 # For a lookup that met `item` still resolving, the names from it to the
@@ -291,9 +309,9 @@ def item_of(definition, module):
 # own resolution; the chain starts at the inner one.  A cycle never leaves
 # a module: an import is complete before its importer uses it.
 def cycle_chain(item):
-	resolving = item.module.resolving
-	i = len(resolving) - 1 - resolving[::-1].index(item)
-	return [d.name for d in resolving[i:]] + [item.name]
+	stack = item.module.resolver.resolving_stack
+	i = len(stack) - 1 - stack[::-1].index(item)
+	return [d.name for d in stack[i:]] + [item.name]
 
 
 def error_cycle(item, ti):

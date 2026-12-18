@@ -502,8 +502,8 @@ def do_value_named(x, ctx):
 	id_str = x['str']
 	v = state.csymtab.value_get(id_str)
 
-	if v == None or resolver.is_unresolved_value(state.csem, v):
-		v = resolver.value_on_demand(state.csem, id_str, x['ti'])
+	if v == None or resolver.is_unresolved_value(state.csem.resolver, v):
+		v = resolver.value_on_demand(state.csem.resolver, id_str, x['ti'])
 
 	if v == None:
 		error("undefined value '%s'" % id_str, x['ti'])
@@ -522,7 +522,7 @@ def do_value_named(x, ctx):
 
 	# a function whose signature is not built yet: build it in its own
 	# context, not in the caller's (BUG#152)
-	if not resolver.func_signature_on_demand(state.csem, v, x['ti']):
+	if not resolver.func_signature_on_demand(state.csem.resolver, v, x['ti']):
 		return ValueBad(ti=x['ti'])
 	if v.type.is_incompleted():
 		error("use of incomplete value", x['ti'])
@@ -532,7 +532,7 @@ def do_value_named(x, ctx):
 	# before its use one that comes below it:
 	#   func f () -> Int32 { return g() }   ->   static int32_t g(void);
 	#   func g () -> Int32 { ... }               static int32_t f(void) {...
-	if resolver.defined_below(state.csem, v) and state.cdef != None:
+	if resolver.defined_below(state.csem.resolver, v) and state.cdef != None:
 		state.cdef.deps.append(v)
 		if state.cfunc != None:
 			state.cfunc.definition.deps.append(v)

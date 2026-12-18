@@ -68,16 +68,21 @@ until then `global_prefix` is one per module.
 
 ### Items
 
+The resolution state of a module is a `Resolver` (`semantic/resolver.py`):
+`process_module` makes it, the module holds it while it runs
+(`SemModule.resolver`, so a hook reaches it as `state.csem.resolver`) and
+drops it after phase E.
+
 Before anything is resolved, the module goes into a list of items
-(`SemModule.items` in `semantic/module.py`, source order): every directive, global definition and
-comment.  An `Item` (`src/resolver.py`) holds its AST, the HLIR made of
+(`Resolver.items`, source order): every directive, global definition and
+comment.  An `Item` (`semantic/resolver.py`) holds its AST, the HLIR made of
 it (`hlir`, what goes into `defs`) and a state:
 
 ```
 unresolved  ->  resolving  ->  resolved
 ```
 
-The definitions also go into `SemModule.item_table`: name → its first
+The definitions also go into `Resolver.item_table`: name → its first
 item.  A directive or a comment has no name, so no lookup meets it.
 
 ### Resolution on demand
@@ -164,7 +169,7 @@ prototype, as today: the prototype object stays, only its filling moves
 (`nt.update(...)` in `def_type_common`).  Anything that needs the size or
 the value is a cycle, reported with the chain: `a -> b -> a`, read from
 the stack of the items being resolved.  Each module has its own stack
-(`SemModule.resolving`): an import stays `resolving` while the module it
+(`Resolver.resolving_stack`): an import stays `resolving` while the module it
 brings goes through its phases, and a cycle never leaves a module.  This
 replaced the `rec dep!` check in `def_type_common` (removed).
 

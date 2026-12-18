@@ -130,7 +130,7 @@ def create_builtin_module():
 
 	builtin_symtab = Symtab()
 	builtin_module = Module("builtin", sourcename="__builtin_source__")
-	state.sem_modules[builtin_module] = SemModule(builtin_module, None, builtin_symtab)
+	state.sem_modules[builtin_module] = SemModule(builtin_module, builtin_symtab)
 
 	# builtin.compiler и builtin.target - константы-записи модуля builtin,
 	# а не вложенные модули: сквозной доступ через импорт запрещен

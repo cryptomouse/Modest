@@ -28,7 +28,7 @@ def do_field(x, ctx, default_access_level=HLIR_ACCESS_LEVEL_PRIVATE):
 		error("unsuitable type", x['ti'])
 
 	if field_type.is_incompleted():
-		resolver.error_incompleted_type(state.csem, field_type, x['type']['ti'] if x['type'] != None else x['ti'])
+		resolver.error_incompleted_type(state.csem.resolver, field_type, x['type']['ti'] if x['type'] != None else x['ti'])
 		field_type = TypeBad(x['ti'])
 
 	# get_access_level тут не подходит: в локальном контексте он вернет
@@ -113,7 +113,7 @@ def do_type_named(x, ctx, on_demand=True):
 		state.cdef.deps.append(t)
 
 	if on_demand:
-		resolver.type_on_demand(state.csem, t)
+		resolver.type_on_demand(state.csem.resolver, t)
 
 	definition = getattr(t, 'definition', None)
 	if definition != None:
@@ -155,7 +155,7 @@ def do_type_array(x, ctx):
 	of = do_type(x['of'], ctx=ctx)
 
 	if of.is_incompleted():
-		resolver.error_incompleted_type(state.csem, of, x['of']['ti'])
+		resolver.error_incompleted_type(state.csem.resolver, of, x['of']['ti'])
 		return TypeBad(x['ti'])
 	elif of.is_opaque():
 		error("array of an extern type, use a pointer", x['of']['ti'])
@@ -287,7 +287,7 @@ def do_type_func(x, func_id="_", *, ctx):
 	check_no_vla(to, "a function type", x['to']['ti'])
 
 	if to.is_incompleted():
-		resolver.error_incompleted_type(state.csem, to, x['to']['ti'])
+		resolver.error_incompleted_type(state.csem.resolver, to, x['to']['ti'])
 
 	if to.is_opaque():
 		define.error_extern_type_value(to, x['to']['ti'])
