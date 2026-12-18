@@ -24,7 +24,6 @@ def get_access_level(x, default=HLIR_ACCESS_LEVEL_PRIVATE):
 # The written one is kept apart: a holed type is replaced by the
 # initializer's, `var a: []Int32 = [1, 2]` -> [2]Int32
 def process_field_common(x, allow_cons_default=False, *, ctx):
-
 	var_type = None
 	if x['type'] != None:
 		var_type = typeexpr.do_type(x['type'], ctx=ctx)
@@ -64,19 +63,28 @@ def error_not_exported(kind, module, ns, name, x, ti):
 		error("%s `%s.%s` is not exported: `%s` includes it without `public`" % (kind, ns, name, ns), ti)
 
 
-# Ошибка ставится на упоминание private типа (поле/параметр-виновник),
-# а текст называет публичное определение, которое его раскрывает.
-def error_private_in_public(kind, name, pi):
-	pt, ti = pi
-	error("public %s `%s` exposes private type `%s`" % (kind, name, str_type(pt)), ti)
-
-
 # x - a global definition whose name a value above it has taken (or an
 # include, a builtin): only the first one gets defined
 def error_redefinition(x):
 	name = x['id']['str']
 	error("redefinition of '%s'" % name, x['id']['ti'])
 	info("previous definition was here", state.csymtab.value_get(name).ti)
+
+
+# Public определение (kind name) с типом t не должно раскрывать private
+# типы. Ошибка ставится на упоминание private типа (поле/параметр-виновник),
+# а текст называет публичное определение, которое его раскрывает.
+# ti - позиция типа в AST определения (см. _find_private_in_type)
+def error_if_exposes_private(kind, name, t, ti):
+	pi = _find_private_in_type(t, ti)
+	if pi != None:
+		pt, pti = pi
+		error("public %s `%s` exposes private type `%s`" % (kind, name, str_type(pt)), pti)
+
+
+# Значение @extern типа завести нельзя: размер его неизвестен
+def error_extern_type_value(t, ti):
+	error("value of extern type '%s', use a pointer" % str_type(t), ti)
 
 
 # Ищет private тип в интерфейсе типа t (тип public сущности).
@@ -91,45 +99,39 @@ def error_redefinition(x):
 # ti - позиция определения, а не упоминания. Поэтому позицию берем
 # у ближайшего поля/параметра, а выше них - ti из AST, который
 # передает вызывающий (ti).
-def check_public_interface(t, ti):
+def _find_private_in_type(t, ti):
 	if t.definition != None:
 		if t.definition.access_level == HLIR_ACCESS_LEVEL_PRIVATE:
 			return (t, ti)
 		return None
 
 	if t.is_pointer():
-		return check_public_interface(t.to, ti)
+		return _find_private_in_type(t.to, ti)
 
 	if t.is_array():
-		return check_public_interface(t.of, ti)
+		return _find_private_in_type(t.of, ti)
 
 	if t.is_record():
 		for f in t.fields:
 			if f.access_level != HLIR_ACCESS_LEVEL_PRIVATE:
-				pi = check_public_interface(f.type, f.ti)
+				pi = _find_private_in_type(f.type, f.ti)
 				if pi != None:
 					return pi
 		return None
 
 	if t.is_func():
 		for p in t.params:
-			pi = check_public_interface(p.type, p.ti)
+			pi = _find_private_in_type(p.type, p.ti)
 			if pi != None:
 				return pi
-		return check_public_interface(t.to, ti)
+		return _find_private_in_type(t.to, ti)
 
 	if t.is_variant():
 		for v in t.variants:
-			pi = check_public_interface(v, ti)
+			pi = _find_private_in_type(v, ti)
 			if pi != None:
 				return pi
 		return None
 
 	return None
-
-
-# Значение @extern типа завести нельзя: размер его неизвестен
-def error_extern_type_value(t, ti):
-	error("value of extern type '%s', use a pointer" % str_type(t), ti)
-
 

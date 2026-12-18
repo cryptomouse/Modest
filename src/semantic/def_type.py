@@ -116,9 +116,7 @@ def def_type_common(x, nt):
 		return StmtBad(x['ti'])
 
 	if definition.access_level == HLIR_ACCESS_LEVEL_PUBLIC:
-		pi = define.check_public_interface(ty, x['type']['ti'])
-		if pi != None:
-			define.error_private_in_public("type", definition.id.str, pi)
+		define.error_if_exposes_private("type", definition.id.str, ty, x['type']['ti'])
 
 	definition.original_type = ty
 

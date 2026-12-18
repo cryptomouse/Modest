@@ -72,9 +72,7 @@ def def_func_common(x, fn):
 	if state.cdef.access_level == HLIR_ACCESS_LEVEL_PUBLIC:
 		# позиция для возвращаемого типа (параметры несут свою)
 		xt = x['type']
-		pi = define.check_public_interface(fn.type, xt['to']['ti'] if xt['kind'] == 'func' else xt['ti'])
-		if pi != None:
-			define.error_private_in_public("func", df.id.str, pi)
+		define.error_if_exposes_private("func", df.id.str, fn.type, xt['to']['ti'] if xt['kind'] == 'func' else xt['ti'])
 
 
 	if fn.type.is_bad():

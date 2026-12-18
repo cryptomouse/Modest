@@ -30,15 +30,14 @@ CONST_SYMBOL_ANNOTATIONS = ('section', 'alignment', 'used')
 #   const b = a + 1   // a - прототип: разбирается здесь
 #   const a = 1
 def def_const_proto(x):
-	definition = new_def_const(x)
+	df = new_def_const(x)
 	t = Type(x['ti'])  # Incomplete type (!)
-	v = ValueConst(t, definition.id, init_value=ValueUndefined(t, x['ti']), ti=x['ti'])
-	v.definition = definition
-	definition.value = v
+	v = ValueConst(t, df.id, init_value=ValueUndefined(t, x['ti']), ti=x['ti'])
+	v.definition = df
+	df.value = v
 	is_public = define.get_access_level(x) == HLIR_ACCESS_LEVEL_PUBLIC
 	state.csymtab.value_add(x['id']['str'], v, is_public=is_public)
-	return definition
-
+	return df
 
 
 # proto - прототип фазы C, с аннотациями. Его нет, если имя уже было
@@ -120,9 +119,7 @@ def def_const_common(x, is_global=False, definition=None):
 		#   public const msInSecond = 1000  ->  #define M_MS_IN_SECOND 1000
 		#if const_type.is_generic():
 		#	error("public constant must have a non-generic type", x['ti'])
-		pi = define.check_public_interface(const_type, x['type']['ti'] if x['type'] != None else x['ti'])
-		if pi != None:
-			define.error_private_in_public("constant", id.str, pi)
+		define.error_if_exposes_private("constant", id.str, const_type, x['type']['ti'] if x['type'] != None else x['ti'])
 
 	const_value = ValueConst(const_type, id, init_value=init_value, ti=id.ti)
 	const_value.is_initialized = True  #not init_value.is_undefined()

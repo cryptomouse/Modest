@@ -21,14 +21,14 @@ LOCAL_VAR_ANNOS = ('alignment', 'nonstatic', 'static')
 # Прототип глобальной переменной (фаза C), как у константы (def_const.def_const_proto):
 # def_var_global заменяет его настоящим значением
 def def_var_proto(x):
-	definition = new_def_var(x)
+	df = new_def_var(x)
 	t = Type(x['ti'])  # Incomplete type (!)
-	v = ValueVar(t, definition.id, init_value=ValueUndefined(t, x['ti']), ti=x['ti'])
-	v.definition = definition
-	definition.value = v
+	v = ValueVar(t, df.id, init_value=ValueUndefined(t, x['ti']), ti=x['ti'])
+	v.definition = df
+	df.value = v
 	is_public = define.get_access_level(x) == HLIR_ACCESS_LEVEL_PUBLIC
 	state.csymtab.value_add(x['id']['str'], v, is_public=is_public)
-	return definition
+	return df
 
 
 # proto - прототип фазы C, с аннотациями. Его нет, если имя уже было
@@ -97,9 +97,7 @@ def def_var_common(x, definition=None):
 		if get_setting('public_vars_forbidden'):
 			error("public variables are forbidden", x['ti'])
 		else:
-			pi = define.check_public_interface(var_type, x['type']['ti'] if x['type'] != None else x['ti'])
-			if pi != None:
-				define.error_private_in_public("variable", id.str, pi)
+			define.error_if_exposes_private("variable", id.str, var_type, x['type']['ti'] if x['type'] != None else x['ti'])
 
 	if var_type.is_opaque():
 		define.error_extern_type_value(var_type, x['ti'])
