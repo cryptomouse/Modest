@@ -148,15 +148,12 @@ def def_func_common(x, fn):
 
 def build_func_type(x, fn):
 	xt = x['type']
-	if xt['kind'] == 'func':
-		ft = typeexpr.do_type_func(xt, ctx=None)
-	else:
-		# experimental: `func name: FuncType { ... }` — signature borrowed
-		# from a named function type instead of spelled out inline
-		ft = typeexpr.do_type(xt, ctx=None)
-		if not ft.is_bad() and not ft.is_func():
-			error("expected a function type", xt['ti'])
-			ft = TypeBad(xt['ti'])
+	# the signature is spelled out inline or borrowed from a named
+	# function type (experimental): `func name: FuncType { ... }`
+	ft = typeexpr.do_type(xt, ctx=None)
+	if ft.is_bad() or not ft.is_func():
+		error("expected a function type", xt['ti'])
+		ft = TypeBad(xt['ti'])
 	# a bad parameter or result is reported already; the function is then
 	# bad as a whole, and its calls and body stay quiet
 	if ft.is_func():
@@ -166,7 +163,6 @@ def build_func_type(x, fn):
 
 
 def create_params(fn):
-
 	params = fn.type.params
 	fn.param_values = []
 
