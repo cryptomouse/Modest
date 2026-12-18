@@ -32,7 +32,6 @@ ITEM_UNRESOLVED = 'unresolved'
 ITEM_RESOLVING = 'resolving'
 ITEM_RESOLVED = 'resolved'
 
-
 ITEM_KIND_COMMENT = 'comment'
 ITEM_KIND_DIRECTIVE = 'directive'
 ITEM_KIND_TYPE = 'type'
@@ -81,7 +80,12 @@ def item_kind(x):
 		return ITEM_KIND_DIRECTIVE
 	assert x['isa'] == 'ast_definition', x['isa']
 	# the definition's kind in the AST is already one of ITEM_KIND_*
-	return x['kind']
+	k = x['kind']
+	if k == 'type': return ITEM_KIND_TYPE
+	if k == 'const': return ITEM_KIND_CONST
+	if k == 'var': return ITEM_KIND_VAR
+	assert k == 'func', k
+	return ITEM_KIND_FUNC
 
 
 def collect_items(resolver, ast):
