@@ -1,10 +1,9 @@
 // TEST: reject
-// EXPECTED-FAIL: BUG#168 a repeated annotation is not reported
 // BACKENDS: c11, llvm
+// EXPECT-ERROR: duplicate @section
 // EXPECT-ERROR: @section needs a constant of a concrete type
 // EXPECT-ERROR: @used needs a constant of a concrete type
 // EXPECT-ERROR: @alignment needs a constant of a concrete type
-// EXPECT-ERROR: duplicate @section
 // EXPECT-ERROR: @alignment is not allowed on a local constant
 // EXPECT-ERROR: @section is not allowed on a local constant
 // EXPECT-ERROR-COUNT: 6
@@ -16,6 +15,8 @@
 // A local constant has no symbol at all, like a local var.  A repeated
 // annotation gives one error, not a second "annotation not defined" for
 // the copy left behind.
+//
+// Guards BUG#168 (fixed 2026-12-18).
 
 include "libc/ctypes64"
 

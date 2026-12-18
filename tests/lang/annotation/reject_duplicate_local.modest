@@ -1,0 +1,33 @@
+// TEST: reject
+// BACKENDS: c11
+// EXPECT-ERROR: duplicate @alignment
+// EXPECT-ERROR: duplicate @cbyvalue
+// EXPECT-ERROR: @section is not allowed on a local variable
+// EXPECT-ERROR: @section is not allowed on a local variable
+// EXPECT-ERROR-COUNT: 4
+//
+// A repeat is caught in every place an annotation may stand, not only on
+// a global definition: a local var and a local const go through the same
+// check.  An annotation not allowed in the place gives only that error,
+// once per copy, never a "duplicate" on top:
+//   @section(".a") @section(".b") var n: Int32  // local: 2 errors, not 3
+//
+// Guards BUG#168 (fixed 2026-12-18).
+
+include "libc/ctypes64"
+
+
+func main () -> Int {
+	@alignment(16) @alignment(32)
+	var buf: [4]Int32
+
+	@cbyvalue @cbyvalue
+	const k: Int32 = 1
+
+	@section("__DATA,.a") @section("__DATA,.b")
+	var n: Int32 = 0
+
+	buf[0] = k
+	return Int(buf[0] + n)
+}
+

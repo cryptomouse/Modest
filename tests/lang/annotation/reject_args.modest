@@ -7,10 +7,11 @@
 // EXPECT-ERROR: @fraction: arguments after the first must be named
 // EXPECT-ERROR: @layout expects an argument
 // EXPECT-ERROR: expected string constant
+// EXPECT-ERROR: expected integer constant
 // EXPECT-ERROR: @alignment expects an argument
 // EXPECT-ERROR: expected integer constant
 // EXPECT-ERROR: duplicate argument 'alignment' in @section
-// EXPECT-ERROR-COUNT: 9
+// EXPECT-ERROR-COUNT: 10
 //
 // The arguments of an annotation are checked before they are used: at
 // most one unnamed argument, first, the rest key=value.  Each of these
@@ -19,6 +20,8 @@
 //   @fraction("x")       ->  ValueError from int()
 //   @alignment("a")      ->  TypeError in the C backend
 // `@fraction(bits=16)` was silently taken as `@fraction` with no N.
+// @alignment on a type takes the same integer N as on a definition,
+// even though it is not honoured yet (BUG#71); a string was let through.
 // Flags with arguments - see `reject_flag_args.modest`.
 
 include "libc/ctypes64"
@@ -31,6 +34,7 @@ type TwoFractions = @fraction(16, 8) Fixed32
 
 type NoLayout = @layout {a: Int32, b: Int32}
 type NumLayout = @layout(5) {a: Int32, b: Int32}
+type StrTypeAlignment = @alignment("a") {a: Word8}
 
 @alignment
 var noAlignment: Int32

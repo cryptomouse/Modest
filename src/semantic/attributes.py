@@ -19,6 +19,10 @@ from parser import AST_VALUE_UNDEFINED
 # в фазе C, на прототипах (toplevel.annotate)
 COMMON_ANNOS = ('alias', 'extern', 'used', 'unused', 'c_no_print', 'deprecated')
 
+# Могут повторяться - по одной на бэкенд (def_set_output_names):
+#   @extern("cName", backend="c11") @extern("llName", backend="llvm")
+REPEATABLE_ANNOS = ('alias', 'extern')
+
 # def_set_placement; у всех глобальных определений, кроме типа
 PLACEMENT_ANNOS = ('section', 'alignment')
 

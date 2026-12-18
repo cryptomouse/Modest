@@ -643,22 +643,6 @@ type Q = @fraction(bits=16) Fixed32
   `reject_section_args`, `reject_extern_alias_args`, `reject_const_args`,
   `reject_deprecated_message` (`EXPECTED-FAIL`).
 
-## BUG#168: A repeated annotation is not reported
-
-```modest
-@used @used func f () -> Int32 {...}   // no error
-@section(".a") @section(".b") var v: Int32
-```
-
-- Lost in the annotations rework (2026-12-17); a TODO stands in
-  `annotations.do_annotations`.  The first one wins, the rest are
-  ignored.
-- Wanted: `duplicate @used`, except for the annotations that may repeat
-  (`@alias`, `@extern` - one per backend, checked by
-  `attributes.def_set_output_names`).
-- Coverage: `lang/annotation/reject_duplicate`, `reject_placement_const`
-  (`EXPECTED-FAIL`).
-
 ## BUG#169: An unknown annotation is reported as "not allowed here"
 
 ```modest

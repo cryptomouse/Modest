@@ -1,6 +1,7 @@
 # src/semantic/annotations.py
 
 from error import error
+from . import attributes
 from . import expr
 
 
@@ -27,14 +28,20 @@ def do_annotation(ast_annotation):
 
 
 # allowed - какие аннотации допустимы здесь, for_what - как назвать это
-# место в ошибке. Аргументы недопустимой не считаются
-# TODO: повтор аннотации не проверяется - @used @used дает две записи
+# место в ошибке. Аргументы недопустимой не считаются. Повтор - ошибка на
+# копии, и копия отбрасывается, иначе attributes молча взял бы первую:
+#   @section(".a") @section(".b") var v: Int32  ->  duplicate @section
 def do_annotations(ast_annotations, allowed, for_what):
 	res = []
+	seen = []
 	for a in ast_annotations:
 		if a['kind'] not in allowed:
 			error("@%s is not allowed on a %s" % (a['kind'], for_what), a['ti'])
 			continue
+		if a['kind'] in seen and a['kind'] not in attributes.REPEATABLE_ANNOS:
+			error("duplicate @%s" % a['kind'], a['ti'])
+			continue
+		seen.append(a['kind'])
 		res.append(do_annotation(a))
 	return res
 
