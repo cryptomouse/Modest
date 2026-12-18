@@ -67,7 +67,6 @@ def def_var_local(x):
 		return df
 
 	df.value.storage_class = HLIR_VALUE_STORAGE_CLASS_LOCAL
-
 	return df
 
 
@@ -75,7 +74,6 @@ def def_var_local(x):
 # Глобальной переменной definition приходит готовым (прототип фазы C), и
 # аннотации на нем уже стоят (toplevel.annotate); локальная заводит все здесь
 def def_var_common(x, definition=None):
-
 	if definition == None:
 		definition = new_def_var(x)
 	id = definition.id

@@ -83,11 +83,7 @@ def def_const_local(x):
 	if df.is_stmt_bad():
 		return df
 
-	#if df.init_value.is_undefined():
-	#	error("undefined constant initializer value", x['ti'])
-
 	df.value.storage_class = HLIR_VALUE_STORAGE_CLASS_LOCAL
-
 	return df
 
 

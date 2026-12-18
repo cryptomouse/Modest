@@ -14,7 +14,7 @@ def do_stmt_let(x):
 
 
 def do_stmt_const(x):
-	return do_stmt_let(x)
+	return def_const.def_const_local(x)
 
 
 def do_stmt_var(x):
@@ -56,7 +56,6 @@ def do_stmt_while(x):
 
 
 def do_stmt_return(x):
-
 	func_ret_type = state.cfunc.type.to
 
 	# (!) in return statement retval can be None (!)
