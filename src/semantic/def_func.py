@@ -139,10 +139,6 @@ def def_func_common(x, fn):
 	state.cfunc = prev_cfunc
 	state.loop_depth = prev_loop_depth
 	state.cdef = prev_cdef
-
-#	if fn.is_pure:
-#		info("pure function", x['ti'])
-
 	return df
 
 
