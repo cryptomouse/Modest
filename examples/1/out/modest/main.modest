@@ -23,6 +23,7 @@ func sum (a: Int32, b: Int32) -> Int32 {
 
 
 func main () -> Int32 {
+	type Int = Int32
 	func inc (x: Int32) -> Int32 {
 		return x + 1
 	}

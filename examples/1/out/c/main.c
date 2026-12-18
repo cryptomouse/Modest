@@ -22,6 +22,7 @@ int32_t inc(int32_t x) {
 }
 
 int32_t main(void) {
+	typedef int32_t Int;
 	int32_t c = inc(1);
 	int32_t d = inc(c);
 	const int32_t e = d;

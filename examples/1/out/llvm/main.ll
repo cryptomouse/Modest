@@ -160,6 +160,7 @@ define internal %Int32 @sum(%Int32 %a, %Int32 %b) {
 	ret %Int32 %1
 }
 
+%main.Int = type %Int32
 define %Int32 @inc(%Int32 %x) {
 	%1 = add %Int32 %x, 1
 	ret %Int32 %1
