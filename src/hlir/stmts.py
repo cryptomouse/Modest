@@ -162,7 +162,7 @@ class StmtDefConst(StmtDef):
 		# ask for a symbol of the module anyway, and the backend must emit
 		# one (docs/lang/def/const.md):
 		#   @used const version: Nat32 = 0x0102  ->  @version = internal constant i32 258
-		# semantic decides, see define.const_requires_symbol
+		# semantic decides, see def_value.const_requires_symbol
 		self.required_symbol = False
 
 

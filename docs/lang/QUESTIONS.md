@@ -135,7 +135,7 @@ there is nothing left for a backend to decide.
 
 - [`stmt/return.md`](./stmt/return.md) — currently documents the warning
   and the default `return` that follows it
-- the end-of-body check in `semantic/define.py`, under either option: option A
+- the end-of-body check in `semantic/def_func.py`, under either option: option A
   replaces it with reachability analysis, option B drops the warning
 - `tests/lang/stmt/return/basic.modest` — pins down today's behaviour
 

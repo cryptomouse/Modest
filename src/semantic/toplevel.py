@@ -11,7 +11,10 @@ from error import *
 from lexer import CmLexer
 from parser import Parser, AST_VALUE_STRING
 from settings import get_setting
-from . import annotations, attributes, define, expr, resolver, state, statement
+from . import (
+	annotations, attributes, def_func, def_type, def_value, define, expr,
+	resolver, state, statement,
+)
 from .module import SemModule, sem_of
 from .symtab import Symtab
 
@@ -76,7 +79,7 @@ def process_module(idStr, sourcename, ast):
 
 	# phase C: the prototypes and the annotations
 	# 1. Если имя уже занято, выдаётся ошибка переопределения, и прототип не создаётся.
-	# 2. define.def_func_proto создаёт ValueFunc с неполным типом Type(ti) и StmtDefFunc (через new_def_func) 
+	# 2. def_func.def_func_proto создаёт ValueFunc с неполным типом Type(ti) и StmtDefFunc (через new_def_func) 
 	# и кладёт значение в symtab
 	# 3. Когда прототипы готовы у всех определений, annotate разбирает аннотации
 	create_prototypes()
@@ -128,20 +131,20 @@ def create_prototypes():
 	for item in r.items:
 		k = item.kind
 		if k == resolver.ITEM_KIND_TYPE:
-			item.proto = define.def_type_proto(item.ast)
+			item.proto = def_type.def_type_proto(item.ast)
 
 		elif k == resolver.ITEM_KIND_FUNC:
 			if state.csymtab.value_get(item.name, shallow=True) != None:
 				define.error_redefinition(item.ast)
 				continue
-			item.proto = define.def_func_proto(item.ast)
+			item.proto = def_func.def_func_proto(item.ast)
 
 		elif k in (resolver.ITEM_KIND_CONST, resolver.ITEM_KIND_VAR):
 			if r.item_table.get(item.name) is not item:
 				continue
 			if state.csymtab.value_get(item.name) != None:
 				continue
-			item.proto = define.def_value_proto(item.ast)
+			item.proto = def_value.def_value_proto(item.ast)
 
 		else:
 			continue
@@ -171,7 +174,7 @@ def annotate(item):
 	if item.annos != None:
 		return item.annos
 
-	allowed, for_what = _item_annos(item.kind)
+	allowed, flags, for_what = _item_annos(item.kind)
 	ctx = _save_context()
 	_enter_item(item)
 	state.cdef = item.proto
@@ -183,7 +186,7 @@ def annotate(item):
 
 	item.annos = annotations.do_annotations(item.ast['annos'], allowed, for_what)
 	if item.proto != None:
-		attributes.def_set_global(item.proto, item.annos, item.ast)
+		attributes.def_set_global(item.proto, item.annos, item.ast, flags)
 
 	if mark:
 		item.module.resolver.resolving_stack.pop()
@@ -223,7 +226,7 @@ def define_func_signature(item):
 	fn = state.csymtab.value_get(item.name)
 	if fn.type.is_incompleted():
 		state.cdef = fn.definition
-		define.build_func_type(item.ast, fn)
+		def_func.build_func_type(item.ast, fn)
 	_restore_context(ctx)
 
 
@@ -236,10 +239,10 @@ def def_global(x, annos, proto):
 	log("define %s %s" % (kind, x['id']['str']))  # for verbose mode
 
 	df = None
-	if kind == 'type': df = define.def_type_global(x)
-	elif kind == 'const': df = define.def_const_global(x, annos, proto)
-	elif kind == 'func': df = define.def_func_global(x)
-	elif kind == 'var': df = define.def_var_global(x, annos, proto)
+	if kind == 'type': df = def_type.def_type_global(x)
+	elif kind == 'const': df = def_value.def_const_global(x, annos, proto)
+	elif kind == 'func': df = def_func.def_func_global(x)
+	elif kind == 'var': df = def_value.def_var_global(x, annos, proto)
 
 	assert(df != None)
 	if df.is_stmt_bad():
@@ -249,7 +252,7 @@ def def_global(x, annos, proto):
 
 	# атрибуты определения уже все на месте (@extern, @used - выше)
 	if df.is_stmt_def_const():
-		df.required_symbol = define.const_requires_symbol(df)
+		df.required_symbol = def_value.const_requires_symbol(df)
 
 	if define.get_access_level(x) == HLIR_ACCESS_LEVEL_PUBLIC or df.is_stmt_def_type():
 		df.id.prefix = state.global_prefix
@@ -504,16 +507,17 @@ def _enter_item(item):
 	state.loop_depth = 0
 
 
-# what annotations a global definition may have, and its name in errors.
+# what annotations a global definition may have, which of them are its
+# flags (attributes.def_set_global), and its name in errors.
 # A function, not a dict: resolver imports this module, so its constants
 # are not there yet while this one loads
 def _item_annos(kind):
 	if kind == resolver.ITEM_KIND_TYPE:
-		return define.TYPE_ANNOS, 'type'
+		return def_type.TYPE_ANNOS, def_type.TYPE_FLAGS, 'type'
 	if kind == resolver.ITEM_KIND_CONST:
-		return define.CONST_ANNOS, 'constant'
+		return def_value.CONST_ANNOS, def_value.CONST_FLAGS, 'constant'
 	if kind == resolver.ITEM_KIND_VAR:
-		return define.VAR_ANNOS, 'variable'
+		return def_value.VAR_ANNOS, def_value.VAR_FLAGS, 'variable'
 	assert kind == resolver.ITEM_KIND_FUNC, kind
-	return define.FUNC_ANNOS, 'function'
+	return def_func.FUNC_ANNOS, def_func.FUNC_FLAGS, 'function'
 

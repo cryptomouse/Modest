@@ -1,0 +1,154 @@
+# src/semantic/def_type.py
+#
+# Type definitions: `type T = ...` and `@extern type T`.
+
+import re
+
+from hlir import *
+from error import *
+from parser import AST_VALUE_STRING
+from . import attributes, define, resolver, state, typeexpr, util
+
+
+TYPE_FLAGS = ()
+TYPE_ANNOS = attributes.COMMON_ANNOS + TYPE_FLAGS
+
+
+def def_type_proto(x):
+	# Имя встроенного типа (Bool, Size, Int32, ...) занято: LLVM-бэкенд
+	# выдает глобальные типы под их собственным именем, и `%Size` столкнулся
+	# бы с прелюдией. Word/Int/Nat (модуль builtin) переопределять можно:
+	# libc/ctypes* делает их C-алиасами.
+	id_str = x['id']['str']
+	if state.builtinSymtab.type_get(id_str) != None:
+		error("redefinition of builtin type `%s`" % id_str, x['id']['ti'])
+
+	is_public = define.get_access_level(x) == HLIR_ACCESS_LEVEL_PUBLIC
+	t = Type(x['ti'])  # Incomplete type (!)
+	definition = new_def_type(x, t)
+	state.csymtab.type_add(x['id']['str'], t, is_public=is_public)
+	t.id = definition.id
+	return definition
+
+
+def def_type_global(x):
+	# глобальный тип уже был задекларирован при первом проходе,
+	# теперь доопределяем его
+	nt = state.csymtab.type_get(x['id']['str'])
+	if not nt.is_incompleted():
+		error("type redefinition", x['ti'])
+		return StmtBad(x['ti'])
+
+	if x['is_decl']:
+		return def_type_extern(x, nt)
+	return def_type_common(x, nt)
+
+
+def def_type_common(x, nt):
+
+	ctx = None
+
+	if x['type'] == None:
+		return StmtBad(x['ti'])  # the parser has already reported it
+
+	# StmtDefType уже создан при декларации типа (def_type_proto)
+	definition = nt.definition
+	id = definition.id
+
+	prev_cdef = state.cdef
+	state.cdef = definition
+
+	ty = typeexpr.do_type(x['type'], ctx=ctx)
+
+	# an alias of a type still resolving is the cycle itself:
+	#   type A = B
+	#   type B = A   ->   'A' depends on itself: A -> B -> A
+	if ty.is_incompleted():
+		resolver.error_incompleted_type(state.csem.resolver, ty, x['type']['ti'])
+		ty = TypeBad(x['ti'])
+
+	if ty.is_record():
+		# 'default' -> 'private' &
+		# 'default' -> 'public' for @public record
+		for f in ty.fields:
+			if f.access_level == HLIR_ACCESS_LEVEL_UNDEFINED:
+				if ty.hasAttribute("public"): #or is_local_context():
+					f.access_level = HLIR_ACCESS_LEVEL_PUBLIC
+				else:
+					f.access_level = HLIR_ACCESS_LEVEL_PRIVATE
+
+	# правая часть плохая - имя становится плохим типом, а не остается
+	# недоопределенным: иначе каждое его использование - еще одна ошибка,
+	# а из другого модуля - падение (BUG#130)
+	#	type A = Zzz   // error: undefined type
+	#	var a: A       // молча, как с ValueBad
+	# definition сохраняем: по нему проверяется доступ (a.T приватный?)
+	if ty.is_bad():
+		nt.update(TypeBad(x['ti']))
+		nt.definition = definition
+		nt.module = state.csem.hlir
+		state.cdef = prev_cdef
+		return StmtBad(x['ti'])
+
+	if definition.access_level == HLIR_ACCESS_LEVEL_PUBLIC:
+		pi = define.check_public_interface(ty, x['type']['ti'])
+		if pi != None:
+			define.error_private_in_public("type", definition.id.str, pi)
+
+	definition.original_type = ty
+
+	# поскольку этот тип здесь связывается с идентификатором
+	# он уже не анонимный
+	if ty in state.csem.hlir.anon_types:
+		state.csem.hlir.anon_types.remove(ty)
+
+	# Замещаем внутренности undefined типа на тип справа
+	# расширяем атрибуты
+	nt.update(ty)
+
+
+	nt.definition = definition
+	nt.module = state.csem.hlir
+
+	if nt.is_record() and nt.layout == TYPE_RECORD_LAYOUT_UNKNOWN:
+		nt.layout = TYPE_RECORD_LAYOUT_EXACT
+
+	assert(nt.definition != None)
+
+	state.cdef = prev_cdef
+
+	return definition
+
+
+# `@extern type T` - тип определен снаружи: известно только имя.
+# Сам @extern (выходное имя) разбирает attributes.def_set_extern
+def def_type_extern(x, nt):
+	ast_annos = x['annos']
+	if not any(a['kind'] == 'extern' for a in ast_annos):
+		error("type declaration without @extern, expected '='", x['ti'])
+		return StmtBad(x['ti'])
+
+	# имя уходит в C как есть: только typedef, не `struct tag`
+	for a in ast_annos:
+		if a['kind'] != 'extern' or a['args'] == []:
+			continue
+		v = a['args'][0]['value']
+		if v['kind'] == AST_VALUE_STRING and not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', v['str']):
+			error("@extern on a type takes a typedef name, like \"FILE\"", v['ti'])
+
+	definition = nt.definition
+	nt.update(TypeOpaque(x['ti']))
+	nt.origin = nt
+	nt.definition = definition
+	nt.module = state.csem.hlir
+	definition.original_type = nt
+	return definition
+
+
+def new_def_type(x, nt):
+	definition = StmtDefType(util.do_id(x['id']), nt, None, x['ti'])
+	definition.module = state.csem.hlir
+	definition.access_level = define.get_access_level(x)
+	definition.nl = x['nl']
+	nt.definition = definition
+	return definition

@@ -5,7 +5,7 @@
 from hlir import *
 from printer import str_type
 from error import *
-from . import annotations, call, define, expr, ops, state, util
+from . import annotations, call, def_func, def_type, def_value, expr, ops, state, util
 from .symtab import Symtab
 
 
@@ -13,7 +13,7 @@ def do_stmt_let(x):
 	if util.id_already_used(x['id']['str'], shallow=True):
 		error("redefinition of '%s'" % x['id']['str'], x['id']['ti'])
 
-	df = define.def_const_common(x)
+	df = def_value.def_const_common(x)
 
 	if df.is_stmt_bad():
 		return df
@@ -36,7 +36,7 @@ def do_stmt_var(x):
 	if util.id_already_used(x['id']['str'], shallow=True):
 		error("redefinition of '%s'" % x['id']['str'], x['id']['ti'])
 
-	df = define.def_var_common(x)
+	df = def_value.def_var_common(x)
 
 	if df.is_stmt_bad():
 		return df
@@ -102,9 +102,9 @@ def do_stmt_type(x):
 		return StmtBad(x['ti'])
 
 	nt = Type(x['ti'])
-	definition = define.new_def_type(x, nt)
+	definition = def_type.new_def_type(x, nt)
 	nt.id = definition.id
-	df = define.def_type_common(x, nt)
+	df = def_type.def_type_common(x, nt)
 	if df == None or df.is_stmt_bad():
 		# плохой тип тоже регистрируем, иначе `var a: L` ниже - еще
 		# одна ошибка "undefined type"
@@ -120,7 +120,7 @@ def do_stmt_type(x):
 def do_stmt_func(x):
 	symtab_before = state.csymtab
 	state.csymtab = state.csem.symtab
-	df = define.def_func_local(x)
+	df = def_func.def_func_local(x)
 	state.csymtab = symtab_before
 	state.cfunc.funcs.append(df)
 	return df

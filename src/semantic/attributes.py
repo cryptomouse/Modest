@@ -5,35 +5,40 @@
 # @extern), @deprecated. На входе - аннотации, уже разобранные
 # annotations.do_annotations.
 
-from error import error
-from . import define
+#
+# Из модулей semantic ничего не импортирует: def_* читают его константы
+# при загрузке (TYPE_ANNOS = attributes.COMMON_ANNOS + ...), и он должен
+# быть загружен целиком при любом порядке импорта.
 
+from error import error
+from parser import AST_VALUE_UNDEFINED
+
+
+# Аннотации, общие для всех глобальных определений (def_set_common).
+# Аннотации глобальных определений разбираются и ставятся на определение
+# в фазе C, на прототипах (toplevel.annotate)
+COMMON_ANNOS = ('alias', 'extern', 'used', 'unused', 'c_no_print', 'deprecated')
+
+# def_set_placement; у всех глобальных определений, кроме типа
+PLACEMENT_ANNOS = ('section', 'alignment')
 
 # Бэкенды (из -mbackend), у которых есть выходные имена символов
 OUTPUT_NAME_BACKENDS = ['c11', 'llvm']
 
 
-# Флаги глобального определения по его виду (сверх общих)
-GLOBAL_FLAGS = {
-	'type': (),
-	'const': ('cbyvalue',),
-	'var': ('nonstatic', 'weak'),
-	'func': ('noinline', 'inlinehint', 'inline', 'nonstatic', 'runtime', 'weak'),
-}
-
-
 # Все аннотации глобального определения -> атрибуты самого определения.
-# x - AST определения: есть ли у него тело, видно только там
-def def_set_global(df, annos, x):
+# x - AST определения: есть ли у него тело, видно только там.
+# flags - флаги его вида сверх общих (def_func.FUNC_FLAGS, ...)
+def def_set_global(df, annos, x, flags):
 	kind = x['kind']
-	# `type T` без @extern - уже ошибка (define.def_type_extern), его
+	# `type T` без @extern - уже ошибка (def_type.def_type_extern), его
 	# @alias - только ее следствие:  @alias("X") type T
 	if kind == 'type' and x['is_decl'] and _find_all(annos, 'extern') == []:
 		return
 	def_set_common(df, annos, x)
 	if kind != 'type':
 		def_set_placement(df, annos)
-	set_flags(df, annos, GLOBAL_FLAGS[kind])
+	set_flags(df, annos, flags)
 
 
 # Общее для всех глобальных определений: имена в выводе, флаги, @deprecated
@@ -90,7 +95,7 @@ def def_set_linkage(df, annos, x):
 # @alias("name", backend="llvm")  - для одного; таких может быть несколько
 # @alias переименовывает то, что определено здесь
 def def_set_alias(df, alias_annos, x):
-	if not define.def_has_body(df, x):
+	if not def_has_body(df, x):
 		error("@alias on a declaration, use @extern for a symbol defined elsewhere", alias_annos[0]['ti'])
 		return
 
@@ -102,7 +107,7 @@ def def_set_alias(df, alias_annos, x):
 # @extern("name", backend="llvm")  - для одного бэкенда
 # @extern объявляет то, что определено снаружи: тела у него нет
 def def_set_extern(df, extern_annos, x):
-	if define.def_has_body(df, x):
+	if def_has_body(df, x):
 		# у var это уже отловил def_var_common ("initializer in extern variable definition")
 		if not df.is_stmt_def_var():
 			error("@extern on a definition, use @alias to rename a symbol defined here", extern_annos[0]['ti'])
@@ -165,6 +170,20 @@ def parse_output_name(a):
 
 
 # Хелперы
+
+# Есть ли у определения тело: у функции - блок, у var/const - инициализатор,
+# у типа - всегда (правая часть). Без тела это декларация.
+# Смотрим в AST: var без инициализатора к этому моменту уже получил
+# значение по умолчанию
+def def_has_body(df, x):
+	if df.is_stmt_def_func():
+		return x['stmt'] != None
+	if df.is_stmt_def_var() or df.is_stmt_def_const():
+		return x['init_value']['kind'] != AST_VALUE_UNDEFINED
+	if df.is_stmt_def_type():
+		return not x['is_decl']
+	return True
+
 
 # Первая аннотация kind из разобранных (annotations.do_annotations); None, если ее нет
 def find(annos, kind):
