@@ -171,7 +171,7 @@ func f () -> Unit {
 языка: `@section`, `@alignment`, `@used` делают глобальную константу
 символом модуля в обоих бэкендах (`docs/lang/def/const.md`), и семантика
 по нему же требует конкретного типа.  Теперь решает семантика
-(`def_value.const_requires_symbol`, вызов в `toplevel` — когда атрибуты все на
+(`def_const.const_requires_symbol`, вызов в `toplevel` — когда атрибуты все на
 месте), а в IR лежит готовый факт `StmtDefConst.required_symbol`.
 
 

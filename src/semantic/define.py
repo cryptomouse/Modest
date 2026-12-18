@@ -2,7 +2,7 @@
 #
 # Common to all definitions: access level, the checks of a public
 # interface, errors about names. The definitions themselves - def_type,
-# def_value, def_func.
+# def_const, def_var, def_func.
 
 from hlir import *
 from printer import str_type

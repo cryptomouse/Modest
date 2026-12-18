@@ -12,7 +12,7 @@ from lexer import CmLexer
 from parser import Parser, AST_VALUE_STRING
 from settings import get_setting
 from . import (
-	annotations, attributes, def_func, def_type, def_value, define, expr,
+	annotations, attributes, def_const, def_func, def_type, def_var, define, expr,
 	resolver, state, statement,
 )
 from .module import SemModule, sem_of
@@ -144,7 +144,10 @@ def create_prototypes():
 				continue
 			if state.csymtab.value_get(item.name) != None:
 				continue
-			item.proto = def_value.def_value_proto(item.ast)
+			if k == resolver.ITEM_KIND_CONST:
+				item.proto = def_const.def_const_proto(item.ast)
+			elif k == resolver.ITEM_KIND_VAR:
+				item.proto = def_var.def_var_proto(item.ast)
 
 		else:
 			continue
@@ -240,9 +243,9 @@ def def_global(x, annos, proto):
 
 	df = None
 	if kind == 'type': df = def_type.def_type_global(x)
-	elif kind == 'const': df = def_value.def_const_global(x, annos, proto)
+	elif kind == 'const': df = def_const.def_const_global(x, annos, proto)
 	elif kind == 'func': df = def_func.def_func_global(x)
-	elif kind == 'var': df = def_value.def_var_global(x, annos, proto)
+	elif kind == 'var': df = def_var.def_var_global(x, annos, proto)
 
 	assert(df != None)
 	if df.is_stmt_bad():
@@ -252,7 +255,7 @@ def def_global(x, annos, proto):
 
 	# атрибуты определения уже все на месте (@extern, @used - выше)
 	if df.is_stmt_def_const():
-		df.required_symbol = def_value.const_requires_symbol(df)
+		df.required_symbol = def_const.const_requires_symbol(df)
 
 	if define.get_access_level(x) == HLIR_ACCESS_LEVEL_PUBLIC or df.is_stmt_def_type():
 		df.id.prefix = state.global_prefix
@@ -515,9 +518,9 @@ def _item_annos(kind):
 	if kind == resolver.ITEM_KIND_TYPE:
 		return def_type.TYPE_ANNOS, def_type.TYPE_FLAGS, 'type'
 	if kind == resolver.ITEM_KIND_CONST:
-		return def_value.CONST_ANNOS, def_value.CONST_FLAGS, 'constant'
+		return def_const.CONST_ANNOS, def_const.CONST_FLAGS, 'constant'
 	if kind == resolver.ITEM_KIND_VAR:
-		return def_value.VAR_ANNOS, def_value.VAR_FLAGS, 'variable'
+		return def_var.VAR_ANNOS, def_var.VAR_FLAGS, 'variable'
 	assert kind == resolver.ITEM_KIND_FUNC, kind
 	return def_func.FUNC_ANNOS, def_func.FUNC_FLAGS, 'function'
 

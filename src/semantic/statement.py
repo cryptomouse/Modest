@@ -5,25 +5,12 @@
 from hlir import *
 from printer import str_type
 from error import *
-from . import annotations, call, def_func, def_type, def_value, expr, ops, state, util
+from . import annotations, call, def_const, def_func, def_type, def_var, expr, ops, state, util
 from .symtab import Symtab
 
 
 def do_stmt_let(x):
-	if util.id_already_used(x['id']['str'], shallow=True):
-		error("redefinition of '%s'" % x['id']['str'], x['id']['ti'])
-
-	df = def_value.def_const_common(x)
-
-	if df.is_stmt_bad():
-		return df
-
-	#if df.init_value.is_undefined():
-	#	error("undefined constant initializer value", x['ti'])
-
-	df.value.storage_class = HLIR_VALUE_STORAGE_CLASS_LOCAL
-
-	return df
+	return def_const.def_const_local(x)
 
 
 def do_stmt_const(x):
@@ -31,19 +18,7 @@ def do_stmt_const(x):
 
 
 def do_stmt_var(x):
-	#info("do_stmt_var", x['ti'])
-
-	if util.id_already_used(x['id']['str'], shallow=True):
-		error("redefinition of '%s'" % x['id']['str'], x['id']['ti'])
-
-	df = def_value.def_var_common(x)
-
-	if df.is_stmt_bad():
-		return df
-
-	df.value.storage_class = HLIR_VALUE_STORAGE_CLASS_LOCAL
-
-	return df
+	return def_var.def_var_local(x)
 
 
 def do_stmt_if(x):
