@@ -34,6 +34,19 @@ def def_type_proto(x):
 	return definition
 
 
+def def_type_global(x):
+	# глобальный тип уже был задекларирован при первом проходе,
+	# теперь доопределяем его
+	nt = state.csymtab.type_get(x['id']['str'])
+	if not nt.is_incompleted():
+		error("type redefinition", x['ti'])
+		return StmtBad(x['ti'])
+
+	if x['is_decl']:
+		return def_type_extern(x, nt)
+	return def_type_common(x, nt)
+
+
 def def_type_common(x, nt):
 
 	ctx = None
@@ -110,46 +123,6 @@ def def_type_common(x, nt):
 	return definition
 
 
-# Аннотации, общие для всех глобальных определений (attributes.def_set_common).
-# Аннотации глобальных определений разбираются и ставятся на определение
-# в фазе C, на прототипах (toplevel.annotate)
-COMMON_ANNOS = ('alias', 'extern', 'used', 'unused', 'c_no_print', 'deprecated')
-
-TYPE_ANNOS = COMMON_ANNOS
-CONST_ANNOS = COMMON_ANNOS + ('section', 'alignment', 'cbyvalue')
-VAR_ANNOS = COMMON_ANNOS + ('section', 'alignment', 'nonstatic', 'weak')
-# @runtime: функция не считается чистой, и ее вызов никогда не
-# сворачивается на этапе компиляции (см. func_is_pure, ct_call)
-FUNC_ANNOS = COMMON_ANNOS + (
-	'section', 'alignment',
-	'noinline', 'inlinehint', 'inline', 'nonstatic', 'runtime', 'weak',
-)
-
-# У локальных символа нет: ни секции, ни @weak, ни имени в выводе
-#   clang: 'section' attribute only applies to functions, global variables...
-LOCAL_CONST_ANNOS = ('cbyvalue',)
-LOCAL_VAR_ANNOS = ('alignment', 'nonstatic', 'static')
-LOCAL_FUNC_ANNOS = ()
-
-
-def def_type_global(x):
-	# глобальный тип уже был задекларирован при первом проходе,
-	# теперь доопределяем его
-	nt = state.csymtab.type_get(x['id']['str'])
-	if not nt.is_incompleted():
-		error("type redefinition", x['ti'])
-		return StmtBad(x['ti'])
-
-	if x['is_decl']:
-		return def_type_extern(x, nt)
-	return def_type_common(x, nt)
-
-
-# Значение @extern типа завести нельзя: размер его неизвестен
-def error_extern_type_value(t, ti):
-	error("value of extern type '%s', use a pointer" % str_type(t), ti)
-
-
 # `@extern type T` - тип определен снаружи: известно только имя.
 # Сам @extern (выходное имя) разбирает attributes.def_set_extern
 def def_type_extern(x, nt):
@@ -173,6 +146,34 @@ def def_type_extern(x, nt):
 	nt.module = state.csem.hlir
 	definition.original_type = nt
 	return definition
+
+
+
+
+
+
+# Аннотации, общие для всех глобальных определений (attributes.def_set_common).
+# Аннотации глобальных определений разбираются и ставятся на определение
+# в фазе C, на прототипах (toplevel.annotate)
+COMMON_ANNOS = ('alias', 'extern', 'used', 'unused', 'c_no_print', 'deprecated')
+
+TYPE_ANNOS = COMMON_ANNOS
+CONST_ANNOS = COMMON_ANNOS + ('section', 'alignment', 'cbyvalue')
+VAR_ANNOS = COMMON_ANNOS + ('section', 'alignment', 'nonstatic', 'weak')
+# @runtime: функция не считается чистой, и ее вызов никогда не
+# сворачивается на этапе компиляции (см. func_is_pure, ct_call)
+FUNC_ANNOS = COMMON_ANNOS + (
+	'section', 'alignment',
+	'noinline', 'inlinehint', 'inline', 'nonstatic', 'runtime', 'weak',
+)
+
+# У локальных символа нет: ни секции, ни @weak, ни имени в выводе
+#   clang: 'section' attribute only applies to functions, global variables...
+LOCAL_CONST_ANNOS = ('cbyvalue',)
+LOCAL_VAR_ANNOS = ('alignment', 'nonstatic', 'static')
+LOCAL_FUNC_ANNOS = ()
+
+
 
 
 # Returns (type, init value, the type as written or None if inferred).
@@ -544,7 +545,6 @@ def def_func_local(x):
 
 
 def def_func_common(x, fn):
-
 	prev_cdef = state.cdef
 	df = fn.definition
 	state.cdef = df
@@ -590,7 +590,6 @@ def def_func_common(x, fn):
 
 	if x['stmt'] != None:
 		stmt = statement.do_stmt_block(x['stmt'])
-		check_block(stmt)
 		check_unused_params(fn)
 
 		# check if return present
@@ -645,44 +644,6 @@ def build_func_type(x, fn):
 			ft = TypeBad(xt['ti'])
 	fn.change_type(ft)
 
-
-# Параметр, к которому тело ни разу не обратилось - warning.
-# Намеренно неиспользуемый параметр помечается `x: @unused T`.
-# Функции без тела (объявления) сюда не попадают.
-def check_unused_params(fn):
-	for p in fn.param_values:
-		if id(p) not in state.used_params and not p.type.hasAttribute('unused'):
-			warning("parameter '%s' is not used" % p.id.str, p.ti)
-
-
-# check block for unused vars
-def check_block(block):
-	for stmt in block.stmts:
-	#	check_stmt(stmt)
-		pass
-
-
-# Есть ли у определения тело: у функции - блок, у var/const - инициализатор,
-# у типа - всегда (правая часть). Без тела это декларация.
-# Смотрим в AST: var без инициализатора к этому моменту уже получил
-# значение по умолчанию
-def def_has_body(df, x):
-	if df.is_stmt_def_func():
-		return x['stmt'] != None
-	if df.is_stmt_def_var() or df.is_stmt_def_const():
-		return x['init_value']['kind'] != AST_VALUE_UNDEFINED
-	if df.is_stmt_def_type():
-		return not x['is_decl']
-	return True
-
-
-def get_access_level(x, default=HLIR_ACCESS_LEVEL_PRIVATE):
-	if util.is_local_context():
-		return HLIR_ACCESS_LEVEL_LOCAL
-
-	if x['access_modifier'] == HLIR_ACCESS_LEVEL_UNDEFINED:
-		return default
-	return x['access_modifier']
 
 
 def new_def_type(x, nt):
@@ -739,4 +700,46 @@ def def_value_proto(x):
 	is_public = get_access_level(x) == HLIR_ACCESS_LEVEL_PUBLIC
 	state.csymtab.value_add(x['id']['str'], v, is_public=is_public)
 	return definition
+
+
+
+# Есть ли у определения тело: у функции - блок, у var/const - инициализатор,
+# у типа - всегда (правая часть). Без тела это декларация.
+# Смотрим в AST: var без инициализатора к этому моменту уже получил
+# значение по умолчанию
+def def_has_body(df, x):
+	if df.is_stmt_def_func():
+		return x['stmt'] != None
+	if df.is_stmt_def_var() or df.is_stmt_def_const():
+		return x['init_value']['kind'] != AST_VALUE_UNDEFINED
+	if df.is_stmt_def_type():
+		return not x['is_decl']
+	return True
+
+
+def get_access_level(x, default=HLIR_ACCESS_LEVEL_PRIVATE):
+	if util.is_local_context():
+		return HLIR_ACCESS_LEVEL_LOCAL
+
+	if x['access_modifier'] == HLIR_ACCESS_LEVEL_UNDEFINED:
+		return default
+	return x['access_modifier']
+
+
+
+
+# Параметр, к которому тело ни разу не обратилось - warning.
+# Намеренно неиспользуемый параметр помечается `x: @unused T`.
+# Функции без тела (объявления) сюда не попадают.
+def check_unused_params(fn):
+	for p in fn.param_values:
+		if id(p) not in state.used_params and not p.type.hasAttribute('unused'):
+			warning("parameter '%s' is not used" % p.id.str, p.ti)
+
+
+
+
+# Значение @extern типа завести нельзя: размер его неизвестен
+def error_extern_type_value(t, ti):
+	error("value of extern type '%s', use a pointer" % str_type(t), ti)
 
