@@ -26,7 +26,6 @@ LOCAL_VAR_ANNOS = ('alignment', 'nonstatic', 'static')
 # Глобальной константе definition приходит готовым (прототип фазы C), и
 # аннотации на нем уже стоят (toplevel.annotate); локальная заводит все здесь
 def def_const_common(x, is_global=False, definition=None):
-
 	ctx = None
 
 	if definition == None:
@@ -255,3 +254,4 @@ def new_def_var(x):
 	definition.access_level = define.get_access_level(x)
 	definition.nl = x['nl']
 	return definition
+

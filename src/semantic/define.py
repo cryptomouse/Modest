@@ -133,5 +133,3 @@ def error_extern_type_value(t, ti):
 	error("value of extern type '%s', use a pointer" % str_type(t), ti)
 
 
-# TODO: centity -> instead cmodule/cfunc;
-# rm Value#module -> tree instead

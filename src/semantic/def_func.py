@@ -188,3 +188,4 @@ def check_unused_params(fn):
 	for p in fn.param_values:
 		if id(p) not in state.used_params and not p.type.hasAttribute('unused'):
 			warning("parameter '%s' is not used" % p.id.str, p.ti)
+
