@@ -21,6 +21,8 @@ LOCAL_VAR_ANNOS = ('alignment', 'nonstatic', 'static')
 # Прототип глобальной переменной (фаза C), как у константы (def_const.def_const_proto):
 # def_var_global заменяет его настоящим значением
 def def_var_proto(x):
+	log("def_var_proto %s" % x['id']['str'])
+
 	df = new_def_var(x)
 	t = Type(x['ti'])  # Incomplete type (!)
 	v = ValueVar(t, df.id, init_value=ValueUndefined(t, x['ti']), ti=x['ti'])
@@ -34,6 +36,8 @@ def def_var_proto(x):
 # proto - прототип фазы C, с аннотациями. Его нет, если имя уже было
 # занято: тогда это ошибка, а аннотации ставятся здесь (annos)
 def def_var_global(x, annos, proto):
+	log("def_var_global %s" % x['id']['str'])
+
 	if proto == None and util.id_already_used(x['id']['str']):
 		define.error_redefinition(x)
 		return StmtBad(x['ti'])
@@ -59,6 +63,8 @@ def def_var_global(x, annos, proto):
 
 # var в теле функции
 def def_var_local(x):
+	log("def_var_local %s" % x['id']['str'])
+
 	if util.id_already_used(x['id']['str'], shallow=True):
 		error("redefinition of '%s'" % x['id']['str'], x['id']['ti'])
 
@@ -76,8 +82,10 @@ def def_var_local(x):
 def def_var_common(x, definition=None):
 	if definition == None:
 		definition = new_def_var(x)
-	id = definition.id
 
+	log("def_var_common %s" % x['id']['str'])
+
+	id = definition.id
 	prev_cdef = state.cdef
 	state.cdef = definition
 

@@ -17,6 +17,8 @@ LOCAL_TYPE_ANNOS = ()
 
 
 def def_type_proto(x):
+	log("def_type_proto %s" % x['id']['str'])
+
 	# Имя встроенного типа (Bool, Size, Int32, ...) занято: LLVM-бэкенд
 	# выдает глобальные типы под их собственным именем, и `%Size` столкнулся
 	# бы с прелюдией. Word/Int/Nat (модуль builtin) переопределять можно:
@@ -34,6 +36,8 @@ def def_type_proto(x):
 
 
 def def_type_global(x):
+	log("def_type_global %s" % x['id']['str'])
+
 	# глобальный тип уже был задекларирован при первом проходе,
 	# теперь доопределяем его
 	nt = state.csymtab.type_get(x['id']['str'])
@@ -48,6 +52,8 @@ def def_type_global(x):
 
 # Тип в теле функции: прототипа нет, тип заводится и определяется здесь же
 def def_type_local(x):
+	log("def_type_local %s" % x['id']['str'])
+
 	if x['is_decl']:
 		error("type declaration is allowed only at the top level, with @extern", x['ti'])
 		return StmtBad(x['ti'])
@@ -70,8 +76,7 @@ def def_type_local(x):
 
 
 def def_type_common(x, nt):
-
-	ctx = None
+	log("def_type_common %s" % x['id']['str'])
 
 	if x['type'] == None:
 		return StmtBad(x['ti'])  # the parser has already reported it
@@ -83,7 +88,7 @@ def def_type_common(x, nt):
 	prev_cdef = state.cdef
 	state.cdef = definition
 
-	ty = typeexpr.do_type(x['type'], ctx=ctx)
+	ty = typeexpr.do_type(x['type'], ctx=None)
 
 	# an alias of a type still resolving is the cycle itself:
 	#   type A = B
@@ -146,6 +151,8 @@ def def_type_common(x, nt):
 # `@extern type T` - тип определен снаружи: известно только имя.
 # Сам @extern (выходное имя) разбирает attributes.def_set_extern
 def def_type_extern(x, nt):
+	log("def_type_extern %s" % x['id']['str'])
+
 	ast_annos = x['annos']
 	if not any(a['kind'] == 'extern' for a in ast_annos):
 		error("type declaration without @extern, expected '='", x['ti'])

@@ -23,7 +23,7 @@
 # with @extern, defined elsewhere): every global definition is an item,
 # with a body or without.
 
-from error import error
+from error import error, log
 from hlir import ValueBad
 from . import toplevel
 
@@ -89,12 +89,14 @@ def item_kind(x):
 
 
 def collect_items(resolver, ast):
+	log("collect_items: ")
 	for x in ast:
 		item = Item(x, resolver.module)
 		resolver.items.append(item)
 		# a comment or a directive has no name; a second definition of the
 		# name stays out of the table: resolving it reports the redefinition
 		if item.name != None and not item.name in resolver.item_table:
+			log("- %s %s" % (item.kind, item.name))
 			resolver.item_table[item.name] = item
 
 
@@ -118,6 +120,7 @@ def resolve_directives(resolver):
 
 # phase D: разрешаем константы, типы, переменные и сигнатуры функций
 def resolve_outlines(resolver):
+	log("# resolve_outlines:")
 	for item in resolver.items:
 		if item.kind == ITEM_KIND_FUNC:
 			resolve_signature(item)
@@ -161,6 +164,7 @@ def resolve_item(item):
 
 # phase E: разрешаем тела функций
 def resolve_bodies(resolver):
+	log("# resolve_bodies:")
 	assert resolver.outlines_done, "phase E before phase D"
 	for item in resolver.items:
 		if item.kind == ITEM_KIND_FUNC:

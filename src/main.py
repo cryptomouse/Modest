@@ -42,9 +42,11 @@ def main():
 	parser.add_argument('--metrics', action='store_true', help='print a report about each source')
 	parser.add_argument('--metrics-format', choices=['yaml', 'json'], help='--metrics-format=<yaml|json> (default: yaml)')
 	#parser.add_argument('-s', '--setup', help='-setup=<value>')
-	#parser.add_argument('-v', '--verbose')
+	parser.add_argument('--verbose', action='store_true', help='log what the compiler does')
 	#args = parser.parse_args()
 	args, files = parser.parse_known_args()
+
+	error.verbose_mode = args.verbose
 
 	if len(files) == 0:
 		script_name = sys.argv[0]

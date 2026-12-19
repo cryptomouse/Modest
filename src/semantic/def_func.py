@@ -19,7 +19,7 @@ LOCAL_FUNC_ANNOS = ()
 
 
 def def_func_proto(x):
-	#print("def_func_proto", x['id']['str'])
+	log("def_func_proto %s" % x['id']['str'])
 	is_public = define.get_access_level(x) == HLIR_ACCESS_LEVEL_PUBLIC
 
 	if util.id_already_used(x['id']['str'], shallow=True):
@@ -44,7 +44,7 @@ def def_func_proto(x):
 # Прототип, аннотации (toplevel.annotate) и сигнатура (define_item)
 # у глобальной функции уже есть
 def def_func_global(x):
-	#print("def_func_global", x['id']['str'])
+	log("def_func_global %s" % x['id']['str'])
 	fn = state.csymtab.value_get(x['id']['str'])
 	return def_func_common(x, fn)
 
@@ -63,7 +63,7 @@ def def_func_local(x):
 	build_func_type(x, fn)
 	state.cdef = prev_cdef
 
-	#print("def_func_local", x['id']['str'])
+	log("def_func_local %s" % x['id']['str'])
 
 	if fn.type.is_incompleted():
 		return StmtBad(x['ti'])
@@ -72,7 +72,7 @@ def def_func_local(x):
 
 
 def def_func_common(x, fn):
-	#print("def_func_common", x['id']['str'])
+	log("def_func_common %s" % x['id']['str'])
 
 	prev_cdef = state.cdef
 	df = fn.definition
@@ -161,7 +161,7 @@ def def_func_common(x, fn):
 
 
 def build_func_type(x, fn):
-	#print("build_func_type", x['id']['str'])
+	log("build_func_type %s" % x['id']['str'])
 
 	xt = x['type']
 	# the signature is spelled out inline or borrowed from a named

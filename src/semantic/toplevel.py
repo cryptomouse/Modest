@@ -127,6 +127,7 @@ def process_module(idStr, sourcename, ast):
 #   func f() -> Int32 {...}   // error: redefinition of 'f'
 # A function reports it here, a constant or a variable - its definition
 def create_prototypes():
+	log("# create_prototypes:")
 	r = state.csem.resolver
 	for item in r.items:
 		k = item.kind
@@ -240,6 +241,7 @@ def def_global(x, annos, proto):
 	kind = x['kind']
 
 	log("define %s %s" % (kind, x['id']['str']))  # for verbose mode
+	log("def_global %s %s" % (kind, x['id']['str']))
 
 	df = None
 	if kind == 'type': df = def_type.def_type_global(x)

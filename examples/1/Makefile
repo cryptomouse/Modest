@@ -16,8 +16,8 @@ test: Modest LLVM C
 
 
 Modest:
-	modest -o $(MODESTPREFIX)/main -mbackend=modest $(INDIR)/main.modest
-	modest -o $(MODESTPREFIX)/lib -mbackend=modest $(INDIR)/lib.modest
+	modest --verbose -o $(MODESTPREFIX)/main -mbackend=modest $(INDIR)/main.modest
+	#modest -o $(MODESTPREFIX)/lib -mbackend=modest $(INDIR)/lib.modest
 
 
 LLVM:

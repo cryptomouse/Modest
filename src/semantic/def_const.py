@@ -30,6 +30,8 @@ CONST_SYMBOL_ANNOTATIONS = ('section', 'alignment', 'used')
 #   const b = a + 1   // a - прототип: разбирается здесь
 #   const a = 1
 def def_const_proto(x):
+	log("def_const_proto %s" % x['id']['str'])
+
 	df = new_def_const(x)
 	t = Type(x['ti'])  # Incomplete type (!)
 	v = ValueConst(t, df.id, init_value=ValueUndefined(t, x['ti']), ti=x['ti'])
@@ -43,6 +45,8 @@ def def_const_proto(x):
 # proto - прототип фазы C, с аннотациями. Его нет, если имя уже было
 # занято: тогда это ошибка, а аннотации ставятся здесь (annos)
 def def_const_global(x, annos, proto):
+	log("def_const_global %s" % x['id']['str'])
+
 	if proto == None and util.id_already_used(x['id']['str']):
 		define.error_redefinition(x)
 		return StmtBad(x['ti'])
@@ -75,6 +79,8 @@ def def_const_global(x, annos, proto):
 
 # let/const в теле функции
 def def_const_local(x):
+	log("def_const_local %s" % x['id']['str'])
+
 	if util.id_already_used(x['id']['str'], shallow=True):
 		error("redefinition of '%s'" % x['id']['str'], x['id']['ti'])
 
@@ -90,7 +96,7 @@ def def_const_local(x):
 # Глобальной константе definition приходит готовым (прототип фазы C), и
 # аннотации на нем уже стоят (toplevel.annotate); локальная заводит все здесь
 def def_const_common(x, is_global=False, definition=None):
-	ctx = None
+	log("def_const_common %s" % x['id']['str'])
 
 	if definition == None:
 		definition = new_def_const(x)
@@ -104,7 +110,7 @@ def def_const_common(x, is_global=False, definition=None):
 		annos = annotations.do_annotations(x['annos'], LOCAL_CONST_ANNOS, 'local constant')
 		attributes.set_flags(definition, annos, ('cbyvalue',))
 
-	const_type, init_value, definition.written_type = define.process_field_common(x, ctx=ctx)
+	const_type, init_value, definition.written_type = define.process_field_common(x, ctx=None)
 	if init_value.is_bad():
 		# осознанно пропускаем ошибку, чтобы не плодить кучу ошибок дальше; это ок
 		pass

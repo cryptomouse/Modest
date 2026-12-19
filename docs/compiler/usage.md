@@ -20,6 +20,7 @@ modest -o <out> [options] <files.modest>
 | `-g` | llvm: debug info — a debugger steps through the `.modest` lines and shows variables with their Modest types ([details](./debugging.md)) |
 | `--metrics` | print a report about each source (see below) |
 | `--metrics-format=yaml\|json` | format of that report (default `yaml`; implies `--metrics`) |
+| `--verbose` | log to stdout the order in which definitions are resolved |
 | `-f <feature>` | enable a feature (`unsafe`, `paranoid`) |
 | `-L <path>` | library path (overrides `MODEST_LIB`) |
 | `-i <dir>` | directory for emitted `#include` paths |
