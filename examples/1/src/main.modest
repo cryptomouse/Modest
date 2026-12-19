@@ -1,7 +1,7 @@
 // examples/0/src/main.modest
 
-include "libc/ctypes64"
-include "libc/stdio"
+//include "libc/ctypes64"
+//include "libc/stdio"
 
 
 const c0 = 10

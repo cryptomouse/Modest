@@ -2,7 +2,8 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>
-#include <stdio.h>
+//include "libc/ctypes64"
+//include "libc/stdio"
 #define C0 10
 static int32_t sum(int32_t a, int32_t b);
 #define C1 11

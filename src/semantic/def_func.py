@@ -19,6 +19,7 @@ LOCAL_FUNC_ANNOS = ()
 
 
 def def_func_proto(x):
+	#print("def_func_proto", x['id']['str'])
 	is_public = define.get_access_level(x) == HLIR_ACCESS_LEVEL_PUBLIC
 
 	if util.id_already_used(x['id']['str'], shallow=True):
@@ -43,21 +44,27 @@ def def_func_proto(x):
 # Прототип, аннотации (toplevel.annotate) и сигнатура (define_item)
 # у глобальной функции уже есть
 def def_func_global(x):
+	#print("def_func_global", x['id']['str'])
 	fn = state.csymtab.value_get(x['id']['str'])
 	return def_func_common(x, fn)
 
 
 # Вложенная функция: прототип, аннотации и сигнатура - здесь же
 def def_func_local(x):
+	# Для локальной функции прототипа нет, и сигнатура создается здесь же.
 	def_func_proto(x)
-	fn = state.csymtab.value_get(x['id']['str'])
 
 	annotations.do_annotations(x['annos'], LOCAL_FUNC_ANNOS, 'local function')
+
+	fn = state.csymtab.value_get(x['id']['str'])
 
 	prev_cdef = state.cdef
 	state.cdef = fn.definition
 	build_func_type(x, fn)
 	state.cdef = prev_cdef
+
+	#print("def_func_local", x['id']['str'])
+
 	if fn.type.is_incompleted():
 		return StmtBad(x['ti'])
 
@@ -65,6 +72,8 @@ def def_func_local(x):
 
 
 def def_func_common(x, fn):
+	#print("def_func_common", x['id']['str'])
+
 	prev_cdef = state.cdef
 	df = fn.definition
 	state.cdef = df
@@ -102,7 +111,18 @@ def def_func_common(x, fn):
 	prev_loop_depth = state.loop_depth
 	state.loop_depth = 0
 
-	create_params(fn)
+	params = fn.type.params
+	fn.param_values = []
+
+	i = 0
+	while i < len(params):
+		param = params[i]
+		param_value = ValueConst(param.type, param.id, init_value=ValueUndefined(param.type), ti=param.ti)
+		param_value.storage_class = HLIR_VALUE_STORAGE_CLASS_PARAM
+		param_value.stage = HLIR_VALUE_STAGE_RUNTIME
+		state.csymtab.value_add(param.id.str, param_value, is_public=False)
+		fn.param_values.append(param_value)
+		i += 1
 
 	stmt = None
 
@@ -141,6 +161,8 @@ def def_func_common(x, fn):
 
 
 def build_func_type(x, fn):
+	#print("build_func_type", x['id']['str'])
+
 	xt = x['type']
 	# the signature is spelled out inline or borrowed from a named
 	# function type (experimental): `func name: FuncType { ... }`
@@ -155,20 +177,6 @@ def build_func_type(x, fn):
 			ft = TypeBad(xt['ti'])
 	fn.change_type(ft)
 
-
-def create_params(fn):
-	params = fn.type.params
-	fn.param_values = []
-
-	i = 0
-	while i < len(params):
-		param = params[i]
-		param_value = ValueConst(param.type, param.id, init_value=ValueUndefined(param.type), ti=param.ti)
-		param_value.storage_class = HLIR_VALUE_STORAGE_CLASS_PARAM
-		param_value.stage = HLIR_VALUE_STAGE_RUNTIME
-		state.csymtab.value_add(param.id.str, param_value, is_public=False)
-		fn.param_values.append(param_value)
-		i += 1
 
 
 # Параметр, к которому тело ни разу не обратилось - warning.
