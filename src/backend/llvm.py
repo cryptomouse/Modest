@@ -15,6 +15,7 @@ from utils.unicode import utf32_chars_to_utfx_cc
 from pprint import pprint
 from utils.real import str_fractional, pack_float, float_special
 from backend.llshape import *
+from backend import abi
 from backend import lldebug
 
 
@@ -134,49 +135,11 @@ INTEGER_WIDTH = 32  # ширина C-шного int цели (integer_width из
 debug = False
 
 
-# LLVM не умеет нативно возвращать большие значения: результат пишется по
-# указателю, который дает вызывающий (см. insert_result_ptr)
-#
-# Агрегат значением LLVM разворачивает поэлементно, и на -O0 каждый такой
-# параметр или результат - это код на каждый элемент (BUG#143):
-#	define i32 @g([4096 x i32] %x)   ->   98 KB машинного кода
-# Поэтому массив и запись больше RET_SIZE_MAX идут через память, и результат,
-# и параметр (см. param_by_pointer).  Тот же порог
-# у C ABI x86-64 и AArch64, им же C-компилятор режет struct в C-бэкенде
-RET_SIZE_MAX = 16
-
-def is_big_aggregate(t):
-	if t.is_sized_array():
-		return not t.contains_vla()
-	return t.is_record() and t.is_concretic() and layout.size_of(t) > RET_SIZE_MAX
-
-
-def need_sret(func_type):
-	return is_big_aggregate(func_type.to)
-
-
-# Массив C по значению не возвращает, и C-бэкенд дает функции буфер
-# последним параметром, а она возвращает его адрес; здесь так же, чтобы
-# объекты двух бэкендов линковались:
-#	int32_t *f(int32_t k, int32_t *__out)   ->   define ptr @f(%Int32 %k, ptr %0)
-def returns_array_ptr(func_type):
-	return need_sret(func_type) and func_type.to.is_array()
-
-
-# Параметр приходит указателем на значение в памяти вызывающего, и
-# вызываемая функция сразу копирует его в свой слот - как C-бэкенд:
-#	define i32 @g([4096 x i32]* %__x)   ; memcpy(%x, %__x, 16384)
-# Копия нужна: параметр неизменяем, но оригинал может поменяться через
-# другой путь, пока функция работает (`f(a, &a)`)
-def param_by_pointer(t):
-	return is_big_aggregate(t)
-
-
 # Composite parameters arrive as values, so they have no address — but
 # reaching a field or an element goes through a pointer (see 'ass'/'field_get').
 # Such a parameter is spilled into a local holder on entry, and the holder
 # is what the body works with; the incoming value is named '__<id>'.
-# A big one (param_by_pointer) arrives as a pointer instead, and the holder
+# A big one (abi.PASSING_INDIRECT) arrives as a pointer instead, and the holder
 # is filled from it with memcpy.
 #
 # Three places must agree on this, or the emitted IR contradicts itself:
@@ -284,6 +247,7 @@ def init(settings):
 	LLVM_TARGET_DATALAYOUT = settings['target_datalayout']
 	SIZE_WIDTH = settings['size_width']
 	INTEGER_WIDTH = int(settings['integer_width'])
+	abi.init(int_width=INTEGER_WIDTH)
 	llvm_value_num_zero = LLValue.num(typeInt32, 0)
 	typeSize = type_select_nat(int(SIZE_WIDTH)).copy()
 	typeSize.id = builtin_id('Size')
@@ -1420,7 +1384,7 @@ def llvm_promote_variadic_arg(arg: LLValue, t: Type) -> LLValue:
 			return llvm_cast('fpext', arg, typeFloat64)
 		return arg
 
-	kind = small_int_ext(t)
+	kind = {abi.PASSING_SIGNEXT: 'sext', abi.PASSING_ZEROEXT: 'zext'}.get(abi.param_passing(t))
 	if kind != None:
 		return llvm_cast(kind, arg, type_int_create(width=INTEGER_WIDTH))
 
@@ -1441,7 +1405,7 @@ def do_eval_call(v: Value) -> LLValue:
 	# eval all args
 	args = []
 	for i, a in enumerate(v.args):
-		if i < nparams and param_by_pointer(callee_type.params[i].type):
+		if i < nparams and abi.param_passing(callee_type.params[i].type) == abi.PASSING_INDIRECT:
 			arg = eval_arg_by_pointer(a.value, callee_type.params[i].type)
 		elif i < nparams:
 			arg = do_reval_as(a.value, callee_type.params[i].type)
@@ -1452,12 +1416,12 @@ def do_eval_call(v: Value) -> LLValue:
 		args.append(arg)
 
 	# по указателю на функцию - тип самой функции
-	sret = need_sret(callee_type)
+	ret_by_ptr = abi.is_result_passed_by_pointer(callee_type.to)
 
-	sret_retval = False
-	if sret:
+	result_slot = None
+	if ret_by_ptr:
 		comment("; alloca memory for return value")
-		sret_retval = llvm_alloca(callee_type.to)
+		result_slot = llvm_alloca(callee_type.to)
 
 	# eval func
 	f = do_eval(func)
@@ -1472,10 +1436,10 @@ def do_eval_call(v: Value) -> LLValue:
 
 	# do call
 	res = None
-	if returns_array_ptr(ftype):
+	if abi.result_passing(ftype.to) == abi.PASSING_ARRAY_OUT:
 		# адрес буфера известен и так, но номер результату нужен
 		res = reg_new(TypePointer(ftype.to)).reg
-	elif to_unit or sret:
+	elif to_unit or ret_by_ptr:
 		rv = LLValue.zero(ftype.to)
 	else:
 		rv = reg_new(ftype.to)
@@ -1487,8 +1451,8 @@ def do_eval_call(v: Value) -> LLValue:
 		ret = ltype_func_ret(ftype)
 
 	largs = [lop(a) for a in args]
-	if sret:
-		insert_result_ptr(callee_type, largs, lop(sret_retval))
+	if ret_by_ptr:
+		largs.insert(abi.result_ptr_position(callee_type), lop(result_slot))
 
 	# у аргументов, попавших в `...`, атрибутов нет: zip их не достает
 	for larg, ll_attrs in zip(largs, func_param_ll_attrs(callee_type)):
@@ -1496,15 +1460,15 @@ def do_eval_call(v: Value) -> LLValue:
 
 	instr_add(LInstrCall(res, ret, lval(f), largs, ret_ll_attrs=func_ret_ll_attrs(callee_type)))
 
-	if sret:
-		return sret_retval
+	if ret_by_ptr:
+		return result_slot
 
 	return rv
 
 
 
 
-# Аргумент для param_by_pointer: адрес значения типа t.  Лежащее в памяти
+# Аргумент для abi.PASSING_INDIRECT: адрес значения типа t.  Лежащее в памяти
 # отдаем как есть (копию снимет вызываемая функция), литерал и значение в
 # регистре кладем во временный слот
 def eval_arg_by_pointer(value: Value, t: Type) -> LLValue:
@@ -3240,15 +3204,15 @@ def print_stmt_return(x):
 	# VLA stack needs no stackrestore here: `ret` frees the whole frame
 	if x.value != None and not x.value.type.is_unit():
 		to = fctx['func'].type.to
-		if not need_sret(fctx['func'].type):
+		if not abi.is_result_passed_by_pointer(to):
 			v = do_reval_as(x.value, to)
 			instr_add(LInstrRet(lop(v)))
 			return None
 
 		# буфер вызывающего может оказаться источником
-		p2retval = LLValue.register(fctx['sret'], TypePointer(to))
+		p2retval = LLValue.register(fctx['result_ptr'], TypePointer(to))
 		llvm_store_value(p2retval, x.value, to, may_overlap=True)
-		if returns_array_ptr(fctx['func'].type):
+		if abi.result_passing(to) == abi.PASSING_ARRAY_OUT:
 			instr_add(LInstrRet(lop(p2retval)))
 			return None
 
@@ -3315,7 +3279,7 @@ def print_stmt_const(x):
 		return None
 
 	if iv.is_call():
-		if need_sret(iv.func.type):
+		if abi.is_result_passed_by_pointer(iv.func.type.to):
 			v = do_eval_call(iv)
 			# слот результата - свежий .tmpN этого вызова: называем по переменной
 			#   %.tmp1 = alloca %Point   ->   %p = alloca %Point
@@ -3546,16 +3510,9 @@ def print_stmt_assign_op(x):
 	llvm_store(adr, rv)
 
 
-# Место указателя на результат среди параметров (или аргументов) items:
-#	запись - первым, как sret:            void @f(ptr sret(%Big) %0, %Int32 %k)
-#	массив - после объявленных, до `...`: ptr @f(%Int32 %k, ptr %0, ...)
-def insert_result_ptr(ftype, items, x):
-	items.insert(len(ftype.params) if returns_array_ptr(ftype) else 0, x)
-
-
 # параметры функции: [(LType, имя)], с указателем на результат
-# (insert_result_ptr): безымянный регистр sret (%0) или, в декларации, имя '0'
-def func_params(ftype, sret=None):
+# (abi.result_ptr_position): безымянный регистр result_ptr (%0) или, в декларации, имя '0'
+def func_params(ftype, result_ptr=None):
 	# here can be a pointer to function
 	if ftype.is_pointer():
 		ftype = ftype.to
@@ -3563,56 +3520,44 @@ def func_params(ftype, sret=None):
 	params = []
 	for param in ftype.params:
 		t = ltype(param.type)
-		if param_by_pointer(param.type):
+		if abi.param_passing(param.type) == abi.PASSING_INDIRECT:
 			t = LTypePtr(t)
 		name = get_id_str(param)
 		if param_needs_holder(param.type):
 			name = '__' + name
 		params.append((t, name))
 
-	if need_sret(ftype):
-		insert_result_ptr(ftype, params, (LTypePtr(ltype(ftype.to)), sret or '0'))
+	if abi.is_result_passed_by_pointer(ftype.to):
+		params.insert(abi.result_ptr_position(ftype), (LTypePtr(ltype(ftype.to)), result_ptr or '0'))
 
 	return params
 
 
-# Чем C расширяет целое уже int: 'sext', 'zext' или None, если нечего
-def small_int_ext(t):
-	if t.is_bool():
-		return 'zext'
-	if t.is_int() or t.is_nat() or t.is_word() or t.is_char() or t.is_fixed():
-		if t.width < INTEGER_WIDTH:
-			return 'sext' if t.is_signed() else 'zext'
-	return None
-
-
-# Без атрибута старшие биты регистра - мусор, а C-сторона вправе считать,
-# что значение уже расширено до int:
-#	call %Int32 @f(%Int8 %x)           ; в w0 может прийти 200 вместо -56
-#	call %Int32 @f(%Int8 signext %x)   ; -56
-def small_int_ll_attrs(t):
-	return {'sext': 'signext', 'zext': 'zeroext', None: ''}[small_int_ext(t)]
-
-
 # Атрибуты параметров, по одному на каждый из func_params()
 def func_param_ll_attrs(ftype):
-	ll_attrs = [small_int_ll_attrs(param.type) for param in ftype.params]
-	if need_sret(ftype):
+	ll_attrs = [ext_ll_attr(abi.param_passing(param.type)) for param in ftype.params]
+	if abi.is_result_passed_by_pointer(ftype.to):
 		# C ждет адрес записи-результата в своем регистре (x8 на AArch64), и
 		# LLVM кладет его туда только по sret.  Буфер массива - обычный указатель
-		sret = '' if returns_array_ptr(ftype) else 'sret(%s)' % ltype(ftype.to).render()
-		insert_result_ptr(ftype, ll_attrs, sret)
+		is_sret = abi.result_passing(ftype.to) == abi.PASSING_SRET
+		attr = 'sret(%s)' % ltype(ftype.to).render() if is_sret else ''
+		ll_attrs.insert(abi.result_ptr_position(ftype), attr)
 	return ll_attrs
 
 
 def func_ret_ll_attrs(ftype):
-	return small_int_ll_attrs(ftype.to)
+	return ext_ll_attr(abi.result_passing(ftype.to))
+
+
+def ext_ll_attr(passing):
+	return {abi.PASSING_SIGNEXT: 'signext', abi.PASSING_ZEROEXT: 'zeroext'}.get(passing, '')
 
 
 def ltype_func_ret(ftype):
-	if returns_array_ptr(ftype):
+	passing = abi.result_passing(ftype.to)
+	if passing == abi.PASSING_ARRAY_OUT:
 		return LTypePtr(ltype(ftype.to))
-	if ftype.to.is_unit() or need_sret(ftype):
+	if passing in (abi.PASSING_NOVALUE, abi.PASSING_SRET):
 		return LTypeVoid()
 	return ltype(ftype.to)
 
@@ -3626,8 +3571,8 @@ def str_type_func(t):
 	return ltype_func(t).render()
 
 
-def func_signature(ftype, idStr, sret=None):
-	return LSignature(ltype_func_ret(ftype), idStr, func_params(ftype, sret), ftype.extra_args,
+def func_signature(ftype, idStr, result_ptr=None):
+	return LSignature(ltype_func_ret(ftype), idStr, func_params(ftype, result_ptr), ftype.extra_args,
 		param_ll_attrs=func_param_ll_attrs(ftype), ret_ll_attrs=func_ret_ll_attrs(ftype))
 
 
@@ -3768,9 +3713,9 @@ def print_def_func(x):
 
 	ir = fctx['ir']
 	ir.linkage = get_linkage(x)
-	# адрес результата - один из параметров (see insert_result_ptr)
-	fctx['sret'] = LValueReg() if need_sret(ftype) else None
-	ir.signature = func_signature(ftype, get_id_str(fn), fctx['sret'])
+	# адрес результата - один из параметров (see abi.result_ptr_position)
+	fctx['result_ptr'] = LValueReg() if abi.is_result_passed_by_pointer(ftype.to) else None
+	ir.signature = func_signature(ftype, get_id_str(fn), fctx['result_ptr'])
 	lldebug.subprogram(ir, fn.id.str, x.ti, ftype)
 
 
@@ -3832,7 +3777,7 @@ def print_def_func(x):
 			# сохраняем переданное по значению составное значение в выделенный
 			# выше "регистр" - теперь это локальная копия, и далее работать
 			# будем только с ней (у нее, в отличие от параметра, есть адрес)
-			if param_by_pointer(ptype):
+			if abi.param_passing(ptype) == abi.PASSING_INDIRECT:
 				loadedParam.is_adr = True
 				size = LLValue.num(typeNat32, layout.size_of(ptype))
 				llvm_memcpy(pholder, loadedParam, size)

@@ -574,15 +574,16 @@ func cRetI3 () -> I3        // C returns {1, 2, 3}, Modest reads {1, 3, garbage}
     marked `sret` (`func_param_ll_attrs`), guarded by
     `tests/lang/annotation/extern_call_attrs.modest`.
   - over 16 bytes as a parameter it works on arm64 — a pointer to a copy
-    is what C does too (`param_by_pointer`).  x86-64 SysV wants
+    is what C does too (`abi.PASSING_INDIRECT`).  x86-64 SysV wants
     `byval(%T)` there instead; not run, read from clang's IR.
 - Modest calling Modest is fine: both sides break the ABI the same way.
   The C backend is fine: clang lowers its structs.  So it shows only at a
   C boundary — a dylib, a C library, a callback — or when objects from the
   two backends are linked together.
 - The fix is a per-target classification of a record, as clang does it,
-  used by every place that now asks `need_sret` / `param_by_pointer`: the
-  signature, the call, `return`, and the parameter's holder on entry.
+  made in `src/backend/abi.py` (`param_passing`, `result_passing`) and
+  carried out by every place in `llvm.py` that asks it: the signature, the call, `return`, and
+  the parameter's holder on entry.
   AArch64: an HFA (up to 4 of one float type) as it is, the rest up to 16
   bytes coerced to `i64` / `[2 x i64]`, bigger by pointer / `sret`.
   x86-64: eightbytes classed INTEGER or SSE, bigger by `byval` / `sret`.

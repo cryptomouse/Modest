@@ -209,6 +209,16 @@ backend.run(module, outname)    # walk the HLIR module, write files
 or field by field), `is_negated_zero`, `is_array_widening`,
 `vla_literal_type`. It imports only `hlir`.
 
+`backend/abi.py` decides how a value crosses a call, for `llvm` only (a C
+compiler decides it for `c11`): `param_passing(t)` and
+`result_passing(t)` return a kind, `llvm.py` turns the kind into IR.
+
+```llvm
+%Int8 signext %x             ; param_passing(Int8)       PASSING_SIGNEXT
+void @f(ptr sret(%Big) %0)   ; result_passing(Big)       PASSING_SRET
+ptr @f(%Int32 %k, ptr %0)    ; result_passing([4]Int32)  PASSING_ARRAY_OUT
+```
+
 ### Layer 6 — `main.py`
 
 CLI and orchestration, 123 lines: `argparse`, layered TOML config
