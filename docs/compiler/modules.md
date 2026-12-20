@@ -217,6 +217,20 @@ compiler decides it for `c11`): `param_passing(t)` and
 %Int8 signext %x             ; param_passing(Int8)       PASSING_SIGNEXT
 void @f(ptr sret(%Big) %0)   ; result_passing(Big)       PASSING_SRET
 ptr @f(%Int32 %k, ptr %0)    ; result_passing([4]Int32)  PASSING_ARRAY_OUT
+%I3.regs @f()                ; result_passing(I3)        PASSING_RECORD_REGS
+```
+
+For `PASSING_RECORD_REGS`, `record_regs(t)` names the registers without a word of
+LLVM (`[int 64, int 64]`); the slots and the loads are `llvm.py`'s.  The
+registers get a type named after the record, used only at the call; the
+fields are reached through the record's own type:
+
+```llvm
+%I3.regs = type [2 x %Nat64]
+define %Int32 @f(%I3.regs %__p) {
+	%p = alloca %I3.regs                  ; 16 bytes, %I3 is only 12
+	store %I3.regs %__p, ptr %p
+	%1 = getelementptr %I3, ptr %p, %Int32 0, %Int32 1
 ```
 
 ### Layer 6 — `main.py`

@@ -258,11 +258,12 @@ declare %LongDouble @fmal(%LongDouble %a, %LongDouble %b, %LongDouble %c)
 
 
 ; --- Functions --------------------------------------------------------------
-define internal %Float64 @distance(%main_Point %__a, %main_Point %__b) alwaysinline {
-	%a = alloca %main_Point
-	store %main_Point %__a, ptr %a
-	%b = alloca %main_Point
-	store %main_Point %__b, ptr %b
+%main_Point.regs = type [2 x %Float64]
+define internal %Float64 @distance(%main_Point.regs %__a, %main_Point.regs %__b) alwaysinline {
+	%a = alloca %main_Point.regs
+	store %main_Point.regs %__a, ptr %a
+	%b = alloca %main_Point.regs
+	store %main_Point.regs %__b, ptr %b
 	%1 = getelementptr %main_Point, ptr %a, %Int32 0, %Int32 0
 	%2 = getelementptr %main_Point, ptr %b, %Int32 0, %Int32 0
 	%3 = load %Float64, ptr %1
@@ -374,6 +375,8 @@ define internal void @tourData() {
 	%i = alloca %Nat32, align 4
 	%origin = alloca %main_Point
 	%corner = alloca %main_Point
+	%.tmp6 = alloca %main_Point.regs
+	%.tmp7 = alloca %main_Point.regs
 	%p = alloca %main_Point, align 8
 	%pp = alloca ptr, align 8
 	%none = alloca ptr, align 8
@@ -423,45 +426,49 @@ define internal void @tourData() {
 	%26 = getelementptr %main_Point, ptr %corner, %Int32 0, %Int32 1
 	store %Float64 4.0, ptr %26
 ; if_0
-	br %Bool 1, label %27, label %32
+	br %Bool 1, label %27, label %34
 27:
 	; then_0
 	%28 = load %main_Point, ptr %origin
-	%29 = load %main_Point, ptr %corner
-	%30 = call %Float64 @distance(%main_Point %28, %main_Point %29)
-	%31 = call %Int (ptr, ...) @printf(ptr @.str15, %Float64 %30)
-	br label %32
-32:
+	store %main_Point %28, ptr %.tmp6
+	%29 = load %main_Point.regs, ptr %.tmp6
+	%30 = load %main_Point, ptr %corner
+	store %main_Point %30, ptr %.tmp7
+	%31 = load %main_Point.regs, ptr %.tmp7
+	%32 = call %Float64 @distance(%main_Point.regs %29, %main_Point.regs %31)
+	%33 = call %Int (ptr, ...) @printf(ptr @.str15, %Float64 %32)
+	br label %34
+34:
 	; endif_0
 	call void (ptr, ptr, i32, i1) @llvm.memcpy.p0.p0.i32(ptr %p, ptr %corner, %Nat32 16, i1 0)
 	store ptr %p, ptr %pp
-	%33 = load ptr, ptr %pp
-	%34 = getelementptr %main_Point, ptr %33, %Int32 0, %Int32 0
-	store %Float64 99.0, ptr %34
 	%35 = load ptr, ptr %pp
 	%36 = getelementptr %main_Point, ptr %35, %Int32 0, %Int32 0
-	store %Float64 1.0, ptr %36
-	%37 = getelementptr %main_Point, ptr %35, %Int32 0, %Int32 1
-	store %Float64 2.0, ptr %37
-	%38 = getelementptr %main_Point, ptr %p, %Int32 0, %Int32 0
-	%39 = load %Float64, ptr %38
-	%40 = getelementptr %main_Point, ptr %p, %Int32 0, %Int32 1
+	store %Float64 99.0, ptr %36
+	%37 = load ptr, ptr %pp
+	%38 = getelementptr %main_Point, ptr %37, %Int32 0, %Int32 0
+	store %Float64 1.0, ptr %38
+	%39 = getelementptr %main_Point, ptr %37, %Int32 0, %Int32 1
+	store %Float64 2.0, ptr %39
+	%40 = getelementptr %main_Point, ptr %p, %Int32 0, %Int32 0
 	%41 = load %Float64, ptr %40
-	%42 = call %Int (ptr, ...) @printf(ptr @.str16, %Float64 %39, %Float64 %41)
+	%42 = getelementptr %main_Point, ptr %p, %Int32 0, %Int32 1
+	%43 = load %Float64, ptr %42
+	%44 = call %Int (ptr, ...) @printf(ptr @.str16, %Float64 %41, %Float64 %43)
 	store ptr null, ptr %none
 ; if_1
-	%43 = load ptr, ptr %none
-	%44 = icmp eq ptr %43, null
-	br %Bool %44, label %45, label %47
-45:
-	; then_1
-	%46 = call %Int (ptr, ...) @printf(ptr @.str17)
-	br label %47
+	%45 = load ptr, ptr %none
+	%46 = icmp eq ptr %45, null
+	br %Bool %46, label %47, label %49
 47:
+	; then_1
+	%48 = call %Int (ptr, ...) @printf(ptr @.str17)
+	br label %49
+49:
 	; endif_1
-	%48 = getelementptr [0 x %Int32], ptr %arr, %Int32 0, %Int32 1
-	%49 = load %Int32, ptr %48
-	%50 = call %Int (ptr, ...) @printf(ptr @.str18, %Int32 %49)
+	%50 = getelementptr [0 x %Int32], ptr %arr, %Int32 0, %Int32 1
+	%51 = load %Int32, ptr %50
+	%52 = call %Int (ptr, ...) @printf(ptr @.str18, %Int32 %51)
 	ret void
 }
 

@@ -247,7 +247,7 @@ def init(settings):
 	LLVM_TARGET_DATALAYOUT = settings['target_datalayout']
 	SIZE_WIDTH = settings['size_width']
 	INTEGER_WIDTH = int(settings['integer_width'])
-	abi.init(int_width=INTEGER_WIDTH)
+	abi.init(int_width=INTEGER_WIDTH, arch=settings['arch'])
 	llvm_value_num_zero = LLValue.num(typeInt32, 0)
 	typeSize = type_select_nat(int(SIZE_WIDTH)).copy()
 	typeSize.id = builtin_id('Size')
@@ -426,9 +426,35 @@ def llvm_va_start(x: LLValue) -> LLValue:
 
 #%44 = va_arg ptr %3, i32
 def llvm_va_arg(va_list: LLValue, typ: Type) -> LLValue:
+	passing = abi.param_passing(typ)
+	if passing == abi.PASSING_RECORD_REGS:
+		return llvm_va_arg_record(va_list, typ)
+
+	if passing == abi.PASSING_INDIRECT:
+		rv = llvm_va_arg(va_list, typeFreePointer)
+		rv.type = typ
+		rv.is_adr = True
+		return rv
+
 	rv = reg_new(typ)
 	instr_add(LInstrVaArg(rv.reg, lop(va_list), ltype(typ)))
 	return rv
+
+
+# На агрегате va_arg роняет llc, читаем по регистру:
+#	%1 = va_arg ptr %va, i64
+#	store i64 %1, ptr %.tmp1        ; и так же второй, по смещению
+#	%3 = load %I3, ptr %.tmp1
+def llvm_va_arg_record(va_list: LLValue, t: Type) -> LLValue:
+	regs = abi.variadic_record_regs(t)
+	slot = llvm_alloca(regs_type(regs))
+	for i, reg in enumerate(regs):
+		reg_type = regs_type([reg])
+		part = llvm_va_arg(va_list, reg_type)
+		p = reg_new(reg_type, is_adr=True)
+		instr_add(LInstrGEP(p.reg, ltype(reg_type), lop(slot), [LOp(I64, LValueInt(i))]))
+		llvm_store(p, part)
+	return llvm_load(slot_as(slot, t))
 
 
 #"call void @llvm.va_end(ptr %3)"
@@ -1391,6 +1417,82 @@ def llvm_promote_variadic_arg(arg: LLValue, t: Type) -> LLValue:
 	return arg
 
 
+# Аргумент в том виде, в каком его ждет вызываемая функция
+def eval_arg(value: Value, t: Type) -> LLValue:
+	passing = abi.param_passing(t)
+	if passing == abi.PASSING_INDIRECT:
+		return eval_arg_by_pointer(value, t)
+	arg = do_reval_as(value, t)
+	if passing == abi.PASSING_RECORD_REGS:
+		return record_to_regs(arg, t)
+	return arg
+
+
+# Запись, которая едет в регистрах (abi.PASSING_RECORD_REGS), меняет вид через
+# слот в памяти: другого способа переложить ее байты у LLVM нет
+#	store %I3 %v, ptr %.tmp1
+#	%1 = load %I3.regs, ptr %.tmp1
+# Слот - типа регистров: он не меньше записи и выровнен не хуже
+#	%p = alloca %I3               ; 12 байт, а store %I3.regs пишет 16
+def record_to_regs(v: LLValue, t: Type) -> LLValue:
+	slot = llvm_alloca(record_regs_type(t))
+	llvm_store(slot, v)
+	return llvm_load(slot)
+
+
+# Возвращает слот: к полям обращаются прямо в нем, как в обычной записи
+#	store %I3.regs %v, ptr %p
+#	%1 = getelementptr %I3, ptr %p, i32 0, i32 1
+def regs_to_record(v: LLValue, t: Type, id_str=None) -> LLValue:
+	slot = llvm_alloca(v.type, id_str=id_str)
+	llvm_store(slot, v)
+	return slot_as(slot, t)
+
+
+# тот же слот, будто в нем значение типа t
+def slot_as(slot: LLValue, t: Type) -> LLValue:
+	p = copy.copy(slot)
+	p.type = t
+	return p
+
+
+# Тип, в котором запись t едет через вызов.  У именованной записи он тоже
+# с именем, чтобы в сигнатуре было видно, что это за запись:
+#	%I3.regs = type [2 x %Nat64]
+#	define %Int32 @f(%I3.regs %__v)
+# Определение печатаем перед первой функцией, которой оно нужно
+def record_regs_type(t: Type) -> Type:
+	rt = regs_type(abi.record_regs(t))
+	record_name = get_id_str(t)
+	if record_name == None:
+		return rt
+
+	name = quote_id(record_name.strip('"') + '.regs')
+	if name not in printed_regs_types:
+		printed_regs_types.add(name)
+		module_add(LTypeDef(name, ltype(rt)))
+	rt.id = Id(name)
+	rt.id.llvm_alias = name.strip('"')
+	return rt
+
+
+# Тип значения, которое LLVM разложит ровно по этим регистрам:
+#	[int 64]            ->  i64
+#	[int 64, int 64]    ->  [2 x i64]
+#	[float 32 x 3]      ->  [3 x float]
+#	[float 32]          ->  [1 x float]     ; голый float в `...` LLVM на -O2 теряет
+def regs_type(regs) -> Type:
+	reg = regs[0]
+	if reg.kind == abi.REG_INT and len(regs) == 1:
+		return type_nat_create(width=reg.bits)
+
+	if reg.kind == abi.REG_FLOAT:
+		t = type_float_create(width=reg.bits)
+	else:
+		t = type_nat_create(width=reg.bits)
+	return TypeArray(t, volume=value_integer_create(len(regs)))
+
+
 def do_eval_call(v: Value) -> LLValue:
 
 	if v.is_immediate():
@@ -1405,14 +1507,10 @@ def do_eval_call(v: Value) -> LLValue:
 	# eval all args
 	args = []
 	for i, a in enumerate(v.args):
-		if i < nparams and abi.param_passing(callee_type.params[i].type) == abi.PASSING_INDIRECT:
-			arg = eval_arg_by_pointer(a.value, callee_type.params[i].type)
-		elif i < nparams:
-			arg = do_reval_as(a.value, callee_type.params[i].type)
+		if i < nparams:
+			arg = eval_arg(a.value, callee_type.params[i].type)
 		else:
-			arg = do_reval(a.value)
-		if callee_type.extra_args and i >= nparams:
-			arg = llvm_promote_variadic_arg(arg, a.value.type)
+			arg = llvm_promote_variadic_arg(eval_arg(a.value, a.value.type), a.value.type)
 		args.append(arg)
 
 	# по указателю на функцию - тип самой функции
@@ -1436,13 +1534,14 @@ def do_eval_call(v: Value) -> LLValue:
 
 	# do call
 	res = None
-	if abi.result_passing(ftype.to) == abi.PASSING_ARRAY_OUT:
+	ret_passing = abi.result_passing(ftype.to)
+	if ret_passing == abi.PASSING_ARRAY_OUT:
 		# адрес буфера известен и так, но номер результату нужен
 		res = reg_new(TypePointer(ftype.to)).reg
 	elif to_unit or ret_by_ptr:
 		rv = LLValue.zero(ftype.to)
 	else:
-		rv = reg_new(ftype.to)
+		rv = reg_new(passed_type(ftype.to, ret_passing))
 		res = rv.reg
 
 	if ftype.extra_args:
@@ -1452,7 +1551,7 @@ def do_eval_call(v: Value) -> LLValue:
 
 	largs = [lop(a) for a in args]
 	if ret_by_ptr:
-		largs.insert(abi.result_ptr_position(callee_type), lop(result_slot))
+		largs.insert(abi.result_ptr_param_position(callee_type), lop(result_slot))
 
 	# у аргументов, попавших в `...`, атрибутов нет: zip их не достает
 	for larg, ll_attrs in zip(largs, func_param_ll_attrs(callee_type)):
@@ -1463,16 +1562,26 @@ def do_eval_call(v: Value) -> LLValue:
 	if ret_by_ptr:
 		return result_slot
 
+	if ret_passing == abi.PASSING_RECORD_REGS:
+		return regs_to_record(rv, ftype.to)
+
 	return rv
 
 
 
 
-# Аргумент для abi.PASSING_INDIRECT: адрес значения типа t.  Лежащее в памяти
-# отдаем как есть (копию снимет вызываемая функция), литерал и значение в
-# регистре кладем во временный слот
+# Аргумент для abi.PASSING_INDIRECT: адрес значения типа t.  Литерал и
+# значение в регистре кладем во временный слот.  Лежащий в памяти массив
+# отдаем как есть (копию снимет вызываемая функция), а запись копируем:
+# C-функция вправе писать прямо в нее
 def eval_arg_by_pointer(value: Value, t: Type) -> LLValue:
 	if is_aggregate_literal(value):
+		tmp = llvm_alloca(t)
+		llvm_store_value(tmp, value, t)
+		return tmp
+
+	# у результата вызова слот и так свой
+	if t.is_record() and not value.is_call():
 		tmp = llvm_alloca(t)
 		llvm_store_value(tmp, value, t)
 		return tmp
@@ -3206,6 +3315,8 @@ def print_stmt_return(x):
 		to = fctx['func'].type.to
 		if not abi.is_result_passed_by_pointer(to):
 			v = do_reval_as(x.value, to)
+			if abi.result_passing(to) == abi.PASSING_RECORD_REGS:
+				v = record_to_regs(v, to)
 			instr_add(LInstrRet(lop(v)))
 			return None
 
@@ -3511,7 +3622,7 @@ def print_stmt_assign_op(x):
 
 
 # параметры функции: [(LType, имя)], с указателем на результат
-# (abi.result_ptr_position): безымянный регистр result_ptr (%0) или, в декларации, имя '0'
+# (abi.result_ptr_param_position): безымянный регистр result_ptr (%0) или, в декларации, имя '0'
 def func_params(ftype, result_ptr=None):
 	# here can be a pointer to function
 	if ftype.is_pointer():
@@ -3519,8 +3630,9 @@ def func_params(ftype, result_ptr=None):
 
 	params = []
 	for param in ftype.params:
-		t = ltype(param.type)
-		if abi.param_passing(param.type) == abi.PASSING_INDIRECT:
+		passing = abi.param_passing(param.type)
+		t = ltype(passed_type(param.type, passing))
+		if passing == abi.PASSING_INDIRECT:
 			t = LTypePtr(t)
 		name = get_id_str(param)
 		if param_needs_holder(param.type):
@@ -3528,9 +3640,16 @@ def func_params(ftype, result_ptr=None):
 		params.append((t, name))
 
 	if abi.is_result_passed_by_pointer(ftype.to):
-		params.insert(abi.result_ptr_position(ftype), (LTypePtr(ltype(ftype.to)), result_ptr or '0'))
+		params.insert(abi.result_ptr_param_position(ftype), (LTypePtr(ltype(ftype.to)), result_ptr or '0'))
 
 	return params
+
+
+# Тип, которым значение типа t проходит через вызов
+def passed_type(t, passing):
+	if passing == abi.PASSING_RECORD_REGS:
+		return record_regs_type(t)
+	return t
 
 
 # Атрибуты параметров, по одному на каждый из func_params()
@@ -3541,7 +3660,7 @@ def func_param_ll_attrs(ftype):
 		# LLVM кладет его туда только по sret.  Буфер массива - обычный указатель
 		is_sret = abi.result_passing(ftype.to) == abi.PASSING_SRET
 		attr = 'sret(%s)' % ltype(ftype.to).render() if is_sret else ''
-		ll_attrs.insert(abi.result_ptr_position(ftype), attr)
+		ll_attrs.insert(abi.result_ptr_param_position(ftype), attr)
 	return ll_attrs
 
 
@@ -3559,7 +3678,7 @@ def ltype_func_ret(ftype):
 		return LTypePtr(ltype(ftype.to))
 	if passing in (abi.PASSING_NOVALUE, abi.PASSING_SRET):
 		return LTypeVoid()
-	return ltype(ftype.to)
+	return ltype(passed_type(ftype.to, passing))
 
 
 def ltype_func(t):
@@ -3713,7 +3832,7 @@ def print_def_func(x):
 
 	ir = fctx['ir']
 	ir.linkage = get_linkage(x)
-	# адрес результата - один из параметров (see abi.result_ptr_position)
+	# адрес результата - один из параметров (see abi.result_ptr_param_position)
 	fctx['result_ptr'] = LValueReg() if abi.is_result_passed_by_pointer(ftype.to) else None
 	ir.signature = func_signature(ftype, get_id_str(fn), fctx['result_ptr'])
 	lldebug.subprogram(ir, fn.id.str, x.ti, ftype)
@@ -3772,12 +3891,18 @@ def print_def_func(x):
 			loadedParam = LLValue.register(reg, ptype)
 
 
+			passing = abi.param_passing(ptype)
+			if passing == abi.PASSING_RECORD_REGS:
+				loadedParam.type = passed_type(ptype, passing)
+				regs_to_record(loadedParam, ptype, id_str=paramId)
+				continue
+
 			# Выделяем память под значение
 			pholder = llvm_alloca(ptype, id_str=paramId)
 			# сохраняем переданное по значению составное значение в выделенный
 			# выше "регистр" - теперь это локальная копия, и далее работать
 			# будем только с ней (у нее, в отличие от параметра, есть адрес)
-			if abi.param_passing(ptype) == abi.PASSING_INDIRECT:
+			if passing == abi.PASSING_INDIRECT:
 				loadedParam.is_adr = True
 				size = LLValue.num(typeNat32, layout.size_of(ptype))
 				llvm_memcpy(pholder, loadedParam, size)
@@ -3850,6 +3975,9 @@ def print_def_func(x):
 # печатаем один раз; несовпадающее печатаем как есть - пусть LLVM
 # сообщит о конфликте
 printed_types = {}
+
+# напечатанные имена из record_regs_type()
+printed_regs_types = set()
 
 def print_def_type(x):
 	xtype = x.original_type
@@ -4350,6 +4478,7 @@ def run(module, outname):
 	uses.clear()
 	frozen_volumes.clear()
 	local_type_names.clear()
+	printed_regs_types.clear()
 	eq_helpers = []
 	used_symbols = []
 	collect_defined_funcs(module)

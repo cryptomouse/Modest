@@ -1,13 +1,13 @@
 // TEST: run
 // EXPECT-EXIT: 0
 // EXPECT-OUT: passed: extern_record_by_value
-// EXPECTED-FAIL(llvm): BUG#151 a record by value is not lowered to the C ABI
 //
 // A C function that returns a small record by value.  C on AArch64 packs
-// div_t into one register; LLVM, handed the bare aggregate, reads two:
-//   clang:  define i64 @div(i32, i32)       ; quot | rem << 32 in x0
-//   modest: declare {i32, i32} @div(...)    ; quot in w0, rem in w1
+// div_t into one register; LLVM, handed the bare aggregate, would read two:
+//   declare i64 @div(i32, i32)          ; quot | rem << 32 in x0
+//   declare {i32, i32} @div(i32, i32)   ; quot in w0, rem in w1
 // ldiv_t, two Int64, comes back the same either way and is the control.
+// Guards the arm64 half of BUG#151 (fixed 2026-12-20).
 
 include "libc/ctypes64"
 include "libc/stdio"

@@ -158,7 +158,7 @@ declare %Int @system(ptr %string)
 declare %Int @setsockopt(%Int %socket, %Int %level, %Int %option_name, ptr %option_value, %SocklenT %option_len)
 %AddressFamily = type %Nat8
 declare %InAddrT @inet_addr(ptr %cp)
-declare %Int @socket(%AddressFamily %domain, %Int %_type, %Int %protocol)
+declare %Int @socket(%AddressFamily zeroext %domain, %Int %_type, %Int %protocol)
 declare %Int @bind(%Int %socket, ptr %addr, %SocklenT %addrlen)
 declare %Int @listen(%Int %socket, %Int %backlog)
 declare %Int @connect(%Int %socket, ptr %addr, %SocklenT %addrlen)
@@ -187,7 +187,7 @@ declare %Int @accept(%Int %socket, ptr %addr, ptr %addrlen)
 @.str12 = private constant [34 x i8] [i8 91, i8 43, i8 93, i8 32, i8 68, i8 97, i8 116, i8 97, i8 32, i8 119, i8 114, i8 105, i8 116, i8 116, i8 101, i8 110, i8 32, i8 105, i8 110, i8 32, i8 116, i8 104, i8 101, i8 32, i8 116, i8 101, i8 120, i8 116, i8 32, i8 102, i8 105, i8 108, i8 101, i8 0]
 @.str13 = private constant [22 x i8] [i8 91, i8 45, i8 93, i8 32, i8 67, i8 97, i8 110, i8 110, i8 111, i8 116, i8 32, i8 119, i8 114, i8 105, i8 116, i8 101, i8 32, i8 102, i8 105, i8 108, i8 101, i8 0]
 ; -- endstrings --
-define internal %Bool @writeFile(%Int %sockFd) {
+define internal zeroext %Bool @writeFile(%Int %sockFd) {
 	%buffer = alloca [1024 x %Char8], align 1
 	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %buffer, i8 0, %Nat32 1024, i1 0)
 	%fp = call ptr @fopen(ptr @.str1, ptr @.str2)
@@ -233,7 +233,7 @@ define %Int @main() {
 	%e = alloca %Int, align 4
 	%addrSize = alloca %SocklenT, align 4
 	%newAddr = alloca %SockAddrIn, align 4
-	%sockFd = call %Int @socket(%AddressFamily 2, %Int 1, %Int 0)
+	%sockFd = call %Int @socket(%AddressFamily zeroext 2, %Int 1, %Int 0)
 ; if_0
 	%1 = icmp slt %Int %sockFd, 0
 	br %Bool %1, label %2, label %3
@@ -285,7 +285,7 @@ define %Int @main() {
 	store %SocklenT 16, ptr %addrSize
 	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %newAddr, i8 0, %Nat32 16, i1 0)
 	%newSock = call %Int @accept(%Int %sockFd, ptr %newAddr, ptr %addrSize)
-	%suc = call %Bool @writeFile(%Int %newSock)
+	%suc = call zeroext %Bool @writeFile(%Int %newSock)
 ; if_3
 	br %Bool %suc, label %22, label %24
 22:

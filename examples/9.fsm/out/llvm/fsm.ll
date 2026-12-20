@@ -43,7 +43,7 @@ declare void @llvm.stackrestore(ptr)
 
 ; -- print includes --
 ; from included assert
-declare void @assert(%Bool %cond)
+declare void @assert(%Bool zeroext %cond)
 ; from included ctypes64
 %Str = type %Str8
 %Char = type %Char8
@@ -139,7 +139,8 @@ declare void @perror(ptr %str)
 	%fsm_StageId
 }
 
-%fsm_StateServiceRoutine = type %fsm_ComplexState (%fsm_ComplexState, ptr)
+%fsm_ComplexState.regs = type [2 x %Nat64]
+%fsm_StateServiceRoutine = type %fsm_ComplexState.regs (%fsm_ComplexState.regs, ptr)
 %fsm_StateDesc = type {
 	ptr,
 	%Nat16,
@@ -176,8 +177,11 @@ define void @fsm_init(ptr %self, ptr %id, ptr %initState, ptr %payload) {
 }
 
 define void @fsm_task(ptr %self) {
+	%.tmp1 = alloca %fsm_ComplexState.regs
 	%state = alloca %fsm_ComplexState
 	%next_state = alloca %fsm_ComplexState
+	%.tmp4 = alloca %fsm_ComplexState.regs
+	%.tmp5 = alloca %fsm_ComplexState.regs
 ; if_0
 	%1 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 5
 	%2 = load %Bool, ptr %1
@@ -187,8 +191,9 @@ define void @fsm_task(ptr %self) {
 	%4 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 5
 	store %Bool 0, ptr %4
 	%5 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 2
-	%6 = call %fsm_ComplexState @fsm_cmdNextStage(ptr %self)
-	store %fsm_ComplexState %6, ptr %5
+	%6 = call %fsm_ComplexState.regs @fsm_cmdNextStage(ptr %self)
+	store %fsm_ComplexState.regs %6, ptr %.tmp1
+	call void (ptr, ptr, i32, i1) @llvm.memmove.p0.p0.i32(ptr %5, ptr %.tmp1, %Nat32 16, i1 0)
 	%7 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 0
 	%8 = load ptr, ptr %7
 	%9 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 2, %Int32 1
@@ -240,10 +245,13 @@ define void @fsm_task(ptr %self) {
 	%44 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 2
 	%45 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 1
 	%46 = load %fsm_ComplexState, ptr %45
-	%47 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 3
-	%48 = load ptr, ptr %47
-	%49 = call %fsm_ComplexState %handler(%fsm_ComplexState %46, ptr %48)
-	store %fsm_ComplexState %49, ptr %44
+	store %fsm_ComplexState %46, ptr %.tmp4
+	%47 = load %fsm_ComplexState.regs, ptr %.tmp4
+	%48 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 3
+	%49 = load ptr, ptr %48
+	%50 = call %fsm_ComplexState.regs %handler(%fsm_ComplexState.regs %47, ptr %49)
+	store %fsm_ComplexState.regs %50, ptr %.tmp5
+	call void (ptr, ptr, i32, i1) @llvm.memmove.p0.p0.i32(ptr %44, ptr %.tmp5, %Nat32 16, i1 0)
 	ret void
 }
 
@@ -277,17 +285,21 @@ define void @fsm_tick(ptr %self) {
 	ret void
 }
 
-define %fsm_ComplexState @fsm_cmdSwitchState(ptr %self, ptr %state) {
+define %fsm_ComplexState.regs @fsm_cmdSwitchState(ptr %self, ptr %state) {
+	%.tmp1 = alloca %fsm_ComplexState.regs
 	%1 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 4
 	store %Nat32 0, ptr %1
 	%2 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 5
 	store %Bool 0, ptr %2
 	%3 = insertvalue %fsm_ComplexState zeroinitializer, ptr %state, 0
-	ret %fsm_ComplexState %3
+	store %fsm_ComplexState %3, ptr %.tmp1
+	%4 = load %fsm_ComplexState.regs, ptr %.tmp1
+	ret %fsm_ComplexState.regs %4
 }
 
-define %fsm_ComplexState @fsm_cmdSwitchStage(ptr %self, %Word16 %stage) {
+define %fsm_ComplexState.regs @fsm_cmdSwitchStage(ptr %self, %Word16 zeroext %stage) {
 	%newState = alloca %fsm_ComplexState, align 8
+	%.tmp2 = alloca %fsm_ComplexState.regs
 	%1 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 4
 	store %Nat32 0, ptr %1
 	%2 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 5
@@ -298,12 +310,15 @@ define %fsm_ComplexState @fsm_cmdSwitchStage(ptr %self, %Word16 %stage) {
 	%5 = bitcast %Word16 %stage to %fsm_StageId
 	store %fsm_StageId %5, ptr %4
 	%6 = load %fsm_ComplexState, ptr %newState
-	ret %fsm_ComplexState %6
+	store %fsm_ComplexState %6, ptr %.tmp2
+	%7 = load %fsm_ComplexState.regs, ptr %.tmp2
+	ret %fsm_ComplexState.regs %7
 }
 
-define %fsm_ComplexState @fsm_cmdNextStage(ptr %self) {
+define %fsm_ComplexState.regs @fsm_cmdNextStage(ptr %self) {
 	%state = alloca %fsm_ComplexState
 	%newState = alloca %fsm_ComplexState, align 8
+	%.tmp3 = alloca %fsm_ComplexState.regs
 	%1 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 4
 	store %Nat32 0, ptr %1
 	%2 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 5
@@ -319,12 +334,15 @@ define %fsm_ComplexState @fsm_cmdNextStage(ptr %self) {
 	%8 = bitcast %Nat16 %nextStageIndex to %fsm_StageId
 	store %fsm_StageId %8, ptr %7
 	%9 = load %fsm_ComplexState, ptr %newState
-	ret %fsm_ComplexState %9
+	store %fsm_ComplexState %9, ptr %.tmp3
+	%10 = load %fsm_ComplexState.regs, ptr %.tmp3
+	ret %fsm_ComplexState.regs %10
 }
 
-define %fsm_ComplexState @fsm_cmdNextStageLimited(ptr %self, %Nat32 %t) {
+define %fsm_ComplexState.regs @fsm_cmdNextStageLimited(ptr %self, %Nat32 %t) {
 	%state = alloca %fsm_ComplexState
 	%newState = alloca %fsm_ComplexState, align 8
+	%.tmp3 = alloca %fsm_ComplexState.regs
 	%1 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 4
 	store %Nat32 %t, ptr %1
 	%2 = getelementptr %fsm_FSM, ptr %self, %Int32 0, %Int32 1
@@ -338,15 +356,20 @@ define %fsm_ComplexState @fsm_cmdNextStageLimited(ptr %self, %Nat32 %t) {
 	%7 = bitcast %Nat16 %nextStageIndex to %fsm_StageId
 	store %fsm_StageId %7, ptr %6
 	%8 = load %fsm_ComplexState, ptr %newState
-	ret %fsm_ComplexState %8
+	store %fsm_ComplexState %8, ptr %.tmp3
+	%9 = load %fsm_ComplexState.regs, ptr %.tmp3
+	ret %fsm_ComplexState.regs %9
 }
 
-define %fsm_ComplexState @fsm_getComplexState(ptr %__fsm) {
+define %fsm_ComplexState.regs @fsm_getComplexState(ptr %__fsm) {
+	%.tmp1 = alloca %fsm_ComplexState.regs
 	%fsm = alloca %fsm_FSM
 	call void (ptr, ptr, i32, i1) @llvm.memcpy.p0.p0.i32(ptr %fsm, ptr %__fsm, %Nat32 56, i1 0)
 	%1 = getelementptr %fsm_FSM, ptr %fsm, %Int32 0, %Int32 1
 	%2 = load %fsm_ComplexState, ptr %1
-	ret %fsm_ComplexState %2
+	store %fsm_ComplexState %2, ptr %.tmp1
+	%3 = load %fsm_ComplexState.regs, ptr %.tmp1
+	ret %fsm_ComplexState.regs %3
 }
 
 define ptr @fsm_getState(ptr %__fsm) {
@@ -357,7 +380,7 @@ define ptr @fsm_getState(ptr %__fsm) {
 	ret ptr %2
 }
 
-define %fsm_StageId @fsm_getStage(ptr %__fsm) {
+define zeroext %fsm_StageId @fsm_getStage(ptr %__fsm) {
 	%fsm = alloca %fsm_FSM
 	call void (ptr, ptr, i32, i1) @llvm.memcpy.p0.p0.i32(ptr %fsm, ptr %__fsm, %Nat32 56, i1 0)
 	%1 = getelementptr %fsm_FSM, ptr %fsm, %Int32 0, %Int32 1, %Int32 1

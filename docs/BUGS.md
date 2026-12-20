@@ -545,54 +545,38 @@ ZeroDivisionError: division by zero
 - Coverage: none yet; `tests/lang/type/variant/named.modest` initializes
   every variable to stay clear of it.
 
-## BUG#151: LLVM backend passes and returns records by value against the C ABI
+## BUG#151: LLVM backend passes records by value against the C ABI on targets other than arm64
 
 ```modest
 type I3 = {a: Int32, b: Int32, c: Int32}
 
 @extern("c_ret_i3")
-func cRetI3 () -> I3        // C returns {1, 2, 3}, Modest reads {1, 3, garbage}
+func cRetI3 () -> I3        // x86-64: C returns {1, 2, 3}, Modest reads other values
 ```
 
-- A record goes in and out of a function as the bare LLVM aggregate, and
-  LLVM lays it out field by field.  The C ABI is not LLVM's to apply —
-  clang rewrites the signature before the IR (arm64 shown):
+- The C ABI packs a record into registers its own way, different for every
+  target, and the backend has to spell that out in the signature.  For
+  AArch64 it does since 2026-12-20 (`record_regs` in `src/backend/abi.py`);
+  anywhere else a record of up to 16 bytes still goes as the bare LLVM
+  aggregate, field by field:
 
   ```llvm
-  ; clang                                ; modest
-  define [2 x i64] @f()                  define %I3 @f()             ; {i32, i32, i32}
-  define i32 @g(i64 %0)                  define %Int32 @g(%B2 %__v)  ; B2 = {Int8, Int8}
+  ; clang, x86-64                          ; modest, x86-64
+  define { i64, i32 } @f()                 define %I3 @f()            ; {i32, i32, i32}
+  define i64 @g(ptr byval(%Big) %0)        define i64 @g(ptr %__v)    ; Big = 3 x Int64
   ```
 
-- What that breaks, measured on arm64 with a C caller and an LLVM-built
-  callee (and the other way round through `@extern`):
-  - a record of up to 16 bytes, unless all of it is `Int64`s or one float
-    type, comes back or arrives wrong, silently: `{Int32 x3}`, `{Int8,
-    Int8}`, libc `div()`.  `{Int64, Int64}` and `{Float64, Float64}` happen
-    to match.
-  - the same record among the arguments of `...` arrives wrong too.
-  - a record over 16 bytes as a result is fixed (2026-12-20): its buffer is
-    marked `sret` (`func_param_ll_attrs`), guarded by
-    `tests/lang/annotation/extern_call_attrs.modest`.
-  - over 16 bytes as a parameter it works on arm64 — a pointer to a copy
-    is what C does too (`abi.PASSING_INDIRECT`).  x86-64 SysV wants
-    `byval(%T)` there instead; not run, read from clang's IR.
-- Modest calling Modest is fine: both sides break the ABI the same way.
-  The C backend is fine: clang lowers its structs.  So it shows only at a
-  C boundary — a dylib, a C library, a callback — or when objects from the
-  two backends are linked together.
-- The fix is a per-target classification of a record, as clang does it,
-  made in `src/backend/abi.py` (`param_passing`, `result_passing`) and
-  carried out by every place in `llvm.py` that asks it: the signature, the
-  call, `return`, and the parameter's holder on entry.
-  AArch64: an HFA (up to 4 of one float type) as it is, the rest up to 16
-  bytes coerced to `i64` / `[2 x i64]`, bigger by pointer / `sret`.
-  x86-64: eightbytes classed INTEGER or SSE, bigger by `byval` / `sret`.
-- Coverage, with C on the other side (`tests/backend/abi/`):
-  `record_small.modest` and `record_variadic.modest` are
-  `EXPECTED-FAIL(llvm)`, as is `tests/lang/annotation/extern_record_by_value.modest`
-  (libc `div()`).  `record_big.modest` and `record_float.modest` pass on
-  arm64.  x86-64 has not been run.
+- What is left for x86-64 SysV: classify the record by eightbytes, each
+  INTEGER or SSE, and pass a bigger one as `byval` (its result is already
+  `sret`).  None of it has been run, only read from the IR.
+- `__VA_List` is one pointer on every target, which is right for Apple
+  arm64 only.  x86-64 SysV needs 24 bytes and AArch64 Linux 32, so
+  `va_start` writes past the variable there.
+- Modest calling Modest is fine, `__VA_List` aside: both sides break the
+  ABI the same way.  The C backend is fine: clang lowers its structs.
+- Coverage: `tests/backend/abi/`, with C on the other side, and
+  `tests/lang/annotation/extern_record_by_value.modest`.  They pass on
+  arm64 macOS, the only target they have been run on.
 
 ## BUG#165: Strings in an imported generic string array are the importer's own copies
 

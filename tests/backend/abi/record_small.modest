@@ -2,11 +2,14 @@
 // LINK: ./_fixture/abi.c
 // EXPECT-EXIT: 0
 // EXPECT-OUT: passed: abi record small
-// EXPECTED-FAIL(llvm): BUG#151 a record by value is not lowered to the C ABI
+// EXPECT-CODE(llvm): %record_small_I3.regs = type [2 x %Nat64]
+// EXPECT-CODE(llvm): @reverseI3(%record_small_I3.regs %__v)
 //
 // Records of up to 16 bytes, as a parameter and as a result, in both
 // directions.  C packs them into general registers whole:
-//   I3 f(I3 v)   ->   define [2 x i64] @f([2 x i64] %v)    ; arm64
+//   I3 f(I3 v)   ->   define %I3.regs @f(%I3.regs %v)
+//   %I3.regs = type [2 x i64]                                   ; arm64
+// Guards the arm64 half of BUG#151 (fixed 2026-12-20).
 
 include "libc/ctypes64"
 include "libc/stdio"
@@ -30,6 +33,8 @@ func cCallB2 (f: *(v: B2) -> B2, v: B2) -> B2
 func cMixed (v: Mixed) -> Mixed
 @extern("abi_call_mixed")
 func cCallMixed (f: *(v: Mixed) -> Mixed, v: Mixed) -> Mixed
+@extern("abi_i3_last")
+func cI3Last (a: Int64, b: Int64, c: Int64, d: Int64, e: Int64, f: Int64, g: Int64, v: I3) -> Int32
 
 
 func reverseI3 (v: I3) -> I3 {
@@ -82,6 +87,13 @@ func main () -> Int {
 	let mixedBack = cCallMixed(&reverseMixed, mixedIn)
 	if mixedBack != {a = 2, b = -1} {
 		printf("cCallMixed = {%d, %lld}, expected {a = 2, b = -1}\n", Int32 mixedBack.a, mixedBack.b)
+		return exitFailure
+	}
+
+	// seven registers are taken: the record goes to the stack whole
+	let last = cI3Last(1, 1, 1, 1, 1, 1, 1, i3In)
+	if last != 7123 {
+		printf("cI3Last = %d, expected 7123\n", last)
 		return exitFailure
 	}
 

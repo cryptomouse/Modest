@@ -273,11 +273,12 @@ define internal %Double @min(%Double %a, %Double %b) alwaysinline {
 	ret %Double %b
 }
 
-define internal %Double @distance(%main_Point %__a, %main_Point %__b) {
-	%a = alloca %main_Point
-	store %main_Point %__a, ptr %a
-	%b = alloca %main_Point
-	store %main_Point %__b, ptr %b
+%main_Point.regs = type [2 x %Float64]
+define internal %Double @distance(%main_Point.regs %__a, %main_Point.regs %__b) {
+	%a = alloca %main_Point.regs
+	store %main_Point.regs %__a, ptr %a
+	%b = alloca %main_Point.regs
+	store %main_Point.regs %__b, ptr %b
 	%1 = getelementptr %main_Point, ptr %a, %Int32 0, %Int32 0
 	%2 = load %Double, ptr %1
 	%3 = getelementptr %main_Point, ptr %b, %Int32 0, %Int32 0
@@ -307,15 +308,22 @@ define internal %Double @distance(%main_Point %__a, %main_Point %__b) {
 	ret %Double %22
 }
 
-define internal %Double @lineLength(ptr %__line) {
-	%line = alloca %main_Line
-	call void (ptr, ptr, i32, i1) @llvm.memcpy.p0.p0.i32(ptr %line, ptr %__line, %Nat32 32, i1 0)
+%main_Line.regs = type [4 x %Float64]
+define internal %Double @lineLength(%main_Line.regs %__line) {
+	%.tmp1 = alloca %main_Point.regs
+	%.tmp2 = alloca %main_Point.regs
+	%line = alloca %main_Line.regs
+	store %main_Line.regs %__line, ptr %line
 	%1 = getelementptr %main_Line, ptr %line, %Int32 0, %Int32 0
 	%2 = load %main_Point, ptr %1
-	%3 = getelementptr %main_Line, ptr %line, %Int32 0, %Int32 1
-	%4 = load %main_Point, ptr %3
-	%5 = call %Double @distance(%main_Point %2, %main_Point %4)
-	ret %Double %5
+	store %main_Point %2, ptr %.tmp1
+	%3 = load %main_Point.regs, ptr %.tmp1
+	%4 = getelementptr %main_Line, ptr %line, %Int32 0, %Int32 1
+	%5 = load %main_Point, ptr %4
+	store %main_Point %5, ptr %.tmp2
+	%6 = load %main_Point.regs, ptr %.tmp2
+	%7 = call %Double @distance(%main_Point.regs %3, %main_Point.regs %6)
+	ret %Double %7
 }
 
 define internal void @ptr_example() {
@@ -333,8 +341,12 @@ define internal void @ptr_example() {
 }
 
 define %Int @main() {
-	%len = call %Double @lineLength(ptr @line)
-	%1 = call %Int (ptr, ...) @printf(ptr @.str2, %Double %len)
+	%.tmp1 = alloca %main_Line.regs
+	%1 = load %main_Line, ptr @line
+	store %main_Line %1, ptr %.tmp1
+	%2 = load %main_Line.regs, ptr %.tmp1
+	%len = call %Double @lineLength(%main_Line.regs %2)
+	%3 = call %Int (ptr, ...) @printf(ptr @.str2, %Double %len)
 	call void @ptr_example()
 	ret %Int 0
 }

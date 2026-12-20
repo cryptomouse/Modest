@@ -4,8 +4,9 @@
 // EXPECT-OUT: passed: abi record float
 //
 // Records of one float type, as a parameter and as a result, in both
-// directions.  On arm64 each field takes a float register of its own (an
-// HFA), which is also what LLVM makes of the bare aggregate.
+// directions.  On arm64 up to four fields of one float type take a float
+// register each, even when the record is over 16 bytes (D3).
+// Guards the arm64 half of BUG#151 (fixed 2026-12-20).
 
 include "libc/ctypes64"
 include "libc/stdio"
@@ -14,6 +15,7 @@ include "libc/stdlib"
 
 type F3 = {x: Float32, y: Float32, z: Float32}
 type D2 = {x: Float64, y: Float64}
+type D3 = {x: Float64, y: Float64, z: Float64}
 
 
 @extern("abi_f3")
@@ -24,6 +26,10 @@ func cCallF3 (f: *(v: F3) -> F3, v: F3) -> F3
 func cD2 (v: D2) -> D2
 @extern("abi_call_d2")
 func cCallD2 (f: *(v: D2) -> D2, v: D2) -> D2
+@extern("abi_d3")
+func cD3 (v: D3) -> D3
+@extern("abi_call_d3")
+func cCallD3 (f: *(v: D3) -> D3, v: D3) -> D3
 
 
 func reverseF3 (v: F3) -> F3 {
@@ -32,6 +38,10 @@ func reverseF3 (v: F3) -> F3 {
 
 func reverseD2 (v: D2) -> D2 {
 	return {x = v.y, y = v.x}
+}
+
+func reverseD3 (v: D3) -> D3 {
+	return {x = v.z, y = v.y, z = v.x}
 }
 
 
@@ -59,6 +69,19 @@ func main () -> Int {
 	let d2Back = cCallD2(&reverseD2, d2In)
 	if d2Back != {x = 2.0, y = 1.0} {
 		printf("cCallD2 = {%f, %f}, expected {x = 2.0, y = 1.0}\n", d2Back.x, d2Back.y)
+		return exitFailure
+	}
+
+	let d3In: D3 = {x = 1.0, y = 2.0, z = 3.0}
+	let d3 = cD3(d3In)
+	if d3 != {x = 3.0, y = 2.0, z = 1.0} {
+		printf("cD3 = {%f, %f, %f}, expected {3, 2, 1}\n", d3.x, d3.y, d3.z)
+		return exitFailure
+	}
+
+	let d3Back = cCallD3(&reverseD3, d3In)
+	if d3Back != {x = 3.0, y = 2.0, z = 1.0} {
+		printf("cCallD3 = {%f, %f, %f}, expected {3, 2, 1}\n", d3Back.x, d3Back.y, d3Back.z)
 		return exitFailure
 	}
 

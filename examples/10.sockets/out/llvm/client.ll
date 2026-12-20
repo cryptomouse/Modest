@@ -243,7 +243,7 @@ declare %SSizeT @write(%Int %fildes, ptr %buf, %SizeT %nbyte)
 declare %Int @setsockopt(%Int %socket, %Int %level, %Int %option_name, ptr %option_value, %SocklenT %option_len)
 %AddressFamily = type %Nat8
 declare %InAddrT @inet_addr(ptr %cp)
-declare %Int @socket(%AddressFamily %domain, %Int %_type, %Int %protocol)
+declare %Int @socket(%AddressFamily zeroext %domain, %Int %_type, %Int %protocol)
 declare %Int @bind(%Int %socket, ptr %addr, %SocklenT %addrlen)
 declare %Int @listen(%Int %socket, %Int %backlog)
 declare %Int @connect(%Int %socket, ptr %addr, %SocklenT %addrlen)
@@ -270,7 +270,7 @@ declare %Int @accept(%Int %socket, ptr %addr, ptr %addrlen)
 @.str10 = private constant [26 x i8] [i8 91, i8 45, i8 93, i8 32, i8 69, i8 114, i8 114, i8 111, i8 114, i8 32, i8 105, i8 110, i8 32, i8 115, i8 101, i8 110, i8 100, i8 117, i8 110, i8 103, i8 32, i8 100, i8 97, i8 116, i8 97, i8 0]
 @.str11 = private constant [34 x i8] [i8 91, i8 43, i8 93, i8 32, i8 68, i8 105, i8 115, i8 99, i8 111, i8 110, i8 110, i8 101, i8 99, i8 116, i8 101, i8 100, i8 32, i8 102, i8 114, i8 111, i8 109, i8 32, i8 116, i8 104, i8 101, i8 32, i8 115, i8 101, i8 114, i8 118, i8 101, i8 114, i8 10, i8 0]
 ; -- endstrings --
-define internal %Bool @sendFile(ptr %fp, %Int %sockFd) {
+define internal zeroext %Bool @sendFile(ptr %fp, %Int %sockFd) {
 	%data = alloca [1024 x %Char8], align 1
 	call void (ptr, i8, i32, i1) @llvm.memset.p0.i32(ptr %data, i8 0, %Nat32 1024, i1 0)
 ; while_1
@@ -303,7 +303,7 @@ define internal %Bool @sendFile(ptr %fp, %Int %sockFd) {
 define %Int @main() {
 	%server_addr = alloca %SockAddrIn, align 4
 	%e = alloca %Int, align 4
-	%sockFd = call %Int @socket(%AddressFamily 2, %Int 1, %Int 0)
+	%sockFd = call %Int @socket(%AddressFamily zeroext 2, %Int 1, %Int 0)
 ; if_0
 	%1 = icmp slt %Int %sockFd, 0
 	br %Bool %1, label %2, label %3
@@ -349,7 +349,7 @@ define %Int @main() {
 	br label %18
 18:
 	; endif_2
-	%suc = call %Bool @sendFile(ptr %fp, %Int %sockFd)
+	%suc = call zeroext %Bool @sendFile(ptr %fp, %Int %sockFd)
 ; if_3
 	br %Bool %suc, label %19, label %21
 19:

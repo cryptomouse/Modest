@@ -214,13 +214,13 @@ declare void @perror(ptr %str)
 	%Nat32
 }
 
-declare %Bool @queue_init(ptr %q, %Nat32 %capacity)
+declare zeroext %Bool @queue_init(ptr %q, %Nat32 %capacity)
 declare void @queue_deinit(ptr %q)
 declare void @queue_clear(ptr %q)
 declare %Nat32 @queue_capacity(ptr %q)
 declare %Nat32 @queue_size(ptr %q)
-declare %Bool @queue_isEmpty(ptr %q)
-declare %Bool @queue_isFull(ptr %q)
+declare zeroext %Bool @queue_isEmpty(ptr %q)
+declare zeroext %Bool @queue_isFull(ptr %q)
 declare %Nat32 @queue_getPutPosition(ptr %q)
 declare %Nat32 @queue_getGetPosition(ptr %q)
 
@@ -232,14 +232,14 @@ declare %Nat32 @queue_getGetPosition(ptr %q)
 	ptr
 }
 
-declare %Bool @queueWord8_init(ptr %q, ptr %buf, %Nat32 %capacity)
+declare zeroext %Bool @queueWord8_init(ptr %q, ptr %buf, %Nat32 %capacity)
 declare void @queueWord8_deinit(ptr %q)
 declare %Nat32 @queueWord8_capacity(ptr %q)
 declare %Nat32 @queueWord8_size(ptr %q)
-declare %Bool @queueWord8_isFull(ptr %q)
-declare %Bool @queueWord8_isEmpty(ptr %q)
-declare %Bool @queueWord8_put(ptr %q, %Word8 %b)
-declare %Bool @queueWord8_get(ptr %q, ptr %b)
+declare zeroext %Bool @queueWord8_isFull(ptr %q)
+declare zeroext %Bool @queueWord8_isEmpty(ptr %q)
+declare zeroext %Bool @queueWord8_put(ptr %q, %Word8 zeroext %b)
+declare zeroext %Bool @queueWord8_get(ptr %q, ptr %b)
 declare %Nat32 @queueWord8_read(ptr %q, ptr %data, %Nat32 %len)
 declare %Nat32 @queueWord8_write(ptr %q, ptr %data, %Nat32 %len)
 declare void @queueWord8_clear(ptr %q)
@@ -252,15 +252,15 @@ declare void @queueWord8_clear(ptr %q)
 	ptr
 }
 
-declare %Bool @ringWord8_init(ptr %q, ptr %buf, %Nat32 %capacity)
+declare zeroext %Bool @ringWord8_init(ptr %q, ptr %buf, %Nat32 %capacity)
 declare void @ringWord8_deinit(ptr %q)
 declare void @ringWord8_clear(ptr %q)
 declare %Nat32 @ringWord8_capacity(ptr %q)
 declare %Nat32 @ringWord8_size(ptr %q)
-declare %Bool @ringWord8_isFull(ptr %q)
-declare %Bool @ringWord8_isEmpty(ptr %q)
-declare %Bool @ringWord8_put(ptr %q, %Word8 %b)
-declare %Bool @ringWord8_get(ptr %q, ptr %b)
+declare zeroext %Bool @ringWord8_isFull(ptr %q)
+declare zeroext %Bool @ringWord8_isEmpty(ptr %q)
+declare zeroext %Bool @ringWord8_put(ptr %q, %Word8 zeroext %b)
+declare zeroext %Bool @ringWord8_get(ptr %q, ptr %b)
 
 ; end from import "br"
 ; -- end print imports 'main' --
@@ -287,7 +287,7 @@ define internal void @fill(%Nat32 %n) {
 4:
 	; body_1
 ; if_0
-	%5 = call %Bool @queueWord8_isFull(ptr @bq0)
+	%5 = call zeroext %Bool @queueWord8_isFull(ptr @bq0)
 	br %Bool %5, label %6, label %9
 6:
 	; then_0
@@ -301,7 +301,7 @@ define internal void @fill(%Nat32 %n) {
 	%11 = call %Int (ptr, ...) @printf(ptr @.str2, %Int32 %10)
 	%12 = load %Int32, ptr @ii
 	%13 = trunc %Int32 %12 to %Word8
-	%14 = call %Bool @queueWord8_put(ptr @bq0, %Word8 %13)
+	%14 = call zeroext %Bool @queueWord8_put(ptr @bq0, %Word8 zeroext %13)
 	%15 = load %Nat32, ptr %i
 	%16 = add %Nat32 %15, 1
 	store %Nat32 %16, ptr %i
@@ -328,7 +328,7 @@ define internal void @fetch(%Nat32 %n) {
 4:
 	; body_1
 ; if_0
-	%5 = call %Bool @queueWord8_isEmpty(ptr @bq0)
+	%5 = call zeroext %Bool @queueWord8_isEmpty(ptr @bq0)
 	br %Bool %5, label %6, label %9
 6:
 	; then_0
@@ -339,7 +339,7 @@ define internal void @fetch(%Nat32 %n) {
 9:
 	; endif_0
 	store %Word8 0, ptr %x
-	%res = call %Bool @queueWord8_get(ptr @bq0, ptr %x)
+	%res = call zeroext %Bool @queueWord8_get(ptr @bq0, ptr %x)
 	%10 = load %Word8, ptr %x
 	%11 = zext %Word8 %10 to %Int
 	%12 = zext %Bool %res to %Word8
@@ -358,7 +358,7 @@ define internal void @fetch(%Nat32 %n) {
 @qbuf = internal global [10 x %Word8] zeroinitializer
 define %Int @main() {
 ; if_0
-	%1 = call %Bool @queueWord8_init(ptr @bq0, ptr @qbuf, %Nat32 10)
+	%1 = call zeroext %Bool @queueWord8_init(ptr @bq0, ptr @qbuf, %Nat32 10)
 	%2 = xor %Bool %1, 1
 	br %Bool %2, label %3, label %6
 3:

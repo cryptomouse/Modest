@@ -6,7 +6,10 @@
 // A record over 16 bytes, as a parameter and as a result, in both
 // directions.  C passes both by address, the result's in a register of its
 // own (x8 on arm64), which LLVM fills only for a parameter marked `sret`.
-// Without it the call crashes.  The sret half of BUG#151 (fixed 2026-12-20).
+// Without it the call crashes.
+//
+// The parameter's address is that of a copy: a C function may write into it.
+// Guards the arm64 half of BUG#151 (fixed 2026-12-20).
 
 include "libc/ctypes64"
 include "libc/stdio"
@@ -20,6 +23,8 @@ type Big = {a: Int64, b: Int64, c: Int64}
 func cBig (k: Int64, v: Big) -> Big
 @extern("abi_call_big")
 func cCallBig (f: *(k: Int64, v: Big) -> Big, k: Int64, v: Big) -> Big
+@extern("abi_clobber_big")
+func cClobberBig (v: Big) -> Int64
 
 
 func reverseBig (k: Int64, v: Big) -> Big {
@@ -28,7 +33,7 @@ func reverseBig (k: Int64, v: Big) -> Big {
 
 
 func main () -> Int {
-	let big: Big = {a = 1, b = 2, c = 3}
+	var big: Big = {a = 1, b = 2, c = 3}
 
 	let r = cBig(10, big)
 	if r != {a = 13, b = 12, c = 11} {
@@ -39,6 +44,12 @@ func main () -> Int {
 	let back = cCallBig(&reverseBig, 10, big)
 	if back != {a = 13, b = 12, c = 11} {
 		printf("cCallBig = {%lld, %lld, %lld}, expected {13, 12, 11}\n", back.a, back.b, back.c)
+		return exitFailure
+	}
+
+	let a = cClobberBig(big)
+	if a != 100 or big.a != 1 {
+		printf("cClobberBig = %lld, big.a = %lld, expected 100, 1\n", a, big.a)
 		return exitFailure
 	}
 

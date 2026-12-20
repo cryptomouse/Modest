@@ -2,10 +2,10 @@
 // LINK: ./_fixture/abi.c
 // EXPECT-EXIT: 0
 // EXPECT-OUT: passed: abi record variadic
-// EXPECTED-FAIL(llvm): BUG#151 a record by value is not lowered to the C ABI
 //
 // Records among the arguments of `...`: laid out as C lays out a record
-// parameter, not field by field.
+// parameter, not field by field.  `__va_arg` reads them back the same way.
+// Guards the arm64 half of BUG#151 (fixed 2026-12-20).
 
 include "libc/ctypes64"
 include "libc/stdio"
@@ -13,10 +13,44 @@ include "libc/stdlib"
 
 
 type I3 = {a: Int32, b: Int32, c: Int32}
+type F1 = {x: Float32}
+type F3 = {x: Float32, y: Float32, z: Float32}
+type D3 = {x: Float64, y: Float64, z: Float64}
+type Big = {a: Int64, b: Int64, c: Int64}
 
 
 @extern("abi_sum_i3")
 func cSumI3 (n: Int32, ...) -> Int32
+@extern("abi_mixed_args")
+func cMixedArgs (n: Int32, ...) -> Int32
+@extern("abi_call_mixed_args")
+func cCallMixedArgs (f: *(n: Int32, ...) -> Int32) -> Int32
+
+
+// the Modest twin of abi_mixed_args
+func mixedArgs (n: Int32, ...) -> Int32 {
+	var va: __VA_List
+	__va_start(va, n)
+	let first = __va_arg(va, Int32)
+	let i3 = __va_arg(va, I3)
+	let f1 = __va_arg(va, F1)
+	let f3 = __va_arg(va, F3)
+	let d3 = __va_arg(va, D3)
+	let big = __va_arg(va, Big)
+	let tail = __va_arg(va, Int32)
+	__va_end(va)
+
+	if first != 5 or tail != 6 or i3 != {a = 1, b = 2, c = 3} or f1.x != 4.0 {
+		return 0
+	}
+	if f3 != {x = 1.0, y = 2.0, z = 3.0} or d3 != {x = 1.0, y = 2.0, z = 3.0} {
+		return 0
+	}
+	if big != {a = 1, b = 2, c = 3} {
+		return 0
+	}
+	return 1
+}
 
 
 func main () -> Int {
@@ -26,6 +60,26 @@ func main () -> Int {
 	let sum = cSumI3(2, v, w)
 	if sum != 579 {
 		printf("cSumI3(2, v, w) = %d, expected 579\n", sum)
+		return exitFailure
+	}
+
+	let f1: F1 = {x = 4.0}
+	let f3: F3 = {x = 1.0, y = 2.0, z = 3.0}
+	let d3: D3 = {x = 1.0, y = 2.0, z = 3.0}
+	let big: Big = {a = 1, b = 2, c = 3}
+
+	if cMixedArgs(7, Int32 5, v, f1, f3, d3, big, Int32 6) != 1 {
+		printf("cMixedArgs read other values than were passed\n")
+		return exitFailure
+	}
+
+	if mixedArgs(7, Int32 5, v, f1, f3, d3, big, Int32 6) != 1 {
+		printf("mixedArgs read other values than were passed\n")
+		return exitFailure
+	}
+
+	if cCallMixedArgs(&mixedArgs) != 1 {
+		printf("mixedArgs called from C read other values than were passed\n")
 		return exitFailure
 	}
 

@@ -258,7 +258,7 @@ declare %SSizeT @write(%Int %fildes, ptr %buf, %SizeT %nbyte)
 declare %Int @setsockopt(%Int %socket, %Int %level, %Int %option_name, ptr %option_value, %SocklenT %option_len)
 %AddressFamily = type %Nat8
 declare %InAddrT @inet_addr(ptr %cp)
-declare %Int @socket(%AddressFamily %domain, %Int %_type, %Int %protocol)
+declare %Int @socket(%AddressFamily zeroext %domain, %Int %_type, %Int %protocol)
 declare %Int @bind(%Int %socket, ptr %addr, %SocklenT %addrlen)
 declare %Int @listen(%Int %socket, %Int %backlog)
 declare %Int @connect(%Int %socket, ptr %addr, %SocklenT %addrlen)
@@ -268,8 +268,8 @@ declare %Int @accept(%Int %socket, ptr %addr, ptr %addrlen)
 ; from included inet
 declare %Word32 @htonl(%Word32 %host32)
 declare %Word32 @ntohl(%Word32 %net32)
-declare %Word16 @ntohs(%Word16 %net16)
-declare %Word16 @htons(%Word16 %x)
+declare zeroext %Word16 @ntohs(%Word16 zeroext %net16)
+declare zeroext %Word16 @htons(%Word16 zeroext %x)
 ; -- end print includes --
 ; -- print imports 'main' --
 
@@ -331,7 +331,7 @@ define %Int32 @main() {
 	%rc = alloca %Int, align 4
 	%clientAddr = alloca %SockAddrIn, align 4
 	%clientAdrLen = alloca %SocklenT, align 4
-	%serverSocket = call %Int @socket(%AddressFamily 2, %Int 1, %Int 0)
+	%serverSocket = call %Int @socket(%AddressFamily zeroext 2, %Int 1, %Int 0)
 ; if_0
 	%1 = icmp slt %Int %serverSocket, 0
 	br %Bool %1, label %2, label %3

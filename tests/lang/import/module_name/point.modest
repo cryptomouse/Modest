@@ -5,8 +5,8 @@
 // EXPECT-OUT: passed: module name
 // EXPECT-CODE(c11): demo_point_Point demo_point_make(int32_t x, int32_t y)
 // EXPECT-CODE(c11): geo_point_make(
-// EXPECT-CODE(llvm): define %demo_point_Point @demo_point_make(
-// EXPECT-CODE(llvm): call %geo_point_Point @geo_point_make(
+// EXPECT-CODE(llvm): @demo_point_make(
+// EXPECT-CODE(llvm): @geo_point_make(
 // EXPECT-CODE(modest): module "demo/point"
 //
 // `module "..."` names a module, and the name, with `/` turned into `_`,

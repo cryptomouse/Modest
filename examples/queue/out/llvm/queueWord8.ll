@@ -57,13 +57,13 @@ declare void @llvm.stackrestore(ptr)
 	%Nat32
 }
 
-declare %Bool @queue_init(ptr %q, %Nat32 %capacity)
+declare zeroext %Bool @queue_init(ptr %q, %Nat32 %capacity)
 declare void @queue_deinit(ptr %q)
 declare void @queue_clear(ptr %q)
 declare %Nat32 @queue_capacity(ptr %q)
 declare %Nat32 @queue_size(ptr %q)
-declare %Bool @queue_isEmpty(ptr %q)
-declare %Bool @queue_isFull(ptr %q)
+declare zeroext %Bool @queue_isEmpty(ptr %q)
+declare zeroext %Bool @queue_isFull(ptr %q)
 declare %Nat32 @queue_getPutPosition(ptr %q)
 declare %Nat32 @queue_getGetPosition(ptr %q)
 
@@ -76,7 +76,7 @@ declare %Nat32 @queue_getGetPosition(ptr %q)
 	ptr
 }
 
-define %Bool @queueWord8_init(ptr %q, ptr %buf, %Nat32 %capacity) {
+define zeroext %Bool @queueWord8_init(ptr %q, ptr %buf, %Nat32 %capacity) {
 ; if_0
 	%1 = icmp eq ptr %buf, null
 	%2 = icmp eq %Nat32 %capacity, 0
@@ -92,7 +92,7 @@ define %Bool @queueWord8_init(ptr %q, ptr %buf, %Nat32 %capacity) {
 	%7 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 1
 	store ptr %buf, ptr %7
 	%8 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 0
-	%9 = call %Bool @queue_init(ptr %8, %Nat32 %capacity)
+	%9 = call zeroext %Bool @queue_init(ptr %8, %Nat32 %capacity)
 	ret %Bool %9
 }
 
@@ -129,22 +129,22 @@ define %Nat32 @queueWord8_size(ptr %q) {
 	ret %Nat32 %2
 }
 
-define %Bool @queueWord8_isFull(ptr %q) {
+define zeroext %Bool @queueWord8_isFull(ptr %q) {
 	%1 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 0
-	%2 = call %Bool @queue_isFull(ptr %1)
+	%2 = call zeroext %Bool @queue_isFull(ptr %1)
 	ret %Bool %2
 }
 
-define %Bool @queueWord8_isEmpty(ptr %q) {
+define zeroext %Bool @queueWord8_isEmpty(ptr %q) {
 	%1 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 0
-	%2 = call %Bool @queue_isEmpty(ptr %1)
+	%2 = call zeroext %Bool @queue_isEmpty(ptr %1)
 	ret %Bool %2
 }
 
-define %Bool @queueWord8_put(ptr %q, %Word8 %b) {
+define zeroext %Bool @queueWord8_put(ptr %q, %Word8 zeroext %b) {
 ; if_0
 	%1 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 0
-	%2 = call %Bool @queue_isFull(ptr %1)
+	%2 = call zeroext %Bool @queue_isFull(ptr %1)
 	br %Bool %2, label %3, label %5
 3:
 	; then_0
@@ -163,10 +163,10 @@ define %Bool @queueWord8_put(ptr %q, %Word8 %b) {
 	ret %Bool 1
 }
 
-define %Bool @queueWord8_get(ptr %q, ptr %b) {
+define zeroext %Bool @queueWord8_get(ptr %q, ptr %b) {
 ; if_0
 	%1 = getelementptr %queueWord8_QueueWord8, ptr %q, %Int32 0, %Int32 0
-	%2 = call %Bool @queue_isEmpty(ptr %1)
+	%2 = call zeroext %Bool @queue_isEmpty(ptr %1)
 	br %Bool %2, label %3, label %5
 3:
 	; then_0
@@ -201,7 +201,7 @@ define %Nat32 @queueWord8_read(ptr %q, ptr %data, %Nat32 %len) {
 	; body_1
 	store %Word8 0, ptr %x
 ; if_0
-	%5 = call %Bool @queueWord8_get(ptr %q, ptr %x)
+	%5 = call zeroext %Bool @queueWord8_get(ptr %q, ptr %x)
 	%6 = xor %Bool %5, 1
 	br %Bool %6, label %7, label %9
 7:
@@ -243,7 +243,7 @@ define %Nat32 @queueWord8_write(ptr %q, ptr %data, %Nat32 %len) {
 	%7 = getelementptr [0 x %Word8], ptr %data, %Int32 0, %Nat32 %6
 	%x = load %Word8, ptr %7
 ; if_0
-	%8 = call %Bool @queueWord8_put(ptr %q, %Word8 %x)
+	%8 = call zeroext %Bool @queueWord8_put(ptr %q, %Word8 zeroext %x)
 	%9 = xor %Bool %8, 1
 	br %Bool %9, label %10, label %12
 10:

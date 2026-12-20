@@ -58,7 +58,7 @@ declare void @llvm.stackrestore(ptr)
 	%Nat32
 }
 
-define %Bool @queue_init(ptr %q, %Nat32 %capacity) {
+define zeroext %Bool @queue_init(ptr %q, %Nat32 %capacity) {
 ; if_0
 	%1 = icmp eq %Nat32 %capacity, 0
 	br %Bool %1, label %2, label %4
@@ -101,14 +101,14 @@ define %Nat32 @queue_size(ptr %q) {
 	ret %Nat32 %2
 }
 
-define %Bool @queue_isEmpty(ptr %q) {
+define zeroext %Bool @queue_isEmpty(ptr %q) {
 	%1 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 1
 	%2 = load %Nat32, ptr %1
 	%3 = icmp eq %Nat32 %2, 0
 	ret %Bool %3
 }
 
-define %Bool @queue_isFull(ptr %q) {
+define zeroext %Bool @queue_isFull(ptr %q) {
 	%1 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 1
 	%2 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 0
 	%3 = load %Nat32, ptr %1
