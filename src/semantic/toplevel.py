@@ -240,7 +240,6 @@ def define_func_signature(item):
 def def_global(x, annos, proto):
 	kind = x['kind']
 
-	log("define %s %s" % (kind, x['id']['str']))  # for verbose mode
 	log("def_global %s %s" % (kind, x['id']['str']))
 
 	df = None
