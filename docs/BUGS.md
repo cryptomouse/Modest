@@ -562,7 +562,6 @@ func cRetI3 () -> I3        // C returns {1, 2, 3}, Modest reads {1, 3, garbage}
   ; clang                                ; modest
   define [2 x i64] @f()                  define %I3 @f()             ; {i32, i32, i32}
   define i32 @g(i64 %0)                  define %Int32 @g(%B2 %__v)  ; B2 = {Int8, Int8}
-  define void @h(ptr sret(%Big) %0)      define void @h(%Big* %0)    ; Big = 3 x Int64
   ```
 
 - What that breaks, measured on arm64 with a C caller and an LLVM-built
@@ -571,9 +570,9 @@ func cRetI3 () -> I3        // C returns {1, 2, 3}, Modest reads {1, 3, garbage}
     type, comes back or arrives wrong, silently: `{Int32 x3}`, `{Int8,
     Int8}`, libc `div()`.  `{Int64, Int64}` and `{Float64, Float64}` happen
     to match.
-  - a record over 16 bytes as a result crashes: C hands the result buffer
-    over in `x8`, which LLVM uses only for a parameter marked `sret`; the
-    attribute is commented out in `str_func_params` since the first commit.
+  - a record over 16 bytes as a result is fixed (2026-12-20): its buffer is
+    marked `sret` (`func_param_ll_attrs`), guarded by
+    `tests/lang/annotation/extern_call_attrs.modest`.
   - over 16 bytes as a parameter it works on arm64 — a pointer to a copy
     is what C does too (`param_by_pointer`).  x86-64 SysV wants
     `byval(%T)` there instead; not run, read from clang's IR.
@@ -587,11 +586,10 @@ func cRetI3 () -> I3        // C returns {1, 2, 3}, Modest reads {1, 3, garbage}
   AArch64: an HFA (up to 4 of one float type) as it is, the rest up to 16
   bytes coerced to `i64` / `[2 x i64]`, bigger by pointer / `sret`.
   x86-64: eightbytes classed INTEGER or SSE, bigger by `byval` / `sret`.
-  Restoring `sret` alone stops the crash on both targets.
 - Coverage: `tests/lang/annotation/extern_record_by_value.modest`
   (`EXPECTED-FAIL(llvm)`) — libc `div()`, the only case a test can reach
   without a C source of its own.  The runner's `LINK` takes Modest
-  sources only, so a parameter and a big result are not covered yet.
+  sources only, so a parameter is not covered yet.
 
 ## BUG#165: Strings in an imported generic string array are the importer's own copies
 

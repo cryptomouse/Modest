@@ -1413,13 +1413,9 @@ def llvm_promote_variadic_arg(arg: LLValue, t: Type) -> LLValue:
 			return llvm_cast('fpext', arg, typeFloat64)
 		return arg
 
-	if t.is_bool():
-		return llvm_cast('zext', arg, type_int_create(width=INTEGER_WIDTH))
-
-	if t.is_int() or t.is_nat() or t.is_word() or t.is_char() or t.is_fixed():
-		if t.width < INTEGER_WIDTH:
-			kind = 'sext' if t.is_signed() else 'zext'
-			return llvm_cast(kind, arg, type_int_create(width=INTEGER_WIDTH))
+	kind = small_int_ext(t)
+	if kind != None:
+		return llvm_cast(kind, arg, type_int_create(width=INTEGER_WIDTH))
 
 	return arg
 
@@ -1484,7 +1480,11 @@ def do_eval_call(v: Value) -> LLValue:
 	if sret:
 		largs.insert(0, lop(sret_retval))
 
-	instr_add(LInstrCall(res, ret, lval(f), largs))
+	# у аргументов, попавших в `...`, атрибутов нет: zip их не достает
+	for larg, ll_attrs in zip(largs, func_param_ll_attrs(callee_type)):
+		larg.ll_attrs = ll_attrs
+
+	instr_add(LInstrCall(res, ret, lval(f), largs, ret_ll_attrs=func_ret_ll_attrs(callee_type)))
 
 	if sret:
 		return sret_retval
@@ -3556,6 +3556,42 @@ def func_params(ftype, sret=None):
 	return params
 
 
+# Чем C расширяет целое уже int: 'sext', 'zext' или None, если нечего
+def small_int_ext(t):
+	if t.is_bool():
+		return 'zext'
+	if t.is_int() or t.is_nat() or t.is_word() or t.is_char() or t.is_fixed():
+		if t.width < INTEGER_WIDTH:
+			return 'sext' if t.is_signed() else 'zext'
+	return None
+
+
+# Без атрибута старшие биты регистра - мусор, а C-сторона вправе считать,
+# что значение уже расширено до int:
+#	call %Int32 @f(%Int8 %x)           ; в w0 может прийти 200 вместо -56
+#	call %Int32 @f(%Int8 signext %x)   ; -56
+def small_int_ll_attrs(t):
+	return {'sext': 'signext', 'zext': 'zeroext', None: ''}[small_int_ext(t)]
+
+
+# Атрибуты параметров, по одному на каждый из func_params()
+def func_param_ll_attrs(ftype):
+	ll_attrs = []
+	if need_sret(ftype):
+		# C ждет адрес результата в своем регистре (x8 на AArch64), и LLVM
+		# кладет его туда только по sret.  Массив C по значению не
+		# возвращает, его буфер - обычный указатель
+		is_record = ftype.to.is_record()
+		ll_attrs.append('sret(%s)' % ltype(ftype.to).render() if is_record else '')
+	for param in ftype.params:
+		ll_attrs.append(small_int_ll_attrs(param.type))
+	return ll_attrs
+
+
+def func_ret_ll_attrs(ftype):
+	return small_int_ll_attrs(ftype.to)
+
+
 def ltype_func_ret(ftype):
 	if ftype.to.is_unit() or need_sret(ftype):
 		return LTypeVoid()
@@ -3572,7 +3608,8 @@ def str_type_func(t):
 
 
 def func_signature(ftype, idStr, sret=None):
-	return LSignature(ltype_func_ret(ftype), idStr, func_params(ftype, sret), ftype.extra_args)
+	return LSignature(ltype_func_ret(ftype), idStr, func_params(ftype, sret), ftype.extra_args,
+		param_ll_attrs=func_param_ll_attrs(ftype), ret_ll_attrs=func_ret_ll_attrs(ftype))
 
 
 
@@ -3719,18 +3756,18 @@ def print_def_func(x):
 
 
 	if x.hasAttribute('inlinehint'):
-		ir.attrs.append("inlinehint")
+		ir.ll_attrs.append("inlinehint")
 	if x.hasAttribute('inline'):
-		ir.attrs.append("alwaysinline")
+		ir.ll_attrs.append("alwaysinline")
 	if x.hasAttribute('noinline'):
-		ir.attrs.append("noinline")
+		ir.ll_attrs.append("noinline")
 
 	# после атрибутов функции, перед телом:
 	#   define internal %Int32 @f() noinline section ".fast" align 16 {
 	if x.hasAttribute('section'):
-		ir.attrs.append("section \"%s\"" % x.getAttribute('section').asset)
+		ir.ll_attrs.append("section \"%s\"" % x.getAttribute('section').asset)
 	if x.hasAttribute('alignment'):
-		ir.attrs.append("align %d" % x.getAttribute('alignment').asset)
+		ir.ll_attrs.append("align %d" % x.getAttribute('alignment').asset)
 
 	#
 	# Добавляем параметры в локальную таблицу

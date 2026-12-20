@@ -170,15 +170,22 @@ class LTypeBad(LType):
 
 # Операнд - тип и значение:
 #   LOp(LTypePtr(LTypeNamed('Int32')), LValueReg('5')).typed()  ->  '%Int32* %5'
+# ll_attrs - атрибуты аргумента вызова:  %Int8 signext %5
 class LOp:
-	def __init__(self, type, value):
+	def __init__(self, type, value, ll_attrs=''):
 		assert(isinstance(type, LType))
 		assert(isinstance(value, LValue))
 		self.type = type
 		self.value = value
+		self.ll_attrs = ll_attrs
 
 	def typed(self):
-		return '%s %s' % (self.type.render(), self.value.render())
+		return '%s %s' % (with_ll_attrs(self.type.render(), self.ll_attrs), self.value.render())
+
+
+# with_ll_attrs('ptr', 'sret(%Big)')  ->  'ptr sret(%Big)'
+def with_ll_attrs(type_text, ll_attrs):
+	return '%s %s' % (type_text, ll_attrs) if ll_attrs else type_text
 
 
 def typed_list(ops):
@@ -515,15 +522,20 @@ class LInstrPhi(LInstr):
 # res None - результат не нужен (void или sret)
 # ret - тип результата; у variadic и интринсиков с ним идет сигнатура:
 #   call void (ptr, ptr, i32, i1) @llvm.memcpy.p0.p0.i32(...)
+# ret_ll_attrs - атрибуты результата:  call signext %Int8 @f()
 class LInstrCall(LInstr):
-	def __init__(self, res, ret, callee, args):
+	def __init__(self, res, ret, callee, args, ret_ll_attrs=''):
 		self.res = res
 		self.ret = ret
 		self.callee = callee
 		self.args = args
+		self.ret_ll_attrs = ret_ll_attrs
 
 	def text(self):
-		return 'call %s %s(%s)' % (self.ret.render(), self.callee.render(), typed_list(self.args))
+		ret = self.ret.render()
+		if self.ret_ll_attrs:
+			ret = '%s %s' % (self.ret_ll_attrs, ret)
+		return 'call %s %s(%s)' % (ret, self.callee.render(), typed_list(self.args))
 
 
 # value None - `ret void`
@@ -595,13 +607,13 @@ class LComment:
 # Module level
 #
 
-# define [linkage] <signature> [attrs] {
-#   LFunction: linkage 'internal', signature 'i1 @eq(ptr %a)', attrs ['noinline']
+# define [linkage] <signature> [ll_attrs] {
+#   LFunction: linkage 'internal', signature 'i1 @eq(ptr %a)', ll_attrs ['noinline']
 class LFunction:
 	def __init__(self):
 		self.linkage = ''
 		self.signature = None  # LSignature
-		self.attrs = []
+		self.ll_attrs = []
 		self.blocks = []
 		# под -g, dbg_* - номера узлов метаданных (!N); dbg_loc - строка
 		# оператора, который сейчас печатается: ее получит каждая
@@ -642,7 +654,7 @@ class LFunction:
 			s = s + self.linkage + ' '
 		self.number()
 		self.check_blocks()
-		s = s + self.signature.render() + ''.join(' ' + a for a in self.attrs)
+		s = s + self.signature.render() + ''.join(' ' + a for a in self.ll_attrs)
 		s = s + render_dbg(self.dbg_subprogram, ' ') + ' {'
 		s = s + ''.join(b.render(entry=(i == 0)) for i, b in enumerate(self.blocks))
 		return s + '\n}\n'
@@ -800,21 +812,29 @@ class LModule:
 
 # <ret> @name(<params>); params: [(LType, имя без '%', LValueReg или None)]
 #   LSignature(LTypeInt(1), 'eq', [(LTypePtr(), 'a')])  ->  i1 @eq(ptr %a)
+# param_ll_attrs - атрибуты по одному на параметр, ret_ll_attrs - результата:
+#   signext %Int8 @f(%Int8 signext %x)
 class LSignature:
-	def __init__(self, ret, name, params, variadic=False):
+	def __init__(self, ret, name, params, variadic=False, param_ll_attrs=None, ret_ll_attrs=''):
 		self.ret = ret
 		self.name = name
 		self.params = params
 		self.variadic = variadic
+		self.param_ll_attrs = param_ll_attrs or [''] * len(params)
+		self.ret_ll_attrs = ret_ll_attrs
 
 	def render(self):
 		ps = []
-		for t, name in self.params:
+		for (t, name), ll_attrs in zip(self.params, self.param_ll_attrs):
+			type_text = with_ll_attrs(t.render(), ll_attrs)
 			if name == None:
-				ps.append(t.render())
+				ps.append(type_text)
 			elif isinstance(name, LValueReg):
-				ps.append('%s %s' % (t.render(), name.render()))
+				ps.append('%s %s' % (type_text, name.render()))
 			else:
-				ps.append('%s %%%s' % (t.render(), name))
-		return '%s @%s(%s)' % (self.ret.render(), self.name, params_list(ps, self.variadic))
+				ps.append('%s %%%s' % (type_text, name))
+		ret = self.ret.render()
+		if self.ret_ll_attrs:
+			ret = '%s %s' % (self.ret_ll_attrs, ret)
+		return '%s @%s(%s)' % (ret, self.name, params_list(ps, self.variadic))
 

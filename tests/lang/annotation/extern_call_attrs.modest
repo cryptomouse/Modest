@@ -1,0 +1,56 @@
+// TEST: run
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: extern_call_attrs
+// EXPECT-CODE(llvm): define internal signext %Int8 @narrow(%Int8 signext %a, %Nat16 zeroext %b)
+// EXPECT-CODE(llvm): define internal void @makeBig(ptr sret(%extern_call_attrs_Big) %0, %Int64 %a)
+// EXPECT-CODE(llvm): call signext %Int8 @narrow(%Int8 signext
+// EXPECT-CODE(llvm): call void @makeBig(ptr sret(%extern_call_attrs_Big)
+//
+// What C expects around a call and LLVM does only when told to:
+//   %Int8 signext %a   ; else C may read 200 in w0 where -56 was passed
+//   ptr sret(%Big) %0  ; else the result's address is not in x8, C crashes
+// A C caller is out of a test's reach, so the attributes are matched in
+// the IR, and the run checks that both sides still agree on them.
+// The sret half is a part of BUG#151.
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type Big = {a: Int64, b: Int64, c: Int64}
+
+
+@alias("narrow") @noinline
+func narrow (a: Int8, b: Nat16) -> Int8 {
+	if b == 65535 {
+		return a
+	}
+	return 0
+}
+
+@alias("makeBig") @noinline
+func makeBig (a: Int64) -> Big {
+	return {a = a, b = a + 1, c = a + 2}
+}
+
+
+func main () -> Int {
+	if narrow(-56, 65535) != -56 {
+		printf("narrow(-56, 65535) != -56\n")
+		return exitFailure
+	}
+
+	// through a pointer the call site takes its attributes from the type
+	var make = &makeBig
+	let direct = makeBig(1)
+	let indirect = make(1)
+	if direct != {a = 1, b = 2, c = 3} or indirect != direct {
+		printf("makeBig(1) != {1, 2, 3}\n")
+		return exitFailure
+	}
+
+	printf("passed: extern_call_attrs\n")
+	return exitSuccess
+}
+

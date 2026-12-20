@@ -98,7 +98,7 @@ def subprogram(ir, name, ti, ftype):
 	# с указателем кадра, как у clang -g: без него lldb на `ret` не
 	# находит вызывающую функцию и `next` с `}` встает на нее же еще раз.
 	# Атрибуты функции идут до section/align - их llvm.py добавит позже
-	ir.attrs.append('"frame-pointer"="non-leaf"')
+	ir.ll_attrs.append('"frame-pointer"="non-leaf"')
 	set_loc(ir, ti)
 
 
