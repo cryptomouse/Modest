@@ -1635,9 +1635,19 @@ def do_cvalue_call(x, ctx, sret=None):
 	if x.type.is_sized_array():
 		if sret == None:
 			sret = do_cvalue_literal_array_from_citems(citems=[], cast_to_ctype=do_ctype(x.type))
-		cv.args.append(sret)
+		insert_out_arg(x.func, cv.args, sret)
 
 	return cv
+
+
+
+# __out объявлен после параметров, но до `...`:
+#	f(5, 7)  ->  f(5, buf, 7), а не f(5, 7, buf)
+def insert_out_arg(func, args, out):
+	ftype = func.type
+	if ftype.is_pointer():
+		ftype = ftype.to
+	args.insert(len(ftype.params), out)
 
 
 
@@ -1955,7 +1965,12 @@ def do_cvalue_alignof_value(x, ctx):
 
 def do_cvalue_va_start(x, ctx):
 	use('use_va_arg')
-	return CValueVaStart(do_cvalue(x.va_list), do_cvalue(x.last_param))
+	# C ждет последний параметр перед `...`, а это __out, если он есть
+	if cfunc.type.to.is_array():
+		last_param = CValueIdentifier("__out")
+	else:
+		last_param = do_cvalue(x.last_param)
+	return CValueVaStart(do_cvalue(x.va_list), last_param)
 
 def do_cvalue_va_arg(x, ctx):
 	use('use_va_arg')
@@ -2427,7 +2442,9 @@ def do_assign_array(left, right, ti, may_overlap=False):
 	# array = function()
 	if right.is_call():
 		rv = Initializer(Id("sret"), left)
-		return CStmtExpr(doo_call(right.func, right.args + [rv], ctx=[]))
+		args = list(right.args)
+		insert_out_arg(right.func, args, rv)
+		return CStmtExpr(doo_call(right.func, args, ctx=[]))
 
 	rv = get_root_value(right)
 	if is_zero(rv):

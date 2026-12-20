@@ -134,15 +134,14 @@ INTEGER_WIDTH = 32  # ширина C-шного int цели (integer_width из
 debug = False
 
 
-# LLVM не умеет нативно возвращать большие значения
-# Для этого есть механизм sret;
-# когда первым параметром идет указатель на возвращаемое значение (ABI)
+# LLVM не умеет нативно возвращать большие значения: результат пишется по
+# указателю, который дает вызывающий (см. insert_result_ptr)
 #
 # Агрегат значением LLVM разворачивает поэлементно, и на -O0 каждый такой
 # параметр или результат - это код на каждый элемент (BUG#143):
 #	define i32 @g([4096 x i32] %x)   ->   98 KB машинного кода
-# Поэтому массив и запись больше RET_SIZE_MAX идут через память: результат
-# через sret, параметр - указателем (см. param_by_pointer).  Тот же порог
+# Поэтому массив и запись больше RET_SIZE_MAX идут через память, и результат,
+# и параметр (см. param_by_pointer).  Тот же порог
 # у C ABI x86-64 и AArch64, им же C-компилятор режет struct в C-бэкенде
 RET_SIZE_MAX = 16
 
@@ -154,6 +153,14 @@ def is_big_aggregate(t):
 
 def need_sret(func_type):
 	return is_big_aggregate(func_type.to)
+
+
+# Массив C по значению не возвращает, и C-бэкенд дает функции буфер
+# последним параметром, а она возвращает его адрес; здесь так же, чтобы
+# объекты двух бэкендов линковались:
+#	int32_t *f(int32_t k, int32_t *__out)   ->   define ptr @f(%Int32 %k, ptr %0)
+def returns_array_ptr(func_type):
+	return need_sret(func_type) and func_type.to.is_array()
 
 
 # Параметр приходит указателем на значение в памяти вызывающего, и
@@ -1465,7 +1472,10 @@ def do_eval_call(v: Value) -> LLValue:
 
 	# do call
 	res = None
-	if to_unit or sret:
+	if returns_array_ptr(ftype):
+		# адрес буфера известен и так, но номер результату нужен
+		res = reg_new(TypePointer(ftype.to)).reg
+	elif to_unit or sret:
 		rv = LLValue.zero(ftype.to)
 	else:
 		rv = reg_new(ftype.to)
@@ -1478,7 +1488,7 @@ def do_eval_call(v: Value) -> LLValue:
 
 	largs = [lop(a) for a in args]
 	if sret:
-		largs.insert(0, lop(sret_retval))
+		insert_result_ptr(callee_type, largs, lop(sret_retval))
 
 	# у аргументов, попавших в `...`, атрибутов нет: zip их не достает
 	for larg, ll_attrs in zip(largs, func_param_ll_attrs(callee_type)):
@@ -3235,9 +3245,12 @@ def print_stmt_return(x):
 			instr_add(LInstrRet(lop(v)))
 			return None
 
-		# return via sret; буфер вызывающего может оказаться источником
+		# буфер вызывающего может оказаться источником
 		p2retval = LLValue.register(fctx['sret'], TypePointer(to))
 		llvm_store_value(p2retval, x.value, to, may_overlap=True)
+		if returns_array_ptr(fctx['func'].type):
+			instr_add(LInstrRet(lop(p2retval)))
+			return None
 
 	instr_add(LInstrRet())
 	return None
@@ -3533,17 +3546,21 @@ def print_stmt_assign_op(x):
 	llvm_store(adr, rv)
 
 
-# параметры функции: [(LType, имя)]; результат через sret идет первым:
-# безымянный регистр sret (%0) или, в декларации, имя '0'
+# Место указателя на результат среди параметров (или аргументов) items:
+#	запись - первым, как sret:            void @f(ptr sret(%Big) %0, %Int32 %k)
+#	массив - после объявленных, до `...`: ptr @f(%Int32 %k, ptr %0, ...)
+def insert_result_ptr(ftype, items, x):
+	items.insert(len(ftype.params) if returns_array_ptr(ftype) else 0, x)
+
+
+# параметры функции: [(LType, имя)], с указателем на результат
+# (insert_result_ptr): безымянный регистр sret (%0) или, в декларации, имя '0'
 def func_params(ftype, sret=None):
 	# here can be a pointer to function
 	if ftype.is_pointer():
 		ftype = ftype.to
 
 	params = []
-	if need_sret(ftype):
-		params.append((LTypePtr(ltype(ftype.to)), sret or '0'))
-
 	for param in ftype.params:
 		t = ltype(param.type)
 		if param_by_pointer(param.type):
@@ -3552,6 +3569,9 @@ def func_params(ftype, sret=None):
 		if param_needs_holder(param.type):
 			name = '__' + name
 		params.append((t, name))
+
+	if need_sret(ftype):
+		insert_result_ptr(ftype, params, (LTypePtr(ltype(ftype.to)), sret or '0'))
 
 	return params
 
@@ -3576,15 +3596,12 @@ def small_int_ll_attrs(t):
 
 # Атрибуты параметров, по одному на каждый из func_params()
 def func_param_ll_attrs(ftype):
-	ll_attrs = []
+	ll_attrs = [small_int_ll_attrs(param.type) for param in ftype.params]
 	if need_sret(ftype):
-		# C ждет адрес результата в своем регистре (x8 на AArch64), и LLVM
-		# кладет его туда только по sret.  Массив C по значению не
-		# возвращает, его буфер - обычный указатель
-		is_record = ftype.to.is_record()
-		ll_attrs.append('sret(%s)' % ltype(ftype.to).render() if is_record else '')
-	for param in ftype.params:
-		ll_attrs.append(small_int_ll_attrs(param.type))
+		# C ждет адрес записи-результата в своем регистре (x8 на AArch64), и
+		# LLVM кладет его туда только по sret.  Буфер массива - обычный указатель
+		sret = '' if returns_array_ptr(ftype) else 'sret(%s)' % ltype(ftype.to).render()
+		insert_result_ptr(ftype, ll_attrs, sret)
 	return ll_attrs
 
 
@@ -3593,6 +3610,8 @@ def func_ret_ll_attrs(ftype):
 
 
 def ltype_func_ret(ftype):
+	if returns_array_ptr(ftype):
+		return LTypePtr(ltype(ftype.to))
 	if ftype.to.is_unit() or need_sret(ftype):
 		return LTypeVoid()
 	return ltype(ftype.to)
@@ -3749,7 +3768,7 @@ def print_def_func(x):
 
 	ir = fctx['ir']
 	ir.linkage = get_linkage(x)
-	# адрес результата у функции с sret - ее первый параметр (see func_params)
+	# адрес результата - один из параметров (see insert_result_ptr)
 	fctx['sret'] = LValueReg() if need_sret(ftype) else None
 	ir.signature = func_signature(ftype, get_id_str(fn), fctx['sret'])
 	lldebug.subprogram(ir, fn.id.str, x.ti, ftype)

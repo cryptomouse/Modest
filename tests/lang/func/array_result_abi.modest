@@ -1,0 +1,69 @@
+// TEST: run
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: array result abi
+// EXPECT-CODE(c11): int32_t *run(int8_t k, int32_t *__out)
+// EXPECT-CODE(c11): int32_t *runOf(int32_t n, int32_t *__out, ...)
+// EXPECT-CODE(llvm): define internal ptr @run(%Int8 signext %k, ptr %0)
+// EXPECT-CODE(llvm): define internal ptr @runOf(%Int32 %n, ptr %0, ...)
+//
+// Both backends return an array the same way, so that their objects link
+// together: the caller's buffer goes after the declared parameters (and
+// before `...`), and the function gives its address back.
+// The runner links one backend at a time, so the signatures are matched in
+// the generated code.
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+@alias("run") @noinline
+func run (k: Int8) -> [4]Int32 {
+	let n = Int32 k
+	return [n, n + 1, n + 2, n + 3]
+}
+
+@alias("runOf") @noinline
+func runOf (n: Int32, ...) -> [4]Int32 {
+	var va: __VA_List
+	__va_start(va, n)
+	let x = __va_arg(va, Int32)
+	__va_end(va)
+	return [n, x, n, x]
+}
+
+@noinline
+func forward (k: Int8) -> [4]Int32 {
+	return run(k)
+}
+
+
+func main () -> Int {
+	let a = run(-1)
+	if a != [-1, 0, 1, 2] {
+		printf("run(-1) = [%d, %d, %d, %d], expected [-1, 0, 1, 2]\n", a[0], a[1], a[2], a[3])
+		return exitFailure
+	}
+
+	let b = runOf(5, Int32 7)
+	if b != [5, 7, 5, 7] {
+		printf("runOf(5, 7) = [%d, %d, %d, %d], expected [5, 7, 5, 7]\n", b[0], b[1], b[2], b[3])
+		return exitFailure
+	}
+
+	// in a value position the C backend makes the buffer itself
+	if runOf(5, Int32 7)[1] != 7 {
+		printf("runOf(5, 7)[1] = %d, expected 7\n", runOf(5, Int32 7)[1])
+		return exitFailure
+	}
+
+	var f = &run
+	if f(3) != [3, 4, 5, 6] or forward(4)[3] != 7 {
+		printf("f(3) != [3, 4, 5, 6] or forward(4)[3] != 7\n")
+		return exitFailure
+	}
+
+	printf("passed: array result abi\n")
+	return exitSuccess
+}
+
