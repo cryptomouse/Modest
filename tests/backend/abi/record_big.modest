@@ -1,0 +1,48 @@
+// TEST: run
+// LINK: ./_fixture/abi.c
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: abi record big
+//
+// A record over 16 bytes, as a parameter and as a result, in both
+// directions.  C passes both by address, the result's in a register of its
+// own (x8 on arm64), which LLVM fills only for a parameter marked `sret`.
+// Without it the call crashes.  The sret half of BUG#151 (fixed 2026-12-20).
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type Big = {a: Int64, b: Int64, c: Int64}
+
+
+@extern("abi_big")
+func cBig (k: Int64, v: Big) -> Big
+@extern("abi_call_big")
+func cCallBig (f: *(k: Int64, v: Big) -> Big, k: Int64, v: Big) -> Big
+
+
+func reverseBig (k: Int64, v: Big) -> Big {
+	return {a = v.c + k, b = v.b + k, c = v.a + k}
+}
+
+
+func main () -> Int {
+	let big: Big = {a = 1, b = 2, c = 3}
+
+	let r = cBig(10, big)
+	if r != {a = 13, b = 12, c = 11} {
+		printf("cBig = {%lld, %lld, %lld}, expected {13, 12, 11}\n", r.a, r.b, r.c)
+		return exitFailure
+	}
+
+	let back = cCallBig(&reverseBig, 10, big)
+	if back != {a = 13, b = 12, c = 11} {
+		printf("cCallBig = {%lld, %lld, %lld}, expected {13, 12, 11}\n", back.a, back.b, back.c)
+		return exitFailure
+	}
+
+	printf("passed: abi record big\n")
+	return exitSuccess
+}
+

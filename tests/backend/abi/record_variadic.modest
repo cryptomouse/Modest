@@ -1,0 +1,35 @@
+// TEST: run
+// LINK: ./_fixture/abi.c
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: abi record variadic
+// EXPECTED-FAIL(llvm): BUG#151 a record by value is not lowered to the C ABI
+//
+// Records among the arguments of `...`: laid out as C lays out a record
+// parameter, not field by field.
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type I3 = {a: Int32, b: Int32, c: Int32}
+
+
+@extern("abi_sum_i3")
+func cSumI3 (n: Int32, ...) -> Int32
+
+
+func main () -> Int {
+	let v: I3 = {a = 1, b = 2, c = 3}
+	let w: I3 = {a = 4, b = 5, c = 6}
+
+	let sum = cSumI3(2, v, w)
+	if sum != 579 {
+		printf("cSumI3(2, v, w) = %d, expected 579\n", sum)
+		return exitFailure
+	}
+
+	printf("passed: abi record variadic\n")
+	return exitSuccess
+}
+

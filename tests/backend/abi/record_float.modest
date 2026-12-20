@@ -1,0 +1,68 @@
+// TEST: run
+// LINK: ./_fixture/abi.c
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: abi record float
+//
+// Records of one float type, as a parameter and as a result, in both
+// directions.  On arm64 each field takes a float register of its own (an
+// HFA), which is also what LLVM makes of the bare aggregate.
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type F3 = {x: Float32, y: Float32, z: Float32}
+type D2 = {x: Float64, y: Float64}
+
+
+@extern("abi_f3")
+func cF3 (v: F3) -> F3
+@extern("abi_call_f3")
+func cCallF3 (f: *(v: F3) -> F3, v: F3) -> F3
+@extern("abi_d2")
+func cD2 (v: D2) -> D2
+@extern("abi_call_d2")
+func cCallD2 (f: *(v: D2) -> D2, v: D2) -> D2
+
+
+func reverseF3 (v: F3) -> F3 {
+	return {x = v.z, y = v.y, z = v.x}
+}
+
+func reverseD2 (v: D2) -> D2 {
+	return {x = v.y, y = v.x}
+}
+
+
+func main () -> Int {
+	let f3In: F3 = {x = 1.0, y = 2.0, z = 3.0}
+	let f3 = cF3(f3In)
+	if f3 != {x = 3.0, y = 2.0, z = 1.0} {
+		printf("cF3 = {%f, %f, %f}, expected {x = 3.0, y = 2.0, z = 1.0}\n", Float64 f3.x, Float64 f3.y, Float64 f3.z)
+		return exitFailure
+	}
+
+	let f3Back = cCallF3(&reverseF3, f3In)
+	if f3Back != {x = 3.0, y = 2.0, z = 1.0} {
+		printf("cCallF3 = {%f, %f, %f}, expected {x = 3.0, y = 2.0, z = 1.0}\n", Float64 f3Back.x, Float64 f3Back.y, Float64 f3Back.z)
+		return exitFailure
+	}
+
+	let d2In: D2 = {x = 1.0, y = 2.0}
+	let d2 = cD2(d2In)
+	if d2 != {x = 2.0, y = 1.0} {
+		printf("cD2 = {%f, %f}, expected {x = 2.0, y = 1.0}\n", d2.x, d2.y)
+		return exitFailure
+	}
+
+	let d2Back = cCallD2(&reverseD2, d2In)
+	if d2Back != {x = 2.0, y = 1.0} {
+		printf("cCallD2 = {%f, %f}, expected {x = 2.0, y = 1.0}\n", d2Back.x, d2Back.y)
+		return exitFailure
+	}
+
+	printf("passed: abi record float\n")
+	return exitSuccess
+}
+

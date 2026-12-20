@@ -1,0 +1,91 @@
+// TEST: run
+// LINK: ./_fixture/abi.c
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: abi record small
+// EXPECTED-FAIL(llvm): BUG#151 a record by value is not lowered to the C ABI
+//
+// Records of up to 16 bytes, as a parameter and as a result, in both
+// directions.  C packs them into general registers whole:
+//   I3 f(I3 v)   ->   define [2 x i64] @f([2 x i64] %v)    ; arm64
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type I3 = {a: Int32, b: Int32, c: Int32}
+type B2 = {a: Int8, b: Int8}
+type Mixed = {a: Int8, b: Int64}
+
+
+@extern("abi_i3")
+func cI3 (v: I3) -> I3
+@extern("abi_call_i3")
+func cCallI3 (f: *(v: I3) -> I3, v: I3) -> I3
+@extern("abi_b2")
+func cB2 (v: B2) -> B2
+@extern("abi_call_b2")
+func cCallB2 (f: *(v: B2) -> B2, v: B2) -> B2
+@extern("abi_mixed")
+func cMixed (v: Mixed) -> Mixed
+@extern("abi_call_mixed")
+func cCallMixed (f: *(v: Mixed) -> Mixed, v: Mixed) -> Mixed
+
+
+func reverseI3 (v: I3) -> I3 {
+	return {a = v.c, b = v.b, c = v.a}
+}
+
+func reverseB2 (v: B2) -> B2 {
+	return {a = v.b, b = v.a}
+}
+
+func reverseMixed (v: Mixed) -> Mixed {
+	return {a = unsafe(Int8 v.b), b = Int64 v.a}
+}
+
+
+func main () -> Int {
+	let i3In: I3 = {a = 1, b = 2, c = 3}
+	let i3 = cI3(i3In)
+	if i3 != {a = 3, b = 2, c = 1} {
+		printf("cI3 = {%d, %d, %d}, expected {a = 3, b = 2, c = 1}\n", i3.a, i3.b, i3.c)
+		return exitFailure
+	}
+
+	let i3Back = cCallI3(&reverseI3, i3In)
+	if i3Back != {a = 3, b = 2, c = 1} {
+		printf("cCallI3 = {%d, %d, %d}, expected {a = 3, b = 2, c = 1}\n", i3Back.a, i3Back.b, i3Back.c)
+		return exitFailure
+	}
+
+	let b2In: B2 = {a = -1, b = 2}
+	let b2 = cB2(b2In)
+	if b2 != {a = 2, b = -1} {
+		printf("cB2 = {%d, %d}, expected {a = 2, b = -1}\n", Int32 b2.a, Int32 b2.b)
+		return exitFailure
+	}
+
+	let b2Back = cCallB2(&reverseB2, b2In)
+	if b2Back != {a = 2, b = -1} {
+		printf("cCallB2 = {%d, %d}, expected {a = 2, b = -1}\n", Int32 b2Back.a, Int32 b2Back.b)
+		return exitFailure
+	}
+
+	let mixedIn: Mixed = {a = -1, b = 2}
+	let mixed = cMixed(mixedIn)
+	if mixed != {a = 2, b = -1} {
+		printf("cMixed = {%d, %lld}, expected {a = 2, b = -1}\n", Int32 mixed.a, mixed.b)
+		return exitFailure
+	}
+
+	let mixedBack = cCallMixed(&reverseMixed, mixedIn)
+	if mixedBack != {a = 2, b = -1} {
+		printf("cCallMixed = {%d, %lld}, expected {a = 2, b = -1}\n", Int32 mixedBack.a, mixedBack.b)
+		return exitFailure
+	}
+
+	printf("passed: abi record small\n")
+	return exitSuccess
+}
+

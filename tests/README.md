@@ -97,7 +97,7 @@ prints nothing and returns 0 also "passes" otherwise.
 | `EXPECT-CODE(llvm): text` | — | substring that must appear in the source the backend generated (`.ll`, `.c`); repeatable, matched **in order**. For what a running program cannot show, such as a `volatile` access |
 | `EXPECT-ERROR: text` | — | substring of a diagnostic a `reject` test must produce; repeatable, matched **in order** |
 | `EXPECT-ERROR-COUNT: 1` | — | exact number of errors a `reject` test must produce — catches a cascade after the right ones |
-| `LINK: misc/crc32.modest` | — | extra sources compiled and linked with this one; see below |
+| `LINK: misc/crc32.modest` | — | extra sources, `.modest` or `.c`, compiled and linked with this one; see below |
 | `FLAGS: -fparanoid` | — | extra flags passed to `modest` |
 | `CFLAGS: -U__SIZEOF_INT128__` | — | extra flags passed to clang under `c11`; to make the host look like a target it is not, e.g. one without `__int128` |
 | `EXPECTED-FAIL: reason` | — | known-broken; see below |
@@ -140,6 +140,23 @@ Each source is generated under its own basename, because that is the header
 an `import` asks for.  If the test shares its basename with a linked module,
 the test is the one renamed — `point.modest` builds as `point_test.c` — since
 nothing imports it.  Two linked modules with the same basename are refused.
+
+### Linking C
+
+`LINK` takes a `.c` file too; it goes to clang instead of modest.  That is
+how a test reaches the C ABI: when both sides are Modest they agree even
+where both are wrong.  Keep the file in a directory that starts with `_`.
+
+```modest
+// TEST: run
+// LINK: ./_fixture/abi.c
+
+@extern("abi_neg8")
+func cNeg8 (x: Int8) -> Int8
+```
+
+The C file is built with `-O2`, whatever the backend, so that it trusts its
+caller as a real library does.
 
 ### Tests that must not compile
 

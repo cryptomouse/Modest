@@ -56,6 +56,12 @@ CLANG_C_FLAGS = [
 	'-Wno-unused-variable', '-Wno-unused-parameter',
 ]
 
+# A C file named by LINK is the other side of a C boundary.  It is optimized
+# so that it trusts its caller the way a real library does: at -O0 clang
+# spills an `int8_t` argument and reloads it, which hides a caller that
+# forgot to extend it.
+CLANG_C_HELPER_FLAGS = CLANG_C_FLAGS + ['-O2']
+
 # Backends that emit source we can hand to clang, and the extension they use.
 COMPILABLE = {'c11': '.c', 'llvm': '.ll'}
 GENERATE_ONLY = {'modest': '.modest'}
@@ -326,10 +332,13 @@ def do_case(t, backend, workdir):
 		return result(FAIL, '%s failed (exit %d)' % (what, code),
 		              [err] if err else last_output(out), out)
 
-	sources = [t.path] + t.link
-	for s in sources:
+	for s in [t.path] + t.link:
 		if not os.path.isfile(s):
 			return result(FAIL, 'missing source %s' % s)
+
+	# C files skip modest and go straight to clang
+	c_sources = [s for s in t.link if s.endswith('.c')]
+	sources = [t.path] + [s for s in t.link if s not in c_sources]
 
 	# A `reject` test is the negative of all the rest: nothing is built or
 	# run, modest simply has to refuse the source - and for the stated reason.
@@ -387,9 +396,19 @@ def do_case(t, backend, workdir):
 	if shutil.which('clang') is None:
 		return result(SKIP, 'clang not found')
 
+	objects = []
+	for src in c_sources:
+		# `<name>.c.o`: a module of the same name may sit next to it
+		obj = os.path.join(workdir, os.path.basename(src) + '.o')
+		code, out = run(['clang'] + CLANG_C_HELPER_FLAGS + ['-c', src, '-o', obj],
+		                workdir, TIMEOUT_LINK)
+		if code != 0:
+			return compiler_failed('clang', code, out)
+		objects.append(obj)
+
 	binary = os.path.join(workdir, 'a.out')
 	flags = CLANG_C_FLAGS + t.cflags if backend == 'c11' else []
-	code, out = run(['clang'] + flags + generated + ['-o', binary + '.new'],
+	code, out = run(['clang'] + flags + generated + objects + ['-o', binary + '.new'],
 	                workdir, TIMEOUT_LINK)
 	if code != 0:
 		return compiler_failed('clang', code, out)

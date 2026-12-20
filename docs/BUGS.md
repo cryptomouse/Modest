@@ -570,6 +570,7 @@ func cRetI3 () -> I3        // C returns {1, 2, 3}, Modest reads {1, 3, garbage}
     type, comes back or arrives wrong, silently: `{Int32 x3}`, `{Int8,
     Int8}`, libc `div()`.  `{Int64, Int64}` and `{Float64, Float64}` happen
     to match.
+  - the same record among the arguments of `...` arrives wrong too.
   - a record over 16 bytes as a result is fixed (2026-12-20): its buffer is
     marked `sret` (`func_param_ll_attrs`), guarded by
     `tests/lang/annotation/extern_call_attrs.modest`.
@@ -582,15 +583,16 @@ func cRetI3 () -> I3        // C returns {1, 2, 3}, Modest reads {1, 3, garbage}
   two backends are linked together.
 - The fix is a per-target classification of a record, as clang does it,
   made in `src/backend/abi.py` (`param_passing`, `result_passing`) and
-  carried out by every place in `llvm.py` that asks it: the signature, the call, `return`, and
-  the parameter's holder on entry.
+  carried out by every place in `llvm.py` that asks it: the signature, the
+  call, `return`, and the parameter's holder on entry.
   AArch64: an HFA (up to 4 of one float type) as it is, the rest up to 16
   bytes coerced to `i64` / `[2 x i64]`, bigger by pointer / `sret`.
   x86-64: eightbytes classed INTEGER or SSE, bigger by `byval` / `sret`.
-- Coverage: `tests/lang/annotation/extern_record_by_value.modest`
-  (`EXPECTED-FAIL(llvm)`) — libc `div()`, the only case a test can reach
-  without a C source of its own.  The runner's `LINK` takes Modest
-  sources only, so a parameter is not covered yet.
+- Coverage, with C on the other side (`tests/backend/abi/`):
+  `record_small.modest` and `record_variadic.modest` are
+  `EXPECTED-FAIL(llvm)`, as is `tests/lang/annotation/extern_record_by_value.modest`
+  (libc `div()`).  `record_big.modest` and `record_float.modest` pass on
+  arm64.  x86-64 has not been run.
 
 ## BUG#165: Strings in an imported generic string array are the importer's own copies
 

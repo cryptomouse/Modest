@@ -1,0 +1,70 @@
+// TEST: run
+// LINK: ./_fixture/abi.c
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: abi small int
+//
+// An integer narrower than int crosses to C extended to int: C reads the
+// whole register.
+//   call %Int32 @f(%Int8 %x)           ; C may read 200 for -56
+//   call %Int32 @f(%Int8 signext %x)   ; -56
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+@extern("abi_widen_s8")
+func cWidenS8 (x: Int8) -> Int32
+@extern("abi_widen_u16")
+func cWidenU16 (x: Nat16) -> Int32
+@extern("abi_neg8")
+func cNeg8 (x: Int8) -> Int8
+@extern("abi_call_s8")
+func cCallS8 (f: *(x: Int8) -> Int8, x: Int8) -> Int32
+
+
+// the sum overflows Int8, so the register holds 200 until it is extended
+@noinline
+func widenSum (a: Int32, b: Int32) -> Int32 {
+	return cWidenS8(unsafe(Int8 (a + b)))
+}
+
+@noinline
+func widenSumU16 (a: Int32, b: Int32) -> Int32 {
+	return cWidenU16(unsafe(Nat16 (a + b)))
+}
+
+func twice (x: Int8) -> Int8 {
+	return unsafe(Int8 (Int32 x * 2))
+}
+
+
+func main () -> Int {
+	let s = widenSum(100, 100)
+	if s != -56 {
+		printf("widenSum(100, 100) = %d, expected -56\n", s)
+		return exitFailure
+	}
+
+	let u = widenSumU16(65535, 2)
+	if u != 1 {
+		printf("widenSumU16(65535, 2) = %d, expected 1\n", u)
+		return exitFailure
+	}
+
+	let n = Int32 cNeg8(5)
+	if n != -5 {
+		printf("cNeg8(5) = %d, expected -5\n", n)
+		return exitFailure
+	}
+
+	let t = cCallS8(&twice, 100)
+	if t != -56 {
+		printf("cCallS8(&twice, 100) = %d, expected -56\n", t)
+		return exitFailure
+	}
+
+	printf("passed: abi small int\n")
+	return exitSuccess
+}
+
