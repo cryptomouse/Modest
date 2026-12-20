@@ -127,7 +127,7 @@ def log_pop():
 def log(s):
 	global log_ind
 	if verbose_mode:
-		print(('  ' * log_ind) + s)
+		puterr(('  ' * log_ind) + s + '\n')
 
 
 def return_functions_list():

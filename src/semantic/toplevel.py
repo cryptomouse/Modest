@@ -308,14 +308,13 @@ def do_import(x):
 		ii -= 1
 	if err:
 		error("recursive import detected", x['ti'])
-		print(colorize(state.csem.hlir.id, BOLD))
+		puterr(colorize(state.csem.hlir.id, BOLD) + '\n')
 		j = pos
 		while j < len(state.import_stack):
-			print("    " * (j-pos) + "`-> %s (from '%s')" % (colorize(state.import_stack[j][2], BOLD), state.import_stack[j][1]))
+			puterr("    " * (j-pos) + "`-> %s (from '%s')\n" % (colorize(state.import_stack[j][2], BOLD), state.import_stack[j][1]))
 			j += 1
 		fatal("recursive import detected '%s'" % abspath)
 	state.import_stack.append(kk)
-
 
 	m = None
 

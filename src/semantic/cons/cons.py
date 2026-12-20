@@ -1,7 +1,7 @@
 
 from hlir import *
 from printer import str_type
-from error import info, warning, error
+from error import info, warning, error, puterr
 from .bool import value_bool_can, value_bool_cons
 from .integer import value_integer_can, value_integer_cons
 from .rational import value_rational_can, value_rational_cons
@@ -148,11 +148,7 @@ def value_cons_implicit_check(t, v):
 		# особая ситуация когда неявно конструируем []X из [x]X (!)
 		if not cons_can(t, v.type, method='implicit', ti=v.ti):
 			error("type error2", v.ti)
-			print("expected: ", end='')
-			print(str_type(t), end='')
-			print("\nreceived: ", end='')
-			print(str_type(v.type), end='')
-			print("\n")
+			puterr("expected: %s\nreceived: %s\n\n" % (str_type(t), str_type(v.type)))
 
 	elif not Type.eq(t, nv.type):
 		error("cannot implicitly construct `%s` from `%s`" % (str_type(t), str_type(v.type)), v.ti)
@@ -319,10 +315,6 @@ def value_cons(t, v, method, ti):
 	nv = constructor(t, v, method, ti)
 	if nv != None:
 		nv.nl = v.nl
-	else:
-		print(t)
-		print(str_type(t), end='')
-		print(str_type(v.type), end='')
 
 	return nv
 
