@@ -654,24 +654,20 @@ union {
   (see BUG#148).
 - Coverage: none yet, the expectation depends on that decision.
 
-## BUG#173: An array literal swallows a type name on the next line
+## BUG#174: LLVM backend crashes when a generic `let` is discarded
 
 ```modest
-let a = [5, 6]
-Unit a             // error: expected ']' token, then a traceback
-
-let b = [5]
-Unit b             // read as `let b = [5]Unit b`: undefined value 'b'
+let a = 5      // also [5, 6], {x = 1, y = 2}, {}
+Unit a         // error: llvm do_eval cannot eval (k) value, then a traceback
 ```
 
-- `check_is_type` (`src/parser.py`) skips to the matching `]` and asks
-  whether a type follows, without looking at the line break in between,
-  so `[5]` + newline + `Unit` passes for the array type `[5]Unit`.
-- Hits ordinary code: any statement that starts with a type name (`Unit x`)
-  right under a line that ends with an array literal.  With one item the
-  message is about something else entirely, and with several the compiler
-  also crashes after it.
-- Fix: a type after `]` must start on the same line, as
-  `missing_colon_type_follows` already requires with `look_nl()`.
-- Coverage: `tests/lang/value/literal/array_before_type.modest`, marked
-  `EXPECTED-FAIL`.
+- `print_stmt_const` (`src/backend/llvm/codegen.py`) gives a generic
+  immediate constant no slot, since each use is expected to build the
+  literal again with the type of its place. `Unit` gives it no such type:
+  `do_eval_cons` evaluates the operand itself, `do_eval_const` looks the
+  name up among the locals and gets `None`.
+- `let a: Int32 = 5` and a global `const a = 5` are fine, and so is the C
+  backend.
+- Fix: a discarded generic immediate has nothing to evaluate, so the
+  `Unit` branch of `do_eval_cons` can skip it.
+- Coverage: none yet.

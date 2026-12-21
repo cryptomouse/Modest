@@ -527,8 +527,16 @@ class Parser:
 						cc -= 1
 					else:
 						self.skip1()
-				rc = self.is_type_expr()
-				return rc
+				# the type is on the same line, or the brackets are a literal:
+				#   let a = [5]
+				#   Unit a        // not  [5]Unit a
+				# a trailing comment does not hide the line break:
+				#   let a = [5]  // comment
+				#   Unit a
+				self.skip_tokens_class(['comment-block'])
+				if self.ctok_class() in ['nl', 'comment-line']:
+					return False
+				return self.is_type_expr()
 
 			elif token == '(':
 				self.skip_tokens_class(['nl', 'comment-line', 'comment-block'])
