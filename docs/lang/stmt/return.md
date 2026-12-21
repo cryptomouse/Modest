@@ -14,7 +14,8 @@ return                          // function returns Unit
 - The value is implicitly [constructed](../value/cons.md) to the
   function's return type.
 - In a `Unit` function, `return` takes no value and may be omitted at the
-  end of the body.
+  end of the body. Any value is an error, a call of another `Unit`
+  function too: write `call()` and `return` on lines of their own.
 - A non-`Unit` function should return a value on every path; a missing
   `return` at the end of the body is a compiler warning
   (`expected return operator at end`), and the compiler then returns the

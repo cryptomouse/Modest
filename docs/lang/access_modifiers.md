@@ -13,6 +13,9 @@ private <#definition#>
 
 ## Semantics
 
+The modifier stands on the same line as the definition; annotations go
+above it.
+
 A definition without a modifier gets the internal *default* access,
 resolved by context:
 

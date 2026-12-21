@@ -584,7 +584,7 @@ class Parser:
 				if self.match('}'):
 					return True
 				self.skip_tokens_class(['nl'])
-				self.match("public") or self.match("private")
+				self.parse_access_modifier()
 				# `{Int32}` — a field without a name; still a record,
 				# parse_stmt_field() reports it
 				if self.is_type_name_as_field():
@@ -2176,11 +2176,17 @@ class Parser:
 
 
 	def parse_access_modifier(self):
-		if self.match('public'): #or self.match('export'):
-			return 'public'
-		elif self.match('private'):
-			return 'private'
-		return 'undefined'
+		if not self.look_any(['public', 'private']): #or self.look('export'):
+			return 'undefined'
+		modifier = self.gettok()
+		# the top level would take the line break for the end of a definition
+		# and forget the modifier:
+		#   public
+		#   func f () -> Unit {}   // stays private
+		self.reject_line_break("after '%s'" % modifier, "the definition must start on the same line")
+		if (self.look(';') or self.is_end()) and not self.is_trial:
+			error("expected definition after '%s'" % modifier, self.textInfo())
+		return modifier
 
 
 	def parse_comments_annotations(self):
@@ -2586,7 +2592,12 @@ class Parser:
 			ca = self.parse_annotations(nl_cnt=spaceline_cnt)
 			annotations.extend(ca[0])
 
+			errcnt = get_errcnt()
+
 			access_modifier = self.parse_access_modifier()
+			# `public` + line break + `@inline`: the break is reported already
+			if access_modifier != 'undefined' and get_errcnt() != errcnt:
+				annotations.extend(self.parse_annotations()[0])
 
 			x = None
 			errcnt = get_errcnt()

@@ -1,0 +1,52 @@
+// TEST: reject
+// BACKENDS: c11, llvm, modest
+// EXPECT-ERROR: line break after 'public'
+// EXPECT-ERROR: |public
+// EXPECT-ERROR: line break after 'public'
+// EXPECT-ERROR: // comment
+// EXPECT-ERROR: line break after 'private'
+// EXPECT-ERROR: |private
+// EXPECT-ERROR: line break after 'public'
+// EXPECT-ERROR: expected definition after 'public'
+// EXPECT-ERROR-COUNT: 5
+//
+// `public` and `private` stand on the line of what they modify.  On a line
+// of its own the modifier used to be forgotten without a word:
+//
+//   public
+//   func f () -> Unit {}   // was private
+//
+// Guards BUG#178 (fixed 2026-12-21).
+
+include "libc/ctypes64"
+
+
+public
+func bare () -> Unit {
+}
+
+
+public  // comment
+func commented () -> Unit {
+}
+
+
+private
+@inline
+func annotated () -> Unit {
+}
+
+
+type Point = {
+	public
+	x: Int32
+	y: Int32
+}
+
+
+func main () -> Int {
+	return 0
+}
+
+public;
+

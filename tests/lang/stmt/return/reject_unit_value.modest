@@ -1,0 +1,44 @@
+// TEST: reject
+// BACKENDS: c11, llvm, modest
+// EXPECT-ERROR: unexpected return value: the function returns `Unit`
+// EXPECT-ERROR: return call()
+// EXPECT-ERROR: unexpected return value: the function returns `Unit`
+// EXPECT-ERROR: return 5
+// EXPECT-ERROR: undefined value 'missing'
+// EXPECT-ERROR-COUNT: 3
+//
+// `return` takes no value in a `Unit` function.  A value of type `Unit`
+// used to pass and was dropped unevaluated:
+//
+//   return call()   // was  return;  and `call` never ran
+//
+// Guards BUG#179 (fixed 2026-12-21).
+
+include "libc/ctypes64"
+
+
+func call () -> Unit {
+}
+
+
+func returnCall () -> Unit {
+	return call()
+}
+
+
+func returnNumber () -> Unit {
+	return 5
+}
+
+
+// a bad value is reported once
+func returnMissing () -> Unit {
+	return missing
+}
+
+
+func main () -> Int {
+	returnCall()
+	return 0
+}
+

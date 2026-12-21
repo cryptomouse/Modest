@@ -62,6 +62,12 @@ def do_stmt_return(x):
 	retval = None
 	if x['value'] != None:
 		rv = expr.do_rvalue(x['value'], ctx=None)
+		# a value of type Unit would fit, and be dropped unevaluated:
+		#   return call()   ->   return;
+		if func_ret_type.is_unit():
+			if not rv.is_bad():
+				error("unexpected return value: the function returns `Unit`", rv.ti)
+			return StmtBad(x['ti'])
 		retval = call.transmission(func_ret_type, rv, rv.ti)
 	elif not func_ret_type.is_unit():
 		error("expected return value", x['ti'])
