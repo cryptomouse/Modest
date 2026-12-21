@@ -1,5 +1,4 @@
 // TEST: reject
-// EXPECTED-FAIL: BUG#169 an unknown annotation is reported as not allowed here
 // EXPECT-ERROR: annotation 'immutable' not defined
 // EXPECT-ERROR: annotation 'immutable' not defined
 // EXPECT-ERROR-COUNT: 2
@@ -10,6 +9,8 @@
 // a `const` (global), and `&` on either is already refused.
 //
 // Guards BUG#65 (fixed 2026-10-31).
+// Guards BUG#169 (fixed 2026-12-21): an unknown annotation was reported as
+// "@immutable is not allowed on a variable".
 
 include "libc/ctypes64"
 

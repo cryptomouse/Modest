@@ -36,6 +36,9 @@ def do_annotations(ast_annotations, allowed, for_what):
 	seen = []
 	for a in ast_annotations:
 		if a['kind'] not in allowed:
+			if not is_known_annotation(a['kind']):
+				error("annotation '%s' not defined" % a['kind'], a['ti'])
+				continue
 			error("@%s is not allowed on a %s" % (a['kind'], for_what), a['ti'])
 			continue
 		if a['kind'] in seen and a['kind'] not in attributes.REPEATABLE_ANNOS:
@@ -44,4 +47,20 @@ def do_annotations(ast_annotations, allowed, for_what):
 		seen.append(a['kind'])
 		res.append(do_annotation(a))
 	return res
+
+
+# Допустима ли такая аннотация хоть где-нибудь; нет - ее не существует:
+#   @immutable var v: Int32  ->  annotation 'immutable' not defined
+#   @inline    var v: Int32  ->  @inline is not allowed on a variable
+# Импорт внутри: эти модули сами импортируют annotations
+def is_known_annotation(kind):
+	from . import def_const, def_func, def_type, def_var, toplevel, typeexpr
+	return any(kind in annos for annos in (
+		def_type.TYPE_ANNOS, def_type.LOCAL_TYPE_ANNOS,
+		def_const.CONST_ANNOS, def_const.LOCAL_CONST_ANNOS,
+		def_var.VAR_ANNOS, def_var.LOCAL_VAR_ANNOS,
+		def_func.FUNC_ANNOS, def_func.LOCAL_FUNC_ANNOS,
+		typeexpr.FIELD_ANNOS, typeexpr.TYPE_EXPR_ANNOS,
+		toplevel.IMPORT_ANNOS,
+	))
 

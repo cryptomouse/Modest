@@ -19,6 +19,9 @@ from .module import SemModule, sem_of
 from .symtab import Symtab
 
 
+IMPORT_ANNOS = ('cinclude',)
+
+
 lexer = CmLexer()
 parser = Parser()
 
@@ -360,7 +363,7 @@ def do_import(x):
 
 	state.csem.hlir.imports[_as] = y
 
-	annos = annotations.do_annotations(x['annos'], ('cinclude',), 'import')
+	annos = annotations.do_annotations(x['annos'], IMPORT_ANNOS, 'import')
 	cinclude = attributes.find(annos, 'cinclude')
 	if cinclude != None and attributes.str_of(cinclude['arg']) != None:
 		y.cinclude = attributes.str_of(cinclude['arg'])

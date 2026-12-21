@@ -627,17 +627,3 @@ type Q = @fraction(bits=16) Fixed32
 - Coverage: `lang/annotation/reject_args`, `reject_flag_args`,
   `reject_section_args`, `reject_extern_alias_args`, `reject_const_args`,
   `reject_deprecated_message` (`EXPECTED-FAIL`).
-
-## BUG#169: An unknown annotation is reported as "not allowed here"
-
-```modest
-@immutable var x: Int32   // error: @immutable is not allowed on a variable
-```
-
-- Since the annotations rework (2026-12-17) there is no list of all
-  annotations, only the ones allowed in each place (`*_ANNOS` in
-  `def_type`, `def_const`, `def_var`, `def_func`, `typeexpr`), so a
-  misspelled or nonexistent one cannot be told from one in the wrong
-  place.
-- Wanted: `annotation 'immutable' not defined` for a name no place allows.
-- Coverage: `lang/annotation/reject_immutable` (`EXPECTED-FAIL`).
