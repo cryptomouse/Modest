@@ -42,15 +42,34 @@ def is_compared_bytewise(t):
 
 # Свертка идет в Fraction, а у него нуль без знака: -0.0 сворачивается
 # в тот же 0, что и 0.0 - поэтому знак нуля восстанавливаем по дереву:
-# нечетное число отрицаний над нулем дает -0.0
+# нечетное число отрицаний над нулем дает -0.0. Идем и сквозь имя
+# константы, и к элементу константного литерала:
+#   const z = -0.0           z, -(0.0), Float64 z  ->  -0.0,  -z  ->  +0.0
+#   const p = P {x = -0.0}   p.x                   ->  -0.0
 def is_negated_zero(v):
+	if v == None or v.asset != 0:
+		return False
+
 	neg = False
-	while True:
+	while v != None:
+		# у целого и у FixedX нуль один:  Float64 (Int32 -0)  ->  +0.0
+		if not (v.type.is_fractional() or v.type.is_integer()):
+			return False
+
 		if v.is_neg():
 			neg = not neg
-		elif not (v.is_pos() or v.is_subexpr() or v.is_cons()):
+			v = v.value
+		elif v.is_pos() or v.is_subexpr() or v.is_cons() or v.is_access_module():
+			v = v.value
+		elif v.is_const():
+			v = v.init_value
+		elif v.is_index() or v.is_access_record():
+			v = _folded_item(v)
+		else:
 			return neg
-		v = v.value
+
+	# элемента в литерале нет: он по умолчанию, +0.0
+	return neg
 
 
 # Only for immediate value (!)
@@ -139,4 +158,17 @@ def _vla_literal_type(t, rows):
 			return None
 
 	return TypeArray(of, volume=value_integer_create(length, ti=t.ti), ti=t.ti)
+
+
+# Элемент константного литерала, из которого semantic свернул доступ:
+#   p.x, a[1]  ->  то, что написано на их месте в литерале
+# None - если его там нет
+def _folded_item(v):
+	items = v.left.asset
+	if v.is_access_record():
+		initializer = record_initializer_get(items, v.field.id.str)
+		return initializer.value if initializer != None else None
+
+	i = v.index.asset
+	return items[i] if i < len(items) else None
 

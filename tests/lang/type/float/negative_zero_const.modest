@@ -1,0 +1,140 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: negative zero in constants
+//
+// A `-0.0` that reaches its use through a constant has to keep its sign,
+// as one written in place does (negative_zero_literal.modest,
+// negative_zero_aggregate.modest).
+//
+// The fold is exact and an exact zero has no sign, so the sign is read
+// back from the expression, and that has to look behind a name:
+//
+//   const z = -0.0
+//   p = {x = z, y = 0.0}     // LLVM: x skipped as zero, came out +0.0
+//
+// and into the item a constant access was folded from:
+//
+//   const r = Point {x = -0.0, y = 0.0}
+//   check(r.x)               // both backends: a literal 0.0
+//
+// An integer has one zero, so a sign must not appear out of `Int32 -0`.
+//
+// The sign of a zero is only visible by dividing by it: equality says the
+// two zeros are the same.
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type Point = {
+	x: Float64
+	y: Float64
+}
+
+const typedZero = Float64 -0.0
+const genericZero = -0.0
+const singleZero = Float32 -0.0
+const chainZero = typedZero
+const flippedZero = -typedZero
+const plainZero = 0.0
+const intZero = Int32 -0
+
+const record = Point {x = -0.0, y = 0.0}
+const partial = Point {y = 1.0}
+const row = [2]Float64 [-0.0, 0.0]
+const points = [2]Point [{x = 1.0, y = 1.0}, {x = -0.0, y = 0.0}]
+
+var globalPoint: Point = {x = typedZero, y = 0.0}
+
+
+func isNegative (z: Float64) -> Bool {
+	var one: Float64 = 1.0
+	return one / z < 0.0
+}
+
+
+func check (z: Float64, negative: Bool, what: *Str8) -> Bool {
+	if isNegative(z) != negative {
+		printf("%s: wrong sign of zero\n", what)
+		return false
+	}
+	return true
+}
+
+
+func testNamed () -> Bool {
+	var result = true
+	let localZero = Float64 -0.0
+
+	result = check(typedZero, true, "typedZero") and result
+	result = check(genericZero, true, "genericZero") and result
+	result = check(Float64 singleZero, true, "Float64 singleZero") and result
+	result = check(chainZero, true, "chainZero") and result
+	result = check(localZero, true, "localZero") and result
+	result = check(-plainZero, true, "-plainZero") and result
+
+	result = check(flippedZero, false, "flippedZero") and result
+	result = check(plainZero, false, "plainZero") and result
+	result = check(Float64 intZero, false, "Float64 intZero") and result
+	return result
+}
+
+
+// all items are zero: the literal is built by zeroing the memory
+func testNamedInLiteral () -> Bool {
+	var result = true
+	let localZero = Float64 -0.0
+
+	var p: Point = {x = typedZero, y = 0.0}
+	result = check(p.x, true, "{x = typedZero}") and result
+	p = {x = genericZero, y = 0.0}
+	result = check(p.x, true, "{x = genericZero}") and result
+	p = {x = localZero, y = 0.0}
+	result = check(p.x, true, "{x = localZero}") and result
+	p = {x = record.x, y = 0.0}
+	result = check(p.x, true, "{x = record.x}") and result
+	p = {x = row[0], y = 0.0}
+	result = check(p.x, true, "{x = row[0]}") and result
+	p = {x = flippedZero, y = 0.0}
+	result = check(p.x, false, "{x = flippedZero}") and result
+
+	var a: [2]Float64 = [typedZero, 0.0]
+	result = check(a[0], true, "[typedZero, 0.0]") and result
+
+	result = check(globalPoint.x, true, "global {x = typedZero}") and result
+	return result
+}
+
+
+func testFoldedAccess () -> Bool {
+	var result = true
+
+	result = check(record.x, true, "record.x") and result
+	result = check(-record.x, false, "-record.x") and result
+	result = check(record.y, false, "record.y") and result
+	result = check(-record.y, true, "-record.y") and result
+	result = check(partial.x, false, "partial.x") and result
+	result = check(row[0], true, "row[0]") and result
+	result = check(-row[1], true, "-row[1]") and result
+	result = check(points[1].x, true, "points[1].x") and result
+	return result
+}
+
+
+func main () -> Int {
+	var result = true
+	result = testNamed() and result
+	result = testNamedInLiteral() and result
+	result = testFoldedAccess() and result
+
+	if not result {
+		printf("failed: negative zero in constants\n")
+		return exitFailure
+	}
+
+	printf("passed: negative zero in constants\n")
+	return exitSuccess
+}
+

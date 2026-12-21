@@ -716,6 +716,8 @@ def do_cvalue_literal_rational(v, ctx):
 	# поэтому и печатаем его в ширине double
 	width = v.type.width if v.type.is_float() else 64
 	val = pack_float(v.asset, width)
+	if is_negated_zero(v):
+		val = -0.0
 
 	# бесконечность могла и родиться при этом округлении, а не прийти
 	# готовой, поэтому смотрим на результат, а не на исходный asset
@@ -723,7 +725,13 @@ def do_cvalue_literal_rational(v, ctx):
 	if special is not None:
 		return CValueIdentifier(C_SPECIAL[special])
 
-	return CValueIdentifier(str_fractional(val, width))
+	# минус - отдельным узлом, а не частью имени: иначе скобок вокруг
+	# него не будет
+	#   -p.x  при p.x = -5.0   ->   -(-5.0), а не --5.0
+	literal = str_fractional(val, width)
+	if literal.startswith('-'):
+		return CValueUnaryMinus(CValueIdentifier(literal[1:]))
+	return CValueIdentifier(literal)
 
 
 # Свернутое значение FloatX. do_cvalue_literal_rational печатает его в

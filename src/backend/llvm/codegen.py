@@ -2407,8 +2407,6 @@ def do_eval_cons(x: Value) -> LLValue:
 			# В случае Nat32 &x у нас занчение immediate
 			# но нет asset тк это поздний imm
 			if not type.is_pointer():
-				if type.is_float() and x.asset == 0 and is_negated_zero(value):
-					return LLValue.num(type, -0.0)
 				return do_eval_literal(x)
 
 	v = do_reval(value)
@@ -2638,7 +2636,7 @@ def do_eval_literal(x: Value) -> LLValue:
 	if xt.is_integer(): return LLValue.num(xt, x.asset)
 	elif xt.is_rational(): return LLValue.num(xt, x.asset)  #TODO: FIXIT!
 	elif xt.is_int() or xt.is_nat(): return LLValue.num(xt, x.asset)
-	elif xt.is_float(): return LLValue.num(xt, x.asset)
+	elif xt.is_float(): return LLValue.num(xt, -0.0 if is_negated_zero(x) else x.asset)
 	elif xt.is_fixed(): return LLValue.num(xt, x.asset)
 	elif xt.is_record(): return do_eval_record(x)
 	elif xt.is_array(): return do_eval_array(x)

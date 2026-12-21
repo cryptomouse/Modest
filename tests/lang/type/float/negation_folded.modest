@@ -1,0 +1,45 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: negation of a folded float
+//
+// Unary `-` over a field of a constant record that is itself negative.
+// The field is printed as its folded value, and in C two minuses side by
+// side are one other operator:
+//
+//   -limits.low   ->   --5.0      // C: expression is not assignable
+//                 ->   -(-5.0)
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+type Limits = {
+	low: Float64
+	single: Float32
+	count: Int32
+}
+
+const limits = Limits {low = -5.0, single = -2.5, count = -7}
+
+
+func main () -> Int {
+	var five: Float64 = 5.0
+	var half: Float32 = 2.5
+	var seven: Int32 = 7
+
+	if -limits.low != five or -limits.single != half or -limits.count != seven {
+		printf("failed: negation of a folded float\n")
+		return exitFailure
+	}
+
+	if five - limits.low != 10.0 {
+		printf("failed: subtraction of a folded float\n")
+		return exitFailure
+	}
+
+	printf("passed: negation of a folded float\n")
+	return exitSuccess
+}
+
