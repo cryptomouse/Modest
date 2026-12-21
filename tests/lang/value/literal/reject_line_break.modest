@@ -1,0 +1,53 @@
+// TEST: reject
+// BACKENDS: c11, llvm, modest
+// EXPECT-ERROR: line break after '=': the type must start on the same line
+// EXPECT-ERROR: type Bare =
+// EXPECT-ERROR: line break after '=': the type must start on the same line
+// EXPECT-ERROR: type Commented =
+// EXPECT-ERROR: line break after '=': the value must start on the same line
+// EXPECT-ERROR: x =
+// EXPECT-ERROR: line break after '=': the value must start on the same line
+// EXPECT-ERROR: y =
+// EXPECT-ERROR: line break after '=': the value must start on the same line
+// EXPECT-ERROR: a =
+// EXPECT-ERROR: line break after '=': the value must start on the same line
+// EXPECT-ERROR: b =
+// EXPECT-ERROR-COUNT: 6
+//
+// The line may not break after the `=` of a type definition, a record
+// literal field or a named argument.  What starts the next line makes no
+// difference: `Int32 2` used to slip through where `1` was refused.
+
+include "libc/ctypes64"
+
+
+type Point = {x: Int32, y: Int32}
+
+type Bare =
+	{x: Int32}
+
+type Commented =  // comment
+	{x: Int32}
+
+
+func add (a: Int32, b: Int32) -> Int32 {
+	return a + b
+}
+
+
+func main () -> Int {
+	let p: Point = {
+		x =
+			1
+		y =  // comment
+			Int32 2
+	}
+	let s = add(
+		a =
+			1
+		b =
+			Int32 2
+	)
+	return 0
+}
+

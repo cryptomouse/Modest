@@ -158,6 +158,9 @@ class Parser:
 		self.comment = None
 		# closing tokens of the lists being parsed, innermost last
 		self.closers = []
+		# inside check(): the tokens are only looked at, and will be parsed
+		# again for real — nothing to report yet
+		self.is_trial = False
 		pass
 
 	def is_end(self):
@@ -191,6 +194,23 @@ class Parser:
 	def skip_continuation(self):
 		while self.match("\n") or self.skip_tokens_class(['comment-line', 'comment-block']):
 			pass
+
+
+	# The opposite: a place the line may not break at.  Reports the break and
+	# steps over it, so that what follows is parsed as if on the same line.
+	# Comments are seen through, they do not hide the break:
+	#   type Q =  // comment
+	#   	{x: Int32}
+	def reject_line_break(self, where, what):
+		n = 0
+		while self.get_ntok(n)[0] in ('comment-line', 'comment-block'):
+			n += 1
+		if self.get_ntok(n)[0] != 'nl':
+			return False
+		if not self.is_trial:
+			error("line break %s: %s" % (where, what), self.textInfo())
+		self.skip_continuation()
+		return True
 
 
 	def ctok_class(self):
@@ -590,7 +610,10 @@ class Parser:
 
 	def check(self, checker):
 		pos = self.getpos()
+		was_trial = self.is_trial
+		self.is_trial = True
 		result = checker()
+		self.is_trial = was_trial
 		self.setpos(pos)
 		return result
 
@@ -1241,6 +1264,7 @@ class Parser:
 					error("expected identifier", arg_value['ti'])
 
 				arg_id = arg_value
+				self.reject_line_break("after '='", "the value must start on the same line")
 				arg_value = self.expr_value()
 				end_ti = self.textInfo()
 
@@ -1305,16 +1329,19 @@ class Parser:
 				j = None
 				is_slicing = False
 
+				one_line = "an index must start and end on the line of its brackets"
+				self.reject_line_break("after '['", one_line)
 				if self.match(":"):
 					is_slicing = True
-					if not self.look("]"):
-						j = self.expr_value()
 				else:
 					i = self.expr_value()
-					if self.match(":"):
-						is_slicing = True
-						if not self.look("]"):
-							j = self.expr_value()
+					self.reject_line_break("inside an index", one_line)
+					is_slicing = self.match(":")
+				if is_slicing:
+					self.reject_line_break("after ':'", one_line)
+					if not self.look("]"):
+						j = self.expr_value()
+						self.reject_line_break("before ']'", one_line)
 				end_ti = self.textInfo()
 				self.need("]")
 
@@ -1438,6 +1465,7 @@ class Parser:
 			item_ti = self.textInfo()
 			item_id = self.parse_identifier()
 			self.need("=")
+			self.reject_line_break("after '='", "the value must start on the same line")
 			item_value = self.expr_value()
 
 			if not self.look_nl():
@@ -1980,6 +2008,9 @@ class Parser:
 	def stmt_asm(self):
 		ti_start = self.tokenInfo()
 		v = self.expr_value()
+		if v['kind'] != AST_VALUE_OP_CALL:
+			error("expected '(' token", self.textInfo())
+			return {'isa': 'ast_stmt', 'kind': 'value', 'value': ast_value_bad(v['ti']), 'annos': [], 'ti': v['ti']}
 		return {
 			'isa': 'ast_stmt',
 			'kind': 'asm',
@@ -2389,10 +2420,11 @@ class Parser:
 		self.need("=")
 
 		t = None
-		if self.look_nl():
-			error("expected type expr", self.textInfo())
-		else:
+		if self.is_type_expr():
+			self.reject_line_break("after '='", "the type must start on the same line")
 			t = self.expr_type()
+		else:
+			error("expected type expr", self.textInfo())
 
 		# the error is already reported — skip the rest of the definition,
 		# so the top level does not trip over its tail
@@ -2510,7 +2542,7 @@ class Parser:
 		if len(tokens) == 0:
 			return []
 
-		self.tokens = tokens
+		self.tokens = drop_inline_comments(tokens)
 		self.ctoken = 0
 
 		output = []
@@ -2656,4 +2688,26 @@ class Parser:
 			if self.is_end():
 				return
 			self.skip1()
+
+
+# A block comment with code on both sides of it on its line is dropped before
+# parsing.  A comment ends a statement, so left in place it would cut this one
+# in two:
+#   let c = a /* minus */ - b   ->   let c = a
+#                                    -b
+# One that opens or closes the line stays: the `modest` backend prints it.
+def drop_inline_comments(tokens):
+	output = []
+	i = 0
+	while i < len(tokens):
+		start = i
+		while tokens[i][0] == 'comment-block':
+			i += 1
+		is_after_code = start > 0 and tokens[start - 1][0] != 'nl'
+		is_before_code = tokens[i][0] not in (None, 'nl', 'comment-line')
+		if not (is_after_code and is_before_code):
+			output.extend(tokens[start:i])
+		output.append(tokens[i])
+		i += 1
+	return output
 

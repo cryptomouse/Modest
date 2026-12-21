@@ -1,0 +1,34 @@
+// TEST: reject
+// BACKENDS: c11, llvm, modest
+// EXPECT-ERROR: line break after '['
+// EXPECT-ERROR: let a = t[
+// EXPECT-ERROR: line break after '['
+// EXPECT-ERROR: let b = t[
+// EXPECT-ERROR: line break inside an index
+// EXPECT-ERROR: let c = t[1
+// EXPECT-ERROR: line break after ':'
+// EXPECT-ERROR: let d = t[0:
+// EXPECT-ERROR: line break before ']'
+// EXPECT-ERROR: let e = t[0:2
+// EXPECT-ERROR-COUNT: 5
+//
+// An index or a slice starts and ends on the line of its brackets.
+
+include "libc/ctypes64"
+
+
+func main () -> Int {
+	var t: [3]Int32 = [1, 2, 3]
+	let a = t[
+		1]
+	let b = t[  // comment
+		Nat32 1]
+	let c = t[1
+	]
+	let d = t[0:
+		2]
+	let e = t[0:2
+	]
+	return 0
+}
+

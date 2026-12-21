@@ -672,33 +672,6 @@ Unit a         // error: llvm do_eval cannot eval (k) value, then a traceback
   `Unit` branch of `do_eval_cons` can skip it.
 - Coverage: none yet.
 
-## BUG#175: A block comment inside a line breaks the statement around it
-
-```modest
-let c = a /* minus */ - b     // read as `let c = a`, then `-b`
-a = a /* c */ + 5             // `+ 5` is dropped
-return /* c */ hi()           // in a Unit function: `hi` is never called
-let x = t /* c */ [i]         // `x` is the whole array
-public /* c */ func pf () -> Unit {}   // `pf` is not public
-
-add(1 /* a */, 2)             // error: unexpected token ','
-if true /* always */ {        // error: expected '{' token
-let a /* name */ = 5          // error: unexpected token '='
-__asm /* c */ ("nop")         // KeyError: 'args'
-```
-
-- The first group compiles without a word and does the wrong thing, on both
-  backends.
-- A comment is a token of its own, and only some places in `src/parser.py`
-  expect one. `need_stmt_end` takes any comment for the end of a statement,
-  so what follows it starts a new one. After `public` the top-level loop goes
-  round again for the comment and forgets the modifier.
-- Function parameters and record fields take a comment before the comma.
-- Fix: drop, before parsing, a block comment with code on both sides of it
-  on its line, instead of teaching every place about comments. The price:
-  the `modest` backend no longer prints such comments.
-- Coverage: none yet.
-
 ## BUG#176: A comment before a `{` or `else` on the next line is an error
 
 ```modest
@@ -739,4 +712,45 @@ let y = unsafe(a
   parses the operand right after the `(` and wants the `)` right after it.
 - Fix: `skip_continuation()` on both sides of the operand. `offsetof` and
   the `__va_*` forms are parsed the same way, but were not tried.
+- Coverage: none yet.
+
+## BUG#178: `public` on a line of its own is lost
+
+```modest
+public
+func shown () -> Unit {   // C: static void shown(void)
+}
+```
+
+- Nothing is reported and the definition stays private, so the mistake
+  shows up only in the module that imports it. A `// comment` after
+  `public` does the same.
+- The top-level loop of `parse` (`src/parser.py`) reads the modifier, meets
+  the line break and goes round again, where the modifier is reset.
+  `private` is dropped too, harmlessly, as it is the default.
+- Fix: refuse a line break after an access modifier, or keep the modifier
+  for the definition below, as is done for annotations.
+- Coverage: none yet.
+
+## BUG#179: `return call()` in a `Unit` function drops the call
+
+```modest
+func call () -> Unit {
+	printf("called\n")
+}
+
+func callIt () -> Unit {
+	return call()      // C: return;   LLVM: ret void
+}
+```
+
+- `call` is never called, on both backends, and nothing is reported.
+- `do_stmt_return` (`src/semantic/statement.py`) accepts the value, as its
+  type is `Unit` too, and the backends then print a bare return without
+  evaluating it. A value of another type is refused: `return 5` gives
+  `cannot implicitly construct Unit from Integer(3)`.
+- `docs/lang/stmt/return.md` says that `return` takes no value in a `Unit`
+  function.
+- Fix: report any value there, as the documentation has it. If the form is
+  to be allowed instead, evaluate the value before the return.
 - Coverage: none yet.

@@ -127,6 +127,7 @@ class Lexer:
 			'isa': 'text_position',
 			'pos': self.pos,
 			'line': self.line,
+			'line_fpos': self.line_fpos,
 			'nspaces': self.space_pos,
 			'ntabs': self.tab_pos
 		}
@@ -135,6 +136,8 @@ class Lexer:
 	def setTextPosition(self, pos):
 		self.pos = pos['pos']
 		self.line = pos['line']
+		# a number reads one character too far and steps back, over a '\n' too
+		self.line_fpos = pos['line_fpos']
 		self.space_pos = pos['nspaces']
 		self.tab_pos = pos['ntabs']
 

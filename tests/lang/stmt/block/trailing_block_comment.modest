@@ -1,0 +1,30 @@
+// TEST: run
+// BACKENDS: c11, llvm
+// EXPECT-OUT: passed: trailing block comment
+//
+// A block comment is fine where a statement is already over: at the end of
+// the line, before a `;` and before a closing bracket.  One in the middle
+// is in inline_block_comment.
+
+include "libc/ctypes64"
+include "libc/stdio"
+
+
+func seven () -> Int32 {
+	return 7 /* before the brace */ }
+
+func main () -> Int {
+	var a: Int32 = 1 /* end of line */
+	a = a + 1 /* before ; */; a = a + 1 /* one */ /* two */
+	a = a + 1 /* block */  // then line
+
+	var t: [2]Int32 = [a, seven() /* last item */]
+	if t[1] != 7 or a != 4 or seven() != 7 {
+		printf("failed: trailing block comment\n")
+		return 1
+	}
+
+	printf("passed: trailing block comment\n")
+	return 0
+}
+

@@ -388,6 +388,11 @@ printf(
 > 	(a << 8)  // next byte
 > ```
 > The same goes after `(`, before `)` and after the `=` of `let`/`var`/assignment.
+>
+> Nowhere else. The line may not break after the `[` of an index or a slice,
+> before its `]` or around its `:`, after the `=` of a record literal field or
+> a named argument, or after the `=` of a `type` definition. A comment there
+> does not change that.
 
 In a list (record fields, parameters, call arguments, array and record
 literals) a newline separates items just as a comma does, so a list laid out

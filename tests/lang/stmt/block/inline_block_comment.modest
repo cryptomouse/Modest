@@ -1,0 +1,57 @@
+// TEST: run
+// BACKENDS: c11, llvm
+// EXPECT-OUT: passed: inline block comment
+//
+// A block comment in the middle of a statement changes nothing:
+//
+//   let c = a /* minus */ - b   // not  let c = a  and then  -b
+//
+// Guards BUG#175 (fixed 2026-12-21).
+
+include "libc/ctypes64"
+include "libc/stdio"
+
+
+type Point = {x: Int32 /* first */, y: Int32}
+
+
+public /* c */ func add (a: Int32 /* first */, b: Int32) -> Int32 {
+	return /* sum */ a + b
+}
+
+
+func isAligned (p: *Int32) -> Bool {
+	return unsafe(Word64 p) & 0xF == 0x0
+}
+
+
+func main () -> Int {
+	var a: Int32 = 10
+	let b /* name */ = Int32 3
+	let c = a /* minus */ - b
+	a = a /* one */ /* two */ + 5
+
+	var t: [2]Int32 = [1 /* one */, 2]
+	let i: Int32 = 1
+	let x = t /* c */ [i]
+	let s = add(a /* c */ + b, 1 /* last */)
+	let p: Point = {x = 1 /* x */, y = 2}
+	@alignment /* c */ (16)
+	var e: Int32 = 1
+
+	var ok: Bool = false
+	if c == 7 /* c */ and a == 15 /* always */ {
+		ok = x == 2 and s == 19 and p.x + p.y == 3
+	} /* c */ else {
+		printf("failed: c = %d, a = %d\n", c, a)
+	}
+
+	if not ok or not isAligned(&e) {
+		printf("failed: inline block comment\n")
+		return 1
+	}
+
+	printf("passed: inline block comment\n")
+	return 0
+}
+
