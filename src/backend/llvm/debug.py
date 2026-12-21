@@ -1,4 +1,4 @@
-# lldebug - отладочная информация (-g) для бэкенда llvm.py: строки
+# debug - отладочная информация (-g) для бэкенда llvm: строки
 # исходника Modest, по которым отладчик ставит брейкпоинты и шагает, и
 # переменные с их типами, которые он показывает.
 #
@@ -12,12 +12,12 @@
 # Переменная - !DILocalVariable, привязанный к ее слоту:
 #   call void @llvm.dbg.declare(metadata ptr %x, metadata !12, metadata !DIExpression())
 #
-# Состояния llvm.py здесь нет: на входе LFunction, ti и типы HLIR.
+# Состояния codegen.py здесь нет: на входе LFunction, ti и типы HLIR.
 
 import os
 
 from hlir import TYPE_RECORD_LAYOUT_UNION
-from backend.llshape import LRaw, LInstrDbgDeclare, LInstrDbgValue
+from .llshape import LRaw, LInstrDbgDeclare, LInstrDbgValue
 import layout
 import printer
 from utils.bits import align_bits_up
@@ -70,7 +70,7 @@ def init(module_ir, source, enabled):
 	])
 
 
-# есть ли у функции ir отладочная информация (тогда llvm.py заводит
+# есть ли у функции ir отладочная информация (тогда codegen.py заводит
 # параметрам и let-значениям слоты, к которым ее можно привязать)
 def enabled(ir):
 	return ir.dbg_subprogram != None
@@ -97,7 +97,7 @@ def subprogram(ir, name, ti, ftype):
 	ir.dbg_scope = ir.dbg_subprogram
 	# с указателем кадра, как у clang -g: без него lldb на `ret` не
 	# находит вызывающую функцию и `next` с `}` встает на нее же еще раз.
-	# Атрибуты функции идут до section/align - их llvm.py добавит позже
+	# Атрибуты функции идут до section/align - их codegen.py добавит позже
 	ir.ll_attrs.append('"frame-pointer"="non-leaf"')
 	set_loc(ir, ti)
 
@@ -105,7 +105,7 @@ def subprogram(ir, name, ti, ftype):
 # Локация для следующих инструкций ir; без позиции в исходнике остается
 # прежняя. Возвращает прежнюю, чтобы вернуть ее после оператора: переход
 # в начало цикла - на строке while, а не его последнего оператора
-#   loc = lldebug.set_loc(ir, x.ti) ... lldebug.restore_loc(ir, loc)
+#   loc = debug.set_loc(ir, x.ti) ... debug.restore_loc(ir, loc)
 def set_loc(ir, ti):
 	prev = ir.dbg_loc
 	p = _pos(ti)
@@ -121,7 +121,7 @@ def restore_loc(ir, prev):
 
 # Блок `{ ... }` - своя область видимости: переменная внутренняя видна
 # отладчику только в нем, и одноименные из соседних блоков не путаются
-#   scope = lldebug.push_scope(ir, s.ti) ... lldebug.pop_scope(ir, scope)
+#   scope = debug.push_scope(ir, s.ti) ... debug.pop_scope(ir, scope)
 def push_scope(ir, ti):
 	prev = ir.dbg_scope
 	p = _pos(ti)

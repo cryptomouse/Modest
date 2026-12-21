@@ -1,7 +1,7 @@
-# src/backend/abi.py
+# src/backend/llvm/abi.py
 #
 # Как значение типа t переходит из функции в функцию.  Решает только этот
-# модуль; llvm.py спрашивает его и печатает решение в IR:
+# модуль; codegen.py спрашивает его и печатает решение в IR:
 #
 #	param_passing(Int8)         PASSING_SIGNEXT      %Int8 signext %x
 #	param_passing([256]Int32)   PASSING_INDIRECT     ptr %__x

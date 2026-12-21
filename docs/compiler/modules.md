@@ -16,7 +16,7 @@ the back-edges are listed [below](#cycles-and-deferred-imports)).
               │                               │  settings['backend']
               ▼                               ▼
   layer 5   semantic/               backend/c11.py   ──► cshape (external)
-              │                     backend/llvm.py
+              │                     backend/llvm/codegen.py
               │                     backend/modest.py
               ▼                               │
   layer 4   lexer.py  parser.py  printer.py   │
@@ -201,7 +201,7 @@ backend.run(module, outname)    # walk the HLIR module, write files
 | Backend | Output | Notes |
 | :-- | :-- | :-- |
 | `c11.py` | `.c` + `.h` | Builds a `cshape` C AST and renders it. Header skipped for `main` or with the `no-h-file` feature. The only backend with an external dependency and the only one reading features (`has_feature`). |
-| `llvm.py` | `.ll` | Direct textual emission with its own register counter and SSA bookkeeping; takes `target_triple` / `target_datalayout` / `size_width` from settings. |
+| `llvm/codegen.py` | `.ll` | Direct textual emission with its own register counter and SSA bookkeeping; takes `target_triple` / `target_datalayout` / `size_width` from settings. |
 | `modest.py` | `.modest` | Pretty-printer: statements, definitions and the file; types and expressions come from `printer.py`. |
 
 `backend/common.py` holds what `c11` and `llvm` decide alike from HLIR:
@@ -209,9 +209,9 @@ backend.run(module, outname)    # walk the HLIR module, write files
 or field by field), `is_negated_zero`, `is_array_widening`,
 `vla_literal_type`. It imports only `hlir`.
 
-`backend/abi.py` decides how a value crosses a call, for `llvm` only (a C
+`backend/llvm/abi.py` decides how a value crosses a call, for `llvm` only (a C
 compiler decides it for `c11`): `param_passing(t)` and
-`result_passing(t)` return a kind, `llvm.py` turns the kind into IR.
+`result_passing(t)` return a kind, `codegen.py` turns the kind into IR.
 
 ```llvm
 %Int8 signext %x             ; param_passing(Int8)       PASSING_SIGNEXT
@@ -221,7 +221,7 @@ ptr @f(%Int32 %k, ptr %0)    ; result_passing([4]Int32)  PASSING_ARRAY_OUT
 ```
 
 For `PASSING_RECORD_REGS`, `record_regs(t)` names the registers without a word of
-LLVM (`[int 64, int 64]`); the slots and the loads are `llvm.py`'s.  The
+LLVM (`[int 64, int 64]`); the slots and the loads are `codegen.py`'s.  The
 registers get a type named after the record, used only at the call; the
 fields are reached through the record's own type:
 
@@ -265,7 +265,7 @@ semantic.init() → semantic.translate(src) → error gate → backend.init() �
 | `hlir/values.py` | `hlir.base`, `hlir.stmts`, `hlir.types`, `utils.bits`, `utils.real` |
 | `hlir/defs.py` | `hlir.base`, `hlir.stmts`, `hlir.types`, `hlir.values`, `utils.bits` |
 | `backend/c11.py` | `hlir`, `backend.common`, `layout`, `error`, `utils.bits`, `utils.real`, `utils.unicode`, `settings`, **`cshape`** |
-| `backend/llvm.py` | `hlir`, `backend.common`, `layout`, `error`, `printer` (debug dumps), `utils.bits`, `utils.real`, `settings` |
+| `backend/llvm/codegen.py` | `hlir`, `backend.common`, `layout`, `error`, `printer` (debug dumps), `utils.bits`, `utils.real`, `settings` |
 | `backend/modest.py` | `hlir`, `error`, `printer`, `settings` |
 | `settings.py`, `textinfo.py`, `utils/` | — (stdlib only; `error` deferred) |
 

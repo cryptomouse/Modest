@@ -112,7 +112,7 @@ var q: @branded Alias  // m_Alias q, а не struct m_alias (такой нет)
 бэкенд, что ему понадобится: регистрировала строки для LLVM и ставила
 метки `use_abs`, `use_memcmp`, `use_fixed_point`, … Теперь метку ставит
 то место бэкенда, что печатает имя из пролога (`use()` в `c11.py` и
-`llvm.py`), а пролог вставляется на свое место, когда файл уже собран;
+`backend/llvm/codegen.py`), а пролог вставляется на свое место, когда файл уже собран;
 строки LLVM получает имя при первом обращении (`string_id`):
 
 ```c
@@ -123,7 +123,7 @@ abs(x)  // use('use_abs')  ->  #include <stdlib.h> в прологе
 `LENGTHOF` при свернутом `lengthof`, неиспользуемые `__fixed*`/`memeq` в
 LLVM; `.strN` нумеруются по первому обращению.  Заодно у строки нет
 больше поля `strid`: имя хранит словарь бэкенда.  Мертвая ветка
-`module.hasAttribute('use_va_arg')` в `llvm.py` осталась: атрибут никто
+`module.hasAttribute('use_va_arg')` в `backend/llvm/codegen.py` осталась: атрибут никто
 не ставит, объявления `llvm.va_*` не выходят и раньше.
 
 Сделано: C-имена анонимных типов. Были `Module.anon_recs`, `anon_vars`,
@@ -148,7 +148,7 @@ struct shape__anonymous_struct_1 shape_origin(shape_Id id);  // в .h и у им
 `c_alias`), у прочих — копия `str`; семантика задавала LLVM-имя
 локального типа, а LLVM-бэкенд дописывал в него суффикс.  Теперь имя
 строит бэкенд: `c_builtin_name`/`c_name` в `c11.py` (по виду и ширине),
-`llvm_name` в `llvm.py` (локальные типы — в его словаре).  В `Id`
+`llvm_name` в `backend/llvm/codegen.py` (локальные типы — в его словаре).  В `Id`
 остались имена из исходника (`c_alias`, `llvm_alias`, `common` от
 `@alias`/`@extern`) и признак `is_builtin` (`builtin_id()`): встроенный
 тип нельзя узнать по имени без префикса —

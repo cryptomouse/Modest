@@ -16,7 +16,7 @@
 // - LLVM: a private, non-extern declaration used to print
 //   `declare internal @foo()`, which LLVM rejects (a declaration without
 //   a body can never have internal linkage) — get_linkage() in
-//   src/backend/llvm.py.
+//   src/backend/llvm/codegen.py.
 // - modest: str_stmt_func() used to return None for a bodyless func,
 //   crashing str_top_level_stmt2()'s ''.join() — src/backend/modest.py.
 //

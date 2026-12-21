@@ -1,6 +1,6 @@
 # Разделение LLVM-бэкенда на два слоя
 
-План перехода `src/backend/llvm.py` на дерево IR (`src/backend/llshape.py`),
+План перехода `src/backend/llvm/codegen.py` на дерево IR (`src/backend/llvm/llshape.py`),
 по образцу C-бэкенда и `cshape`. Сейчас бэкенд печатает текст за один
 проход; дерево позволит печатать функцию целиком, нумеровать регистры при
 рендере и класть `alloca` в entry-блок.
@@ -101,7 +101,7 @@ find tests -path '*/out/llvm/*' -name '*.ll'   # их и сравнивать (d
 
 ## Узлы
 
-Все — в `src/backend/llshape.py`.
+Все — в `src/backend/llvm/llshape.py`.
 
 - типы (`LType`): `LTypeInt(width)`, `LTypeFloat(kind)`, `LTypeVoid`,
   `LTypeOpaque`, `LTypePtr(to)` (печатается `ptr`, `to` — для понижения),

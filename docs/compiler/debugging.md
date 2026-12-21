@@ -76,7 +76,7 @@ Without `-g` the output is the same as before, byte for byte.
 
 ## How it works
 
-`src/backend/lldebug.py` writes the debug info as LLVM metadata: DWARF 4,
+`src/backend/llvm/debug.py` writes the debug info as LLVM metadata: DWARF 4,
 language `DW_LANG_C11`. Each function gets a `!DISubprogram`, each
 instruction the `!DILocation` of the statement it came from, each
 variable a `!DILocalVariable` tied to its slot:
@@ -87,4 +87,4 @@ call void @llvm.dbg.declare(metadata ptr %s, metadata !12, metadata !DIExpressio
 ```
 
 The metadata nodes are numbered by `LModule.md()` in
-`src/backend/llshape.py`. Tests: `tests/backend/llvm/debug_info*.modest`.
+`src/backend/llvm/llshape.py`. Tests: `tests/backend/llvm/debug_info*.modest`.

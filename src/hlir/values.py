@@ -362,7 +362,7 @@ def record_initializer_get(initializers, id):
 # Значение типа t по умолчанию.  Составное - в той же форме, что фронтенд
 # строит для написанного руками `T {}` / `T []`: явное конструирование из
 # пустого generic-литерала, asset уже заполнен.  По этой форме его узнают
-# бэкенды (is_default_literal в llvm.py)
+# бэкенды (is_default_literal в backend/llvm/codegen.py)
 #	Cell {}     ->  ValueCons(Cell, {}),     asset [n = 7, m = 0]
 #	[3]Nat8 []  ->  ValueCons([3]Nat8, []),  asset [0, 0, 0]
 # Собираем сами, не правилами конструирования (semantic/cons): HLIR лежит

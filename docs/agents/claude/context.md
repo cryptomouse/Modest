@@ -13,8 +13,8 @@ Quick orientation for working on this codebase without re-reading everything.
 | Byte size, alignment, padding, offsets | `src/layout.py` (pointer width in bits: `hlir_init`, `src/hlir/types.py`) |
 | Predefined type singletons | `src/hlir/defs.py` |
 | C11 output | `src/backend/c11.py` |
-| LLVM IR output | `src/backend/llvm.py` |
-| Debug info (`-g`) | `src/backend/lldebug.py`, hooks at the end of `src/backend/llvm.py`; `docs/compiler/debugging.md` |
+| LLVM IR output | `src/backend/llvm/codegen.py` |
+| Debug info (`-g`) | `src/backend/llvm/debug.py`, hooks at the end of `src/backend/llvm/codegen.py`; `docs/compiler/debugging.md` |
 | Modest pretty-print | `src/backend/modest.py` (statements); types and expressions in `src/printer.py` |
 | Construction `T v`: conversion rules, their constant folding | `src/semantic/cons/` — the table in `cons.py`, one module per kind of type |
 | Literal factories (`value_integer_create`, …) | `src/hlir/defs.py` |
@@ -28,7 +28,7 @@ Quick orientation for working on this codebase without re-reading everything.
 1. Add token(s) in `src/lexer.py`
 2. Parse it in `src/parser.py` → return an AST dict
 3. Translate in `src/semantic/statement.py` → return a `StmtXxx` HLIR node (define in `src/hlir/stmts.py`)
-4. Emit in `src/backend/c11.py` and `src/backend/llvm.py`
+4. Emit in `src/backend/c11.py` and `src/backend/llvm/codegen.py`
 
 ### Add a new binary operator
 1. Add `HLIR_VALUE_OP_XXX` constant in `src/hlir/base.py`
@@ -65,7 +65,7 @@ source.modest
        ├─ symtab.py   (scope stack for type/value lookup)
        └─ type.py    (type checking helpers)
   └─ backend/c11.py  → .c  (walks HLIR, prints C)
-  └─ backend/llvm.py → .ll (walks HLIR, prints LLVM IR)
+  └─ backend/llvm/codegen.py → .ll (walks HLIR, prints LLVM IR)
 ```
 
 ## Key conventions

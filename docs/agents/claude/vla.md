@@ -85,7 +85,7 @@ int32_t a[__a_0];
 `cvalue_sizeof_type(t)`: для runtime-sized это
 `sizeof(T) * __a_0 * ...`.
 
-**LLVM** (`src/backend/llvm.py`): граница вычисляется в SSA-регистр
+**LLVM** (`src/backend/llvm/codegen.py`): граница вычисляется в SSA-регистр
 (`Size`) на месте объявления, регистр записывается в `frozen_volumes`.
 Вызывается из `print_stmt_var`, `print_stmt_const`,
 `print_stmt_def_type`.

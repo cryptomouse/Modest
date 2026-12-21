@@ -94,10 +94,10 @@ compiler module.
 | File | Purpose |
 |------|---------|
 | `c11.py` | C11 backend: HLIR → C11 source (lowering; builds a tree from the external `cshape` package) |
-| `llvm.py` | LLVM IR backend: HLIR → LLVM intermediate representation |
-| `llshape.py` | The LLVM IR tree `llvm.py` builds and prints (`render()`); metadata nodes (`LModule.md()`) |
-| `abi.py` | How a parameter or a result of a type is passed between functions (by value, extended, by pointer, `sret`); `llvm.py` asks it and prints the answer |
-| `lldebug.py` | Debug info for `llvm.py` under `-g`: lines, variables, types ([debugging](./debugging.md)) |
+| `llvm/codegen.py` | LLVM IR backend: HLIR → LLVM intermediate representation |
+| `llvm/llshape.py` | The LLVM IR tree `codegen.py` builds and prints (`render()`); metadata nodes (`LModule.md()`) |
+| `llvm/abi.py` | How a parameter or a result of a type is passed between functions (by value, extended, by pointer, `sret`); `codegen.py` asks it and prints the answer |
+| `llvm/debug.py` | Debug info for `codegen.py` under `-g`: lines, variables, types ([debugging](./debugging.md)) |
 | `modest.py` | Modest backend: HLIR → Modest source code (pretty printer / self-hosted output) |
 | `common.py` | Shared by `c11` and `llvm`: zero literals, memcmp or field by field, array widening and VLA literals |
 

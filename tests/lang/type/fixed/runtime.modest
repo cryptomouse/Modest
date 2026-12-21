@@ -18,7 +18,7 @@
 // constant folding, every conversion into and out of FixedX and the scale
 // correction of `*` and `/` apply in both backends.  C11 goes through the
 // `__fixedX_mul` / `__fixedX_div` helpers, LLVM through the same-named ones
-// it prints itself (`fixed_helpers_impl`, src/backend/llvm.py); both round
+// it prints itself (`fixed_helpers_impl`, src/backend/llvm/codegen.py); both round
 // exactly like the compile-time fold.  This file is the statement of what
 // the type is supposed to do.
 //

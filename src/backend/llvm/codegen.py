@@ -14,9 +14,9 @@ from utils.bits import align_bits_up
 from utils.unicode import utf32_chars_to_utfx_cc
 from pprint import pprint
 from utils.real import str_fractional, pack_float, float_special
-from backend.llshape import *
-from backend import abi
-from backend import lldebug
+from .llshape import *
+from . import abi
+from . import debug
 
 
 VOID = LTypeVoid()
@@ -132,7 +132,7 @@ LLVM_TARGET_TRIPLE = ""
 LLVM_TARGET_DATALAYOUT = ""
 SIZE_WIDTH = 0
 INTEGER_WIDTH = 32  # ширина C-шного int цели (integer_width из cfg)
-debug = False
+debug_enabled = False
 
 
 # Composite parameters arrive as values, so they have no address — but
@@ -241,8 +241,8 @@ def init(settings):
 	global LLVM_TARGET_TRIPLE, LLVM_TARGET_DATALAYOUT, llvm_value_num_zero, SIZE_WIDTH
 	global typeSize
 	global INTEGER_WIDTH
-	global debug
-	debug = bool(settings.get('debug', False))  # -g, see lldebug
+	global debug_enabled
+	debug_enabled = bool(settings.get('debug', False))  # -g, see debug.py
 	LLVM_TARGET_TRIPLE = settings['target_triple']
 	LLVM_TARGET_DATALAYOUT = settings['target_datalayout']
 	SIZE_WIDTH = settings['size_width']
@@ -3463,11 +3463,11 @@ def print_stmt_const(x):
 # own_stack=False: the stack of the block's VLAs is given back by its
 # owner - the loop (see print_stmt_while) or `ret` of the function
 # own_scope=False: тело функции - область видимости самой функции,
-# а не вложенный в нее блок (see lldebug.push_scope)
+# а не вложенный в нее блок (see debug.push_scope)
 def print_stmt_block(s, own_stack=True, own_scope=True):
 	scope = None
 	if own_scope:
-		scope = lldebug.push_scope(fctx['ir'], s.ti)
+		scope = debug.push_scope(fctx['ir'], s.ti)
 	locals_push()
 	mark = {'own': own_stack, 'sp': None}
 	fctx['block_marks'].append(mark)
@@ -3481,7 +3481,7 @@ def print_stmt_block(s, own_stack=True, own_scope=True):
 
 	locals_pop()
 	if own_scope:
-		lldebug.pop_scope(fctx['ir'], scope)
+		debug.pop_scope(fctx['ir'], scope)
 
 
 # Called before a VLA's alloca.  A block takes its stack mark on its
@@ -3582,9 +3582,9 @@ def print_stmt(x):
 	assert(isinstance(x, Stmt))
 	if x.is_stmt_block() or x.is_stmt_comment():
 		return print_stmt_(x)
-	loc = lldebug.set_loc(fctx['ir'], x.ti)
+	loc = debug.set_loc(fctx['ir'], x.ti)
 	print_stmt_(x)
-	lldebug.restore_loc(fctx['ir'], loc)
+	debug.restore_loc(fctx['ir'], loc)
 
 
 def print_stmt_(x):
@@ -3835,7 +3835,7 @@ def print_def_func(x):
 	# адрес результата - один из параметров (see abi.result_ptr_param_position)
 	fctx['result_ptr'] = LValueReg() if abi.is_result_passed_by_pointer(ftype.to) else None
 	ir.signature = func_signature(ftype, get_id_str(fn), fctx['result_ptr'])
-	lldebug.subprogram(ir, fn.id.str, x.ti, ftype)
+	debug.subprogram(ir, fn.id.str, x.ti, ftype)
 
 
 	if x.hasAttribute('inlinehint'):
@@ -3947,7 +3947,7 @@ def print_def_func(x):
 	# конце функции прыгает назад, на строку ее заголовка
 	def return_default_value():
 		from hlir.values import create_default_value
-		lldebug.set_loc(fctx['ir'], x.stmt.end_ti)
+		debug.set_loc(fctx['ir'], x.stmt.end_ti)
 		print_stmt_return(StmtReturn(create_default_value(ftype.to, ti=x.ti), ti=x.ti))
 
 	if len(x.stmt.stmts) > 0:
@@ -4033,7 +4033,7 @@ def print_def_var(x, as_extern=False):
 	section, alignment = placement(x, as_extern)
 	g = LGlobal(get_id_str(var), linkage, mod, ltype(var.type), init, section, alignment)
 	if not is_extern:
-		lldebug.global_var(g, var.id.str, var.type, x.ti)
+		debug.global_var(g, var.id.str, var.type, x.ti)
 	module_add(g)
 
 
@@ -4131,7 +4131,7 @@ def print_def_const(x, as_extern=False):
 		section, alignment = placement(x, as_extern)
 		g = string_global(id_str, string, width, linkage, section, alignment)
 		if not as_extern:
-			lldebug.global_string(g, v.id.str, string.type.to.of, len(string.strdata) + 1, x.ti)
+			debug.global_string(g, v.id.str, string.type.to.of, len(string.strdata) + 1, x.ti)
 		module_add(g)
 		if not as_extern:
 			note_used(x, id_str)
@@ -4159,7 +4159,7 @@ def print_def_const(x, as_extern=False):
 	section, alignment = placement(x, as_extern)
 	g = LGlobal(id_str, linkage, "constant", t, lval(init), section, alignment)
 	if not as_extern:
-		lldebug.global_var(g, v.id.str, init.type if x.init_value.type.is_array() else v.type, x.ti)
+		debug.global_var(g, v.id.str, init.type if x.init_value.type.is_array() else v.type, x.ti)
 	module_add(g)
 	if not as_extern:
 		note_used(x, id_str)
@@ -4513,7 +4513,7 @@ def run(module, outname):
 
 	impls_at = len(ir_module.items)
 
-	lldebug.init(ir_module, module.sourcename, debug)
+	debug.init(ir_module, module.sourcename, debug_enabled)
 	print_module(module)
 	print_eq_helpers()
 	print_memfill_helper()
@@ -4822,35 +4822,35 @@ def stacksave(sptr: LLValue) -> LLValue:
 
 
 #
-# Debug info (-g): переменные для отладчика, см. lldebug
+# Debug info (-g): переменные для отладчика, см. debug.py
 #
 
 # -g: переменная name видна отладчику по адресу slot (регистр-адрес)
 def dbg_declare(name, t: Type, slot: LLValue, ti, arg=0):
-	lldebug.declare(fctx['ir'], name, t, LOp(LTypePtr(), slot.reg), ti, arg)
+	debug.declare(fctx['ir'], name, t, LOp(LTypePtr(), slot.reg), ti, arg)
 
 
 # -g: generic-литералу (`let k = 5`) слот не завести - у него нет
 # LLVM-типа, - и отладчику достается само значение
 #   let k = 5   ->   call void @llvm.dbg.value(metadata i64 5, ...)
 def dbg_literal(name, t: Type, iv: Value, ti):
-	if not lldebug.enabled(fctx['ir']):
+	if not debug.enabled(fctx['ir']):
 		return
-	bits = lldebug.literal_bits(t, iv.asset)
+	bits = debug.literal_bits(t, iv.asset)
 	if bits == None:
 		return
 	if bits == 'double':
 		op = LOp(LTypeFloat('double'), LValueFloat(str_rational(LLValue.num(typeRational, iv.asset))))
 	else:
 		op = LOp(LTypeInt(bits), LValueInt(iv.asset))
-	lldebug.value(fctx['ir'], name, t, op, ti)
+	debug.value(fctx['ir'], name, t, op, ti)
 
 
 # -g: значению без адреса (параметр, let) - слот, иначе отладчику не на
 # что указать; код при этом читает значение, как и читал
 #   let k = n * 2   ->   %.tmp3 = alloca i32 ; store i32 %5, ptr %.tmp3
 def dbg_spill(name, t: Type, v: LLValue, ti, arg=0):
-	if not lldebug.enabled(fctx['ir']) or t.is_generic() or t.contains_vla():
+	if not debug.enabled(fctx['ir']) or t.is_generic() or t.contains_vla():
 		return
 	if v.is_adr:
 		if v.kind != 'reg':

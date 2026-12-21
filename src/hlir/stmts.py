@@ -181,7 +181,7 @@ class StmtBlock(Stmt):
 		# stmts, where the last statement is checked to be a return
 		self.end_comments = []
 		# where the closing '}' is: the debugger's line for leaving the
-		# block, e.g. a function's implicit return (see lldebug)
+		# block, e.g. a function's implicit return (see backend/llvm/debug.py)
 		self.end_ti = None
 
 

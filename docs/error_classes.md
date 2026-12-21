@@ -28,7 +28,7 @@
 | 19 | Импорт и модули | 9 | semantic/toplevel.py |
 | 20 | Предупреждения о качестве кода | 5 | semantic/util.py, toplevel.py |
 | 21 | Аннотации, прагмы и extern-объявления | 18 | semantic/attributes.py, define.py, annotations.py |
-| 22 | Внутренние ошибки / не реализовано | 11 | backend/llvm.py, backend/c11.py |
+| 22 | Внутренние ошибки / не реализовано | 11 | backend/llvm/codegen.py, backend/c11.py |
 
 ## Наблюдения
 
@@ -427,12 +427,12 @@
 | [backend/c11.py:2267](../src/backend/c11.py#L2267) | error | `"value undef in C backend"` |
 | [backend/c11.py:2270](../src/backend/c11.py#L2270) | error | `"value bad in C backend"` |
 | [backend/c11.py:3991](../src/backend/c11.py#L3991) | error | `"attempt to load non aggregate"` |
-| [backend/llvm.py:412](../src/backend/llvm.py#L412) | error | `"undefined value in llvm backend"` |
-| [backend/llvm.py:520](../src/backend/llvm.py#L520) | info | `"<llvm::unknown_value_kind '%s'>" % k` |
-| [backend/llvm.py:2557](../src/backend/llvm.py#L2557) | error | `"do_eval_literal: unknown literal"` |
-| [backend/llvm.py:2725](../src/backend/llvm.py#L2725) | error | `"llvm do_eval cannot eval (%s) value" % 'k'` |
+| [backend/llvm/codegen.py:412](../src/backend/llvm/codegen.py#L412) | error | `"undefined value in llvm backend"` |
+| [backend/llvm/codegen.py:520](../src/backend/llvm/codegen.py#L520) | info | `"<llvm::unknown_value_kind '%s'>" % k` |
+| [backend/llvm/codegen.py:2557](../src/backend/llvm/codegen.py#L2557) | error | `"do_eval_literal: unknown literal"` |
+| [backend/llvm/codegen.py:2725](../src/backend/llvm/codegen.py#L2725) | error | `"llvm do_eval cannot eval (%s) value" % 'k'` |
 | [semantic/cons/cons.py:75](../src/semantic/cons/cons.py#L75) | info | `str(to)` |
-| [backend/llvm.py:2482](../src/backend/llvm.py#L2482) | error | `"LLVM backend: a global union initialised through a field " "other than its most aligned one is not supported yet"` |
+| [backend/llvm/codegen.py:2482](../src/backend/llvm/codegen.py#L2482) | error | `"LLVM backend: a global union initialised through a field " "other than its most aligned one is not supported yet"` |
 | [printer.py:734](../src/printer.py#L734) | info | `msg` |
 
 

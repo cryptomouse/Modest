@@ -242,7 +242,7 @@ func main () -> Int {
   field of the target type they build a `ValueAccessRecord` reading that
   field off the *same* source `Value` node and evaluate it on the spot -
   `do_cvalue_cast_layout` (`src/backend/c11.py:1000`) and
-  `cons_record_repack_layout` (`src/backend/llvm.py:1576`, added fixing
+  `cons_record_repack_layout` (`src/backend/llvm/codegen.py:1576`, added fixing
   BUG#73) are the same shape by design, one mirroring the other.
 - Neither hoists the source into a temporary first. When the source is a
   plain `var` or `const`, referencing it N times (once per field) is free -
@@ -413,7 +413,7 @@ twice(21)      // C: undeclared function 'twice'; LLVM: undefined symbol _twice
 - An `include`d module is never printed by the C backend (`do_cfile`
   marks its definitions as already defined, and a `do_not_include`
   module has no header), and the LLVM backend prints its functions with
-  `print_decl_func` only (`print_included`, `src/backend/llvm.py`).  A
+  `print_decl_func` only (`print_included`, `src/backend/llvm/codegen.py`).  A
   body there is compiled by the front end and then dropped.
 - Library bindings get away with it while C has the same name: a
   function-like macro under `@alias("...", backend="c11")` — `sIsdir`/`S_ISDIR` and
@@ -461,7 +461,7 @@ var b: Slot = {bytes = [0x11, 0x11, 0x11, 0x11]}
 
 - LLVM has no union type: a union record is emitted as its most aligned
   field, padded with bytes up to the union's size (`str_type_union` in
-  `src/backend/llvm.py`).  A constant of that type can only spell out that
+  `src/backend/llvm/codegen.py`).  A constant of that type can only spell out that
   one field, so `do_eval_union` refuses a global literal that names another.
   A local literal is not affected — it writes the field through memory.
 - The usual fix, and what clang does for C: give such a global the type of
@@ -541,7 +541,7 @@ ZeroDivisionError: division by zero
   `(struct ...){0}`.
 - The LLVM backend crashes on the same line too, but for its own reason:
   it does not lower variants at all (`eval_cons_or`,
-  `src/backend/llvm.py`, is a bare `1/0`).
+  `src/backend/llvm/codegen.py`, is a bare `1/0`).
 - Coverage: none yet; `tests/lang/type/variant/named.modest` initializes
   every variable to stay clear of it.
 
@@ -556,7 +556,7 @@ func cRetI3 () -> I3        // x86-64: C returns {1, 2, 3}, Modest reads other v
 
 - The C ABI packs a record into registers its own way, different for every
   target, and the backend has to spell that out in the signature.  For
-  AArch64 it does since 2026-12-20 (`record_regs` in `src/backend/abi.py`);
+  AArch64 it does since 2026-12-20 (`record_regs` in `src/backend/llvm/abi.py`);
   anywhere else a record of up to 16 bytes still goes as the bare LLVM
   aggregate, field by field:
 
@@ -595,7 +595,7 @@ public const words = ["ab", "abcd", "x"]
   public aggregate is a symbol of its module (`@m_items.str1`), so the
   importer and the module see the same pointer whether LLVM folds a read
   or links it to the definition.  For a concrete `*StrX` that holds
-  (`const_inner_strings`, `src/backend/llvm.py`).
+  (`const_inner_strings`, `src/backend/llvm/codegen.py`).
 - A generic string has no `strdata`, so `collect_strings` skips it, and
   `do_eval_string` gives it an anonymous `@.strN` in every module that
   prints the constant.  Which pointer a copy of `units.words` ends up

@@ -55,7 +55,7 @@ Each backend walks HLIR modules and prints output:
 | Backend | Output | Notes |
 | :-- | :-- | :-- |
 | `c11.py` (+ `cshape` package) | `.c` + `.h` | primary backend; readable C11 |
-| `llvm.py` | `.ll` | LLVM IR, compiled with clang |
+| `llvm/codegen.py` | `.ll` | LLVM IR, compiled with clang |
 | `modest.py` | `.modest` | pretty-printer (self-output) |
 
 `c11_old.py` and `c11_old_backend_test.py` are legacy, not in the
