@@ -302,7 +302,7 @@ def _type(t, depth=0):
 	key = _type_key(t)
 	if key in _types:
 		return _types[key]
-	if t.is_record() and not t.is_unit():
+	if t.is_record():
 		return _record_type(t, key, depth)
 	n = _type_node(t, depth)
 	_types[key] = n

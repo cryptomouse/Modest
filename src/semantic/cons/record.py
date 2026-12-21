@@ -45,9 +45,6 @@ def value_record_create(t, initializers, ti):
 
 
 def value_record_can(to, from_type, method, ti):
-	if to.is_unit():
-		return (from_type.is_unit()) or method != 'implicit'
-
 	if not from_type.is_record():
 		return False
 
@@ -116,11 +113,6 @@ def generic_record_fields_as_asset(v, ti):
 def value_record_cons(t, v, method, ti):
 	#info("value_record_cons", ti)
 	nv = ValueCons(t, t, v, method, ti=ti)
-
-	if t.is_unit():
-		nv.set_asset([])
-		#stage = HLIR_VALUE_STAGE_COMPILETIME
-		return nv
 
 	# литерал записи всегда имеет тип Generic(Array)
 	# это позволяет конструировать из него разные записи

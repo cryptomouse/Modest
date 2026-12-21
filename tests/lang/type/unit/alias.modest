@@ -1,0 +1,44 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-OUT: passed: unit alias
+//
+// An alias of `Unit` is `Unit`: a result type and a pointer target.
+//
+//   type Nothing = Unit   ->   typedef void Nothing;   // C
+//                         ->   (nothing)               // LLVM has no such alias
+
+include "libc/ctypes64"
+include "libc/stdio"
+
+
+type Nothing = Unit
+
+var count: Int32 = 0
+
+
+func bump () -> Nothing {
+	count = count + 1
+}
+
+
+func bumpBy (p: *Nothing, n: Int32) -> Nothing {
+	Unit p
+	count = count + n
+	return
+}
+
+
+func main () -> Int {
+	bump()
+	bumpBy(&count, 2)
+	Nothing count
+
+	if count != 3 {
+		printf("count = %d, expected 3\n", count)
+		return 1
+	}
+
+	printf("passed: unit alias\n")
+	return 0
+}
+

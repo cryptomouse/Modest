@@ -300,7 +300,7 @@ def do_type(x, ctx, on_demand=True):
 
 	# Здесь, а не в do_type_record: аннотации выше дают новый тип, и
 	# def_type_common потом ищет в списке именно его
-	if (k == 'record' and not t.is_unit()) or k == 'variant':
+	if k == 'record' or k == 'variant':
 		state.csem.hlir.anon_types.append(t)
 
 	return t
@@ -328,19 +328,18 @@ def set_type_annos(t, annos):
 
 
 # Где тип может стоять: поле, параметр, результат, переменная, константа.
-# Функция и @extern type не хранятся нигде, только за указателем; Unit
-# должен бы тоже, но эта проверка отключена (BUG#102)
+# Функция, @extern type и Unit не хранятся нигде, только за указателем,
+# в том числе как элемент массива на любой глубине: [2][3]Unit
 def is_forbidden_any(t):
 	if t.is_func(): return True
 	if t.is_opaque(): return True
-	#if t.is_unit(): return True
+	if t.is_unit(): return True
+	if t.is_array(): return is_forbidden_any(t.of)
 	return False
 
 
 def is_forbidden_field(t):
-	if t.is_func(): return True
-	if t.is_opaque(): return True
-	#if t.is_unit(): return True
+	if is_forbidden_any(t): return True
 	# [2][]Int32 has no size either, not just []Int32
 	if t.is_holed(): return True
 	# a zero length at any level, a flexible tail included:
@@ -371,8 +370,6 @@ def is_forbidden_var(t):
 		return True
 
 	if t.is_array():
-		if is_forbidden_any(t.of):
-			return True
 		# [0]Int32, [2][0]Int32, [][0]Int32: nothing to store;
 		# C refuses `int32_t a[2][0] = {0};` outright
 		if t.has_empty_level():

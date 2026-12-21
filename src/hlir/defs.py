@@ -106,8 +106,7 @@ def type_fixed_create(width, ti=None):
 
 
 
-typeUnit = TypeRecord(fields=[])
-typeUnit.id = builtin_id('Unit')
+typeUnit = TypeSimple(0, HLIR_TYPE_KIND_UNIT, builtin_id('Unit'))
 
 # type Nil = Generic(*Unit)
 typeNil = TypePointer(to=typeUnit, generic=True)

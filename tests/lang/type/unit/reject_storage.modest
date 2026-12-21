@@ -1,6 +1,5 @@
 // TEST: reject
 // BACKENDS: c11, llvm, modest
-// EXPECTED-FAIL: BUG#102 Unit is accepted as a field/param/var/const type again
 // EXPECT-ERROR: unsuitable type
 // EXPECT-ERROR: type Holder = {u: Unit}
 // EXPECT-ERROR: unsuitable type
@@ -27,7 +26,10 @@
 // (`forbidden param type`) at the same place, and that is not the rule
 // under test here.
 //
-// Guards BUG#58 (fixed 2026-10-11).
+// A record with no fields is another matter: see record/empty.
+// Nested arrays and aliases are in reject_storage_nested.
+//
+// Guards BUG#58 (fixed 2026-10-11), BUG#102 (fixed 2026-12-21).
 
 include "libc/ctypes64"
 

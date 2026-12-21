@@ -1,0 +1,73 @@
+// TEST: run
+// BACKENDS: c11, llvm
+// EXPECT-OUT: passed: empty record
+//
+// A record with no fields is a type of its own, not another spelling of
+// `Unit`: it can be stored, passed, returned and compared.
+//
+//   type Empty = {}
+//   var e: Empty = {}   // was  static struct empty e = (void){0};
+//   var u: Unit         // error, see type/unit/reject_storage
+//
+// Guards BUG#54 (fixed 2026-12-21).
+
+include "libc/ctypes64"
+include "libc/stdio"
+
+
+type Empty = {}
+type Holder = {e: Empty, n: Int32, many: [2]Empty, last: Int32}
+
+const constEmpty = Empty {}
+
+var globalEmpty: Empty = {}
+
+
+func make () -> Empty {
+	return {}
+}
+
+
+func second (e: Empty, n: Int32) -> Int32 {
+	return n
+}
+
+
+func main () -> Int {
+	var a: Empty = {}
+	var b = make()
+	a = b
+	let p = &a
+	b = *p
+
+	var row: [2]Empty = [a, {}]
+	row[1] = constEmpty
+
+	var h: Holder = {e = a, n = 1, last = 2}
+	h.e = make()
+	h.n = h.n + 10
+
+	if h.n != 11 or h.last != 2 {
+		printf("h.n = %d, h.last = %d, expected 11, 2\n", h.n, h.last)
+		return 1
+	}
+
+	if second(h.e, 5) != 5 or second(globalEmpty, 6) != 6 or second({}, 7) != 7 {
+		printf("failed: empty record argument\n")
+		return 1
+	}
+
+	if a != b {
+		printf("failed: empty records are not equal\n")
+		return 1
+	}
+
+	if sizeof(Empty) != 0 {
+		printf("failed: sizeof(Empty) is not 0\n")
+		return 1
+	}
+
+	printf("passed: empty record\n")
+	return 0
+}
+

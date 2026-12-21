@@ -49,7 +49,7 @@ Type
 ### Predefined singletons (from `hlir/defs.py`)
 
 ```python
-typeUnit          # {} / void — TypeRecord with no fields
+typeUnit          # void — TypeSimple; `{}` is a separate, storable type
 typeBool
 typeInteger       # generic
 typeRational      # generic

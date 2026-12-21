@@ -58,29 +58,6 @@ int32_t switch = 1;
   the backend already mangles what it has to.
 - No reproducer in the suite.
 
-## BUG#54: An empty record type is emitted as `void` in an initializer
-
-```modest
-type Empty = {}
-var e: Empty = {}
-```
-
-```c
-struct empty {uint8_t __placeholder;};
-static struct empty e = (void){0};   // error: variable has incomplete type 'void'
-```
-
-- The type is declared as a real struct with a placeholder byte, but
-  `do_cvalue_cons_record` (`src/backend/c11.py:700`) treats an empty
-  record as `Unit` and casts its initializer to `void`. The declaration
-  and the initializer disagree, and the translation unit does not
-  compile.
-- The two views of an empty record need to agree: either it is `Unit` and
-  gets no storage, or it is a struct and its initializer is `{0}` under
-  the struct's own type.
-- No reproducer in the suite: `tests/lang/type/record/` has no empty-record
-  case.
-
 ## BUG#57: Each written-out variant type becomes its own C struct
 
 ```modest
@@ -380,25 +357,6 @@ row[at(1, 2):at(2, 4)] = [2]Int32 [v3, v4]    // c11: 1 3 4 2 1   llvm: 1 3 4
 - Coverage: `tests/lang/value/eval_order/slice.modest`, marked
   `EXPECTED-FAIL(c11, llvm)`.
 
-## BUG#102: `Unit` is accepted as a storage type again (regression of BUG#58)
-
-```modest
-type Holder = {u: Unit}           // accepted, should be "unsuitable type"
-var globalUnit: Unit              // accepted; in C: `void globalUnit;`
-func take (u: Unit) -> Unit {}    // accepted
-```
-
-- `Unit` has no storage, so a field, parameter, variable, constant or
-  array element of it must be rejected with `unsuitable type`; it is
-  fine only as a result type and behind a pointer (`*Unit`).
-- The `is_unit()` checks in `is_forbidden_any` /
-  `is_forbidden_field` (`src/semantic/typeexpr.py`) are commented out
-  (fcec4bb9, 2026-10-12), so every such definition compiles silently.
-  They were disabled on purpose; what they broke still has to be sorted
-  out before they come back.
-- Coverage: `tests/lang/type/unit/reject_storage.modest`, marked
-  `EXPECTED-FAIL`.
-
 ## BUG#104: Bodies of functions in an included module are not emitted
 
 ```modest
@@ -627,3 +585,93 @@ type Q = @fraction(bits=16) Fixed32
 - Coverage: `lang/annotation/reject_args`, `reject_flag_args`,
   `reject_section_args`, `reject_extern_alias_args`, `reject_const_args`,
   `reject_deprecated_message` (`EXPECTED-FAIL`).
+
+## BUG#170: An empty record takes a byte in C and none in LLVM
+
+```modest
+type Empty = {}
+type Holder = {e: Empty, n: Int32}
+```
+
+```c
+struct empty {uint8_t __placeholder;};
+struct holder {struct empty e; int32_t n;};   // 8 bytes
+```
+
+```llvm
+%Holder = type {%Empty, %Int32}               ; 4 bytes
+```
+
+- Standard C has no empty struct, so the C backend adds a byte; `layout.py`
+  and LLVM count zero. `sizeof(Empty)` is 0 on both backends, but a record
+  with an empty field differs in size and field offsets, so objects from
+  the two backends do not agree on it.
+- Coverage: none yet.
+
+## BUG#171: C backend cannot discard a record or array literal
+
+```modest
+Unit {}
+Unit {a = 1}
+Unit [1, 2]
+```
+
+```c
+(void){0};         // error: variable has incomplete type 'void'
+(void){.a = 1};
+(void){1, 2};
+```
+
+- The operand is a generic literal, printed as a bare initializer list, so
+  the cast to `void` in front of it reads as a compound literal of type
+  `void`. A scalar literal is fine: `(void)5`.
+- LLVM accepts all three.
+- Fix: give the literal a type of its own before the cast, or print only
+  what its items have to evaluate (`Unit {a = f()}` must still call `f`).
+- Coverage: `tests/lang/stmt/eval/discard_literal.modest`, marked
+  `EXPECTED-FAIL(c11)`.
+
+## BUG#172: A variant with a `Unit` alternative is emitted with a `void` field
+
+```modest
+type MaybeInt = Int32 or Unit
+```
+
+```c
+union {
+	int32_t _0;
+	void _1;       // error: field has incomplete type 'void'
+} value;
+```
+
+- The type definition alone is enough, no value is needed. The compiler
+  says nothing: `do_type_variant` (`src/semantic/typeexpr.py`) does not
+  check its alternatives with `is_forbidden_any`.
+- To be decided first: such a variant is either an error (`unsuitable
+  type`, as for a field), or a useful "a value or nothing", where the tag
+  alone tells the `Unit` case and the union gets no member for it.
+- LLVM does not show this one: it does not lower variant values at all
+  (see BUG#148).
+- Coverage: none yet, the expectation depends on that decision.
+
+## BUG#173: An array literal swallows a type name on the next line
+
+```modest
+let a = [5, 6]
+Unit a             // error: expected ']' token, then a traceback
+
+let b = [5]
+Unit b             // read as `let b = [5]Unit b`: undefined value 'b'
+```
+
+- `check_is_type` (`src/parser.py`) skips to the matching `]` and asks
+  whether a type follows, without looking at the line break in between,
+  so `[5]` + newline + `Unit` passes for the array type `[5]Unit`.
+- Hits ordinary code: any statement that starts with a type name (`Unit x`)
+  right under a line that ends with an array literal.  With one item the
+  message is about something else entirely, and with several the compiler
+  also crashes after it.
+- Fix: a type after `]` must start on the same line, as
+  `missing_colon_type_follows` already requires with `look_nl()`.
+- Coverage: `tests/lang/value/literal/array_before_type.modest`, marked
+  `EXPECTED-FAIL`.

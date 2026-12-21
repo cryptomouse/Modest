@@ -2,6 +2,7 @@
 from hlir import *
 from printer import str_type
 from error import info, warning, error, puterr
+from .unit import value_unit_can, value_unit_cons
 from .bool import value_bool_can, value_bool_cons
 from .integer import value_integer_can, value_integer_cons
 from .rational import value_rational_can, value_rational_cons
@@ -56,6 +57,7 @@ def cons_can(to, from_type, method, ti):
 	elif to.is_rational(): checker = value_rational_can
 	elif to.is_int(): checker = value_int_can
 	elif to.is_nat(): checker = value_nat_can
+	elif to.is_unit(): checker = value_unit_can
 	elif to.is_bool(): checker = value_bool_can
 	elif to.is_word(): checker = value_word_can
 	elif to.is_record(): checker = value_record_can
@@ -299,6 +301,7 @@ def value_cons(t, v, method, ti):
 	elif t.is_record(): constructor = value_record_cons
 	elif t.is_char(): constructor = value_char_cons
 	elif t.is_word(): constructor = value_word_cons
+	elif t.is_unit(): constructor = value_unit_cons
 	elif t.is_bool(): constructor = value_bool_cons
 	elif t.is_pointer(): constructor = value_pointer_cons
 	elif t.is_fixed(): constructor = value_fixed_cons

@@ -48,6 +48,7 @@ HLIR_TYPE_KIND_CHAR = 13
 HLIR_TYPE_KIND_BOOL = 14
 HLIR_TYPE_KIND_FLOAT = 15
 HLIR_TYPE_KIND_FIXED = 16
+HLIR_TYPE_KIND_UNIT = 17
 
 
 class Type(Entity):
@@ -115,7 +116,7 @@ class Type(Entity):
 
 
 	def is_unit(self):
-		return self.is_empty_record()
+		return self.kind == HLIR_TYPE_KIND_UNIT
 
 
 	def is_bool(self):

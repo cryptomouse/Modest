@@ -133,7 +133,7 @@ func rj_sboxInv (x: Word8) -> Byte {
 }
 
 
-func subBytes (block: *Block) -> {} {
+func subBytes (block: *Block) -> Unit {
 	var i = Nat8 0
 	while i < lengthof(Block) {
 		block[i] = rj_sbox(block[i])
@@ -142,7 +142,7 @@ func subBytes (block: *Block) -> {} {
 }
 
 
-func subBytesInv (block: *Block) -> {} {
+func subBytesInv (block: *Block) -> Unit {
 	var i = Nat8 0
 	while i < lengthof(Block) {
 		block[i] = rj_sboxInv(block[i])
@@ -151,7 +151,7 @@ func subBytesInv (block: *Block) -> {} {
 }
 
 
-func addRoundKey (block: *Block, k: *[16]Byte) -> {} {
+func addRoundKey (block: *Block, k: *[16]Byte) -> Unit {
 	var i = Nat8 0
 	while i < lengthof(Block) {
 		block[i] = block[i] ^ k[i]
@@ -160,7 +160,7 @@ func addRoundKey (block: *Block, k: *[16]Byte) -> {} {
 }
 
 
-func addRoundKeyCpy (block: *Block, key: *Key, cpk: *Key) -> {} {
+func addRoundKeyCpy (block: *Block, key: *Key, cpk: *Key) -> Unit {
 	var i = Nat8 0
 	while i < lengthof(Block) {
 		let yy = key[i]
@@ -172,7 +172,7 @@ func addRoundKeyCpy (block: *Block, key: *Key, cpk: *Key) -> {} {
 }
 
 
-func shiftRows (block: *Block) -> {} {
+func shiftRows (block: *Block) -> Unit {
 	var i, j: Word8  // to make it potentially parallelable :)
 
 	i = block[1]
@@ -197,7 +197,7 @@ func shiftRows (block: *Block) -> {} {
 }
 
 
-func shiftRowsInv (block: *Block) -> {} {
+func shiftRowsInv (block: *Block) -> Unit {
 	var i, j: Word8  // similar to shiftRows :)
 
 	i = block[1]
@@ -222,7 +222,7 @@ func shiftRowsInv (block: *Block) -> {} {
 }
 
 
-func mixColumns (block: *Block) -> {} {
+func mixColumns (block: *Block) -> Unit {
 	var a, b, c, d, e: @register Word8
 
 	var i: Nat8 = 0
@@ -241,7 +241,7 @@ func mixColumns (block: *Block) -> {} {
 }
 
 
-func mixColumnsInv (block: *Block) -> {} {
+func mixColumnsInv (block: *Block) -> Unit {
 	var a, b, c, d, e, x, y, z: @register Word8
 
 	var i: Nat8 = 0
@@ -263,7 +263,7 @@ func mixColumnsInv (block: *Block) -> {} {
 }
 
 
-func expandEncKey (k: *Key, rc: *Byte) -> {} {
+func expandEncKey (k: *Key, rc: *Byte) -> Unit {
 	var i: Nat8
 
 	k[0] = k[0] ^ rj_sbox(k[29]) ^ *rc
@@ -297,7 +297,7 @@ func expandEncKey (k: *Key, rc: *Byte) -> {} {
 }
 
 
-func expandDecKey (k: *Key, rc: *Byte) -> {} {
+func expandDecKey (k: *Key, rc: *Byte) -> Unit {
 	var i: Nat8
 
 	i = 28

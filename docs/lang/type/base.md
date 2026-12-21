@@ -40,6 +40,9 @@ Target-width aliases (resolved from target config): `Int`, `Nat`, `Word`,
 - `Unit` marks the absence of a value: function with no return value,
   explicit discard (`Unit x`), and the free pointer `*Unit`
   (see [pointer](./pointer.md)).
+- `Unit` has no storage: a field, parameter, variable, constant or array
+  element of it is an error (`unsuitable type`). A record with no fields
+  (`type Empty = {}`) is a different type and can be stored.
 - `Fixed32`/`Fixed64` carry a binary point set by `@fraction(N)`
   (default 16 for `Fixed32`, 32 for `Fixed64`). A value is stored as the
   number multiplied by `2^fraction`.

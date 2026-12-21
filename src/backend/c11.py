@@ -1040,10 +1040,6 @@ def do_cvalue_cons_record(x, ctx):
 	value = x.value
 	from_type = value.type
 
-	if to_type.is_unit():
-		cv = CValueCast(CTypeIdentifier("void"), do_cvalue(value))
-		return cv
-
 	if to_type.is_generic_record() and from_type.is_generic_record():
 		cv = do_cvalue(value, ctx=ctx)
 		return cv
@@ -1196,7 +1192,8 @@ def do_cvalue_cons(x, ctx):
 		return cv
 
 	cv = None
-	if t.is_int(): cv = do_cvalue_cons_int(x, ctx)
+	if t.is_unit(): cv = CValueCast(CTypeIdentifier("void"), do_cvalue(x.value))
+	elif t.is_int(): cv = do_cvalue_cons_int(x, ctx)
 	elif t.is_nat(): cv = do_cvalue_cons_nat(x, ctx)
 	elif t.is_array(): cv = do_cvalue_cons_array(x, ctx)
 	elif t.is_record(): cv = do_cvalue_cons_record(x, ctx)
@@ -1944,7 +1941,8 @@ def do_cvalue_sizeof_value(x, ctx):
 	return CValueSizeofValue(do_cvalue(x.ofvalue))
 
 def do_cvalue_sizeof_type(x, ctx):
-	if x.oftype.is_unit():
+	# у пустой записи в C есть байт-заглушка, у языка - нет (BUG#170)
+	if x.oftype.is_unit() or x.oftype.is_empty_record():
 		return CValueCast(CTypeIdentifier("size_t"), CValueInteger(0))
 	return cvalue_sizeof_type(x.oftype)
 

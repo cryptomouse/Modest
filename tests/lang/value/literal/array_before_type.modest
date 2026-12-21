@@ -1,0 +1,29 @@
+// TEST: run
+// BACKENDS: c11, llvm
+// EXPECTED-FAIL: BUG#173 an array literal swallows a type name on the next line
+// EXPECT-OUT: passed: array before type
+//
+// A line break ends an array literal, whatever the next line starts with:
+//
+//   let one = [5]
+//   Unit one        // not  let one = [5]Unit one
+
+include "libc/ctypes64"
+include "libc/stdio"
+
+
+func main () -> Int {
+	var one: [1]Int32 = [5]
+	Unit one
+	var two: [2]Int32 = [6, 7]
+	Unit two
+
+	if one[0] != 5 or two[0] != 6 or two[1] != 7 {
+		printf("failed: array before type\n")
+		return 1
+	}
+
+	printf("passed: array before type\n")
+	return 0
+}
+

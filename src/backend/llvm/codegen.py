@@ -149,8 +149,7 @@ debug_enabled = False
 def param_needs_holder(t):
 	if t.is_sized_array():
 		return True
-	# Unit is an empty record: nothing to spill, nothing to index into.
-	return t.is_record() and not t.is_empty_record()
+	return t.is_record()
 
 
 # Слоты фиксированного размера - у `var`/`let` и временные слоты выражений -
@@ -1947,11 +1946,6 @@ def eval_cons_record(x: Value) -> LLValue:
 	from_type = value.type
 	to_type = x.type
 
-	# Now Unit = empty record
-	if to_type.is_empty_record():
-		do_eval(value)
-		return LLValue.zero(to_type)
-
 	if x.asset != None:
 		return do_eval_literal(x)
 
@@ -2386,8 +2380,6 @@ def do_eval_cons(x: Value) -> LLValue:
 			return do_eval_literal(x)
 
 	elif type.is_unit():
-		# Now Unit = empty record, see eval_cons_record;
-		# this branch is never reached.
 		do_eval(value)
 		return LLValue.zero(type)
 
@@ -3983,6 +3975,10 @@ def print_def_type(x):
 		# псевдоним @extern типа, см. str_type
 		if x.type.origin is not x.type:
 			return
+	# псевдоним Unit нигде не хранится, и имя ему не нужно:
+	#   type Nothing = Unit   ->   %Nothing = type %void   // LLVM: undefined type
+	if xtype.is_unit():
+		return
 	id_str = get_id_str(x.type)
 	if xtype.is_opaque():
 		# @extern type: устройство неизвестно

@@ -1,0 +1,36 @@
+// TEST: run
+// BACKENDS: c11, llvm
+// EXPECTED-FAIL(c11): BUG#171 a discarded record or array literal is emitted as (void){...}
+// EXPECT-OUT: passed: discard literal
+//
+// `Unit x` discards any value, a record or array literal included, and
+// still evaluates what is inside it.
+
+include "libc/ctypes64"
+include "libc/stdio"
+
+
+var calls: Int32 = 0
+
+
+func tick () -> Int32 {
+	calls = calls + 1
+	return calls
+}
+
+
+func main () -> Int {
+	Unit {}
+	Unit {a = 1}
+	Unit {a = tick()}
+	Unit [tick(), tick()]
+
+	if calls != 3 {
+		printf("calls = %d, expected 3\n", calls)
+		return 1
+	}
+
+	printf("passed: discard literal\n")
+	return 0
+}
+

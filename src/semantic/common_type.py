@@ -92,8 +92,8 @@ def _common_simple(a, b, ti):
 def _common_generic_record(a, b, ti):
 	# `{}` приводится к любой записи - он и уступает (docs/lang/type/generic.md);
 	# иначе zip ниже обрезал бы поля: [{m = 5}, {}] - элементы {}, а не {m}
-	if a.is_unit(): return b
-	if b.is_unit(): return a
+	if a.is_empty_record(): return b
+	if b.is_empty_record(): return a
 	# у generic-записи и цели должны совпадать имена полей: {a, b} и {a} несовместимы
 	if len(a.fields) != len(b.fields):
 		return None
