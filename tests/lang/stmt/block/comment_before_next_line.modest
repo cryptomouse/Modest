@@ -1,0 +1,67 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-OUT: passed: comment before next line
+//
+// The `{` or the `else` may start the next line under a comment too:
+//
+//   if x == 3  // three
+//   {
+//
+// Guards BUG#176 (fixed 2026-12-21).
+//
+// stylecheck: off brace, else — the next-line forms are what is under test
+
+include "libc/ctypes64"
+include "libc/stdio"
+
+
+func two () -> Int32  // the result
+{
+	return 2
+}
+
+
+func main () -> Int {
+	var x: Int32 = 3
+	var n: Int32 = 0
+
+	if x == 3  // three
+	{
+		n += 1
+	}  // not three
+	else {
+		n += 100
+	}
+
+	if x == 0 /* zero */
+	{
+		n += 100
+	} else if x == 1  // one
+	{
+		n += 100
+	}  /* neither */
+	else  // the rest
+	{
+		n += 1
+	}
+
+	while n < 5  // up to five
+	/* the body */ {
+		n += 1
+	}
+
+	// a comment under an `if` without an `else` is not its own
+	if x == 0 {
+		n += 100
+	}  // done
+	n += two()
+
+	if n != 7 {
+		printf("failed: comment before next line: n = %d, expected 7\n", n)
+		return 1
+	}
+
+	printf("passed: comment before next line\n")
+	return 0
+}
+

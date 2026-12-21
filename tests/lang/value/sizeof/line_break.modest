@@ -1,0 +1,77 @@
+// TEST: run
+// BACKENDS: c11, llvm
+// EXPECT-OUT: passed: line break in builtins
+//
+// The line may break after the `(` and before the `)` of the forms that
+// look like a call, as in a plain `(...)`:
+//
+//   sizeof(
+//   	Point  // comment
+//   )
+//
+// Guards BUG#177 (fixed 2026-12-21).
+
+include "libc/ctypes64"
+include "libc/stdio"
+
+
+type Point = {x: Int32, y: Int32}
+
+
+// sums `count` arguments
+func sum (count: Int32, ...) -> Int32 {
+	var list: __VA_List
+	__va_start(
+		list,
+		count
+	)
+	var total: Int32 = 0
+	var i: Int32 = 0
+	while i < count {
+		total += __va_arg(
+			list,
+			Int32
+		)
+		i += 1
+	}
+	__va_end(
+		list
+	)
+	return total
+}
+
+
+func main () -> Int {
+	var p: Point = {x = 1, y = 2}
+	var t: [3]Int32 = [1, 2, 3]
+	var ok = true
+
+	ok = ok and sizeof(
+		Point  // the type
+	) == 8
+	ok = ok and sizeof(
+		p
+	) == 8
+	ok = ok and alignof(
+		p
+	) == 4
+	ok = ok and lengthof(  // of the array
+		t
+	) == 3
+	ok = ok and offsetof(
+		Point.y
+	) == 4
+	ok = ok and unsafe(
+		Int32 0x7
+	) == 7
+	ok = ok and sum(3, Int32 1, Int32 2, Int32 3) == 6
+
+	if not ok {
+		printf("failed: line break in builtins\n")
+		return 1
+	}
+
+	printf("passed: line break in builtins\n")
+	return 0
+}
+

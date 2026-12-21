@@ -17,6 +17,8 @@
 //   func f () -> Unit {}   // was private
 //
 // Guards BUG#178 (fixed 2026-12-21).
+//
+// stylecheck: off blank — a modifier on a line of its own is under test
 
 include "libc/ctypes64"
 

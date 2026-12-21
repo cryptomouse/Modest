@@ -322,10 +322,23 @@ class Parser:
 
 	# step over the single newline that may separate `token` from what
 	# precedes it — 'header\n{' and '}\nelse' (see ALLOW_BRACE_ON_NEXT_LINE);
-	# only one, so a blank line is never skipped
+	# only one, so a blank line is never skipped.  A comment on either line
+	# is stepped over with it, but only if `token` does follow:
+	#   if a == 10  // ten
+	#   {
 	def skip_nl_before(self, token):
-		if ALLOW_BRACE_ON_NEXT_LINE and self.look_nl() and self.look_at(1, token):
-			self.skip1()
+		if not ALLOW_BRACE_ON_NEXT_LINE:
+			return
+		n = 0
+		while self.get_ntok(n)[0] in ('comment-line', 'comment-block'):
+			n += 1
+		if self.get_ntok(n)[0] != 'nl':
+			return
+		n += 1
+		while self.get_ntok(n)[0] == 'comment-block':
+			n += 1
+		if self.look_at(n, token):
+			self.setpos(self.getpos() + n)
 
 	def skip_nl_before_brace(self):
 		self.skip_nl_before('{')
@@ -1606,6 +1619,20 @@ class Parser:
 				'ti': ti
 			}
 
+	# The parentheses of `sizeof(...)`, `unsafe(...)` and the like: the line
+	# may break inside them, as in a plain `(...)`
+	def need_open_paren(self):
+		self.need("(")
+		self.skip_continuation()
+
+	# returns the position of the ')'
+	def need_close_paren(self):
+		self.skip_continuation()
+		end_ti = self.tokenInfo()
+		self.need(")")
+		return end_ti
+
+
 	def expr_value_term(self):
 		ti_start = self.textInfo()
 
@@ -1625,10 +1652,9 @@ class Parser:
 
 		elif self.match("new"):
 			mid_ti = self.textInfo()
-			self.need("(")
+			self.need_open_paren()
 			v = self.expr_value()
-			end_ti = self.tokenInfo()
-			self.need(")")
+			end_ti = self.need_close_paren()
 			return {
 				'isa': 'ast_value',
 				'kind': AST_VALUE_OP_NEW,
@@ -1639,10 +1665,9 @@ class Parser:
 
 		elif self.match("unsafe"):
 			mid_ti = self.textInfo()
-			self.need("(")
+			self.need_open_paren()
 			v = self.expr_value()
-			end_ti = self.tokenInfo()
-			self.need(")")
+			end_ti = self.need_close_paren()
 			return {
 				'isa': 'ast_value',
 				'kind': AST_VALUE_OP_UNSAFE,
@@ -1653,7 +1678,7 @@ class Parser:
 
 		elif self.match("sizeof"):
 			mid_ti = self.textInfo()
-			self.skip("(")
+			self.need_open_paren()
 			rv = None
 			if self.is_type_expr():
 				t = self.expr_type()
@@ -1671,14 +1696,13 @@ class Parser:
 					'value': v,
 					'annos': [],
 				}
-			end_ti = self.tokenInfo()
-			self.need(")")
+			end_ti = self.need_close_paren()
 			rv['ti'] = TextInfo(start=ti_start, mid=mid_ti, end=end_ti)
 			return rv
 
 		elif self.match("alignof"):
 			mid_ti = self.textInfo()
-			self.skip("(")
+			self.need_open_paren()
 			rv = None
 			if self.is_type_expr():
 				t = self.expr_type()
@@ -1696,19 +1720,17 @@ class Parser:
 					'value': v,
 					'annos': [],
 				}
-			end_ti = self.tokenInfo()
-			self.need(")")
+			end_ti = self.need_close_paren()
 			rv['ti'] = TextInfo(start=ti_start, mid=mid_ti, end=end_ti)
 			return rv
 
 		elif self.match("offsetof"):
 			mid_ti = self.textInfo()
-			self.skip("(")
+			self.need_open_paren()
 			t = self.expr_type()
 			self.need('.')
 			f = self.parse_identifier()
-			end_ti = self.tokenInfo()
-			self.need(")")
+			end_ti = self.need_close_paren()
 			return {
 				'isa': 'ast_value',
 				'kind': AST_VALUE_OP_OFFSETOF,
@@ -1720,11 +1742,10 @@ class Parser:
 
 		elif self.match("lengthof"):
 			mid_ti = self.textInfo()
-			self.need("(")
+			self.need_open_paren()
 			if self.is_type_expr():
 				t = self.expr_type()
-				end_ti = self.tokenInfo()
-				self.need(")")
+				end_ti = self.need_close_paren()
 				return {
 					'isa': 'ast_value',
 					'kind': AST_VALUE_OP_LENGTHOF_TYPE,
@@ -1734,8 +1755,7 @@ class Parser:
 				}
 			else:
 				v = self.expr_value()
-				end_ti = self.tokenInfo()
-				self.need(")")
+				end_ti = self.need_close_paren()
 				return {
 					'isa': 'ast_value',
 					'kind': AST_VALUE_OP_LENGTHOF_VALUE,
@@ -1746,12 +1766,12 @@ class Parser:
 
 		elif self.match("__va_start"):
 			mid_ti = self.textInfo()
-			self.skip("(")
+			self.need_open_paren()
 			v0 = self.expr_value()
 			self.need(",")
+			self.skip_continuation()
 			v1 = self.expr_value()
-			end_ti = self.tokenInfo()
-			self.need(")")
+			end_ti = self.need_close_paren()
 			return {
 				'isa': 'ast_value',
 				'kind': AST_VALUE_OP_VA_START,
@@ -1762,12 +1782,12 @@ class Parser:
 
 		elif self.match("__va_copy"):
 			mid_ti = self.textInfo()
-			self.skip("(")
+			self.need_open_paren()
 			v0 = self.expr_value()
 			self.need(",")
+			self.skip_continuation()
 			v1 = self.expr_value()
-			end_ti = self.tokenInfo()
-			self.need(")")
+			end_ti = self.need_close_paren()
 			return {
 				'isa': 'ast_value',
 				'kind': AST_VALUE_OP_VA_COPY,
@@ -1778,10 +1798,9 @@ class Parser:
 
 		elif self.match("__va_end"):
 			mid_ti = self.textInfo()
-			self.need("(")
+			self.need_open_paren()
 			v = self.expr_value()
-			end_ti = self.tokenInfo()
-			self.need(")")
+			end_ti = self.need_close_paren()
 			return {
 				'isa': 'ast_value',
 				'kind': AST_VALUE_OP_VA_END,
@@ -1792,12 +1811,12 @@ class Parser:
 
 		elif self.match("__va_arg"):
 			mid_ti = self.textInfo()
-			self.need("(")
+			self.need_open_paren()
 			v = self.expr_value()
 			self.need(",")
+			self.skip_continuation()
 			t = self.expr_type()
-			end_ti = self.tokenInfo()
-			self.need(")")
+			end_ti = self.need_close_paren()
 			return {
 				'isa': 'ast_value',
 				'kind': AST_VALUE_OP_VA_ARG,
@@ -1809,7 +1828,7 @@ class Parser:
 
 		elif self.match("__defined"):
 			mid_ti = self.textInfo()
-			self.skip("(")
+			self.need_open_paren()
 			rv = None
 			if self.is_type_expr():
 				t = self.expr_type()
@@ -1827,8 +1846,7 @@ class Parser:
 					'value': v,
 					'annos': [],
 				}
-			end_ti = self.tokenInfo()
-			self.need(")")
+			end_ti = self.need_close_paren()
 			rv['ti'] = TextInfo(start=ti_start, mid=mid_ti, end=end_ti)
 			return rv
 
