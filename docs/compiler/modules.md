@@ -205,9 +205,10 @@ backend.run(module, outname)    # walk the HLIR module, write files
 | `modest.py` | `.modest` | Pretty-printer: statements, definitions and the file; types and expressions come from `printer.py`. |
 
 `backend/common.py` holds what `c11` and `llvm` decide alike from HLIR:
-`is_zero` (memset / zeroinitializer), `is_compared_bytewise` (memcmp
-or field by field), `is_negated_zero`, `is_array_widening`,
-`vla_literal_type`. It imports only `hlir`.
+`is_compared_bytewise` (memcmp or field by field), `is_array_widening`,
+`vla_literal_type`. It imports only `hlir` and `layout`. Whether a value is
+zero is a method of the value: `Value.is_zero_bits` (memset /
+zeroinitializer), `Value.is_negated_zero`.
 
 `backend/llvm/abi.py` decides how a value crosses a call, for `llvm` only (a C
 compiler decides it for `c11`): `param_passing(t)` and

@@ -8,7 +8,7 @@ import shutil
 
 from hlir import *
 import layout
-from backend.common import is_zero, is_negated_zero, is_compared_bytewise, is_array_widening, vla_literal_type
+from backend.common import is_compared_bytewise, is_array_widening, vla_literal_type
 from error import info, warning, error, fatal, trace
 from utils.unicode import chars_to_utf32
 from utils.bits import align_bits_up
@@ -623,7 +623,7 @@ def is_zero_tail(values, i, n):
 	# ex: {'a', 'b', '\0', '\0', '\0'} -> {'a', 'b', '\0'}
 	while i < n:
 		v = values[i]
-		if not is_zero(v):
+		if not v.is_zero_bits():
 			return False
 		i = i + 1
 	return True
@@ -716,7 +716,7 @@ def do_cvalue_literal_rational(v, ctx):
 	# поэтому и печатаем его в ширине double
 	width = v.type.width if v.type.is_float() else 64
 	val = pack_float(v.asset, width)
-	if is_negated_zero(v):
+	if v.is_negated_zero():
 		val = -0.0
 
 	# бесконечность могла и родиться при этом округлении, а не прийти
@@ -1028,7 +1028,7 @@ def is_c_array_widening(x):
 def do_cvalue_array_widening(x, ctx):
 	default = create_default_value(x.type, x.ti)
 	citems = []
-	if not is_zero(default):
+	if not default.is_zero_bits():
 		citems = do_array_literal_from_citems(default.asset, ctx=ctx).items
 	dst = CValueReference(do_cvalue_literal_array_from_citems(citems, cast_to_ctype=do_ctype(x.type)))
 	cv = cvalue_memcpy(dst, do_cvalue_addr_of(x.value), cvalue_sizeof_type(x.value.type))
@@ -1104,7 +1104,7 @@ def do_cvalue_cons_record_literal_from_cons_asset(x, ctx):
 		for cons_ini in x.asset:
 			if get_initializer_by_id_str(asset, cons_ini.id.str) != None:
 				continue
-			if not is_zero(cons_ini.value):
+			if not cons_ini.value.is_zero_bits():
 				asset.append(cons_ini)
 
 	cv = do_cvalue_literal_record_from_asset_list(asset, ctx, ctype=tt)
@@ -2404,7 +2404,7 @@ def do_cvalue_initializer(_type, value, ctx, is_macro=False):
 			#   [2]Cell [] -> {{.n = 7}, {.n = 7}}, а не {0}
 			if value.asset != None:
 				n = len(value.asset)
-				while n > 0 and is_zero(value.asset[n - 1]):
+				while n > 0 and value.asset[n - 1].is_zero_bits():
 					n -= 1
 				return do_array_literal_from_citems(value.asset[0:n], ctx=ctx)
 			return do_cvalue_literal_with_type(v, to, ctx=ctx)
@@ -2455,7 +2455,7 @@ def do_assign_array(left, right, ti, may_overlap=False):
 		return CStmtExpr(doo_call(right.func, args, ctx=[]))
 
 	rv = get_root_value(right)
-	if is_zero(rv):
+	if rv.is_zero_bits():
 		return do_memzero(left)
 
 	if vla_literal_type(left.type, right) != None:
@@ -4088,7 +4088,7 @@ def do_memzero(value):
 
 def assign_by_memcopy(left, right, may_overlap):
 	# TODO: improve it
-	if is_zero(get_root_value(right)):
+	if get_root_value(right).is_zero_bits():
 		return do_memzero(left)
 
 	return CStmtExpr(

@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass
 
 from hlir import *
-from backend.common import is_zero, is_negated_zero, is_compared_bytewise, is_array_widening, vla_literal_type
+from backend.common import is_compared_bytewise, is_array_widening, vla_literal_type
 from settings import get_setting
 from error import info, warning, error, fatal
 import printer
@@ -2480,7 +2480,7 @@ def do_eval_array_global(v: Value) -> LLValue:
 	# сперва вычисляем все элементы массива в регистры
 	# (кроме констант, они едут до последнего)
 	items = []
-	if not is_zero(v):
+	if not v.is_zero_bits():
 		for item in v.asset:
 			iv = do_reval(item)
 			items.append(iv)
@@ -2502,7 +2502,7 @@ def do_eval_array_local(v: Value) -> LLValue:
 		item = v.asset[i]
 		# нет смысла засовывать в 'массив по значению' нулевые элементы
 		# тк он порождается из zeroinitializer и zero filled by default
-		if not is_zero(item):
+		if not item.is_zero_bits():
 			lliv = do_reval_as(item, v.type.of)
 			xv = insertvalue(xv, lliv, i)
 		i = i + 1
@@ -2537,7 +2537,7 @@ def do_eval_record(v: Value) -> LLValue:
 	for initializer in v.asset:
 		# нет смысла засовывать в структуру по значению нулевые элементы
 		# тк она порождается из zeroinitializer и по умолчанию заполнена нулями
-		if not (is_zero(initializer.value) or initializer.value.is_undefined()):
+		if not (initializer.value.is_zero_bits() or initializer.value.is_undefined()):
 			field = TypeRecord.record_field_get(rec_type, initializer.id.str)
 			iv = do_reval_as(initializer.value, field.type)
 			xv = insertvalue(xv, iv, field.field_no)
@@ -2636,7 +2636,7 @@ def do_eval_literal(x: Value) -> LLValue:
 	if xt.is_integer(): return LLValue.num(xt, x.asset)
 	elif xt.is_rational(): return LLValue.num(xt, x.asset)  #TODO: FIXIT!
 	elif xt.is_int() or xt.is_nat(): return LLValue.num(xt, x.asset)
-	elif xt.is_float(): return LLValue.num(xt, -0.0 if is_negated_zero(x) else x.asset)
+	elif xt.is_float(): return LLValue.num(xt, -0.0 if x.is_negated_zero() else x.asset)
 	elif xt.is_fixed(): return LLValue.num(xt, x.asset)
 	elif xt.is_record(): return do_eval_record(x)
 	elif xt.is_array(): return do_eval_array(x)
@@ -2972,7 +2972,7 @@ def collect_literal_stores(x, t, path, stores, may_overlap):
 		# (llvm_fill_default); нулевые и так накроет memset
 		tail = default_tail_start(x.asset, t.of)
 		count = len(x.asset) - tail
-		if count < 2 or is_zero(x.asset[tail]):
+		if count < 2 or x.asset[tail].is_zero_bits():
 			tail = len(x.asset)
 		else:
 			stores.append((path + [(tail, t.of)], t.of, (count, x.asset[tail].ti)))
@@ -2991,7 +2991,7 @@ def collect_literal_stores(x, t, path, stores, may_overlap):
 		complete = given == len(t.fields)
 
 	for index, item_type, item in items:
-		if is_zero(item):
+		if item.is_zero_bits():
 			complete = False
 			continue
 		item_path = path + [(index, item_type)]
@@ -3040,7 +3040,7 @@ def default_tail_start(items, et):
 def llvm_fill_default(p: LLValue, et: Type, count, ti):
 	es = layout.size_of(et)
 	default = create_default_value(et, ti)
-	if is_zero(default):
+	if default.is_zero_bits():
 		llvm_memzero(p, LLValue.num(typeNat32, count * es))
 		return
 	llvm_store_value(p, default, et)

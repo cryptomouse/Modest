@@ -306,6 +306,67 @@ class Value(Entity):
 		return self.storage_class == HLIR_VALUE_STORAGE_CLASS_REGISTER
 
 
+	# Нуль здесь - нуль во всех битах (только для immediate): по нему
+	# пропускают элементы и заменяют литерал на memset. Поэтому -0.0 - не
+	# нуль:
+	#   {x = -0.0} -> zeroinitializer  дал бы x = +0.0
+	def is_zero_bits(self):
+		# и не linktime: адрес известен только линкеру, нуль ли он - нет
+		if not self.is_immediate():
+			return False
+
+		if self.is_literal():
+			return self.asset == 0 or self.asset == []
+
+		if self.type.is_array():
+			if self.asset != None:
+				for item in self.asset:
+					if not item.is_zero_bits():
+						return False
+			return True
+
+		if self.type.is_record():
+			for initializer in self.asset:
+				if not initializer.value.is_zero_bits():
+					return False
+			return True
+
+		return self.asset == 0 and not self.is_negated_zero()
+
+
+	# Свертка идет в Fraction, а у него нуль без знака: -0.0 сворачивается
+	# в тот же 0, что и 0.0 - поэтому знак нуля восстанавливаем по дереву:
+	# нечетное число отрицаний над нулем дает -0.0. Идем и сквозь имя
+	# константы, и к элементу константного литерала:
+	#   const z = -0.0           z, -(0.0), Float64 z  ->  -0.0,  -z  ->  +0.0
+	#   const p = P {x = -0.0}   p.x                   ->  -0.0
+	def is_negated_zero(self):
+		if not self.type.is_fractional() or self.asset != 0:
+			return False
+
+		neg = False
+		v = self
+		while v != None:
+			# у целого и у FixedX нуль один:  Float64 (Int32 -0)  ->  +0.0
+			if not (v.type.is_fractional() or v.type.is_integer()):
+				return False
+
+			if v.is_neg():
+				neg = not neg
+				v = v.value
+			elif v.is_pos() or v.is_subexpr() or v.is_cons() or v.is_access_module():
+				v = v.value
+			elif v.is_const():
+				v = v.init_value
+			elif v.is_index() or v.is_access_record():
+				v = _folded_item(v)
+			else:
+				return neg
+
+		# элемента в литерале нет: он по умолчанию, +0.0
+		return neg
+
+
 	def copy(self):
 		v = copy.copy(self)
 		v.attributes = copy.copy(self.attributes)
@@ -724,4 +785,17 @@ def zero_default_value(t, ti=None):
 	v = zero_literal(t, ti)
 	v.default_value = True
 	return v
+
+
+# Элемент константного литерала, из которого semantic свернул доступ:
+#   p.x, a[1]  ->  то, что написано на их месте в литерале
+# None - если его там нет
+def _folded_item(v):
+	items = v.left.asset
+	if v.is_access_record():
+		initializer = record_initializer_get(items, v.field.id.str)
+		return initializer.value if initializer != None else None
+
+	i = v.index.asset
+	return items[i] if i < len(items) else None
 
