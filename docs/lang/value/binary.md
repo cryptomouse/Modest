@@ -63,6 +63,30 @@
   result goes: `22 / 7` is `Integer / Integer` and folds to `3` even
   under `const x: Float64`. Write `22.0 / 7` to divide as `Rational`.
 
+### Folding
+
+An operation on values known at compile time is folded by the compiler,
+and folded exactly: `Integer` in arbitrary width, `Rational` as a true
+fraction, `FloatX` rounded once, at the end. The program gets that value
+whatever the backend:
+
+| | C11 | LLVM |
+| :-- | :-- | :-- |
+| C gets the same number | the expression as written: `#define KK (10 * C0)` | the value |
+| C gets another number | the folded value: `#define SUM 0.3` | the value |
+
+C would compute the expression again, in its own types, and sometimes
+gets it wrong. That is a limitation of C, and the backend works around it
+only where it has to:
+
+- `Integer` is computed in `int`, so an operation that leaves its range
+  overflows: `2147483647 + 1` is `-2147483648` in C. Where every operand
+  and every intermediate result fits an `int`, the expression stays.
+- `Rational` and `FloatX` are rounded at every step in C, once per
+  operation: `0.1 + 0.2` is `0.30000000000000004` there, while the exact
+  `3/10` rounds to `0.3`. Where each step lands on the same number as the
+  exact fold, as in `0.25 * 2.0 + 1.0`, the expression stays.
+
 ## Examples
 
 ```modest

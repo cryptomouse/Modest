@@ -1,9 +1,14 @@
 // TEST: run
 // BACKENDS: c11, llvm, modest
 // EXPECT-EXIT: 0
+// EXPECT-CODE(c11): #define SUM ((double)0.3)
+// EXPECT-CODE(c11): #define TWICE (QUARTER * 2.0 + 1.0)
+// EXPECT-CODE(c11): #define TWICE32 ((float)(1.5 * 2.0))
+// EXPECT-CODE(c11): const double x = TWICE * 4.0
 // EXPECT-OUT: passed: integer division under a fractional target
 // EXPECT-OUT: passed: exact fold reaches the program
 // EXPECT-OUT: passed: rational operands
+// EXPECT-OUT: passed: readable fold
 // EXPECT-OUT: passed: fold fractional
 //
 // A fold whose result is fractional, and the two ways a backend can lose it.
@@ -19,6 +24,11 @@
 // lands on a different number.  `0.1 + 0.2` is the shortest case where the
 // two answers differ: exactly 3/10 rounds to 0.299999999999999988898, while
 // two doubles added give 0.300000000000000044409.
+//
+// Where C, rounding at every step, lands on the very same number, the C
+// backend keeps the expression as written, without magic numbers:
+//   const twice = quarter * 2.0 + 1.0  ->  #define TWICE (QUARTER * 2.0 + 1.0)
+//   const sum: Float64 = 0.1 + 0.2     ->  0.3: C would get another number
 //
 // Every check compares against a value the compiler cannot see through, so
 // nothing here tests the compiler against itself.
@@ -135,11 +145,33 @@ func testRationalOperands () -> Bool {
 }
 
 
+const quarter = 0.25
+const twice = quarter * 2.0 + 1.0
+const twice32: Float32 = 1.5 * 2.0
+
+func testReadable () -> Bool {
+	var ok = true
+
+	let x: Float64 = twice * 4.0
+	ok = check("quarter * 2.0 + 1.0", twice, opaque(1.5)) and ok
+	ok = check("twice * 4.0", x, opaque(6.0)) and ok
+	ok = check("1.5 * 2.0 as Float32", Float64(twice32), opaque(3.0)) and ok
+
+	if not ok {
+		return false
+	}
+
+	printf("passed: readable fold\n")
+	return true
+}
+
+
 func main () -> Int {
 	var result = true
 	result = testIntegerDivision() and result
 	result = testExactFold() and result
 	result = testRationalOperands() and result
+	result = testReadable() and result
 
 	if not result {
 		printf("failed: fold fractional\n")

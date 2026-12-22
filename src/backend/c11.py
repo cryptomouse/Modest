@@ -1376,7 +1376,17 @@ def folded_rational_to_narrow_float(x):
 		return False
 	if not (x.is_immediate() and x.value.type.is_rational()):
 		return False
-	return x.asset != 0
+	if x.asset == 0:
+		return False
+
+	# выражение, которое C посчитает в double точно как мы и чье двойное
+	# округление дает то же, что одно, печатаем как написано
+	#   Float32 (1.5 * 2.0)  ->  1.5 * 2.0, а не 3.0
+	v = x.value
+	if c_float_result(v) != None:
+		if pack_float(pack_float(v.asset, 64), t.width) == pack_float(v.asset, t.width):
+			return False
+	return True
 
 
 def do_cvalue_cons_float(x, ctx):
@@ -2345,13 +2355,15 @@ def do_cvalue_bin(x, ctx):
 	#   0.1 + 0.2       у нас 0.29999999999999998890, у C 0.30000000000000004441
 	# Integer - в произвольной ширине, а C считает в int:
 	#   0x7FFFFFFF + 1  у нас 2147483648, у C переполнение int
-	# Integer, который C посчитает так же, оставляем выражением - иначе
+	# Выражение, которое C посчитает так же, оставляем выражением - иначе
 	# в .c появляются магические числа:
 	#   const kk = 10 * c0  ->  #define KK (10 * C0), а не 100
+	# Дробное - так же: выражение, если C получит то же число
+	#   0.5 + 0.25  ->  0.5 + 0.25 (точно в double)
 	if x.is_immediate() and (x.asset != None):
-		if x.type.is_float():
+		if x.type.is_float() and c_float_result(x) == None:
 			return do_cvalue_literal_float(x, x.type, ctx)
-		if x.type.is_rational():
+		if x.type.is_rational() and c_float_result(x) == None:
 			return do_cvalue_literal_rational(x, ctx)
 		if x.type.is_integer() and not is_integer_exact_in_c_int(x):
 			return do_cvalue_literal_number(x.type, x, ctx)
@@ -4425,3 +4437,72 @@ def is_integer_exact_in_c_int(x) -> bool:
 		return is_integer_exact_in_c_int(x.value)
 
 	return x.is_literal() or x.is_const() or x.is_cons() or x.is_access_module()
+
+
+
+# Число, которое C получит из свернутого дробного выражения, если печатать
+# его как написано; None - если не то, что получили мы, или не уверены.
+# Каждый узел C считает в ширине своего типа (Rational - double) с
+# округлением на каждом шаге, а мы - точно, с одним округлением в конце:
+#   0.1 + 0.2  у нас 0.3, у C 0.30000000000000004  ->  None
+# Проверяем каждый узел, а не только верхний: иначе вложенное выражение,
+# напечатанное сверткой, сдвинуло бы результат родителя.
+# Ноль не берем: Fraction теряет знак, а -0.0 и 0.0 в C различимы
+def c_float_result(x):
+	if not (x.is_immediate() and x.asset != None):
+		return None
+	if not (x.type.is_float() or x.type.is_rational()):
+		return None
+
+	width = x.type.width if x.type.is_float() else 64
+	if width not in [32, 64] or x.asset == 0:
+		return None
+
+	expected = pack_float(x.asset, width)
+	if float_special(expected) is not None:
+		return None
+
+	if x.is_bin():
+		if x.op not in [HLIR_VALUE_OP_ADD, HLIR_VALUE_OP_SUB, HLIR_VALUE_OP_MUL, HLIR_VALUE_OP_DIV]:
+			return None
+		# операнды другой ширины C приведет к общей, и узел посчитается
+		# не в ширине своего типа
+		if not (c_float_width(x.left) == width == c_float_width(x.right)):
+			return None
+		a = c_float_result(x.left)
+		b = c_float_result(x.right)
+		if a == None or b == None:
+			return None
+		if x.op == HLIR_VALUE_OP_ADD: r = a + b
+		elif x.op == HLIR_VALUE_OP_SUB: r = a - b
+		elif x.op == HLIR_VALUE_OP_MUL: r = a * b
+		else: r = a / b
+		# float * float в double и округление до float - то же, что в float:
+		# у double больше чем 2 * 24 + 2 бит, двойное округление безвредно
+		r = pack_float(r, width)
+
+	elif x.is_subexpr() or x.is_pos():
+		r = c_float_result(x.value)
+
+	elif x.is_neg():
+		r = c_float_result(x.value)
+		if r != None:
+			r = -r
+
+	# лист печатается своим значением в ширине своего типа
+	elif x.is_literal() or x.is_const() or x.is_cons() or x.is_access_module():
+		r = expected
+
+	else:
+		return None
+
+	return r if r == expected else None
+
+
+# ширина, в которой C держит дробное значение
+def c_float_width(x):
+	if x.type.is_float():
+		return x.type.width
+	if x.type.is_rational():
+		return 64
+	return None
