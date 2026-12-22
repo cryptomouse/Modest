@@ -19,6 +19,10 @@ offsetof(<#Type.field#>)                        // field offset in bytes
   takes: an array gives its whole self as a variable, as a slice, as an
   argument, and through a pointer — `sizeof(*p)` for `p: *[10]Int32` is
   40, not 4.
+- A value without a type has no size in memory, so `sizeof` and `alignof`
+  of one is an error: `sizeof(5)`, or `sizeof(a)` after `let a = [1, 2]`.
+  So is that of `Integer` and `Rational`. Give the value a type, or name
+  the type itself. `lengthof` takes such a value: its items can be counted.
 - `lengthof` applies to array types and array values; for `[N]T` it is
   `N`.
 - `offsetof` takes a record type and a field: `offsetof(Point.y)`.

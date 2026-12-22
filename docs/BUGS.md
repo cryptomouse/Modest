@@ -608,29 +608,6 @@ struct holder {struct empty e; int32_t n;};   // 8 bytes
   the two backends do not agree on it.
 - Coverage: none yet.
 
-## BUG#171: C backend cannot discard a record or array literal
-
-```modest
-Unit {}
-Unit {a = 1}
-Unit [1, 2]
-```
-
-```c
-(void){0};         // error: variable has incomplete type 'void'
-(void){.a = 1};
-(void){1, 2};
-```
-
-- The operand is a generic literal, printed as a bare initializer list, so
-  the cast to `void` in front of it reads as a compound literal of type
-  `void`. A scalar literal is fine: `(void)5`.
-- LLVM accepts all three.
-- Fix: give the literal a type of its own before the cast, or print only
-  what its items have to evaluate (`Unit {a = f()}` must still call `f`).
-- Coverage: `tests/lang/stmt/eval/discard_literal.modest`, marked
-  `EXPECTED-FAIL(c11)`.
-
 ## BUG#172: A variant with a `Unit` alternative is emitted with a `void` field
 
 ```modest
@@ -653,21 +630,3 @@ union {
 - LLVM does not show this one: it does not lower variant values at all
   (see BUG#148).
 - Coverage: none yet, the expectation depends on that decision.
-
-## BUG#174: LLVM backend crashes when a generic `let` is discarded
-
-```modest
-let a = 5      // also [5, 6], {x = 1, y = 2}, {}
-Unit a         // error: llvm do_eval cannot eval (k) value, then a traceback
-```
-
-- `print_stmt_const` (`src/backend/llvm/codegen.py`) gives a generic
-  immediate constant no slot, since each use is expected to build the
-  literal again with the type of its place. `Unit` gives it no such type:
-  `do_eval_cons` evaluates the operand itself, `do_eval_const` looks the
-  name up among the locals and gets `None`.
-- `let a: Int32 = 5` and a global `const a = 5` are fine, and so is the C
-  backend.
-- Fix: a discarded generic immediate has nothing to evaluate, so the
-  `Unit` branch of `do_eval_cons` can skip it.
-- Coverage: none yet.

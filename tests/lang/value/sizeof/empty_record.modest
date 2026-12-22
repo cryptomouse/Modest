@@ -1,0 +1,25 @@
+// TEST: run
+// BACKENDS: c11, llvm
+// EXPECT-OUT: passed: sizeof empty record
+//
+// An empty record takes 0 bytes, asked by type or by value.  C keeps a
+// spare byte in the struct, and `sizeof e` used to count it.
+
+include "libc/ctypes64"
+include "libc/stdio"
+
+
+type Empty = {}
+
+
+func main () -> Int {
+	var e: Empty = {}
+	if Int32 sizeof(Empty) != 0 or Int32 sizeof(e) != 0 {
+		printf("failed: sizeof empty record\n")
+		return 1
+	}
+
+	printf("passed: sizeof empty record\n")
+	return 0
+}
+

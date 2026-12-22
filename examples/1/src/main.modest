@@ -21,6 +21,9 @@ func sum (a: Int32, b: Int32) -> Int32 {
 	return a + b
 }
 
+// BUG: C печатает уже свернутое значение! WTF??
+const kk = 10*c0
+var aaa: [1]Int32 = [10*c0]
 
 func main () -> Int32 {
 	init()

@@ -1,0 +1,50 @@
+// TEST: run
+// BACKENDS: c11, llvm
+// EXPECT-OUT: passed: discard let
+//
+// A constant `let` without a type can be discarded like any other value,
+// alone or inside an expression:
+//
+//   let a = 5
+//   Unit a
+//
+// Guards BUG#174 (fixed 2026-12-21).
+
+include "libc/ctypes64"
+include "libc/stdio"
+
+
+func main () -> Int {
+	let number = 5
+	let fraction = 1.5
+	let string = "ab"
+	let flag = true
+	let null = nil
+	let copy = number
+
+	Unit number
+	Unit (number)
+	Unit -number
+	Unit fraction
+	Unit string
+	Unit lengthof(string)
+	Unit flag
+	Unit null
+	Unit copy
+	number
+	string
+
+	var v = 5
+	let typed: Int32 = 6
+	Unit v
+	Unit typed
+
+	if v != number or typed != 6 {
+		printf("failed: discard let\n")
+		return 1
+	}
+
+	printf("passed: discard let\n")
+	return 0
+}
+

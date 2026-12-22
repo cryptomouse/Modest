@@ -688,6 +688,9 @@ def do_value_sizeof_type(x, ctx):
 
 	is_vla = t.is_runtime_sized()
 	size = 0 if is_vla else layout.size_of(t)
+	if size == None:
+		error("sizeof of a generic type: it has no size in memory", x['type']['ti'])
+		return ValueBad(ti=ti)
 	nv = ValueSizeofType(type_for_size(size, is_vla, ti=ti), t, ti=ti)
 	return size_value_fold(nv, size, is_vla)
 
@@ -702,6 +705,9 @@ def do_value_sizeof_value(x, ctx):
 
 	is_vla = v.type.is_runtime_sized()
 	size = 0 if is_vla else layout.size_of(v.type)
+	if size == None:
+		error("sizeof of an untyped value: it has no size in memory, give it a type", v.ti)
+		return ValueBad(ti=ti)
 	nv = ValueSizeofValue(type_for_size(size, is_vla, ti=ti), v, ti=ti)
 	return size_value_fold(nv, size, is_vla)
 
@@ -713,6 +719,9 @@ def do_value_alignof_type(x, ctx):
 		error("alignof of an extern type: its alignment is unknown", x['type']['ti'])
 
 	align = layout.align_of(of)
+	if align == None:
+		error("alignof of a generic type: it has no alignment in memory", x['type']['ti'])
+		return ValueBad(ti=ti)
 	nv = ValueAlignofType(type_for_size(align, False, ti=ti), of, ti=ti)
 	return size_value_fold(nv, align, False)
 
@@ -722,6 +731,9 @@ def do_value_alignof_value(x, ctx):
 	of = do_value(x['value'], ctx=ctx)
 
 	align = layout.align_of(of.type)
+	if align == None:
+		error("alignof of an untyped value: it has no alignment in memory, give it a type", of.ti)
+		return ValueBad(ti=ti)
 	nv = ValueAlignofValue(type_for_size(align, False, ti=ti), of, ti=ti)
 	return size_value_fold(nv, align, False)
 

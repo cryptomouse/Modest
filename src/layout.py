@@ -12,15 +12,24 @@ from hlir import TYPE_RECORD_LAYOUT_PACKED, TYPE_RECORD_LAYOUT_UNION
 from utils.bits import align_to, nbytes_for_bits
 
 
+# None - размера нет: у generic-типа нет представления в памяти, и любое
+# число было бы выдумкой, 0 тоже - это размер пустой записи
+#   let a = [1, 2, 3]
+#   sizeof(a)          // [3]Integer: None
+# Ptr и nil - generic, но размер указателя известен: sizeof(Ptr) == 8
 def size_of(t):
 	if t.is_array():
 		volume = t.volume
 		if volume.is_immediate() and volume.asset != None:  # не ValueUndefined
-			return size_of(t.of) * volume.asset
+			item_size = size_of(t.of)
+			return None if item_size == None else item_size * volume.asset
 		return 0
 
 	if t.is_record():
 		return record_size_align(t)[0]
+
+	if t.is_generic() and not (t.is_pointer() or t.is_free_pointer()):
+		return None
 
 	width = t.width
 	if width > 0:
@@ -28,12 +37,16 @@ def size_of(t):
 	return 0
 
 
+# None - как у size_of
 def align_of(t):
 	if t.is_array():
 		return align_of(t.of)
 
 	if t.is_record():
 		return record_size_align(t)[1]
+
+	if t.is_generic() and not (t.is_pointer() or t.is_free_pointer()):
+		return None
 
 	width = t.width
 	if width > 0:
@@ -66,6 +79,8 @@ def record_layout(t):
 
 	for field in t.fields:
 		field_size = size_of(field.type)
+		if field_size == None:
+			return None, None, None
 		field_align = 1 if packed else align_of(field.type)
 
 		# смещение поля должно быть выровнено

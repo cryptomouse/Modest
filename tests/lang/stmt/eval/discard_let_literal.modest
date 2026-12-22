@@ -1,0 +1,54 @@
+// TEST: run
+// BACKENDS: c11, llvm
+// EXPECT-OUT: passed: discard let literal
+//
+// The same as discard_let, for a `let` with a record or an array literal.
+// What the literal has to evaluate is still evaluated, whatever constants
+// stand next to it:
+//
+//   Unit {q = tick(), r = 1.5}   // calls tick()
+//
+// Guards BUG#171, BUG#174 (fixed 2026-12-21).
+
+include "libc/ctypes64"
+include "libc/stdio"
+
+
+var calls: Int32 = 0
+
+
+func tick () -> Int32 {
+	calls = calls + 1
+	return calls
+}
+
+
+func main () -> Int {
+	let array = [5, 6]
+	let record = {x = 1, y = 2}
+	let empty = {}
+	let number = 5
+
+	Unit array
+	Unit array[0:1]
+	Unit record
+	Unit empty
+	array
+	record
+	Unit {q = number}
+	Unit [1.5]
+
+	Unit {q = tick(), r = 1.5}
+	Unit {q = {r = tick()}, s = number}
+	Unit [tick(), tick()]
+	Unit (tick())
+
+	if calls != 5 {
+		printf("calls = %d, expected 5\n", calls)
+		return 1
+	}
+
+	printf("passed: discard let literal\n")
+	return 0
+}
+

@@ -1192,7 +1192,7 @@ def do_cvalue_cons(x, ctx):
 		return cv
 
 	cv = None
-	if t.is_unit(): cv = CValueCast(CTypeIdentifier("void"), do_cvalue(x.value))
+	if t.is_unit(): cv = do_cvalue_discarded(x.value)
 	elif t.is_int(): cv = do_cvalue_cons_int(x, ctx)
 	elif t.is_nat(): cv = do_cvalue_cons_nat(x, ctx)
 	elif t.is_array(): cv = do_cvalue_cons_array(x, ctx)
@@ -1936,6 +1936,9 @@ def do_cvalue_lengthof_value(x, ctx):
 # `sizeof x` дал бы размер элемента либо указателя, а не массива.
 # Ср. llvm.do_eval_sizeof_value - там размер всегда считается по типу
 def do_cvalue_sizeof_value(x, ctx):
+	# у пустой записи в C есть байт-заглушка, у языка - нет (BUG#170)
+	if x.ofvalue.type.is_empty_record():
+		return CValueCast(CTypeIdentifier("size_t"), CValueInteger(0))
 	if x.ofvalue.type.is_array():
 		return cvalue_sizeof_type(x.ofvalue.type)
 	return CValueSizeofValue(do_cvalue(x.ofvalue))
@@ -2559,6 +2562,8 @@ def do_cstmt_block(x):
 
 
 def do_cstmt_value_expr(x):
+	if discarded_parts(x.value) != [x.value]:
+		return CStmtExpr(do_cvalue_discarded(x.value))
 	return CStmtExpr(do_cvalue(x.value))
 
 
@@ -4339,3 +4344,55 @@ def get_initializer_by_id_str(initializers, initializer_id_str):
 	return None
 
 
+# `a, b` - вычислить слева направо
+class CValueComma(CValue):
+	def __init__(self, items):
+		super().__init__()
+		self.items = items
+		self.precedence = 0
+
+	def __str__(self):
+		return ', '.join(str_cvalue(item, ext_precedence=1) for item in self.items)
+
+
+# Значение отбрасывают (`Unit x`, `x` отдельной строкой). Литерал записи
+# или массива печатается голым списком, и приведение к void сделало бы из
+# него составной литерал типа void - печатаем то, что в нем вычисляется:
+#   Unit {a = 1}                 ->  (void)0             // не (void){.a = 1}
+#   Unit {a = f(), b = g(), c = 5}   ->  (void)(f(), g())
+# Ср. llvm.eval_discarded
+def do_cvalue_discarded(x):
+	parts = [do_cvalue(part) for part in discarded_parts(x)]
+	if parts == []:
+		cv = CValueInteger(0)
+	elif len(parts) == 1:
+		cv = parts[0]
+	else:
+		cv = CValueComma(parts)
+	return CValueCast(CTypeIdentifier("void"), cv)
+
+
+# части x, которые остается вычислить; [x] - если само x печатать можно
+def discarded_parts(x) -> list:
+	if x.is_subexpr() or (x.is_cons() and x.type.is_array()):
+		parts = discarded_parts(x.value)
+		return [x] if parts == [x.value] else parts
+
+	items = None
+	if x.is_record() and x.type.is_generic():
+		items = [initializer.value for initializer in x.asset]
+	elif x.is_array():
+		items = x.asset
+	elif x.is_slice() and x.left.type.is_generic():
+		items = [x.left, x.index_from, x.index_to]
+	elif x.type.is_generic() and (x.type.is_record() or x.type.is_array()) and x.is_immediate():
+		items = []
+
+	if items == None:
+		return [x]
+
+	parts = []
+	for item in items:
+		if not (item.is_undefined() or item.is_immediate()):
+			parts.extend(discarded_parts(item))
+	return parts

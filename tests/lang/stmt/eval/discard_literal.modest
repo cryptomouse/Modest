@@ -1,10 +1,11 @@
 // TEST: run
 // BACKENDS: c11, llvm
-// EXPECTED-FAIL(c11): BUG#171 a discarded record or array literal is emitted as (void){...}
 // EXPECT-OUT: passed: discard literal
 //
 // `Unit x` discards any value, a record or array literal included, and
 // still evaluates what is inside it.
+//
+// Guards BUG#171 (fixed 2026-12-21).
 
 include "libc/ctypes64"
 include "libc/stdio"

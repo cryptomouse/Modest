@@ -2380,7 +2380,7 @@ def do_eval_cons(x: Value) -> LLValue:
 			return do_eval_literal(x)
 
 	elif type.is_unit():
-		do_eval(value)
+		eval_discarded(value)
 		return LLValue.zero(type)
 
 	elif type.is_variant():
@@ -3579,7 +3579,7 @@ def print_stmt(x):
 
 def print_stmt_(x):
 	if x.is_stmt_block(): print_stmt_block(x)
-	elif x.is_stmt_value_expr(): do_eval(x.value)
+	elif x.is_stmt_value_expr(): eval_discarded(x.value)
 	elif x.is_stmt_assign(): print_stmt_assign(x)
 	elif x.is_stmt_return(): print_stmt_return(x)
 	elif x.is_stmt_if(): print_stmt_if(x)
@@ -4853,3 +4853,29 @@ def dbg_spill(name, t: Type, v: LLValue, ti, arg=0):
 	else:
 		slot = llvm_alloca_store(t, init_value=v)
 	dbg_declare(name, t, slot, ti, arg)
+
+
+# Значение отбрасывают (`Unit x`, `x` отдельной строкой): нужны только его
+# побочные эффекты.  Константе вычислять нечего, а у generic-константы нет
+# ни слота (print_stmt_const), ни LLVM-типа:
+#   let a = 5
+#   Unit a                         // locals_get('a') == None
+#   Unit {a = tick(), b = 1.5}     // только call @tick(), без %Rational 1.5
+def eval_discarded(x: Value) -> None:
+	if x.is_immediate():
+		return
+	if x.is_subexpr() or (x.is_cons() and x.type.is_unit()):
+		eval_discarded(x.value)
+	elif x.is_record() and x.type.is_generic():
+		for initializer in x.asset:
+			if not initializer.value.is_undefined():
+				eval_discarded(initializer.value)
+	elif x.is_array() and x.type.is_generic():
+		for item in x.asset:
+			eval_discarded(item)
+	elif x.is_slice() and x.left.type.is_generic():
+		for v in (x.left, x.index_from, x.index_to):
+			eval_discarded(v)
+	else:
+		do_eval(x)
+

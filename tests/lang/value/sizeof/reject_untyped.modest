@@ -1,0 +1,56 @@
+// TEST: reject
+// BACKENDS: c11, llvm, modest
+// EXPECT-ERROR: sizeof of an untyped value
+// EXPECT-ERROR: sizeof(n)
+// EXPECT-ERROR: alignof of an untyped value
+// EXPECT-ERROR: alignof(n)
+// EXPECT-ERROR: sizeof of an untyped value
+// EXPECT-ERROR: sizeof(record)
+// EXPECT-ERROR: sizeof of an untyped value
+// EXPECT-ERROR: sizeof(nested)
+// EXPECT-ERROR: sizeof of an untyped value
+// EXPECT-ERROR: sizeof(array)
+// EXPECT-ERROR: sizeof of an untyped value
+// EXPECT-ERROR: sizeof(1.5)
+// EXPECT-ERROR: sizeof of an untyped value
+// EXPECT-ERROR: sizeof("ab")
+// EXPECT-ERROR: sizeof of a generic type
+// EXPECT-ERROR: sizeof(Integer)
+// EXPECT-ERROR: sizeof of a generic type
+// EXPECT-ERROR: sizeof([2]Integer)
+// EXPECT-ERROR-COUNT: 9
+//
+// A value without a type has no size in memory.  Any number would be made
+// up, and a silent one is worse than an error:
+//
+//   let a = [1, 2, 3]         // the type is forgotten
+//   memcpy(p, q, sizeof(a))   // would copy 3 bytes, not 12
+//
+// The element count of such a value is known, and so is a pointer's size.
+
+include "libc/ctypes64"
+
+
+func main () -> Int {
+	let n = 5
+	let record = {x = 1, y = 2}
+	let nested = {typed = Int32 1, untyped = [1, 2]}
+	let array = [1, 2, 3]
+
+	var a = sizeof(n)
+	var b = alignof(n)
+	var c = sizeof(record)
+	var m = sizeof(nested)
+	var d = sizeof(array)
+	var e = sizeof(1.5)
+	var f = sizeof("ab")
+	var g = sizeof(Integer)
+	var h = sizeof([2]Integer)
+
+	var i = lengthof(array)
+	var j = sizeof(nil)
+	var k = sizeof(Ptr)
+	var l = sizeof(true)
+	return 0
+}
+

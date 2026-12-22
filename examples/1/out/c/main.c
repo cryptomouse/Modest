@@ -7,7 +7,6 @@
 #define C0 10
 static int32_t sum(int32_t a, int32_t b);
 #define C1 11
-#define C2 31
 typedef int32_t main_Ta[C1];
 static main_Ta a;
 
@@ -18,6 +17,9 @@ static int32_t *fill(int32_t *__out) {
 static int32_t sum(int32_t a, int32_t b) {
 	return a + b;
 }
+#define KK 100
+static int32_t aaa[1] = {100};
+// BUG: C печатает уже свернутое значение!
 
 static int32_t init(void);
 

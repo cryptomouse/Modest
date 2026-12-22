@@ -597,6 +597,7 @@ offsetof(RecordType.field)     // byte offset of field
 > so it goes into any `NatX` that fits — `var x: Nat16 = sizeof(T)` — and
 > mixes with any numeric variable. With no type to take, it becomes `Size`
 > (`var x = sizeof(T)`). Of a VLA, the size is a run-time `Size`.
+> `sizeof` / `alignof` of a value without a type (`5`, `let a = [1, 2]`) is an error.
 
 > `new(value)` (experimental) copies an aggregate value (record or array)
 > to the heap via `malloc` and gives a pointer: `let p = new(Point {x = 1, y = 2})`.
