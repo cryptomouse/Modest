@@ -10,7 +10,7 @@ from hlir import *
 import layout
 from backend.common import is_compared_bytewise, is_array_widening, vla_literal_type
 from error import info, warning, error, fatal, trace
-from utils.unicode import chars_to_utf32
+from utils.unicode import chars_to_utf32, utf32_chars_to_utfx_cc
 from utils.bits import align_bits_up
 from utils.real import str_fractional, float_special, pack_float
 from settings import has_feature, get_setting
@@ -643,7 +643,9 @@ def code_to_char(cc):
 		elif cc == 0x0C: return "\\f"  # form feed
 		elif cc == 0x0D: return "\\r"  # carriage return
 		#elif cc == 0x1B: return "\\e" # escape
-		else: return "\\x%X" % cc
+		# три восьмеричные цифры, а не \x: тот съел бы и hex-цифры за ним
+		#   {0x01, 'A'}  ->  "\001A", а не "\x1A" (один символ 0x1A)
+		else: return "\\%03o" % cc
 
 	elif cc <= 0x7E:
 		sym = chr(cc)
@@ -693,11 +695,16 @@ def do_cvalue_literal_bool(v, ctx):
 	return CValueIdentifier('false')
 
 
+# "??" перед одним из =/()!<>'- - триграф (в -std=c11 он включен):
+#   "a??=b"  ->  "a?\?=b", иначе C прочтет "a#b"
 def do_cvalue_literal_string(chars, width):
 	utf32_codes = chars_to_utf32(chars)
 	sstr = ""
 	for cc in utf32_codes:
-		sstr += code_to_char(cc)
+		if cc == 0x3F and sstr.endswith('?'):
+			sstr += '\\?'
+		else:
+			sstr += code_to_char(cc)
 	return CValueString(sstr, width=width)
 
 
@@ -2426,16 +2433,7 @@ def do_cvalue_initializer(_type, value, ctx, is_macro=False):
 			return do_cvalue_literal_with_type(v, to, ctx=ctx)
 
 		elif v.type.is_string():
-			width = 0
-			if to.is_concretic():
-				width = to.of.width
-
-			cv_chars = []
-			for char in v.asset:
-				cv = CValueChar(ord(char), width=width)
-				cv.nl = 0
-				cv_chars.append(cv)
-			return do_cvalue_literal_array_from_citems(citems=cv_chars, cast_to_ctype=None)
+			return do_cvalue_array_from_string(to, v.asset)
 
 	# Бессмысленно писать приведение в случаях вроде: uint32_t x = (uint32_t)0x12345678;
 	# А вот в случае макроса: #define X (uint32_t)0x12345678, это совершенно необходимо
@@ -4506,3 +4504,36 @@ def c_float_width(x):
 	if x.type.is_rational():
 		return 64
 	return None
+
+
+# Массив символов из строки - ее code units, а не code points:
+#   var a: [8]Char8 = "яю"  ->  char a[8] = "яю"  (4 байта UTF-8, а не 'я', 'ю')
+# Литерал - только для char и только если в массиве остается место под
+# '\0': C11 его тогда молча отбрасывает, а GCC 15 (-Wextra) - предупреждает
+#   [5]Char8 = "Hello"  ->  {'H', 'e', 'l', 'l', 'o'}
+# char16_t/char32_t у нас - typedef на uintN_t, а u"..." - массив
+# uint_leastN_t, их совместимость C не обещает; для них - тоже список
+def do_cvalue_array_from_string(t, chars):
+	width = c_string_char_width_of(t.of.width) if t.is_concretic() else 8
+	codes = utf32_chars_to_utfx_cc(chars, width)
+	volume = t.volume.asset if t.is_sized_array() else None
+	if width == 8 and volume != None and len(codes) < volume:
+		return do_cvalue_literal_string(chars, width=8)
+
+	citems = []
+	for cc in codes:
+		citems.append(cvalue_char_code(cc, width))
+	return do_cvalue_literal_array_from_citems(citems=citems, cast_to_ctype=None)
+
+
+# Code unit как символьная константа C.  Байт UTF-8 и половинку суррогатной
+# пары - через \x: сам символ лег бы в файл не тем ('Ñ' вместо 0xD1)
+#   [3]Char8 "я"  ->  {'\xD1', '\x8F'},   [2]Char16 "я"  ->  {u'я'}
+def cvalue_char_code(cc, width):
+	is_ascii = 0x20 <= cc <= 0x7E and chr(cc) not in "'\\"
+	is_wide = width > 8 and cc > 0x7E and not (0xD800 <= cc <= 0xDFFF)
+	if is_ascii or is_wide:
+		return CValueChar(cc, width=width)
+	esc = "\\" + chr(cc) if chr(cc) in "'\\" else "\\x%X" % cc
+	return CValueIdentifier("%s'%s'" % (string_literal_prefix(width), esc))
+

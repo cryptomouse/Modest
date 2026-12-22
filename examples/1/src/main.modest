@@ -25,6 +25,14 @@ func sum (a: Int32, b: Int32) -> Int32 {
 const kk = 10*c0
 var aaa: [1]Int32 = [10*c0]
 
+type Rec = { id: [32]Char8, x: Int32, y: Int32 }
+type Rec2 = { id: [32]Char16, x: Int32, y: Int32 }
+type Rec3 = { id: [32]Char32, x: Int32, y: Int32 }
+
+var r: Rec = { id = "Hello", x = 1, y = 2 }
+var r2: Rec2 = { id = "Hello", x = 1, y = 2 }
+var r3: Rec3 = { id = "Hello", x = 1, y = 2 }
+
 func main () -> Int32 {
 	init()
 

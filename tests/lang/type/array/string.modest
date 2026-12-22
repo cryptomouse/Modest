@@ -5,6 +5,7 @@
 // EXPECT-OUT: passed: string literal as an array value
 // EXPECT-OUT: passed: string through a pointer
 // EXPECT-OUT: passed: character buffer
+// EXPECT-OUT: passed: code units in an array
 // EXPECT-OUT: passed: strings as arrays
 //
 // The string types are not a separate kind of thing: `Str8` is `[]Char8`,
@@ -160,12 +161,58 @@ func testBuffer () -> Bool {
 }
 
 
+type Named = {id: [8]Char8, n: Int32}
+
+// An array takes the code units of the literal, not its characters, and
+// C gets them as a literal where it can:
+//
+//   var cyr: [8]Char8 = "яю"  ->  char cyr[8] = "яю";    (4 bytes)
+//   "\x01A??="               ->  "\001A?\?=", not "\x1A??=" (0x1A, '#')
+func testCodeUnits () -> Bool {
+	var cyr: [8]Char8 = "яю"
+	if cyr[0] != Char8 0xD1 or cyr[1] != Char8 0x8F or cyr[3] != Char8 0x8E or cyr[4] != Char8 0 {
+		printf("\"яю\" is not D1 8F D1 8E in [8]Char8\n")
+		return false
+	}
+
+	// Exactly as long: no room for the terminator, a list of characters.
+	var exact: [2]Char8 = "я"
+	if exact[0] != Char8 0xD1 or exact[1] != Char8 0x8F {
+		printf("\"я\" is not D1 8F in [2]Char8\n")
+		return false
+	}
+
+	var esc: [8]Char8 = "\x01A??='"
+	if esc[0] != Char8 1 or esc[1] != Char8 'A' or esc[3] != Char8 '?' or esc[4] != Char8 '=' or esc[5] != Char8 0x27 {
+		printf("\"\\x01A??='\" reads back wrong\n")
+		return false
+	}
+
+	let rec: Named = {id = "Hello", n = 1}
+	if rec.id[4] != Char8 'o' or rec.id[5] != Char8 0 {
+		printf("rec.id is not Hello\n")
+		return false
+	}
+
+	// Beyond the BMP a Char16 array gets the surrogate pair.
+	var wide: [4]Char16 = "я😀"
+	if wide[0] != Char16 0x44F or wide[1] != Char16 0xD83D or wide[2] != Char16 0xDE00 {
+		printf("\"я😀\" is not 044F D83D DE00 in [4]Char16\n")
+		return false
+	}
+
+	printf("passed: code units in an array\n")
+	return true
+}
+
+
 func main () -> Int {
 	var result = true
 	result = testStringIsArray() and result
 	result = testLiteralAsArray() and result
 	result = testThroughPointer() and result
 	result = testBuffer() and result
+	result = testCodeUnits() and result
 
 	if not result {
 		printf("failed: strings as arrays\n")
