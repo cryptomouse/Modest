@@ -22,7 +22,7 @@ static void writeExample(void) {
 		.id = {'i', 'd'},
 		.data = {'d', 'a', 't', 'a'}
 	};
-	fwrite((void *)&chunk, sizeof(struct main_chunk), 1, fp);
+	fwrite(&chunk, sizeof(struct main_chunk), 1, fp);
 	fclose(fp);
 }
 
@@ -35,7 +35,7 @@ static void readExample(void) {
 		return;
 	}
 	struct main_chunk chunk = {0};
-	fread((void *)&chunk, sizeof(struct main_chunk), 1, fp);
+	fread(&chunk, sizeof(struct main_chunk), 1, fp);
 	printf("file \"%s\" contains:\n", FILENAME);
 	printf("chunk.id: \"%s\"\n", chunk.id);
 	printf("chunk.data: \"%s\"\n", chunk.data);

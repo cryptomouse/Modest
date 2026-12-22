@@ -17,9 +17,8 @@ static int32_t *fill(int32_t *__out) {
 static int32_t sum(int32_t a, int32_t b) {
 	return a + b;
 }
-#define KK 100
-static int32_t aaa[1] = {100};
-// BUG: C печатает уже свернутое значение!
+#define KK (10 * C0)
+static int32_t aaa[1] = {10 * C0};
 
 static int32_t init(void);
 

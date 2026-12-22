@@ -1,7 +1,9 @@
 // TEST: run
 // BACKENDS: c11, llvm, modest
 // EXPECT-EXIT: 0
+// EXPECT-CODE(c11): #define HUNDRED (10 * TEN)
 // EXPECT-CODE(c11): int64_t x = 2147483648
+// EXPECT-CODE(c11): const int32_t p = (TEN + 1) * 2
 // EXPECT-OUT: passed: fold integer
 //
 // A literal expression is folded exactly by the compiler, and the C
@@ -10,6 +12,10 @@
 //   var x: Int64 = 2147483647 + 1  ->  int64_t x = 2147483647 + 1;  // -2147483648
 // The same goes for a generic constant out of a typed one: `Integer i16`
 // is printed as -7, and `k * 1000000000` was done in `int`.
+//
+// An expression C computes the same way - every node fits `int` - stays
+// an expression, without magic numbers:
+//   const hundred = 10 * ten  ->  #define HUNDRED (10 * TEN), not 100
 //
 // Nested and parenthesized folds, integer and fractional, are here too:
 // the folded value used to carry its expression as a comment, and a
@@ -25,6 +31,8 @@ include "libc/stdlib"
 const big = 2147483647 + 1
 const i16: Int16 = -7
 const k = Integer i16
+const ten = 10
+const hundred = 10 * ten
 
 
 func testOverflow () -> Bool {
@@ -39,6 +47,18 @@ func testOverflow () -> Bool {
 	let y: Int64 = k * 1000000000
 	if y != -7000000000 {
 		printf("k * 1000000000 = %lld, expected -7000000000\n", y)
+		return false
+	}
+
+	return true
+}
+
+
+func testReadable () -> Bool {
+	let h: Int32 = hundred
+	let p: Int32 = (ten + 1) * 2
+	if h != 100 or p != 22 {
+		printf("hundred = %d, (ten + 1) * 2 = %d, expected 100, 22\n", h, p)
 		return false
 	}
 
@@ -72,6 +92,7 @@ func testNested () -> Bool {
 func main () -> Int {
 	var result = true
 	result = testOverflow() and result
+	result = testReadable() and result
 	result = testNested() and result
 
 	if not result {

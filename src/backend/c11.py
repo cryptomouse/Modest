@@ -2339,18 +2339,21 @@ def do_cvalue_bin(x, ctx):
 	if x.type.is_fixed() and x.op in [HLIR_VALUE_OP_MUL, HLIR_VALUE_OP_DIV]:
 		return do_cvalue_fixed_bin(x, ctx)
 
-	# Свернутое при компиляции печатаем значением, а не выражением: C
-	# пересчитал бы его в своих типах и получил бы другое число.
+	# Свернутое при компиляции печатаем значением, а не выражением, если
+	# C пересчитал бы его в своих типах и получил бы другое число.
 	# Rational свернут точно (Fraction), FloatX - с округлением один раз:
 	#   0.1 + 0.2       у нас 0.29999999999999998890, у C 0.30000000000000004441
 	# Integer - в произвольной ширине, а C считает в int:
 	#   0x7FFFFFFF + 1  у нас 2147483648, у C переполнение int
+	# Integer, который C посчитает так же, оставляем выражением - иначе
+	# в .c появляются магические числа:
+	#   const kk = 10 * c0  ->  #define KK (10 * C0), а не 100
 	if x.is_immediate() and (x.asset != None):
 		if x.type.is_float():
 			return do_cvalue_literal_float(x, x.type, ctx)
 		if x.type.is_rational():
 			return do_cvalue_literal_rational(x, ctx)
-		if x.type.is_integer():
+		if x.type.is_integer() and not is_integer_exact_in_c_int(x):
 			return do_cvalue_literal_number(x.type, x, ctx)
 
 	return do_cvalue_bin_expr(x, ctx)
@@ -4396,3 +4399,29 @@ def discarded_parts(x) -> list:
 		if not (item.is_undefined() or item.is_immediate()):
 			parts.extend(discarded_parts(item))
 	return parts
+
+
+
+# Посчитает ли C свернутое Integer-выражение так же, как мы: каждый узел
+# (лист и промежуточный результат) влезает в int, деление и остаток у
+# обоих усекающие. Листья - только то, что печатается int-литералом или
+# макросом с ним; sizeof и прочие size_t не берем: там арифметика беззнаковая
+#   2147483647 + 1  ->  нет: сумма не влезает в int
+#   (c0 + 1) * 2    ->  да
+def is_integer_exact_in_c_int(x) -> bool:
+	if not (x.is_immediate() and x.asset != None and x.type.is_integer()):
+		return False
+
+	limit = 1 << (csettings['int_width'] - 1)
+	if not (-limit <= int(x.asset) < limit):
+		return False
+
+	if x.is_bin():
+		if x.op not in [HLIR_VALUE_OP_ADD, HLIR_VALUE_OP_SUB, HLIR_VALUE_OP_MUL, HLIR_VALUE_OP_DIV, HLIR_VALUE_OP_REM]:
+			return False
+		return is_integer_exact_in_c_int(x.left) and is_integer_exact_in_c_int(x.right)
+
+	if x.is_subexpr() or x.is_neg() or x.is_pos():
+		return is_integer_exact_in_c_int(x.value)
+
+	return x.is_literal() or x.is_const() or x.is_cons() or x.is_access_module()

@@ -171,7 +171,7 @@ struct list_node *list_append(struct list_list *list, void *data) {
 	new_node->data = data;
 	struct list_node *const node = list_node_append(list, new_node);
 	if (node == NULL) {
-		free((void *)new_node);
+		free(new_node);
 		return NULL;
 	}
 	return node;
