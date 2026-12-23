@@ -21,20 +21,34 @@ func sum (a: Int32, b: Int32) -> Int32 {
 	return a + b
 }
 
-// BUG: C печатает уже свернутое значение! WTF??
-const kk = 10*c0
-var aaa: [1]Int32 = [10*c0]
 
-type Rec = { id: [32]Char8, x: Int32, y: Int32 }
-type Rec2 = { id: [32]Char16, x: Int32, y: Int32 }
-type Rec3 = { id: [32]Char32, x: Int32, y: Int32 }
+type Point = {
+	x: Int32
+	y: Int32
+}
 
-var r: Rec = { id = "Hello", x = 1, y = 2 }
-var r2: Rec2 = { id = "Hello", x = 1, y = 2 }
-var r3: Rec3 = { id = "Hello", x = 1, y = 2 }
+type Line = {
+	a: Point
+	b: Point
+}
+
+
+var p0: Point = { x = 0, y = 0 }
+
+var aa: [10]Int32
+type Xa = {
+	pp: *Point
+}
+
+var xa: Xa = { pp = &p0 }
+
 
 func main () -> Int32 {
 	init()
+
+	var p = Point { x = 1, y = 2 }
+	var l = Line { a = p, b = Point { x = 3, y = 4 } }
+	l.a = p
 
 	type Int = Int32
 	func inc (x: Int32) -> Int32 {

@@ -19,8 +19,8 @@ static void writeExample(void) {
 		return;
 	}
 	struct main_chunk chunk = (struct main_chunk){
-		.id = {'i', 'd'},
-		.data = {'d', 'a', 't', 'a'}
+		.id = "id",
+		.data = "data"
 	};
 	fwrite(&chunk, sizeof(struct main_chunk), 1, fp);
 	fclose(fp);

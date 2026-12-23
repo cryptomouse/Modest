@@ -328,11 +328,11 @@ row[at(1, 2)] = value(2, 7);     // clang: value() runs first
   `basic.modest`, `binary.modest` and `index.modest` pass under clang,
   and are what catches a compiler that disagrees.
 
-## BUG#100: The bounds of a run-time slice are evaluated more than once, or not at all
+## BUG#100: C backend evaluates the bounds of a run-time slice more than once, or not at all
 
 ```modest
-s = rowValue(1)[at(2, 1):at(3, 3)]            // c11: 1 2     llvm: 1 2 3 2
-row[at(1, 2):at(2, 4)] = [2]Int32 [v3, v4]    // c11: 1 3 4 2 1   llvm: 1 3 4
+s = rowValue(1)[at(2, 1):at(3, 3)]            // c11: 1 2
+row[at(1, 2):at(2, 4)] = [2]Int32 [v3, v4]    // c11: 1 2 1 1 3 4 2 1
 ```
 
 - Each part of `a[i:j]` should run exactly once, `a`, `i`, `j` in that
@@ -341,21 +341,20 @@ row[at(1, 2):at(2, 4)] = [2]Int32 [v3, v4]    // c11: 1 3 4 2 1   llvm: 1 3 4
   from the bound *expressions* wherever a length is needed, not from
   their values, so a bound with a side effect runs as many times as the
   length is used — and not at all when the length comes from elsewhere:
-  - c11, read: `memcpy(&s, &rowValue(1)[at(2, 1)], sizeof(int32_t [2]))`
+  - read: `memcpy(&s, &rowValue(1)[at(2, 1)], sizeof(int32_t [2]))`
     — the length is taken from `s`, so `at(3, 3)` never runs.
-  - c11, target: `memcpy(&row[at(1, 2)], ..., sizeof(int32_t) * (at(2, 4)
-    - at(1, 2)))` — `at(1, 2)` runs twice, after the value.
-  - llvm, read: the lower bound runs once for the address and again for
-    the length.
-  - llvm, target: the length is taken from the value, so the upper bound
-    never runs.
+  - target: the length `at(2, 4) - at(1, 2)` is printed into the memset
+    and the memcpy of the assignment, so both bounds run again there.
 - Worse than an ordering problem: a counter, a read from a device
-  register or an allocation in a bound happens the wrong number of times
-  on both backends.
-- Fix: evaluate each bound once into a temporary and compute the length
-  from those.
-- Coverage: `tests/lang/value/eval_order/slice.modest`, marked
-  `EXPECTED-FAIL(c11, llvm)`.
+  register or an allocation in a bound happens the wrong number of times.
+- The LLVM backend is fixed: it evaluates the bounds once, where the
+  slice is, and takes the length from those values (`frozen_vla_volumes`, as
+  for a VLA). C needs the same, but the bounds must land in temporaries
+  inside the expression (`(t1 = i, t2 = j, &a[t1])`): the slice may sit in
+  a `while` condition or after `and`. The order of the target and the
+  value is BUG#98; the two are best fixed together.
+- Coverage: `tests/lang/value/eval_order/slice.modest` and
+  `slice_paths.modest`, marked `EXPECTED-FAIL(c11)`.
 
 ## BUG#104: Bodies of functions in an included module are not emitted
 
@@ -630,3 +629,25 @@ union {
 - LLVM does not show this one: it does not lower variant values at all
   (see BUG#148).
 - Coverage: none yet, the expectation depends on that decision.
+
+## BUG#180: LLVM backend takes the address of a constant's element as its value
+
+```modest
+const ctab: [3]Int32 = [1, 2, 3]
+var p = &ctab[2]
+```
+
+```llvm
+@p = internal global ptr inttoptr (%Nat64 3 to ptr)   ; the element, not its address
+```
+
+- Global: the IR is valid, the pointer is the number 3. Inside a function
+  (`let q = &ctab[2]`) the IR is not: `load %Int32, ptr 3` — clang:
+  "integer/byte constant must have integer/byte type". The same for a
+  field: `&crec.y`.
+- Semantic folds `ctab[2]` to the immediate `3`; `do_eval_ref`
+  (`src/backend/llvm/codegen.py`) takes that number and only clears
+  `is_adr`. The address needs the constant's symbol, as a stored constant
+  gets inside a function.
+- The C backend is unaffected: `&((int32_t [3])CTAB)[TWO]`.
+- Coverage: none yet.

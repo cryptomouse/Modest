@@ -426,7 +426,7 @@ strings and generic `let` literals are shown
 (`docs/compiler/debugging.md`). Not yet:
 
 - **VLA variables.** Plan: save each frozen dimension
-    (`frozen_volumes`) in a slot, tie an artificial variable to it
+    (`frozen_vla_volumes`) in a slot, tie an artificial variable to it
     (`DIFlagArtificial`), and describe the array with
     `!DISubrange(count: !<that variable>)`, as clang does for `int a[n]`.
     Each VLA variable gets its own type node, past the type cache. Out of

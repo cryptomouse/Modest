@@ -4,7 +4,7 @@
 // EXPECT-OUT: passed: slice of a value
 // EXPECT-OUT: passed: slice as a target
 // EXPECT-OUT: passed: slice eval order
-// EXPECTED-FAIL(c11, llvm): BUG#100 the bounds of a run-time slice are evaluated more than once, or not at all
+// EXPECTED-FAIL(c11): BUG#100 the bounds of a run-time slice are evaluated more than once, or not at all
 //
 // `a[i:j]` is evaluated `a`, `i`, `j` — each exactly once
 // (docs/lang/value/README.md, "Evaluation order").  As a target,
@@ -13,6 +13,7 @@
 // Every part here is a call that appends its id to `trace` as a decimal
 // digit, so the trace shows both the order and the count: a bound
 // evaluated twice leaves its digit twice, a bound skipped leaves none.
+// Guards the llvm half of BUG#100 (fixed 2026-12-23).
 
 include "libc/ctypes64"
 include "libc/stdio"

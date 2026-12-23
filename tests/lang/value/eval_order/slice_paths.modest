@@ -1,0 +1,153 @@
+// TEST: run
+// BACKENDS: c11, llvm, modest
+// EXPECT-EXIT: 0
+// EXPECT-OUT: passed: slice through a pointer
+// EXPECT-OUT: passed: slice with an open bound
+// EXPECT-OUT: passed: slice of a slice
+// EXPECT-OUT: passed: slice in a loop
+// EXPECT-OUT: passed: slice paths
+// EXPECTED-FAIL(c11): BUG#100 the bounds of a run-time slice are evaluated more than once, or not at all
+//
+// The other ways to reach a run-time slice than slice.modest's: through a
+// pointer to the array, with only one bound given, sliced again, and
+// re-evaluated on each pass of a loop.  Each bound runs exactly once, in
+// order, and the length comes from its value on that pass.
+// Guards the llvm half of BUG#100 (fixed 2026-12-23).
+
+include "libc/ctypes64"
+include "libc/stdio"
+include "libc/stdlib"
+
+
+var trace: Int32
+
+var row: [6]Int32 = [10, 20, 30, 40, 50, 60]
+
+
+func at (id: Int32, i: Int32) -> Int32 {
+	trace = trace * 10 + id
+	return i
+}
+
+func value (id: Int32, v: Int32) -> Int32 {
+	trace = trace * 10 + id
+	return v
+}
+
+
+// Resets the trace after reporting, so every check starts from an empty one.
+func check (what: *Str8, expected: Int32) -> Bool {
+	let got = trace
+	trace = 0
+	if got != expected {
+		printf("%s: trace %d, expected %d\n", what, got, expected)
+		return false
+	}
+	return true
+}
+
+
+func testThroughPointer () -> Bool {
+	row = [10, 20, 30, 40, 50, 60]
+	let p = &row
+	var s: [2]Int32
+	s = p[at(1, 1):at(2, 3)]
+	if not check("p[at(1, i):at(2, j)]", 12) {
+		return false
+	}
+
+	if s[0] != 20 or s[1] != 30 {
+		printf("p[1:3] = [%d, %d], expected [20, 30]\n", s[0], s[1])
+		return false
+	}
+
+	p[at(1, 2):at(2, 4)] = [2]Int32 [value(3, 7), value(4, 8)]
+	if not check("p[at(1, i):at(2, j)] = [value(3), value(4)]", 1234) {
+		return false
+	}
+
+	if row[1] != 20 or row[2] != 7 or row[3] != 8 or row[4] != 50 {
+		printf("p[2:4] = [7, 8] left [%d, %d, %d, %d] at 1..4\n", row[1], row[2], row[3], row[4])
+		return false
+	}
+
+	printf("passed: slice through a pointer\n")
+	return true
+}
+
+
+func testOpenBound () -> Bool {
+	row = [10, 20, 30, 40, 50, 60]
+	var s: [2]Int32
+	s = row[at(1, 4):]
+	if not check("row[at(1, i):]", 1) {
+		return false
+	}
+
+	if s[0] != 50 or s[1] != 60 {
+		printf("row[4:] = [%d, %d], expected [50, 60]\n", s[0], s[1])
+		return false
+	}
+
+	printf("passed: slice with an open bound\n")
+	return true
+}
+
+
+func testSliceOfSlice () -> Bool {
+	row = [10, 20, 30, 40, 50, 60]
+	var s: [2]Int32
+	s = row[at(1, 1):at(2, 5)][at(3, 1):at(4, 3)]
+	if not check("row[at(1, i):at(2, j)][at(3, k):at(4, l)]", 1234) {
+		return false
+	}
+
+	if s[0] != 30 or s[1] != 40 {
+		printf("row[1:5][1:3] = [%d, %d], expected [30, 40]\n", s[0], s[1])
+		return false
+	}
+
+	printf("passed: slice of a slice\n")
+	return true
+}
+
+
+// The same slice node runs on every pass; each pass takes its own length.
+func testInLoop () -> Bool {
+	row = [0, 0, 0, 0, 0, 0]
+	var i: Int32 = 0
+	while i < 3 {
+		row[at(1, i * 2):at(2, i * 2 + 2)] = [2]Int32 [value(3, i), value(4, i + 10)]
+		if not check("row[at(1, i):at(2, j)] = [value(3), value(4)] in a loop", 1234) {
+			return false
+		}
+		i = i + 1
+	}
+
+	if row[0] != 0 or row[1] != 10 or row[2] != 1 or row[3] != 11 or row[4] != 2 or row[5] != 12 {
+		printf("row = [%d, %d, %d, %d, %d, %d], expected [0, 10, 1, 11, 2, 12]\n",
+			row[0], row[1], row[2], row[3], row[4], row[5])
+		return false
+	}
+
+	printf("passed: slice in a loop\n")
+	return true
+}
+
+
+func main () -> Int {
+	var result = true
+	result = testThroughPointer() and result
+	result = testOpenBound() and result
+	result = testSliceOfSlice() and result
+	result = testInLoop() and result
+
+	if not result {
+		printf("failed: slice paths\n")
+		return exitFailure
+	}
+
+	printf("passed: slice paths\n")
+	return exitSuccess
+}
+

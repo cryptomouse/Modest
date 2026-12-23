@@ -446,14 +446,14 @@ def do_ctype_array_volume(t):
 # Границы VLA, снятые на месте объявления (freeze_vla_volumes):
 # id(TypeArray) -> CValueIdentifier константы.  По объекту типа: у
 # `type A = [n]Int32` и у `var a: A` уровень один и тот же
-frozen_volumes = {}
+frozen_vla_volumes = {}
 
 
 # Объем массива; у VLA - значение, снятое при объявлении типа, если оно
 # было (см. freeze_vla_volumes)
 def cvalue_volume(t):
-	if id(t) in frozen_volumes:
-		return frozen_volumes[id(t)]
+	if id(t) in frozen_vla_volumes:
+		return frozen_vla_volumes[id(t)]
 	global in_array_size_context
 	in_array_size_context += 1
 	try:
@@ -3065,8 +3065,8 @@ def do_def_type(x):
 	# x.type - копия orig_type, сделанная до freeze (Type.update), и
 	# снятую границу верхнего уровня ей нужно передать самим; уровни
 	# глубже у них общие
-	if x.type.is_array() and id(orig_type) in frozen_volumes:
-		frozen_volumes[id(x.type)] = frozen_volumes[id(orig_type)]
+	if x.type.is_array() and id(orig_type) in frozen_vla_volumes:
+		frozen_vla_volumes[id(x.type)] = frozen_vla_volumes[id(orig_type)]
 	dt = CStmtDefType(id_str, do_ctype(orig_type))
 	return tuple(volumes) + (dt,)
 
@@ -3088,13 +3088,13 @@ def freeze_vla_volumes(t, id_str):
 		if t.is_pointer():
 			t = t.to
 			continue
-		if t.is_vla() and not id(t) in frozen_volumes:
+		if t.is_vla() and not id(t) in frozen_vla_volumes:
 			name = unique_local_name('%s_%d' % (id_str, dim))
 			ct = do_ctype(t.volume.type)
 			if 'const' not in ct.specifiers:
 				ct.specifiers.append('const')
 			stmts.append(CStmtDefVar(name, ct, initializer=do_cvalue(t.volume), storage_class=None))
-			frozen_volumes[id(t)] = CValueIdentifier(name)
+			frozen_vla_volumes[id(t)] = CValueIdentifier(name)
 		t = t.of
 		dim = dim + 1
 	return stmts
@@ -3947,7 +3947,7 @@ def run(module, _outname):
 	collect_anon_names(module)
 	collect_type_definitions(module)
 	uses.clear()
-	frozen_volumes.clear()
+	frozen_vla_volumes.clear()
 
 	# the module's own header is named after -o, and so are its guard and
 	# the .c file's self-include (BUG#68)

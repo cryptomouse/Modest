@@ -1595,131 +1595,83 @@ def eval_arg_by_pointer(value: Value, t: Type) -> LLValue:
 	return p
 
 
-def index(x: Value):
-	# сперва массив, затем индекс - порядок записи (BUG#99)
-
-	# разыменовываем указатель на массив по умолчанию сами
-	if x.left.type.is_pointer():
-		left, indexes = do_reval(x.left), ()
-	elif x.left.is_index():
-		left, indexes = index(x.left)
-	else:
-		left, indexes = do_eval(x.left), ()
-
-	i = do_reval(x.index)
-	return left, indexes + (i,)
-
-
-
 def do_eval_index(x: Value) -> LLValue:
 	if x.is_immediate():
 		return do_eval_literal(x)
 
-	left, indexes = index(x)
+	left, indexes = _eval_index_chain(x)
 
 	# массив пришел значением в регистре (поле записи, возвращенной по
 	# значению): адреса у него нет, а getelementptr нужен адрес (BUG#101)
-	if by_value(left) and not is_global_context():
+	if by_value(left): #and not is_global_context():
 		# индексы extractvalue - только константы: 'extractvalue %T %a, %5' - невалидный IR
 		if all(i.kind == 'num' for i in indexes):
 			return llvm_extractvalue(left, x.type, [int(i.asset) for i in indexes])
 		left = llvm_alloca_store(left.type, init_value=left)
 
-	return ass(left, indexes)
+	# GEP - адрес элемента массива, на который указываешь
+	et = _element_type(left.type)
+	if et.is_runtime_sized():
+		return do_eval_index_vla(left, et, indexes)
 
-
-
-def getET(et):
-	if et.is_pointer():
-		return et.to
-	return et
-
-
-# GEP !элемент массива на который указываешь!
-def ass(left: LLValue, indexes) -> LLValue:
-	result_type = left.type
-
-	# VLA VLA VLA
-	# ACCESS TO VLA, SPECIAL WAY
-	lt = left.type
-	if lt.is_pointer():
-		lt = lt.to
-
-	if lt.is_runtime_sized():
-		rootType = lt.get_array_root()
-		# получаем полное смещение в единицах - rootType
-		# (GEP будет оперировать с шагом sizeof(rootType))
-		# Полное смещение - смещение сразу для всех индексов (если их несколько)
-		#out("\n\t; -- INDEX VLA --")
-		full_offset = LLValue.zero(vla_size_type())
-		i = 0
-		while i < len(indexes):
-			# шаги посчитаны в Size, индекс приводим к нему же (BUG#108)
-			index = vla_size(indexes[i])
-			# тип среза с run-time границами через handleVLA не проходил,
-			# и шага у его элемента может не быть (BUG#76)
-			handleVLA(lt.of)
-			step = lt.of.runtimeSizeRoots
-			offset = llvm_eval_binary('mul', index, step)
-			full_offset = llvm_eval_binary('add', full_offset, offset)
-			lt = lt.of
-			i += 1
-
-		ep = llvm_gep(left, left.type, [full_offset], result_type, rootType)
-		#out("\n\t; -- END INDEX VLA --")
-		return ep
-
-	# classic access through pointer
-	et = getET(left.type)
 	indexes = (llvm_value_num_zero,) + indexes
-	return llvm_gep(left, left.type, indexes, result_type, et)
+	return llvm_gep(left, left.type, indexes, left.type, et)
 
+
+
+# Индексы VLA сводятся в одно смещение в единицах корневого типа массива
+# (GEP шагает по sizeof(rootType)):
+#   a[i][j]  ->  gep rootType, ptr %a, (i * step0 + j * step1)
+def do_eval_index_vla(left: LLValue, array_type: Type, indexes) -> LLValue:
+	root_type = array_type.get_array_root()
+
+	full_offset = LLValue.zero(vla_size_type())
+	for i in indexes:
+		# шаги посчитаны в Size, индекс приводим к нему же (BUG#108)
+		step_index = vla_size(i)
+		# тип среза с run-time границами через handleVLA не проходил,
+		# и шага у его элемента может не быть (BUG#76)
+		handleVLA(array_type.of)
+		step = array_type.of.runtimeSizeRoots
+		offset = llvm_eval_binary('mul', step_index, step)
+		full_offset = llvm_eval_binary('add', full_offset, offset)
+		array_type = array_type.of
+
+	return llvm_gep(left, left.type, [full_offset], left.type, root_type)
 
 
 def do_eval_slice(x: Value) -> LLValue:
 	if x.is_immediate():
 		return do_eval_literal(x)
 
-	left = x.left
-	if left.type.is_pointer():
-		pointer = do_reval(left)
-		array_type = pointer.type.to
-		index = do_reval(x.index_from)
-		result_type = x.type
-		indexes = (llvm_value_num_zero, index)
-		et = getET(left.type)
-		ptr_to_item = llvm_gep(pointer, array_type, indexes, array_type.of, et)
-		comment("\n;")
-
-		pnv = llvm_cast("bitcast", ptr_to_item, TypePointer(x.type))
-		pnv.is_adr = True
-		return pnv
-
-
-	array = do_eval(left)
+	array = do_eval(x.left)
 	array_type = array.type
-	result_type = x.type
-	index = do_reval(x.index_from)
+	if array_type.is_pointer():
+		array = llvm_dold(array)
+		array_type = array_type.to
+	else:
+		# массив в регистре - кладем его в память, тк срезу нужен адрес его первого элемента:
+		# `f().items[1:3]`, f возвращает запись по значению (BUG#101)
+		if not array.is_adr:
+			array = llvm_alloca_store(array_type, init_value=array)
 
-	# массив пришел значением в регистре (поле записи, возвращенной по
-	# значению): срезу нужен адрес, кладем массив во временный слот (BUG#101)
-	if not array.is_adr:
-		array = llvm_alloca_store(array_type, init_value=array)
+	# границы - после left: `get()[at(1, 2):at(2, 4)]` вызывает get первой
+	index_from = do_reval(x.index_from)
+	index_to = do_reval(x.index_to)
 
-	indexes = (llvm_value_num_zero, index)
-	et = getET(left.type)
-	ptr_to_item = llvm_gep(array, array_type, indexes, array_type.of, et)
+	# Каждая граница вычисляется ровно один раз, и длина берется из их
+	# значений, а не из выражения `to - from` в x.type.volume, которое
+	# иначе пересчитывалось бы при каждом обращении к длине (BUG#100):
+	#   row[at(1, 2):at(2, 4)] = v   // было: 1 3 4 2 1 2 1, нужно: 1 2 3 4
+	if x.type.is_vla():
+		volume = llvm_eval_binary('sub', vla_size(index_to), vla_size(index_from))
+		frozen_vla_volumes[id(x.type)] = volume
+
+	indexes = (llvm_value_num_zero, index_from)
+	ptr_to_item = llvm_gep(array, array_type, indexes, array_type.of, array_type)
 	pnv = llvm_cast("bitcast", ptr_to_item, TypePointer(x.type))
 	pnv.is_adr = True
 	return pnv
-
-
-
-def getET2(et):
-	while et.is_pointer():
-		et = et.to
-	return et
-
 
 
 def by_value(x: LLValue):
@@ -1730,7 +1682,7 @@ def by_value(x: LLValue):
 # запись по значению - extractvalue, по адресу - GEP
 def field_get(left: LLValue, indexes: list[int]) -> LLValue:
 	result_type = left.type
-	et = getET2(left.type)
+	et = _element_type(left.type)
 
 	if by_value(left):
 		return llvm_extractvalue(left, result_type, indexes)
@@ -2003,17 +1955,18 @@ def vla_size(v: LLValue) -> LLValue:
 	return docast(v, sizeType)
 
 
-# Границы VLA, снятые на месте объявления (freeze_vla_volumes):
+# Границы VLA, снятые на месте объявления (_freeze_vla_volumes):
 # id(TypeArray) -> регистр.  По объекту типа: у `type A = [n]Int32`
-# и у `var a: A` уровень один и тот же
-frozen_volumes = {}
+# и у `var a: A` уровень один и тот же. Сюда же срез кладет свою длину,
+# посчитанную один раз из границ (do_eval_slice)
+frozen_vla_volumes = {}
 
 
 # Объем массива в Size; у VLA - значение, снятое при объявлении типа,
-# если оно было (см. freeze_vla_volumes)
+# если оно было (см. _freeze_vla_volumes)
 def vla_volume(t: Type) -> LLValue:
-	if id(t) in frozen_volumes:
-		return frozen_volumes[id(t)]
+	if id(t) in frozen_vla_volumes:
+		return frozen_vla_volumes[id(t)]
 	return vla_size(do_reval(t.volume))
 
 
@@ -2025,13 +1978,13 @@ def vla_volume(t: Type) -> LLValue:
 # handleVLA строит размеры из него. Объявление доминирует над всеми
 # использованиями в своей области видимости, так что регистр годится.
 # Уровни, уже зафиксированные своим `type` (`var a: A`), не трогаем. BUG#110
-def freeze_vla_volumes(t):
+def _freeze_vla_volumes(t):
 	while t.is_array() or t.is_pointer():
 		if t.is_pointer():
 			t = t.to
 			continue
-		if t.is_vla() and not id(t) in frozen_volumes:
-			frozen_volumes[id(t)] = vla_size(do_reval(t.volume))
+		if t.is_vla() and not id(t) in frozen_vla_volumes:
+			frozen_vla_volumes[id(t)] = vla_size(do_reval(t.volume))
 		t = t.of
 
 
@@ -2048,7 +2001,7 @@ def freeze_vla_volumes(t):
 # Размеры пересчитываются при каждом обращении, а не кэшируются в типе:
 # регистр, посчитанный при первом использовании внутри `if`, не
 # доминирует над использованием после него (BUG#110). Границы при этом
-# берутся из frozen_volumes, так что пересчет - это только умножения
+# берутся из frozen_vla_volumes, так что пересчет - это только умножения
 def handleVLA(t):
 	#info("calculate VLA step", t.ti)
 	# type size (in VLA chain) in root-items
@@ -3328,9 +3281,9 @@ def print_stmt_return(x):
 # у них общие
 def print_stmt_def_type(x):
 	t = x.original_type
-	freeze_vla_volumes(t)
-	if x.type.is_array() and id(t) in frozen_volumes:
-		frozen_volumes[id(x.type)] = frozen_volumes[id(t)]
+	_freeze_vla_volumes(t)
+	if x.type.is_array() and id(t) in frozen_vla_volumes:
+		frozen_vla_volumes[id(x.type)] = frozen_vla_volumes[id(t)]
 
 
 def print_stmt_var(x):
@@ -3338,7 +3291,7 @@ def print_stmt_var(x):
 	t = var.type
 	id_str = get_id_str(var)
 
-	freeze_vla_volumes(t)
+	_freeze_vla_volumes(t)
 
 	if not t.contains_vla():
 		alignment = layout.align_of(t)
@@ -3390,7 +3343,7 @@ def print_stmt_const(x):
 			dbg_spill(x.value.id.str, x.value.type, v, x.ti)
 			return None
 
-	freeze_vla_volumes(x.value.type)
+	_freeze_vla_volumes(x.value.type)
 
 	# `let b = a` с VLA: своя копия на стеке, как у `var`
 	is_literal = vla_literal_type(x.value.type, iv) != None
@@ -4470,7 +4423,7 @@ def run(module, outname):
 	string_globals.clear()
 	string_count = 0
 	uses.clear()
-	frozen_volumes.clear()
+	frozen_vla_volumes.clear()
 	local_type_names.clear()
 	printed_regs_types.clear()
 	eq_helpers = []
@@ -4879,3 +4832,23 @@ def eval_discarded(x: Value) -> None:
 	else:
 		do_eval(x)
 
+
+def _eval_index_chain(x: Value):
+	# сперва массив, затем индекс - порядок записи (BUG#99)
+
+	# разыменовываем указатель на массив по умолчанию сами
+	if x.left.type.is_pointer():
+		left, indexes = do_reval(x.left), ()
+	elif x.left.is_index():
+		left, indexes = _eval_index_chain(x.left)
+	else:
+		left, indexes = do_eval(x.left), ()
+
+	i = do_reval(x.index)
+	return left, indexes + (i,)
+
+
+def _element_type(t: Type) -> Type:
+	if t.is_pointer():
+		return t.to
+	return t

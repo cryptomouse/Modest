@@ -2,18 +2,6 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>
-#if !defined(__STR_UNICODE__)
-#define __STR_UNICODE__
-typedef uint8_t char8_t;
-typedef uint16_t char16_t;
-typedef uint32_t char32_t;
-#define __STR8(x) x
-#define __STR16(x) u##x
-#define __STR32(x) U##x
-#define _STR8(x) __STR8(x)
-#define _STR16(x) __STR16(x)
-#define _STR32(x) __STR32(x)
-#endif
 //include "libc/ctypes64"
 //include "libc/stdio"
 #define C0 10
@@ -29,14 +17,20 @@ static int32_t *fill(int32_t *__out) {
 static int32_t sum(int32_t a, int32_t b) {
 	return a + b;
 }
-#define KK (10 * C0)
-static int32_t aaa[1] = {10 * C0};
-struct main_rec {char id[32]; int32_t x; int32_t y;};
-struct main_rec2 {char16_t id[32]; int32_t x; int32_t y;};
-struct main_rec3 {char32_t id[32]; int32_t x; int32_t y;};
-static struct main_rec r = (struct main_rec){.id = "Hello", .x = 1, .y = 2};
-static struct main_rec2 r2 = (struct main_rec2){.id = {u'H', u'e', u'l', u'l', u'o'}, .x = 1, .y = 2};
-static struct main_rec3 r3 = (struct main_rec3){.id = {U'H', U'e', U'l', U'l', U'o'}, .x = 1, .y = 2};
+struct main_point {
+	int32_t x;
+	int32_t y;
+};
+struct main_line {
+	struct main_point a;
+	struct main_point b;
+};
+static struct main_point p0 = (struct main_point){.x = 0, .y = 0};
+static int32_t aa[10];
+struct main_xa {
+	struct main_point *pp;
+};
+static struct main_xa xa = (struct main_xa){.pp = &p0};
 
 static int32_t init(void);
 
@@ -46,6 +40,9 @@ int32_t inc(int32_t x) {
 
 int32_t main(void) {
 	init();
+	struct main_point p = (struct main_point){.x = 1, .y = 2};
+	struct main_line l = (struct main_line){.a = p, .b = (struct main_point){.x = 3, .y = 4}};
+	l.a = p;
 	typedef int32_t Int;
 	int32_t c = inc(1);
 	int32_t d = inc(c);
