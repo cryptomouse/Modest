@@ -110,10 +110,10 @@ define zeroext %Bool @queue_isEmpty(ptr %q) {
 
 define zeroext %Bool @queue_isFull(ptr %q) {
 	%1 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 1
-	%2 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 0
-	%3 = load %Nat32, ptr %1
-	%4 = load %Nat32, ptr %2
-	%5 = icmp eq %Nat32 %3, %4
+	%2 = load %Nat32, ptr %1
+	%3 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 0
+	%4 = load %Nat32, ptr %3
+	%5 = icmp eq %Nat32 %2, %4
 	ret %Bool %5
 }
 
@@ -129,10 +129,10 @@ define %Nat32 @queue_getPutPosition(ptr %q) {
 	store %Nat32 %7, ptr %2
 ; if_0
 	%8 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 1
-	%9 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 0
-	%10 = load %Nat32, ptr %8
-	%11 = load %Nat32, ptr %9
-	%12 = icmp ult %Nat32 %10, %11
+	%9 = load %Nat32, ptr %8
+	%10 = getelementptr %queue_Queue, ptr %q, %Int32 0, %Int32 0
+	%11 = load %Nat32, ptr %10
+	%12 = icmp ult %Nat32 %9, %11
 	br %Bool %12, label %13, label %17
 13:
 	; then_0

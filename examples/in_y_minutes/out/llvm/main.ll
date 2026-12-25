@@ -265,15 +265,15 @@ define internal %Float64 @distance(%main_Point.regs %__a, %main_Point.regs %__b)
 	%b = alloca %main_Point.regs
 	store %main_Point.regs %__b, ptr %b
 	%1 = getelementptr %main_Point, ptr %a, %Int32 0, %Int32 0
-	%2 = getelementptr %main_Point, ptr %b, %Int32 0, %Int32 0
-	%3 = load %Float64, ptr %1
-	%4 = load %Float64, ptr %2
-	%dx = fsub %Float64 %3, %4
+	%2 = load %Float64, ptr %1
+	%3 = getelementptr %main_Point, ptr %b, %Int32 0, %Int32 0
+	%4 = load %Float64, ptr %3
+	%dx = fsub %Float64 %2, %4
 	%5 = getelementptr %main_Point, ptr %a, %Int32 0, %Int32 1
-	%6 = getelementptr %main_Point, ptr %b, %Int32 0, %Int32 1
-	%7 = load %Float64, ptr %5
-	%8 = load %Float64, ptr %6
-	%dy = fsub %Float64 %7, %8
+	%6 = load %Float64, ptr %5
+	%7 = getelementptr %main_Point, ptr %b, %Int32 0, %Int32 1
+	%8 = load %Float64, ptr %7
+	%dy = fsub %Float64 %6, %8
 	%9 = fmul %Float64 %dx, %dx
 	%10 = fmul %Float64 %dy, %dy
 	%11 = fadd %Float64 %9, %10

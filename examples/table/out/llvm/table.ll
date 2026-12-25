@@ -227,10 +227,10 @@ define void @table_print(ptr %table) {
 	br label %30
 30:
 	; again_1
-	%31 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 3
-	%32 = load %Nat32, ptr %i
-	%33 = load %Nat32, ptr %31
-	%34 = icmp ult %Nat32 %32, %33
+	%31 = load %Nat32, ptr %i
+	%32 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 3
+	%33 = load %Nat32, ptr %32
+	%34 = icmp ult %Nat32 %31, %33
 	br %Bool %34, label %35, label %63
 35:
 	; body_1
@@ -282,10 +282,10 @@ define void @table_print(ptr %table) {
 	br label %65
 65:
 	; again_2
-	%66 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 2
-	%67 = load %Nat32, ptr %i
-	%68 = load %Nat32, ptr %66
-	%69 = icmp ult %Nat32 %67, %68
+	%66 = load %Nat32, ptr %i
+	%67 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 2
+	%68 = load %Nat32, ptr %67
+	%69 = icmp ult %Nat32 %66, %68
 	br %Bool %69, label %70, label %118
 70:
 	; body_2
@@ -296,10 +296,10 @@ define void @table_print(ptr %table) {
 	br label %72
 72:
 	; again_3
-	%73 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 3
-	%74 = load %Nat32, ptr %j
-	%75 = load %Nat32, ptr %73
-	%76 = icmp ult %Nat32 %74, %75
+	%73 = load %Nat32, ptr %j
+	%74 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 3
+	%75 = load %Nat32, ptr %74
+	%76 = icmp ult %Nat32 %73, %75
 	br %Bool %76, label %77, label %114
 77:
 	; body_3
@@ -365,10 +365,10 @@ define void @table_print(ptr %table) {
 	br label %119
 119:
 	; again_4
-	%120 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 3
-	%121 = load %Nat32, ptr %i
-	%122 = load %Nat32, ptr %120
-	%123 = icmp ult %Nat32 %121, %122
+	%120 = load %Nat32, ptr %i
+	%121 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 3
+	%122 = load %Nat32, ptr %121
+	%123 = icmp ult %Nat32 %120, %122
 	br %Bool %123, label %124, label %143
 124:
 	; body_4
@@ -427,10 +427,10 @@ define void @table_print(ptr %table) {
 	br label %157
 157:
 	; again_5
-	%158 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 2
-	%159 = load %Nat32, ptr %i
-	%160 = load %Nat32, ptr %158
-	%161 = icmp ult %Nat32 %159, %160
+	%158 = load %Nat32, ptr %i
+	%159 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 2
+	%160 = load %Nat32, ptr %159
+	%161 = icmp ult %Nat32 %158, %160
 	br %Bool %161, label %162, label %190
 162:
 	; body_5
@@ -450,13 +450,13 @@ define void @table_print(ptr %table) {
 	call void @printRow(ptr %172, ptr %sz, %Nat32 %174)
 ; if_4
 	%175 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 4
-	%176 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 2
-	%177 = load %Nat32, ptr %176
-	%178 = sub %Nat32 %177, 1
-	%179 = load %Nat32, ptr %i
-	%180 = icmp ult %Nat32 %179, %178
-	%181 = load %Bool, ptr %175
-	%182 = and %Bool %181, %180
+	%176 = load %Bool, ptr %175
+	%177 = load %Nat32, ptr %i
+	%178 = getelementptr %table_Table, ptr %table, %Int32 0, %Int32 2
+	%179 = load %Nat32, ptr %178
+	%180 = sub %Nat32 %179, 1
+	%181 = icmp ult %Nat32 %177, %180
+	%182 = and %Bool %176, %181
 	br %Bool %182, label %183, label %186
 183:
 	; then_4
@@ -536,14 +536,14 @@ define internal void @printRow(ptr %raw_row, ptr %sz, %Nat32 %nCols) {
 	br label %31
 31:
 	; again_2
-	%32 = load %Nat32, ptr %j
-	%33 = bitcast %Nat32 %32 to %Nat32
-	%34 = getelementptr [0 x %Nat32], ptr %sz, %Int32 0, %Nat32 %33
-	%35 = load %Nat32, ptr %34
-	%36 = load %Nat32, ptr %len
-	%37 = sub %Nat32 %35, %36
-	%38 = load %Nat32, ptr %k
-	%39 = icmp ult %Nat32 %38, %37
+	%32 = load %Nat32, ptr %k
+	%33 = load %Nat32, ptr %j
+	%34 = bitcast %Nat32 %33 to %Nat32
+	%35 = getelementptr [0 x %Nat32], ptr %sz, %Int32 0, %Nat32 %34
+	%36 = load %Nat32, ptr %35
+	%37 = load %Nat32, ptr %len
+	%38 = sub %Nat32 %36, %37
+	%39 = icmp ult %Nat32 %32, %38
 	br %Bool %39, label %40, label %46
 40:
 	; body_2
@@ -589,12 +589,12 @@ define internal void @separator(ptr %sz, %Nat32 %n) {
 	br label %6
 6:
 	; again_2
-	%7 = load %Nat32, ptr %i
-	%8 = bitcast %Nat32 %7 to %Nat32
-	%9 = getelementptr [0 x %Nat32], ptr %sz, %Int32 0, %Nat32 %8
-	%10 = load %Nat32, ptr %j
-	%11 = load %Nat32, ptr %9
-	%12 = icmp ult %Nat32 %10, %11
+	%7 = load %Nat32, ptr %j
+	%8 = load %Nat32, ptr %i
+	%9 = bitcast %Nat32 %8 to %Nat32
+	%10 = getelementptr [0 x %Nat32], ptr %sz, %Int32 0, %Nat32 %9
+	%11 = load %Nat32, ptr %10
+	%12 = icmp ult %Nat32 %7, %11
 	br %Bool %12, label %13, label %17
 13:
 	; body_2
