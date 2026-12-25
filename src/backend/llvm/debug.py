@@ -2,28 +2,28 @@
 # исходника Modest, по которым отладчик ставит брейкпоинты и шагает, и
 # переменные с их типами, которые он показывает.
 #
-# Узлы метаданных кладет в LModule (md), номера раздает он же. Функции -
-# !DISubprogram (LFunction.dbg_subprogram), инструкции - !DILocation
-# оператора, из которого вышли (LFunction.dbg_loc, его копирует
-# LFunction.add):
+# Узлы метаданных кладет в LLModule (md), номера раздает он же. Функции -
+# !DISubprogram (LLFunction.dbg_subprogram), инструкции - !DILocation
+# оператора, из которого вышли (LLFunction.dbg_loc, его копирует
+# LLFunction.add):
 #   define i32 @main() !dbg !5 {
 #   	%1 = call i32 @f(), !dbg !9      ; !9 = !DILocation(line: 7, ...)
 #
 # Переменная - !DILocalVariable, привязанный к ее слоту:
 #   call void @llvm.dbg.declare(metadata ptr %x, metadata !12, metadata !DIExpression())
 #
-# Состояния codegen.py здесь нет: на входе LFunction, ti и типы HLIR.
+# Состояния codegen.py здесь нет: на входе LLFunction, ti и типы HLIR.
 
 import os
 
 from hlir import TYPE_RECORD_LAYOUT_UNION
-from .llshape import LRaw, LInstrDbgDeclare, LInstrDbgValue
+from .llshape import LLRaw, LLInstrDbgDeclare, LLInstrDbgValue
 import layout
 import printer
 from utils.bits import align_bits_up
 
 
-_module = None  # LModule, в который идут узлы; None - отладка выключена
+_module = None  # LLModule, в который идут узлы; None - отладка выключена
 _cu = None      # номер !DICompileUnit
 _globals = None # номер списка глобальных переменных единицы компиляции
 _global_vars = []  # его элементы: номера !DIGlobalVariableExpression
@@ -51,8 +51,8 @@ def init(module_ir, source, enabled):
 	if not enabled:
 		return
 	_module = module_ir
-	_module.add(LRaw('\ndeclare void @llvm.dbg.declare(metadata, metadata, metadata)'))
-	_module.add(LRaw('\ndeclare void @llvm.dbg.value(metadata, metadata, metadata)\n'))
+	_module.add(LLRaw('\ndeclare void @llvm.dbg.declare(metadata, metadata, metadata)'))
+	_module.add(LLRaw('\ndeclare void @llvm.dbg.value(metadata, metadata, metadata)\n'))
 	f = _file(source)
 	# глобальные переменные LLVM находит только по этому списку, а он
 	# известен лишь к концу модуля: номер сейчас, текст - в global_var
@@ -137,7 +137,7 @@ def pop_scope(ir, prev):
 	ir.dbg_scope = prev
 
 
-# Глобальная переменная или хранимая константа g (LGlobal) - name типа t,
+# Глобальная переменная или хранимая константа g (LLGlobal) - name типа t,
 # ti - ее определение:
 #   @counter = global i32 0, !dbg !7
 #   !7 = !DIGlobalVariableExpression(var: !6, expr: !DIExpression())
@@ -154,25 +154,25 @@ def global_string(g, name, char_t, count, ti):
 		_global_var(g, name, _array_node(_type(char_t), count, count * _bits(char_t)), ti)
 
 
-# Переменная name типа t (ti - ее определение) лежит по адресу ptr (LOp);
+# Переменная name типа t (ti - ее определение) лежит по адресу ptr (LLOp);
 # arg - номер параметра с 1, 0 - локальная. Тип без описания - не видна
 def declare(ir, name, t, ptr, ti, arg=0):
 	if ir.dbg_subprogram == None:
 		return
 	var = _local_var(ir, name, _type(t), ti, arg)
 	if var != None:
-		ir.add(LInstrDbgDeclare(ptr, var))
+		ir.add(LLInstrDbgDeclare(ptr, var))
 
 
 # `let` с generic-литералом (t - Integer, Rational, ...): слота у него нет,
-# отладчику - само значение op (LOp: i64 или double, см. literal_bits)
+# отладчику - само значение op (LLOp: i64 или double, см. literal_bits)
 #   let k = 5   ->   call void @llvm.dbg.value(metadata i64 5, metadata !12, ...)
 def value(ir, name, t, op, ti):
 	if ir.dbg_subprogram == None:
 		return
 	var = _local_var(ir, name, _literal_type(t), ti)
 	if var != None:
-		ir.add(LInstrDbgValue(op, var))
+		ir.add(LLInstrDbgValue(op, var))
 
 
 # Ширина generic-литерала для value: в памяти его нет, так что не по

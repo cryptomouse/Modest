@@ -301,7 +301,7 @@
 | Где | Уровень | Функция | Сообщение |
 |---|---|---|---|
 | [backend/llvm/codegen.py:424](../src/backend/llvm/codegen.py#L424) | error | `value_undef` | `"undefined value in llvm backend"` |
-| [backend/llvm/codegen.py:532](../src/backend/llvm/codegen.py#L532) | info | `lval` | `"<llvm::unknown_value_kind '%s'>" % k` |
+| [backend/llvm/codegen.py:532](../src/backend/llvm/codegen.py#L532) | info | `ll_value` | `"<llvm::unknown_value_kind '%s'>" % k` |
 | [backend/llvm/codegen.py:2495](../src/backend/llvm/codegen.py#L2495) | error | `do_eval_union` | `"LLVM backend: a global union initialised through a field " "other than its most aligned one is not supported yet"` |
 | [backend/llvm/codegen.py:2570](../src/backend/llvm/codegen.py#L2570) | error | `do_eval_literal` | `"do_eval_literal: unknown literal"` |
 | [backend/llvm/codegen.py:2738](../src/backend/llvm/codegen.py#L2738) | error | `do_eval` | `"llvm do_eval cannot eval (%s) value" % 'k'` |

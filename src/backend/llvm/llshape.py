@@ -1,13 +1,13 @@
 # llshape - дерево LLVM IR, которое строит codegen.py и печатает render().
 #
-# Текст, который бэкенд еще пишет сам (out()), попадает в дерево как LRaw:
+# Текст, который бэкенд еще пишет сам (out()), попадает в дерево как LLRaw:
 # пустые строки между частями модуля и готовые хелперы (memeq_impl, ...)
 
 
 INDENT = '\t'
 
 
-class LRaw:
+class LLRaw:
 	def __init__(self, text):
 		self.text = text
 
@@ -15,14 +15,14 @@ class LRaw:
 		return self.text
 
 
-# Блоки всегда безымянные: номер (num) дает LFunction.render, и метки не
+# Блоки всегда безымянные: номер (num) дает LLFunction.render, и метки не
 # делят имена со слотами. hint - только комментарий строкой ниже метки.
 # Entry-блок идет сразу за `{` без метки:
 #   	br i1 %4, label %5, label %8
 #   5:
 #   	; then_0
-# Инструкции, ссылающиеся на блок (br, phi), хранят сам LBlock - см. LInstr.blocks().
-class LBlock:
+# Инструкции, ссылающиеся на блок (br, phi), хранят сам LLBlock - см. LLInstr.blocks().
+class LLBlock:
 	def __init__(self, hint=None):
 		self.hint = hint
 		self.num = None
@@ -37,7 +37,7 @@ class LBlock:
 
 	def is_terminated(self):
 		for x in reversed(self.items):
-			if isinstance(x, LInstr):
+			if isinstance(x, LLInstr):
 				return x.terminator
 		return False
 
@@ -55,13 +55,13 @@ class LBlock:
 # Types
 #
 
-class LType:
+class LLType:
 	def __str__(self):
 		return self.render()
 
 
-#   LTypeNamed('Int32')  ->  %Int32
-class LTypeNamed(LType):
+#   LLTypeNamed('Int32')  ->  %Int32
+class LLTypeNamed(LLType):
 	def __init__(self, name):
 		self.name = name
 
@@ -69,7 +69,7 @@ class LTypeNamed(LType):
 		return '%' + self.name
 
 
-class LTypeInt(LType):
+class LLTypeInt(LLType):
 	def __init__(self, width):
 		self.width = width
 
@@ -78,7 +78,7 @@ class LTypeInt(LType):
 
 
 # kind: 'half', 'float', 'double'
-class LTypeFloat(LType):
+class LLTypeFloat(LLType):
 	def __init__(self, kind):
 		self.kind = kind
 
@@ -86,19 +86,19 @@ class LTypeFloat(LType):
 		return self.kind
 
 
-class LTypeVoid(LType):
+class LLTypeVoid(LLType):
 	def render(self):
 		return 'void'
 
 
-class LTypeOpaque(LType):
+class LLTypeOpaque(LLType):
 	def render(self):
 		return 'opaque'
 
 
 # Указатели в LLVM непрозрачные - все пишутся `ptr`. to - тип объекта
 # (None - нетипизированный указатель), в выводе его нет
-class LTypePtr(LType):
+class LLTypePtr(LLType):
 	def __init__(self, to=None):
 		self.to = to
 
@@ -106,7 +106,7 @@ class LTypePtr(LType):
 		return 'ptr'
 
 
-class LTypeArray(LType):
+class LLTypeArray(LLType):
 	def __init__(self, size, of):
 		self.size = size
 		self.of = of
@@ -116,12 +116,12 @@ class LTypeArray(LType):
 
 
 #   {%Int32, %Int8}
-# multiline - поле на строку (так печатается тело в LTypeDef):
+# multiline - поле на строку (так печатается тело в LLTypeDef):
 #   {
 #   	%Int32,
 #   	%Int8
 #   }
-class LTypeStruct(LType):
+class LLTypeStruct(LLType):
 	def __init__(self, fields, packed=False):
 		self.fields = fields
 		self.packed = packed
@@ -136,8 +136,8 @@ class LTypeStruct(LType):
 		return s
 
 
-#   LTypeFunc(LTypeVoid(), [LTypePtr()], variadic=True)  ->  void (ptr, ...)
-class LTypeFunc(LType):
+#   LLTypeFunc(LLTypeVoid(), [LLTypePtr()], variadic=True)  ->  void (ptr, ...)
+class LLTypeFunc(LLType):
 	def __init__(self, ret, params, variadic=False):
 		self.ret = ret
 		self.params = params
@@ -155,7 +155,7 @@ def params_list(params, variadic):
 
 
 # тип, которого LLVM-бэкенд не знает: печатается как есть
-class LTypeBad(LType):
+class LLTypeBad(LLType):
 	def __init__(self, text):
 		self.text = text
 
@@ -169,12 +169,12 @@ class LTypeBad(LType):
 #
 
 # Операнд - тип и значение:
-#   LOp(LTypePtr(LTypeNamed('Int32')), LValueReg('5')).typed()  ->  '%Int32* %5'
+#   LLOp(LLTypePtr(LLTypeNamed('Int32')), LLValueReg('5')).typed()  ->  '%Int32* %5'
 # ll_attrs - атрибуты аргумента вызова:  %Int8 signext %5
-class LOp:
+class LLOp:
 	def __init__(self, type, value, ll_attrs=''):
-		assert(isinstance(type, LType))
-		assert(isinstance(value, LValue))
+		assert(isinstance(type, LLType))
+		assert(isinstance(value, LLValue))
 		self.type = type
 		self.value = value
 		self.ll_attrs = ll_attrs
@@ -201,13 +201,13 @@ def render_dbg(n, sep):
 	return '%s!dbg !%d' % (sep, n)
 
 
-class LValue:
+class LLValue:
 	def __str__(self):
 		return self.render()
 
 
-# name None - безымянный регистр: номер (num) дает LFunction.render
-class LValueReg(LValue):
+# name None - безымянный регистр: номер (num) дает LLFunction.render
+class LLValueReg(LLValue):
 	def __init__(self, name=None):
 		self.name = name
 		self.num = None
@@ -220,7 +220,7 @@ class LValueReg(LValue):
 
 
 # глобальный символ: @name
-class LValueSym(LValue):
+class LLValueSym(LLValue):
 	def __init__(self, name):
 		self.name = name
 
@@ -228,7 +228,7 @@ class LValueSym(LValue):
 		return '@' + self.name
 
 
-class LValueInt(LValue):
+class LLValueInt(LLValue):
 	def __init__(self, num):
 		self.num = num
 
@@ -237,7 +237,7 @@ class LValueInt(LValue):
 
 
 # text - готовая запись: '1.5', '0x7FF0000000000000'
-class LValueFloat(LValue):
+class LLValueFloat(LLValue):
 	def __init__(self, text):
 		self.text = text
 
@@ -245,23 +245,23 @@ class LValueFloat(LValue):
 		return self.text
 
 
-class LValueNull(LValue):
+class LLValueNull(LLValue):
 	def render(self):
 		return 'null'
 
 
-class LValueZero(LValue):
+class LLValueZero(LLValue):
 	def render(self):
 		return 'zeroinitializer'
 
 
-class LValueUndef(LValue):
+class LLValueUndef(LLValue):
 	def render(self):
 		return 'undef'
 
 
 # значение, которого LLVM-бэкенд не знает: печатается как есть
-class LValueBad(LValue):
+class LLValueBad(LLValue):
 	def __init__(self, text):
 		self.text = text
 
@@ -269,8 +269,8 @@ class LValueBad(LValue):
 		return self.text
 
 
-#   LValueInlineCast('inttoptr', LOp(%Nat64, 16), %Int32*)  ->  inttoptr (%Nat64 16 to %Int32*)
-class LValueInlineCast(LValue):
+#   LLValueInlineCast('inttoptr', LLOp(%Nat64, 16), %Int32*)  ->  inttoptr (%Nat64 16 to %Int32*)
+class LLValueInlineCast(LLValue):
 	def __init__(self, op, value, to):
 		self.op = op
 		self.value = value
@@ -280,8 +280,8 @@ class LValueInlineCast(LValue):
 		return '%s (%s to %s)' % (self.op, self.value.typed(), self.to.render())
 
 
-#   LValueInlineGEP(%S, LOp(ptr, @g), [...])  ->  getelementptr (%S, ptr @g, i32 0, i32 1)
-class LValueInlineGEP(LValue):
+#   LLValueInlineGEP(%S, LLOp(ptr, @g), [...])  ->  getelementptr (%S, ptr @g, i32 0, i32 1)
+class LLValueInlineGEP(LLValue):
 	def __init__(self, type, ptr, indexes):
 		self.type = type
 		self.ptr = ptr
@@ -297,7 +297,7 @@ class LValueInlineGEP(LValue):
 #   	%Int32 2
 #   >
 # level None - в одну строку: [i8 72, i8 0]
-class LValueAggregate(LValue):
+class LLValueAggregate(LLValue):
 	brackets = '<>'
 
 	def __init__(self, items, level=None):
@@ -312,11 +312,11 @@ class LValueAggregate(LValue):
 		return '%s\n%s\n%s%s' % (self.brackets[0], s, INDENT * self.level, self.brackets[1])
 
 
-class LValueArray(LValueAggregate):
+class LLValueArray(LLValueAggregate):
 	brackets = '[]'
 
 
-class LValueStruct(LValueAggregate):
+class LLValueStruct(LLValueAggregate):
 	brackets = '{}'
 
 
@@ -326,13 +326,13 @@ class LValueStruct(LValueAggregate):
 #
 
 
-# res - LValueReg результата; None - результата нет (br, store, call void)
+# res - LLValueReg результата; None - результата нет (br, store, call void)
 # terminator - завершает блок (br, ret)
 # blocks() - блоки, на которые ссылается: цели br и предшественники phi
 # dbg_loc - номер !DILocation строки исходника, из которой инструкция
-# (ставит LFunction.add, только под -g):
+# (ставит LLFunction.add, только под -g):
 #   %3 = add i32 %1, %2, !dbg !17
-class LInstr:
+class LLInstr:
 	terminator = False
 	res = None
 	dbg_loc = None
@@ -347,11 +347,11 @@ class LInstr:
 		return '\n%s%s%s%s' % (INDENT, s, self.text(), render_dbg(self.dbg_loc, ', '))
 
 
-class LInstrBr(LInstr):
+class LLInstrBr(LLInstr):
 	terminator = True
 
 	def __init__(self, target):
-		self.target = target  # LBlock
+		self.target = target  # LLBlock
 
 	def blocks(self):
 		return [self.target]
@@ -360,7 +360,7 @@ class LInstrBr(LInstr):
 		return 'br label %s' % self.target.ref()
 
 
-class LInstrCondBr(LInstr):
+class LLInstrCondBr(LLInstr):
 	terminator = True
 
 	def __init__(self, cond, then_block, else_block):
@@ -375,7 +375,7 @@ class LInstrCondBr(LInstr):
 		return 'br %s, label %s, label %s' % (self.cond.typed(), self.then_block.ref(), self.else_block.ref())
 
 
-class LInstrStore(LInstr):
+class LLInstrStore(LLInstr):
 	def __init__(self, value, ptr, volatile=False):
 		self.value = value
 		self.ptr = ptr
@@ -386,7 +386,7 @@ class LInstrStore(LInstr):
 		return '%s %s, %s' % (op, self.value.typed(), self.ptr.typed())
 
 
-class LInstrLoad(LInstr):
+class LLInstrLoad(LLInstr):
 	def __init__(self, res, type, ptr, volatile=False):
 		self.res = res
 		self.type = type
@@ -398,7 +398,7 @@ class LInstrLoad(LInstr):
 		return '%s %s, %s' % (op, self.type.render(), self.ptr.typed())
 
 
-class LInstrAlloca(LInstr):
+class LLInstrAlloca(LLInstr):
 	def __init__(self, res, type, size=None, alignment=0):
 		self.res = res
 		self.type = type
@@ -414,7 +414,7 @@ class LInstrAlloca(LInstr):
 		return s
 
 
-class LInstrGEP(LInstr):
+class LLInstrGEP(LLInstr):
 	def __init__(self, res, type, ptr, indexes):
 		self.res = res
 		self.type = type
@@ -426,7 +426,7 @@ class LInstrGEP(LInstr):
 
 
 # op: 'add', 'icmp slt', 'fcmp olt', ...; оба операнда типа type
-class LInstrBin(LInstr):
+class LLInstrBin(LLInstr):
 	def __init__(self, res, op, type, left, right):
 		self.res = res
 		self.op = op
@@ -439,7 +439,7 @@ class LInstrBin(LInstr):
 
 
 # kind: 'bitcast', 'zext', 'ptrtoint', ...
-class LInstrCast(LInstr):
+class LLInstrCast(LLInstr):
 	def __init__(self, res, kind, value, to):
 		self.res = res
 		self.kind = kind
@@ -450,7 +450,7 @@ class LInstrCast(LInstr):
 		return '%s %s to %s' % (self.kind, self.value.typed(), self.to.render())
 
 
-class LInstrSelect(LInstr):
+class LLInstrSelect(LLInstr):
 	def __init__(self, res, cond, a, b):
 		self.res = res
 		self.cond = cond
@@ -462,7 +462,7 @@ class LInstrSelect(LInstr):
 
 
 # indexes - константы, не операнды (в отличие от GEP): [0, 1] → '..., 0, 1'
-class LInstrExtractValue(LInstr):
+class LLInstrExtractValue(LLInstr):
 	def __init__(self, res, agg, indexes: list[int]):
 		self.res = res
 		self.agg = agg
@@ -472,8 +472,8 @@ class LInstrExtractValue(LInstr):
 		return 'extractvalue %s, %s' % (self.agg.typed(), ', '.join(str(i) for i in self.indexes))
 
 
-# indexes - как у LInstrExtractValue
-class LInstrInsertValue(LInstr):
+# indexes - как у LLInstrExtractValue
+class LLInstrInsertValue(LLInstr):
 	def __init__(self, res, agg, value, indexes: list[int]):
 		self.res = res
 		self.agg = agg
@@ -484,7 +484,7 @@ class LInstrInsertValue(LInstr):
 		return 'insertvalue %s, %s, %s' % (self.agg.typed(), self.value.typed(), ', '.join(str(i) for i in self.indexes))
 
 
-class LInstrVaArg(LInstr):
+class LLInstrVaArg(LLInstr):
 	def __init__(self, res, va_list, type):
 		self.res = res
 		self.va_list = va_list
@@ -494,7 +494,7 @@ class LInstrVaArg(LInstr):
 		return 'va_arg %s, %s' % (self.va_list.typed(), self.type.render())
 
 
-class LInstrFNeg(LInstr):
+class LLInstrFNeg(LLInstr):
 	def __init__(self, res, value):
 		self.res = res
 		self.value = value
@@ -503,9 +503,9 @@ class LInstrFNeg(LInstr):
 		return 'fneg %s' % self.value.typed()
 
 
-# incoming: [(LOp, LBlock), ...]
+# incoming: [(LLOp, LLBlock), ...]
 #   %i = phi i64 [0, %entry], [%i.next, %next]
-class LInstrPhi(LInstr):
+class LLInstrPhi(LLInstr):
 	def __init__(self, res, type, incoming):
 		self.res = res
 		self.type = type
@@ -523,7 +523,7 @@ class LInstrPhi(LInstr):
 # ret - тип результата; у variadic и интринсиков с ним идет сигнатура:
 #   call void (ptr, ptr, i32, i1) @llvm.memcpy.p0.p0.i32(...)
 # ret_ll_attrs - атрибуты результата:  call signext %Int8 @f()
-class LInstrCall(LInstr):
+class LLInstrCall(LLInstr):
 	def __init__(self, res, ret, callee, args, ret_ll_attrs=''):
 		self.res = res
 		self.ret = ret
@@ -539,7 +539,7 @@ class LInstrCall(LInstr):
 
 
 # value None - `ret void`
-class LInstrRet(LInstr):
+class LLInstrRet(LLInstr):
 	terminator = True
 
 	def __init__(self, value=None):
@@ -553,7 +553,7 @@ class LInstrRet(LInstr):
 
 # res None - у asm нет выходов (ret 'void')
 #   %5 = call i64 asm sideeffect "add $0, $1, $2", "=r,r,r" (i64 %3, i64 %4)
-class LInstrAsm(LInstrCall):
+class LLInstrAsm(LLInstrCall):
 	def __init__(self, res, ret, text, constraints, args):
 		self.res = res
 		self.ret = ret
@@ -569,7 +569,7 @@ class LInstrAsm(LInstrCall):
 # переменная var (номер !DILocalVariable) живет по адресу ptr - для
 # отладчика, только под -g:
 #   call void @llvm.dbg.declare(metadata ptr %x, metadata !12, metadata !DIExpression())
-class LInstrDbgDeclare(LInstr):
+class LLInstrDbgDeclare(LLInstr):
 	def __init__(self, ptr, var):
 		self.ptr = ptr
 		self.var = var
@@ -582,7 +582,7 @@ class LInstrDbgDeclare(LInstr):
 # переменная var (номер !DILocalVariable) равна значению op - у нее нет
 # слота, только под -g:
 #   call void @llvm.dbg.value(metadata i64 5, metadata !12, metadata !DIExpression())
-class LInstrDbgValue(LInstr):
+class LLInstrDbgValue(LLInstr):
 	def __init__(self, op, var):
 		self.op = op
 		self.var = var
@@ -593,8 +593,8 @@ class LInstrDbgValue(LInstr):
 
 
 # комментарий готовым текстом, с переводами строк и ';':
-#   LComment('\n; if_0')
-class LComment:
+#   LLComment('\n; if_0')
+class LLComment:
 	def __init__(self, text):
 		self.text = text
 
@@ -608,11 +608,11 @@ class LComment:
 #
 
 # define [linkage] <signature> [ll_attrs] {
-#   LFunction: linkage 'internal', signature 'i1 @eq(ptr %a)', ll_attrs ['noinline']
-class LFunction:
+#   LLFunction: linkage 'internal', signature 'i1 @eq(ptr %a)', ll_attrs ['noinline']
+class LLFunction:
 	def __init__(self):
 		self.linkage = ''
-		self.signature = None  # LSignature
+		self.signature = None  # LLSignature
 		self.ll_attrs = []
 		self.blocks = []
 		# под -g, dbg_* - номера узлов метаданных (!N); dbg_loc - строка
@@ -625,7 +625,7 @@ class LFunction:
 	# в текущий (последний) блок; инструкция после терминатора открывает
 	# новый безымянный блок
 	def add(self, item):
-		if isinstance(item, LInstr):
+		if isinstance(item, LLInstr):
 			if self.blocks[-1].is_terminated():
 				self.add_block()
 			if item.dbg_loc == None:
@@ -635,10 +635,10 @@ class LFunction:
 	# Блок, на который переходят раньше, чем он начинается, создается
 	# заранее и ставится на место позже:
 	#   endif = fn.new_block('endif_0')
-	#   fn.add(LInstrBr(endif))     ; br label %endif_0
+	#   fn.add(LLInstrBr(endif))     ; br label %endif_0
 	#   fn.place(endif)        ; endif_0:
 	def new_block(self, hint=None):
-		return LBlock(hint)
+		return LLBlock(hint)
 
 	def place(self, block):
 		assert block not in self.blocks, 'block placed twice'
@@ -666,7 +666,7 @@ class LFunction:
 	def number(self):
 		n = 0
 		for t, name in self.signature.params:
-			if isinstance(name, LValueReg) and name.name == None:
+			if isinstance(name, LLValueReg) and name.name == None:
 				name.num = n
 				n = n + 1
 		for b in self.blocks:
@@ -685,12 +685,12 @@ class LFunction:
 		placed = set(self.blocks)
 		for b in self.blocks:
 			for x in b.items:
-				if isinstance(x, LInstr):
+				if isinstance(x, LLInstr):
 					for t in x.blocks():
 						assert t in placed, 'jump to a block not placed in the function'
 
 
-class LDeclare:
+class LLDeclare:
 	def __init__(self, linkage, signature):
 		self.linkage = linkage
 		self.signature = signature
@@ -703,18 +703,18 @@ class LDeclare:
 
 
 # тело-запись - поле на строку и пустая строка после
-class LTypeDef:
+class LLTypeDef:
 	def __init__(self, name, type):
 		self.name = name
 		self.type = type
 
 	def render(self):
-		if isinstance(self.type, LTypeStruct):
+		if isinstance(self.type, LLTypeStruct):
 			return '\n%%%s = type %s\n' % (self.name, self.type.render(multiline=True))
 		return '\n%%%s = type %s' % (self.name, self.type.render())
 
 
-class LBlank:
+class LLBlank:
 	def render(self):
 		return '\n'
 
@@ -722,7 +722,7 @@ class LBlank:
 # @name = [linkage] global|constant <type> [init][, section "s"][, align n][, !dbg !N]
 # init None - без инициализатора (external); dbg_var - номер
 # !DIGlobalVariableExpression (под -g)
-class LGlobal:
+class LLGlobal:
 	def __init__(self, name, linkage, kind, type, init=None, section=None, alignment=0):
 		self.name = name
 		self.linkage = linkage
@@ -751,7 +751,7 @@ class LGlobal:
 # именованные (!llvm.dbg.cu = !{!0}). Одинаковый текст - один узел,
 # кроме distinct:
 #   md('!DIFile(...)') -> 1  ...  !1 = !DIFile(...)
-class LModule:
+class LLModule:
 	def __init__(self, datalayout, triple):
 		self.datalayout = datalayout
 		self.triple = triple
@@ -810,11 +810,11 @@ class LModule:
 		return s
 
 
-# <ret> @name(<params>); params: [(LType, имя без '%', LValueReg или None)]
-#   LSignature(LTypeInt(1), 'eq', [(LTypePtr(), 'a')])  ->  i1 @eq(ptr %a)
+# <ret> @name(<params>); params: [(LLType, имя без '%', LLValueReg или None)]
+#   LLSignature(LLTypeInt(1), 'eq', [(LLTypePtr(), 'a')])  ->  i1 @eq(ptr %a)
 # param_ll_attrs - атрибуты по одному на параметр, ret_ll_attrs - результата:
 #   signext %Int8 @f(%Int8 signext %x)
-class LSignature:
+class LLSignature:
 	def __init__(self, ret, name, params, variadic=False, param_ll_attrs=None, ret_ll_attrs=''):
 		self.ret = ret
 		self.name = name
@@ -829,7 +829,7 @@ class LSignature:
 			type_text = with_ll_attrs(t.render(), ll_attrs)
 			if name == None:
 				ps.append(type_text)
-			elif isinstance(name, LValueReg):
+			elif isinstance(name, LLValueReg):
 				ps.append('%s %s' % (type_text, name.render()))
 			else:
 				ps.append('%s %%%s' % (type_text, name))
