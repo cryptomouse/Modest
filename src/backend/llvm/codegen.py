@@ -1117,9 +1117,17 @@ def is_union(t):
 def union_rep_field(t):
 	rep = None
 	for field in t.fields:
-		if rep == None or layout.align_of(field.type) > layout.align_of(rep.type) or \
-				(layout.align_of(field.type) == layout.align_of(rep.type) and \
-				layout.size_of(field.type) > layout.size_of(rep.type)):
+		if rep == None:
+			rep = field
+			continue
+
+		field_align = layout.align_of(field.type)
+		rep_align = layout.align_of(rep.type)
+		is_more_aligned = field_align > rep_align
+		is_same_align_but_larger = field_align == rep_align and \
+			layout.size_of(field.type) > layout.size_of(rep.type)
+
+		if is_more_aligned or is_same_align_but_larger:
 			rep = field
 	return rep
 
@@ -1269,60 +1277,16 @@ def do_eval_bin(x: Value) -> LLValue | None:
 		return do_eval_literal(x)
 
 	op = x.op
-	# Composite objects comparison (see below)
-	# requires not value, just ADR of value (!)
-	l = do_eval(x.left)
-	r = do_eval(x.right)
 
 	if x.left.type.is_aggregate():
 		if op in [HLIR_VALUE_OP_EQ, HLIR_VALUE_OP_NE]:
-			# Composite objects comparison
-			# (eq/ne between composite types)
-
-			# ex:
-			#  a == b
-			#  a == {x=0, y=0}
-			#  *pa == *pb
-
-			# В LLVM нет возможности сравнивать композитные значения
-			# Единственный вариант - использовать memcmp ()
-			# Для этого нам НУЖНЫ НЕ САМИ ЗНАЧЕНИЯ а их АДРЕСА (adr | pointer)
-			# Поэтому мы не здесь не вызываем для них llvm_dold
-
-			# НО если левое или правое ещё не является адресом (само
-			# значение, литерал, zeroinitializer и т.п.) -
-			# выделим под него память на стеке, сохраним его туда,
-			# и будем использовать указатель на эту память
-
-			if not l.is_adr:
-				l = llvm_alloca_store(l.type, id_str=None, init_value=l)
-
-			if not r.is_adr:
-				r = llvm_alloca_store(r.type, id_str=None, init_value=r)
-
-			t = x.left.type
-			if not is_compared_bytewise(t):
-				# по полям / по элементам (BUG#26), см. eq_helper
-				eq = llvm_eval_aggregate_eq(l.type, l, r)
-				if op == HLIR_VALUE_OP_NE:
-					return llvm_eval_binary('icmp eq', eq, LLValue.num(typeBool, 0))
-				return eq
-
-			# Теперь сравниваем значения по указателям и длине (memcmp)
-			# (у VLA размер известен только при выполнении)
-			if l.type.is_runtime_sized():
-				sz = docast(_eval_sizeof_type(l.type), typeInt64)
-			else:
-				sz = LLValue.num(typeInt64, layout.size_of(l.type))
-
-			return llvm_memcmp(op, l, r, sz)
-
+			return do_eval_aggregate_eq(x)
 		return None
 
 	# working simple objects
 	# requires their values as is in register
-	l = llvm_dold(l)
-	r = llvm_dold(r)
+	l = do_reval(x.left)
+	r = do_reval(x.right)
 
 	# (!) у FixedX масштаб не сокращается сам: 'a * b' над хранилищами
 	# это не хранилище a*b ('+' и '-' в коррекции не нуждаются)
@@ -1337,6 +1301,52 @@ def do_eval_bin(x: Value) -> LLValue | None:
 
 	llvm_opcode = get_bin_opcode(op, x.left.type)
 	return llvm_eval_binary(llvm_opcode, l, r, x)
+
+
+# Composite objects comparison
+# (eq/ne between composite types)
+
+# ex:
+#  a == b
+#  a == {x=0, y=0}
+#  *pa == *pb
+def do_eval_aggregate_eq(x: Value) -> LLValue:
+	op = x.op
+
+	# В LLVM нет возможности сравнивать композитные значения
+	# Единственный вариант - использовать memcmp ()
+	# Для этого нам НУЖНЫ НЕ САМИ ЗНАЧЕНИЯ а их АДРЕСА (adr | pointer)
+	# Поэтому здесь мы не вызываем для них llvm_dold
+	l = do_eval(x.left)
+	r = do_eval(x.right)
+
+	# НО если левое или правое ещё не является адресом (само
+	# значение, литерал, zeroinitializer и т.п.) -
+	# выделим под него память на стеке, сохраним его туда,
+	# и будем использовать указатель на эту память
+
+	if not l.is_adr:
+		l = llvm_alloca_store(l.type, id_str=None, init_value=l)
+
+	if not r.is_adr:
+		r = llvm_alloca_store(r.type, id_str=None, init_value=r)
+
+	t = x.left.type
+	if not is_compared_bytewise(t):
+		# по полям / по элементам (BUG#26), см. eq_helper
+		eq = llvm_eval_aggregate_eq(l.type, l, r)
+		if op == HLIR_VALUE_OP_NE:
+			return llvm_eval_binary('icmp eq', eq, LLValue.num(typeBool, 0))
+		return eq
+
+	# Теперь сравниваем значения по указателям и длине (memcmp)
+	# (у VLA размер известен только при выполнении)
+	if l.type.is_runtime_sized():
+		sz = docast(_eval_sizeof_type(l.type), typeInt64)
+	else:
+		sz = LLValue.num(typeInt64, layout.size_of(l.type))
+
+	return llvm_memcmp(op, l, r, sz)
 
 
 def do_eval_shl(x: Value) -> LLValue:
@@ -1753,8 +1763,6 @@ def do_eval_access(x: Value) -> LLValue:
 	if len(indexes) == 0:
 		return left
 	return field_get(left, indexes)
-
-
 
 
 
