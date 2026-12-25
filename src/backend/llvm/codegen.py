@@ -1761,9 +1761,9 @@ def select_cast_operator(a, b):
 	# без снятия масштаба. Именно оно и нужно для WordX (docs/CHEATSHEET.md),
 	# а для IntX/FloatX служит лишь кирпичиком - масштаб снимает
 	# do_eval_from_fixed, перехватывая их до llvm_convert()
-	if a.is_integer() or a.is_int() or a.is_nat() or a.is_char() or a.is_word() or a.is_fixed():
+	if is_machine_type(a):
 
-		if b.is_integer() or b.is_rational() or b.is_int() or b.is_nat() or b.is_char() or b.is_bool() or b.is_word() or b.is_fixed():
+		if is_machine_type(b) or b.is_rational() or b.is_bool():
 			# Знак расширяет только знаковый источник: WordX/NatX/Char
 			# никогда не отрицательны (BUG#84). А в WordX даже знаковый
 			# источник расширяется нулями (docs/CHEATSHEET.md), как и в NatX
