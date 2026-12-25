@@ -1303,13 +1303,6 @@ def do_eval_bin(x: Value) -> LLValue | None:
 	return llvm_eval_binary(llvm_opcode, l, r, x)
 
 
-# Composite objects comparison
-# (eq/ne between composite types)
-
-# ex:
-#  a == b
-#  a == {x=0, y=0}
-#  *pa == *pb
 def do_eval_aggregate_eq(x: Value) -> LLValue:
 	op = x.op
 
