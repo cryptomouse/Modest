@@ -4373,7 +4373,7 @@ class CValueComma(CValue):
 # него составной литерал типа void - печатаем то, что в нем вычисляется:
 #   Unit {a = 1}                 ->  (void)0             // не (void){.a = 1}
 #   Unit {a = f(), b = g(), c = 5}   ->  (void)(f(), g())
-# Ср. llvm.eval_discarded
+# Ср. llvm.do_eval_discarded
 def do_cvalue_discarded(x):
 	parts = [do_cvalue(part) for part in discarded_parts(x)]
 	if parts == []:

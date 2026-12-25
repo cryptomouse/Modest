@@ -229,7 +229,7 @@ func main () -> Int {
   referenced N times, and each field access re-evaluates it: the C backend
   prints the call once per field access it emits into the struct literal;
   the LLVM backend re-runs the whole nested construction (its own
-  `eval_cons_record`) once per field, discarding every result but the one
+  `do_eval_cons_record`) once per field, discarding every result but the one
   field it needed.
 - Only the side effect count is wrong - each individual field value is
   still read correctly off its own (correct) evaluation, so nothing here
@@ -497,7 +497,7 @@ ZeroDivisionError: division by zero
   first member type; that matches the global, and C can print it as
   `(struct ...){0}`.
 - The LLVM backend crashes on the same line too, but for its own reason:
-  it does not lower variants at all (`eval_cons_or`,
+  it does not lower variants at all (`do_eval_cons_or`,
   `src/backend/llvm/codegen.py`, is a bare `1/0`).
 - Coverage: none yet; `tests/lang/type/variant/named.modest` initializes
   every variable to stay clear of it.

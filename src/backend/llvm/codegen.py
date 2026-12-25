@@ -766,8 +766,8 @@ def do_assign_arrays(dst: LLVMValue, src: LLVMValue):
 
 			if t.is_runtime_sized():
 				# элемент сам бывает VLA (`[3][n]T`) - размер целиком
-				# считает handleVLA
-				handleVLA(t)
+				# считает llvm_eval_vla_sizes
+				llvm_eval_vla_sizes(t)
 				size = trim(t.runtimeSizeBytes, 32)
 			else:
 				# `size = volume * item_size`
@@ -906,7 +906,7 @@ def llvm_eval_aggregate_eq(t: Type, p0: LLVMValue, p1: LLVMValue) -> LLVMValue:
 # Число корневых элементов массива (i64): произведение объемов всех уровней
 def llvm_array_roots(t: Type) -> LLVMValue:
 	if t.is_runtime_sized():
-		handleVLA(t)
+		llvm_eval_vla_sizes(t)
 		return llvm_convert(t.runtimeSizeRoots, typeInt64)
 
 	n = 1
@@ -1084,20 +1084,6 @@ def llvm_alloca_store(typ: Type, id_str=None, init_value: LLVMValue | None = Non
 	return nv
 
 
-# получает на вход llvm_value
-# и если оно adr то загружает его в регистр
-# в любом другом случае просто возвращает исходное значение
-def llvm_dold(x: LLVMValue) -> LLVMValue:
-	assert(isinstance(x, LLVMValue))
-
-	if x.is_adr:
-		# It's address of the value, we need to load it
-		return llvm_load(x)
-
-	# It is "value by value"
-	return x
-
-
 # union в LLVM - как у clang: поле с наибольшим выравниванием плюс
 # добивка байтами до размера union. Выравнивание и размер выходят те же,
 # что посчитал фронтенд, а все поля лежат с нулевого смещения - к любому
@@ -1241,9 +1227,8 @@ def ll_type(t):
 	return LLTypeBad("<<%s>>" % str(t))
 
 
-
 def do_reval(x: Value) -> LLVMValue:
-	return llvm_dold(do_eval(x))
+	return llvm_load(do_eval(x))
 
 
 # Коррекция масштаба у FixedX '*' и '/'. Позиция двоичной точки берется
@@ -1301,7 +1286,7 @@ def do_eval_aggregate_eq(x: Value) -> LLVMValue:
 	# В LLVM нет возможности сравнивать композитные значения
 	# Единственный вариант - использовать memcmp ()
 	# Для этого нам НУЖНЫ НЕ САМИ ЗНАЧЕНИЯ а их АДРЕСА (adr | pointer)
-	# Поэтому здесь мы не вызываем для них llvm_dold
+	# Поэтому здесь мы не вызываем для них llvm_load
 	l = do_eval(x.left)
 	r = do_eval(x.right)
 
@@ -1327,7 +1312,7 @@ def do_eval_aggregate_eq(x: Value) -> LLVMValue:
 	# Теперь сравниваем значения по указателям и длине (memcmp)
 	# (у VLA размер известен только при выполнении)
 	if l.type.is_runtime_sized():
-		sz = llvm_convert(_eval_sizeof_type(l.type), typeInt64)
+		sz = llvm_convert(do_eval_size_of(l.type), typeInt64)
 	else:
 		sz = LLVMValue.num(typeInt64, layout.size_of(l.type))
 
@@ -1363,7 +1348,7 @@ def do_eval_shr(x: Value) -> LLVMValue:
 
 
 def llvm_malloc(res_type: Type, obj_type: Type) -> LLVMValue:
-	obj_sz = _eval_sizeof_type(obj_type)
+	obj_sz = do_eval_size_of(obj_type)
 	return llvm_malloc_sz(res_type, obj_sz)
 
 
@@ -1412,10 +1397,10 @@ def llvm_promote_variadic_arg(arg: LLVMValue, t: Type) -> LLVMValue:
 
 
 # Аргумент в том виде, в каком его ждет вызываемая функция
-def eval_arg(value: Value, t: Type) -> LLVMValue:
+def do_eval_arg(value: Value, t: Type) -> LLVMValue:
 	passing = abi.param_passing(t)
 	if passing == abi.PASSING_INDIRECT:
-		return eval_arg_by_pointer(value, t)
+		return do_eval_arg_by_pointer(value, t)
 	arg = do_reval_as(value, t)
 	if passing == abi.PASSING_RECORD_REGS:
 		return record_to_regs(arg, t)
@@ -1502,9 +1487,9 @@ def do_eval_call(v: Value) -> LLVMValue:
 	args = []
 	for i, a in enumerate(v.args):
 		if i < nparams:
-			arg = eval_arg(a.value, callee_type.params[i].type)
+			arg = do_eval_arg(a.value, callee_type.params[i].type)
 		else:
-			arg = llvm_promote_variadic_arg(eval_arg(a.value, a.value.type), a.value.type)
+			arg = llvm_promote_variadic_arg(do_eval_arg(a.value, a.value.type), a.value.type)
 		args.append(arg)
 
 	# по указателю на функцию - тип самой функции
@@ -1520,7 +1505,7 @@ def do_eval_call(v: Value) -> LLVMValue:
 
 	if ftype.is_pointer():
 		# pointer to array needs additional load
-		f = llvm_dold(f)
+		f = llvm_load(f)
 		ftype = ftype.to
 
 	to_unit = ftype.to.is_unit()
@@ -1568,7 +1553,7 @@ def do_eval_call(v: Value) -> LLVMValue:
 # значение в регистре кладем во временный слот.  Лежащий в памяти массив
 # отдаем как есть (копию снимет вызываемая функция), а запись копируем:
 # C-функция вправе писать прямо в нее
-def eval_arg_by_pointer(value: Value, t: Type) -> LLVMValue:
+def do_eval_arg_by_pointer(value: Value, t: Type) -> LLVMValue:
 	if is_aggregate_literal(value):
 		tmp = llvm_alloca(t)
 		llvm_store_value(tmp, value, t)
@@ -1594,7 +1579,7 @@ def do_eval_index(x: Value) -> LLVMValue:
 	if x.is_immediate():
 		return do_eval_literal(x)
 
-	left, indexes = _eval_index_chain(x)
+	left, indexes = do_eval_index_chain(x)
 
 	# массив пришел значением в регистре (поле записи, возвращенной по
 	# значению): адреса у него нет, а getelementptr нужен адрес (BUG#101)
@@ -1624,9 +1609,9 @@ def do_eval_index_vla(left: LLVMValue, array_type: Type, indexes) -> LLVMValue:
 	for i in indexes:
 		# шаги посчитаны в Size, индекс приводим к нему же (BUG#108)
 		step_index = vla_size(i)
-		# тип среза с run-time границами через handleVLA не проходил,
+		# тип среза с run-time границами через llvm_eval_vla_sizes не проходил,
 		# и шага у его элемента может не быть (BUG#76)
-		handleVLA(array_type.of)
+		llvm_eval_vla_sizes(array_type.of)
 		step = array_type.of.runtimeSizeRoots
 		offset = llvm_eval_binary('mul', step_index, step)
 		full_offset = llvm_eval_binary('add', full_offset, offset)
@@ -1642,7 +1627,7 @@ def do_eval_slice(x: Value) -> LLVMValue:
 	array = do_eval(x.left)
 	array_type = array.type
 	if array_type.is_pointer():
-		array = llvm_dold(array)
+		array = llvm_load(array)
 		array_type = array_type.to
 	else:
 		# массив в регистре - кладем его в память, тк срезу нужен адрес его первого элемента:
@@ -1886,7 +1871,7 @@ def cons_record_repack_layout(to_type: Type, value: Value, ti) -> LLVMValue:
 	return do_eval_record(nv)
 
 
-def eval_cons_record(x: Value) -> LLVMValue:
+def do_eval_cons_record(x: Value) -> LLVMValue:
 	value = x.value
 	from_type = value.type
 	to_type = x.type
@@ -1905,7 +1890,7 @@ def eval_cons_record(x: Value) -> LLVMValue:
 
 
 
-def eval_cons_array(x: Value) -> LLVMValue:
+def do_eval_cons_array(x: Value) -> LLVMValue:
 	# asset - уже приведенные элементы (value_array_cons), он бывает
 	# и у не-immediate литерала
 	if x.asset != None:
@@ -1914,7 +1899,7 @@ def eval_cons_array(x: Value) -> LLVMValue:
 		return do_eval_literal(x)
 
 	if is_array_widening(x):
-		return eval_array_widening(x)
+		return do_eval_array_widening(x)
 
 	return cons_composite_from_composite(x.type, x.value, x.ti)
 
@@ -1926,14 +1911,14 @@ def eval_cons_array(x: Value) -> LLVMValue:
 #	memcpy(%.tmp1, %a, M*sizeof(T)) ; хвост - llvm_fill_default
 # Записываемое в память (`var b = [N]T a`) идет мимо слота, сразу в
 # приемник (llvm_store_widening из llvm_store_value)
-def eval_array_widening(x: Value) -> LLVMValue:
+def do_eval_array_widening(x: Value) -> LLVMValue:
 	tmp = llvm_alloca(x.type)
 	llvm_store_widening(tmp, x, x.type, may_overlap=False)
 	return tmp
 
 
 
-def eval_cons_or(x):
+def do_eval_cons_or(x):
 	return 1/0
 
 
@@ -1968,7 +1953,7 @@ def vla_volume(t: Type) -> LLVMValue:
 # sizeof, lengthof и индексация берут их оттуда: после
 # `type A = [n]Int32; n = 0` размер A не меняется. Здесь значение каждой
 # еще не зафиксированной границы считается на месте объявления, и дальше
-# handleVLA строит размеры из него. Объявление доминирует над всеми
+# llvm_eval_vla_sizes строит размеры из него. Объявление доминирует над всеми
 # использованиями в своей области видимости, так что регистр годится.
 # Уровни, уже зафиксированные своим `type` (`var a: A`), не трогаем. BUG#110
 def _freeze_vla_volumes(t):
@@ -1995,7 +1980,7 @@ def _freeze_vla_volumes(t):
 # регистр, посчитанный при первом использовании внутри `if`, не
 # доминирует над использованием после него (BUG#110). Границы при этом
 # берутся из frozen_vla_volumes, так что пересчет - это только умножения
-def handleVLA(t):
+def llvm_eval_vla_sizes(t):
 	#info("calculate VLA step", t.ti)
 	# type size (in VLA chain) in root-items
 	runtimeSizeRoots = None
@@ -2005,7 +1990,7 @@ def handleVLA(t):
 	sizeType = vla_size_type()
 
 	if t.is_array():
-		handleVLA(t.of)
+		llvm_eval_vla_sizes(t.of)
 		# Get VLA size
 		# размер массива = его объем * объем его элемента
 		if t.is_sized_array():
@@ -2024,7 +2009,7 @@ def handleVLA(t):
 	else:
 		# Если встретили указатель - перешагиваем и идем дальше
 		if t.is_pointer():
-			handleVLA(t.to)
+			llvm_eval_vla_sizes(t.to)
 
 		runtimeSizeBytes = LLVMValue.num(sizeType, layout.size_of(t))
 		runtimeSizeRoots = LLVMValue.num(sizeType, 1)
@@ -2043,7 +2028,7 @@ def do_eval_cons_pointer_to_array(x: Value) -> LLVMValue:
 
 	# Calculate size of VLA value in runtime (!)
 	if type.to.is_runtime_sized():
-		handleVLA(type.to)
+		llvm_eval_vla_sizes(type.to)
 
 	v = do_reval(value)
 	return llvm_convert(v, type)
@@ -2316,21 +2301,21 @@ def do_eval_cons(x: Value) -> LLVMValue:
 				return LLVMValue.string(string_id(x), x.type)
 
 	elif type.is_array():
-		return eval_cons_array(x)
+		return do_eval_cons_array(x)
 
 	elif type.is_record():
-		return eval_cons_record(x)
+		return do_eval_cons_record(x)
 
 	elif type.is_char():
 		if value.type.is_string():
 			return do_eval_literal(x)
 
 	elif type.is_unit():
-		eval_discarded(value)
+		do_eval_discarded(value)
 		return LLVMValue.zero(type)
 
 	elif type.is_variant():
-		return eval_cons_or(x)
+		return do_eval_cons_or(x)
 	# anyNonZeroValue to Bool  ==  true  (!)
 	# (the same as in C)
 #	elif type.is_bool():
@@ -2616,20 +2601,11 @@ def do_eval_va_copy(x: Value) -> LLVMValue:
 	return llvm_va_copy(dst, src)
 
 
-def do_eval_not2(v: Value, xor_msk) -> LLVMValue:
-	#%10 = xor i32 %9, -1
-	# or
-	#%10 = xor i32 %9, 1
-	ve = do_reval(v.value)
-	minus_one = LLVMValue.num(v.type, xor_msk)
-	return llvm_eval_binary('xor', ve, minus_one, v)
-
-
 def do_eval_not(x: Value) -> LLVMValue:
-	if x.value.type.is_bool():
-		return do_eval_not2(x, xor_msk=1)
-	# is word
-	return do_eval_not2(x, xor_msk=-1)
+	# Bool: %r = xor i1 %v, 1;  Word: %r = xor i32 %v, -1
+	mask = 1 if x.value.type.is_bool() else -1
+	v = do_reval(x.value)
+	return llvm_eval_binary('xor', v, LLVMValue.num(x.type, mask), x)
 
 
 def do_eval_neg(v: Value) -> LLVMValue:
@@ -2651,9 +2627,9 @@ def do_eval_pos(v: Value) -> LLVMValue:
 	return do_reval(v.value)
 
 
-def _eval_sizeof_type(t):
+def do_eval_size_of(t):
 	if t.is_runtime_sized():
-		handleVLA(t)
+		llvm_eval_vla_sizes(t)
 
 		return t.runtimeSizeBytes
 		# size = VLA_volume * sizeof(VLA_rootType)
@@ -2666,10 +2642,10 @@ def _eval_sizeof_type(t):
 
 
 def do_eval_sizeof_value(x: Value) -> LLVMValue:
-	return _eval_sizeof_type(x.ofvalue.type)
+	return do_eval_size_of(x.ofvalue.type)
 
 def do_eval_sizeof_type(x: Value) -> LLVMValue:
-	return _eval_sizeof_type(x.oftype)
+	return do_eval_size_of(x.oftype)
 
 
 
@@ -2773,7 +2749,7 @@ def do_eval(x: Value) -> LLVMValue:
 def do_eval_lengthof_type(x: Value) -> LLVMValue:
 	t = x.oftype
 	if t.is_vla():
-		handleVLA(t)
+		llvm_eval_vla_sizes(t)
 		return t.runtimeVolume
 
 	return LLVMValue.num(typeInt32, t.volume.asset)
@@ -2782,7 +2758,7 @@ def do_eval_lengthof_type(x: Value) -> LLVMValue:
 def do_eval_lengthof_value(x: Value) -> LLVMValue:
 	t = x.value.type
 	if t.is_vla():
-		handleVLA(t)
+		llvm_eval_vla_sizes(t)
 		return t.runtimeVolume
 
 	return LLVMValue.num(typeInt32, t.volume.asset)
@@ -2937,7 +2913,7 @@ def collect_literal_stores(x, t, path, stores, may_overlap):
 			if not collect_literal_stores(item, item_type, item_path, stores, may_overlap):
 				complete = False
 			continue
-		stores.append((item_path, item_type, eval_literal_item(item, item_type, may_overlap)))
+		stores.append((item_path, item_type, do_eval_literal_item(item, item_type, may_overlap)))
 
 	return complete
 
@@ -3051,7 +3027,7 @@ def llvm_store_widening(dst: LLVMValue, x: Value, t: Type, may_overlap):
 
 # Агрегат с адресом копируем memcpy уже после memset, но только если он
 # не может лежать в самом приемнике; иначе читаем его в регистр заранее
-def eval_literal_item(item: Value, t: Type, may_overlap) -> LLVMValue:
+def do_eval_literal_item(item: Value, t: Type, may_overlap) -> LLVMValue:
 	if not may_overlap and is_memory_copy_type(t) and Type.eq(item.type, t):
 		return do_eval(item)
 	return do_reval_as(item, t)
@@ -3083,7 +3059,7 @@ def is_vla_copy(to, value):
 # may_overlap - см. llvm_store_value: `a[i:i+n] = a[j:j+n]`
 def llvm_copy_vla(dst: LLVMValue, t: Type, value: Value, may_overlap=False):
 	src = do_eval(value)
-	handleVLA(t)
+	llvm_eval_vla_sizes(t)
 	size = trim(t.runtimeSizeBytes, 32)
 	if may_overlap:
 		llvm_memmove(dst, src, size)
@@ -3099,7 +3075,7 @@ def llvm_copy_vla_literal(dst: LLVMValue, t: Type, value: Value):
 	tmp = llvm_alloca(lt)
 	llvm_store(tmp, do_reval(vla_literal_as(value, t, lt)))
 
-	handleVLA(t)
+	llvm_eval_vla_sizes(t)
 	llvm_memzero(dst, trim(t.runtimeSizeBytes, 32))
 	llvm_copy_vla_literal_rows(dst, tmp, t, lt, None)
 
@@ -3142,7 +3118,7 @@ def llvm_copy_vla_literal_rows(dst: LLVMValue, src: LLVMValue, t: Type, lt: Type
 			row_guard = llvm_eval_binary('icmp ult', LLVMValue.num(size_type, i), vla_volume(t), ValueUndefined(typeBool))
 			if guard != None:
 				row_guard = llvm_eval_binary('and', guard, row_guard)
-		handleVLA(t.of)
+		llvm_eval_vla_sizes(t.of)
 		dst_offset = llvm_eval_binary('mul', LLVMValue.num(size_type, i), t.of.runtimeSizeBytes)
 		src_offset = LLVMValue.num(size_type, i * layout.size_of(lt.of))
 		row_dst = llvm_ptr_offset(dst, dst_offset)
@@ -3294,7 +3270,7 @@ def print_stmt_var(x):
 		left = llvm_alloca(t, id_str=id_str, alignment=alignment)
 	else:
 		# размер VLA известен только при выполнении
-		handleVLA(t)
+		llvm_eval_vla_sizes(t)
 		sz = t.runtimeSizeRoots
 		if t.is_runtime_sized():
 			t = t.get_array_root()
@@ -3342,7 +3318,7 @@ def print_stmt_const(x):
 	is_literal = vla_literal_type(x.value.type, iv) != None
 	if is_vla_copy(x.value.type, iv) or is_literal:
 		t = x.value.type
-		handleVLA(t)
+		llvm_eval_vla_sizes(t)
 		block_stack_mark()
 		name = unique_slot_name(id_str, fctx['slot_names'])
 		v = llvm_alloca(t.get_array_root(), id_str=name, size=t.runtimeSizeRoots, alignment=layout.align_of(t))
@@ -3377,7 +3353,7 @@ def print_stmt_const(x):
 	# VLA VLA VLA
 	# Calculate size of VLA value in runtime (!)
 	if t.contains_vla():
-		handleVLA(t)
+		llvm_eval_vla_sizes(t)
 		sz = t.runtimeSizeRoots
 	if t.is_runtime_sized():
 		t = t.get_array_root()
@@ -3525,7 +3501,7 @@ def print_stmt(x):
 
 def print_stmt_(x):
 	if x.is_stmt_block(): print_stmt_block(x)
-	elif x.is_stmt_value_expr(): eval_discarded(x.value)
+	elif x.is_stmt_value_expr(): do_eval_discarded(x.value)
 	elif x.is_stmt_assign(): print_stmt_assign(x)
 	elif x.is_stmt_return(): print_stmt_return(x)
 	elif x.is_stmt_if(): print_stmt_if(x)
@@ -4214,7 +4190,7 @@ def string_id(string):
 
 printed = []
 
-def een(defs, decl_only=False):
+def print_module_defs(defs, decl_only=False):
 	isa_prev = None
 	for x in defs:
 
@@ -4349,7 +4325,7 @@ def print_module(m):
 		out(separatorLine)
 		out("\n; declarations from: %s" % (imported_module_id))
 		out(separatorLine)
-		een(imp.defs)
+		print_module_defs(imp.defs)
 		out("\n\n")"""
 
 	const_names.clear()
@@ -4365,7 +4341,7 @@ def print_module(m):
 	strings_at = len(ir_module.items)
 	comment("\n; -- endstrings --")
 
-	een(m.defs)
+	print_module_defs(m.defs)
 
 	ir_module.items[strings_at:strings_at] = string_globals
 
@@ -4693,7 +4669,7 @@ define internal %Fixed64 @__fixed64_div(%Fixed64 %a, %Fixed64 %b, i8 %f) {
 
 
 def llvm_stackrestore(sptr: LLVMValue) -> LLVMValue:
-	r = llvm_dold(sptr)
+	r = llvm_load(sptr)
 	instr_add(LLInstrCall(None, VOID, LLValueSym('llvm.stackrestore'), [ll_op(r)]))
 	return r
 
@@ -4807,33 +4783,33 @@ def dbg_spill(name, t: Type, v: LLVMValue, ti, arg=0):
 #   let a = 5
 #   Unit a                         // locals_get('a') == None
 #   Unit {a = tick(), b = 1.5}     // только call @tick(), без %Rational 1.5
-def eval_discarded(x: Value) -> None:
+def do_eval_discarded(x: Value) -> None:
 	if x.is_immediate():
 		return
 	if x.is_subexpr() or (x.is_cons() and x.type.is_unit()):
-		eval_discarded(x.value)
+		do_eval_discarded(x.value)
 	elif x.is_record() and x.type.is_generic():
 		for initializer in x.asset:
 			if not initializer.value.is_undefined():
-				eval_discarded(initializer.value)
+				do_eval_discarded(initializer.value)
 	elif x.is_array() and x.type.is_generic():
 		for item in x.asset:
-			eval_discarded(item)
+			do_eval_discarded(item)
 	elif x.is_slice() and x.left.type.is_generic():
 		for v in (x.left, x.index_from, x.index_to):
-			eval_discarded(v)
+			do_eval_discarded(v)
 	else:
 		do_eval(x)
 
 
-def _eval_index_chain(x: Value):
+def do_eval_index_chain(x: Value):
 	# сперва массив, затем индекс - порядок записи (BUG#99)
 
 	# разыменовываем указатель на массив по умолчанию сами
 	if x.left.type.is_pointer():
 		left, indexes = do_reval(x.left), ()
 	elif x.left.is_index():
-		left, indexes = _eval_index_chain(x.left)
+		left, indexes = do_eval_index_chain(x.left)
 	else:
 		left, indexes = do_eval(x.left), ()
 
