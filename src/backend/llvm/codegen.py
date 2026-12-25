@@ -1752,59 +1752,36 @@ def do_eval_access(x: Value) -> LLVMValue:
 
 
 # cast type a to type b
+# Верхний if - что строим (tb), внутренние - из чего (ta)
 def select_cast_operator(ta, tb):
 
-	if is_machine_type(ta):
-		if is_machine_type(tb):
-			if align_bits_up(ta.width) == align_bits_up(tb.width):
-				return 'bitcast'
+	# -> целое
+	if is_machine_type(tb) or tb.is_bool():
+		if is_machine_type(ta):
+			# FixedX здесь идет как целое: это приведение его СЫРОГО хранилища,
+			# без снятия масштаба. Именно оно и нужно для WordX (docs/CHEATSHEET.md),
+			# а для IntX/FloatX служит лишь кирпичиком - масштаб снимает
+			# do_eval_from_fixed, перехватывая их до llvm_convert()
+			return _select_int_resize(ta, tb)
 
-	# FixedX здесь идет как целое: это приведение его СЫРОГО хранилища,
-	# без снятия масштаба. Именно оно и нужно для WordX (docs/CHEATSHEET.md),
-	# а для IntX/FloatX служит лишь кирпичиком - масштаб снимает
-	# do_eval_from_fixed, перехватывая их до llvm_convert()
-	#if is_machine_type(ta):
+		elif ta.is_bool():
+			# Bool в LLVM - i1, его width (8) тут не показатель
+			return 'zext'
 
-		if is_machine_type(tb) or tb.is_rational() or tb.is_bool():
-			# Знак расширяет только знаковый источник: WordX/NatX/Char
-			# никогда не отрицательны (BUG#84). А в WordX даже знаковый
-			# источник расширяется нулями (docs/CHEATSHEET.md), как и в NatX
-			# (там величину до приведения дает abs()), так что sext - только
-			# когда знаковые обе стороны. Integer без unsigned может быть < 0
-			a_signed = ta.is_signed() or (ta.is_integer() and not ta.is_unsigned())
-			signed = a_signed and tb.is_signed()
+		elif ta.is_float():
+			if tb.is_int() or tb.is_nat():
+				return 'fptosi' if tb.is_signed() else 'fptoui'
 
-			aw = ta.width
-			bw = tb.width
+		elif ta.is_pointer():
+			if tb.is_int() or tb.is_nat() or tb.is_word():
+				return 'ptrtoint'
 
-			if aw < bw:
-				return 'sext' if signed else 'zext'
-
-			elif aw > bw:
-				return 'trunc'
-
-			else:
-				return 'bitcast'
-
-		elif tb.is_pointer():
-			return 'inttoptr'
-
-		elif tb.is_float():
+	# -> плавающее
+	elif tb.is_float():
+		if is_machine_type(ta):
 			return 'sitofp' if ta.is_signed() else 'uitofp'
 
-	elif ta.is_pointer():
-		if tb.is_pointer():
-			return 'bitcast'
-		elif tb.is_int() or tb.is_nat() or tb.is_word():
-			return 'ptrtoint'
-
-	elif ta.is_float():
-		# Float -> Integer
-		if tb.is_int() or tb.is_nat():
-			return 'fptosi' if tb.is_signed() else 'fptoui'
-
-		# Float -> Float
-		elif tb.is_float():
+		elif ta.is_float():
 			if ta.width < tb.width:
 				return 'fpext'
 			elif ta.width > tb.width:
@@ -1812,8 +1789,13 @@ def select_cast_operator(ta, tb):
 			else:
 				return 'bitcast'
 
-	elif ta.is_bool():
-		return 'zext'
+	# -> указатель
+	elif tb.is_pointer():
+		if is_machine_type(ta):
+			return 'inttoptr'
+
+		elif ta.is_pointer():
+			return 'bitcast'
 
 	print('backend:llvm:cast <%s -> %s>' % (str(ta), str(tb)))
 	return 'cast'
@@ -4823,3 +4805,32 @@ def _element_type(t: Type) -> Type:
 	if t.is_pointer():
 		return t.to
 	return t
+
+
+
+# Целое -> целое: ext/trunc/bitcast по ширине и знаку
+def _select_int_resize(ta, tb):
+	# Integer может иметь ширину вроде 29 - сравниваем выровненные
+	if is_machine_type(tb):
+		if align_bits_up(ta.width) == align_bits_up(tb.width):
+			return 'bitcast'
+
+	# Знак расширяет только знаковый источник: WordX/NatX/Char
+	# никогда не отрицательны (BUG#84). А в WordX даже знаковый
+	# источник расширяется нулями (docs/CHEATSHEET.md), как и в NatX
+	# (там величину до приведения дает abs()), так что sext - только
+	# когда знаковые обе стороны. Integer без unsigned может быть < 0
+	a_signed = ta.is_signed() or (ta.is_integer() and not ta.is_unsigned())
+	signed = a_signed and tb.is_signed()
+
+	aw = ta.width
+	bw = tb.width
+
+	if aw < bw:
+		return 'sext' if signed else 'zext'
+
+	elif aw > bw:
+		return 'trunc'
+
+	else:
+		return 'bitcast'
